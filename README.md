@@ -8,7 +8,7 @@
 
 Интерактивное PowerShell-меню для управления MuMu Emulator (6.x).
 
-Русский · English summary — см. раздел "English summary" ниже.
+Русский. Краткое описание на английском — раздел [English summary](#english-summary) в конце документа.
 
 ## Возможности
 
@@ -41,11 +41,10 @@
 - 📊 Информация о версиях
 - ⚡ Автообновление из GitHub
 - 🗄️ Загрузка репозитория (git clone, ZIP, отдельный файл)
-
-Для полного списка функций и опций см. SKILL.md или запустите меню.
-
 - 📥 Offline-инсталляторы: пункт `[OI]` показывает все текущие официальные сборки (Windows .exe, macOS .dmg, Android APK) прямо из CDN NetEase — с именем файла, размером и бейджем целостности, когда заголовки его отдают. Без скачивания, только список. Источник: https://www.mumuplayer.com/ 
 - 🐙 JavaScript-движок (`node mumu-menu.cjs`): статус и управление инстансами, сетевой watcher и проверка версий — нативно на Node.js, без npm install; остальные функции по-прежнему в полном PowerShell-меню, куда JS-меню передаёт управление.
+
+Для полного списка функций и опций см. SKILL.md или запустите меню.
 
 ## Требования
 
@@ -111,7 +110,7 @@ irm https://raw.githubusercontent.com/genrihx2/MuMuManager-CLI-Menu/main/mumu-me
    .\mumu-menu.ps1
    ```
 
-   Если PowerShell отказывается запускать скрипт (`PSSecurityException`, «выполнение сценариев отключено в этой системе»), используйте `.\mumu-menu.cmd` — он поднимает `-ExecutionPolicy Bypass` только для своего процесса. В ZIP этого файла нет: там `Unblock-File .\mumu-menu.ps1` или `powershell -ExecutionPolicy Bypass -File .\mumu-menu.ps1`.
+   Если PowerShell отказывается запускать скрипт (`PSSecurityException`, «выполнение сценариев отключено в этой системе»), см. раздел «Использование» ниже: в git-клоне есть `.\mumu-menu.cmd`, а в ZIP — `Unblock-File .\mumu-menu.ps1` или `powershell -ExecutionPolicy Bypass -File .\mumu-menu.ps1`.
 
 4. В меню выберите `[RF]` (Repair device (delete VM data + recreate)). Сначала он покажет список `Available instances` и спросит `Select instance to repair (0/1, q=cancel)` — номер инстанса, нумерация с нуля (Enter берёт первый в списке, `q` отменяет), — и только потом попросит подтверждение `Type YES (any case) to repair` (годится и `yes`). Дальше `[RF]` закрывает инстанс, снимает его через `MuMuManager.exe delete -v <N>` и создаёт новый инстанс того же Android. Движок `nx_device` он **не трогает** — это общий Android-рантайм, и его удаление ломает `create` (см. шаг 5). Если после `[RF]` устройство не поднялось — шаг 5.
 5. Ручной сброс, если `[RF]` не помог:
@@ -158,15 +157,12 @@ mumu-menu.cmd
 
 Стартовая проверка обновлений и баннер при `-Action` не выполняются, поэтому stdout остаётся пригодным для разбора.
 
-## Порядок помощи
+## Если что-то не работает
 
-Если что-то не работает, используйте такой порядок:
+Действуйте по шагам — от самого дешёвого к самому дорогому.
 
 1. Проверьте требования
-   - Windows 10/11
-   - PowerShell 5.1+ / 7+
-   - MuMu установлен и доступен
-   - Скрипт запущен из корректной папки
+   - см. раздел «Требования» выше: Windows 10/11, PowerShell 5.1+ / 7+, установленный MuMu, запуск из папки со скриптом
 
 2. Запустите меню и проверьте состояние
    - `[V]` — версия и окружение
@@ -208,7 +204,7 @@ mumu-menu.cmd
 
 - Обновления берутся только из помеченных тегов релизов GitHub Releases.
 - Перед установкой ZIP проверяется по SHA-256; после установки — сверка локальных файлов с содержимым тега.
-- Подробная логика и поведение обновления документированы в README и в скриптах `bootstrap-update.ps1` и `mumu-menu.ps1`.
+- Подробности — в заголовках `bootstrap-update.ps1` и `mumu-menu.ps1` (функции `Update-FromGitHub`, `Repair-Installation`) и в `RELEASE-RUNBOOK.md`.
 
 ## Mark-of-the-Web (MotW)
 
@@ -733,7 +729,7 @@ mumu-menu.cmd
 ```
 <!-- MENU:AUTO:END -->
 
-English summary
+## English summary
 
 A compact interactive PowerShell menu to manage local Netease MuMu Emulator instances: start/stop/clone/delete instances, APK install/uninstall, ADB tooling, backups, device spoofing (model, IMEI, Android ID, MAC), screenshots/screenrecord, log viewing (adb logcat snapshot/live), GitHub token manager, self-update with SHA-256 verification and VirusTotal scans for releases. See Releases or relnotes.md for full changelog and security notes.
 
