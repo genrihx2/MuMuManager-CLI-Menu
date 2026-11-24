@@ -1,4 +1,4 @@
-# Runner for the Pester unit tests (issue #20) - works on Windows PowerShell
+﻿# Runner for the Pester unit tests (issue #20) - works on Windows PowerShell
 # 5.1 and PowerShell 7+ (pwsh). Installs Pester 5.x to a user scope only if no
 # suitable version exists - non-interactively (the stock PS 5.1 NuGet-provider
 # prompt would hang unattended runs).
@@ -24,7 +24,11 @@ param(
     # Pester -ExcludeTag value (string array). The deployed-layout runner
     # (tests/test-deployed-layout.ps1) passes 'RepoFiles' so the suite can
     # run inside an installed fixture that carries no repo-only docs.
-    [string[]]$ExcludeTag = @()
+    [string[]]$ExcludeTag = @(),
+    # Wildcard match against a test's full name (Describe > Context > It).
+    # Empty = run everything. A filter that matches nothing is an error
+    # instead of a silent no-op, so a typo cannot pass for a green run.
+    [string]$Filter = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -106,8 +110,30 @@ Write-Host "Pester $loaded on PowerShell $($PSVersionTable.PSVersion) ($($PSVers
 
 $config = New-PesterConfiguration
 $config.Run.Path = Join-Path $PSScriptRoot 'mumu-menu.Tests.ps1'
-$config.Run.Exit = $true
+$config.Run.PassThru = $true
+# Exit only after the -Filter checks below: Run.Exit = $true would end the
+# process inside Invoke-Pester, so a filter matching nothing would never be
+# reported as an error.
+$config.Run.Exit = $false
 $config.Output.Verbosity = 'Detailed'
 if ($ExcludeTag.Count -gt 0) { $config.Filter.ExcludeTag = $ExcludeTag }
+if ($Filter) {
+    if (-not $config.Filter.PSObject.Properties['FullName']) {
+        throw "Pester $loaded has no Filter.FullName - cannot honor -Filter '$Filter' (needs Pester 5.2+)."
+    }
+    $config.Filter.FullName = $Filter
+}
 
-Invoke-Pester -Configuration $config
+$result = Invoke-Pester -Configuration $config
+
+# $result.Tests lists every discovered test (Result 'NotRun' for the ones the
+# filter excluded), and TotalCount counts them all, so neither can tell a
+# matched run from a filter that selected nothing - only the Executed flag can.
+$executed = if ($result) { @($result.Tests | Where-Object { $_.Executed }).Count } else { 0 }
+if ($Filter -and $executed -eq 0) {
+    throw ("-Filter '$Filter' matched no tests. Full-name matching uses wildcards (-like), " +
+        "so escape [ and ] : -Filter '*``[RepoFiles``]*' instead of -Filter '[RepoFiles]'")
+}
+
+if ($result -and $result.FailedCount -gt 0) { exit 1 }
+exit 0
