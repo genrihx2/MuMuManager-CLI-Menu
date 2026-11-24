@@ -48,6 +48,7 @@ BeforeAll {
                         'Resolve-MuMuInstall', 'Update-MumuInstallState',
                         'Stop-Logcat', 'Show-MumuOfflineInstallers', 'Resolve-InstallerThumbprint',
                         'Get-MumuLaunchFailureHint', 'Test-MumuRuntimeFailure',
+                        'Test-MumuGuestAnrText', 'Get-MumuGuestAnrHint', 'Get-MumuGuestAnrFromLogcat',
                         'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb')) {
         $f = $script:ast.FindAll({
             param($node)
@@ -5203,6 +5204,81 @@ Describe 'Get-MumuLaunchFailureHint (MuMu startup refusal)' {
         ($batch -match '\$script:LastLaunchText = \$launchText') | Should -BeTrue
         $invoke = & $source 'Invoke-BatchAction'
         ($invoke -match 'Get-MumuLaunchFailureHint -Text \$script:LastLaunchText') | Should -BeTrue
+    }
+}
+
+Describe 'Guest ANR recognition (launch screen, launch/restart paths)' {
+
+    It 'recognises the three shapes the field report came in' {
+        # Live report: 'lawnchair stopped responding' / 'System UI stopped
+        # responding' on more than half of the instance restarts.
+        (Test-MumuGuestAnrText -Text 'ANR in com.android.systemui (com.android.systemui)') | Should -BeTrue
+        (Test-MumuGuestAnrText -Text '08-02 20:05:11.123  1234  1250 E ActivityManager: ANR in com.android.launcher3') | Should -BeTrue
+        (Test-MumuGuestAnrText -Text "Lawnchair isn't responding") | Should -BeTrue
+        (Test-MumuGuestAnrText -Text 'System UI stopped responding') | Should -BeTrue
+        (Test-MumuGuestAnrText -Text 'System UI is not responding') | Should -BeTrue
+        (Test-MumuGuestAnrText -Text 'Приложение не отвечает') | Should -BeTrue
+    }
+
+    It 'stays silent on output that is not an ANR' {
+        (Test-MumuGuestAnrText -Text 'launch_player: errcode 0') | Should -BeFalse
+        (Test-MumuGuestAnrText -Text 'Startup failed: An abnormal runtime environment was detected') | Should -BeFalse
+        (Test-MumuGuestAnrText -Text 'instance is responding') | Should -BeFalse
+        (Test-MumuGuestAnrText -Text '') | Should -BeFalse
+        (Test-MumuGuestAnrText -Text $null) | Should -BeFalse
+    }
+
+    It 'carries the RAM/cores, renderer and launcher-build steps' {
+        $hints = @(Get-MumuGuestAnrHint -Text 'ANR in com.android.systemui')
+        $hints.Count | Should -Be 4
+        $joined = $hints -join ' '
+        # 1. resources
+        $joined | Should -Match 'vm_mem'
+        $joined | Should -Match 'vm_cpu'
+        $joined | Should -Match 'performance_mode'
+        # 2. renderer both ways
+        $joined | Should -Match 'renderer_mode vk <-> dx'
+        $joined | Should -Match 'System UI'
+        # 3. launcher build
+        $joined | Should -Match 'Lawnchair'
+        $joined | Should -Match 'stock launcher'
+        # evidence, so the claim can be checked
+        $joined | Should -Match '\[G\] logcat'
+        $joined | Should -Match 'lastanr'
+    }
+
+    It 'names the app that hung when the text says which one' {
+        @(Get-MumuGuestAnrHint -Text 'ANR in com.android.systemui (pid 1234)')[0] | Should -Match 'com\.android\.systemui hung'
+        @(Get-MumuGuestAnrHint -Text "Lawnchair isn't responding")[0] | Should -Match 'Lawnchair hung'
+        # A bare 'ANR in' keeps the first line generic instead of inventing a name.
+        (@(Get-MumuGuestAnrHint -Text 'ANR in')[0] -match ' hung - ') | Should -BeFalse
+    }
+
+    It 'does not invent a hint without ANR text' {
+        @(Get-MumuGuestAnrHint -Text '').Count | Should -Be 0
+        @(Get-MumuGuestAnrHint -Text 'launch_player: errcode 0').Count | Should -Be 0
+        # No index means no snapshot is taken at all.
+        @(Get-MumuGuestAnrFromLogcat -Index '').Count | Should -Be 0
+    }
+
+    It 'is wired into the launch and restart screens and the batch path' {
+        $source = {
+            param($name)
+            ($script:ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
+            }, $true) | Select-Object -First 1).Extent.Text
+        }
+        foreach ($name in @('Start-Emulator', 'Restart-Emulator')) {
+            $text = & $source $name
+            ($text -match 'Get-MumuGuestAnrFromLogcat -Index \$index') | Should -BeTrue
+            ($text -match 'The guest reported an unresponsive app right after boot\.') | Should -BeTrue
+        }
+        $invoke = & $source 'Invoke-BatchAction'
+        ($invoke -match 'Get-MumuGuestAnrFromLogcat -Index \$r\.index') | Should -BeTrue
+        # Hints stay out of the -Json branch so machine output stays parseable.
+        $jsonBranch = $invoke.Substring(0, $invoke.IndexOf('} else {'))
+        ($jsonBranch -match 'Get-MumuGuestAnr') | Should -BeFalse
     }
 }
 

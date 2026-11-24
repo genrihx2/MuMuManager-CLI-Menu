@@ -5495,6 +5495,49 @@ function Write-MumuLaunchFailureHint {
     }
 }
 
+function Test-MumuGuestAnrText {
+    # Guest-side ANR wording, as Android and MuMu's own dialogs print it:
+    # 'ANR in com.android.systemui', 'System UI isn't responding', 'Lawnchair
+    # stopped responding', Russian 'Приложение не отвечает'. Kept narrow on
+    # purpose: a chatty logcat line that merely mentions responsiveness must
+    # not turn into launcher advice.
+    param([string]$Text)
+    if (-not $Text) { return $false }
+    return [bool]($Text -match '(?i)\bANR in\b|stopped responding|isn''t responding|is not responding|не отвечает')
+}
+
+function Get-MumuGuestAnrHint {
+    # What to do when the guest itself hung. The menu cannot fix the guest, so
+    # this names the three causes that account for it in practice: too little
+    # RAM or too few cores, the Vulkan path on a hybrid GPU, and a launcher
+    # built for another Android version. The app name is quoted only when the
+    # text says which one hung - otherwise the first line stays generic.
+    param([string]$Text)
+    if (-not (Test-MumuGuestAnrText -Text $Text)) { return @() }
+    $app = ''
+    if ($Text -match '(?i)\bANR in\s+([A-Za-z0-9_.]+)') { $app = $Matches[1] }
+    elseif ($Text -match '(?i)\b([A-Za-z0-9_.]+) (?:isn''t|is not|stopped) responding') { $app = $Matches[1] }
+    $lead = 'Android reported an app that stopped responding (ANR) - the guest is out of headroom or that app is the wrong build, not the emulator. Evidence: [G] logcat, or MuMuManager.exe adb --vmindex N --cmd "shell dumpsys activity lastanr".'
+    if ($app) { $lead = "$app hung - " + $lead }
+    return @(
+        $lead
+        'Give the instance headroom first: [7] settings > Performance - vm_mem 4 GB or more and vm_cpu 4+ cores (performance_mode middle/high); two 12 GB instances at once do not fit a 32 GB host.'
+        'If System UI is the one that hung: switch renderer_mode vk <-> dx on the same settings page and restart - the Vulkan path hangs SurfaceFlinger/SystemUI on some hybrid GPUs.'
+        'If a custom launcher (Lawnchair and the like) hung: clear its data and switch back to the stock launcher - a build made for another Android version ANRs after every boot until it is updated.'
+    )
+}
+
+function Get-MumuGuestAnrFromLogcat {
+    # The launch reply never carries guest ANR lines, so the verdict needs one
+    # bounded logcat read after boot. An empty snapshot (the bridge has not
+    # attached yet) is not evidence - it yields no hint rather than guessing.
+    param([string]$Index, [int]$Lines = 200)
+    if (-not $Index) { return @() }
+    $text = ''
+    try { $text = Get-LogcatSnapshotText -Index $Index -Lines $Lines } catch { Write-Debug "ANR logcat read failed: $($_.Exception.Message)" }
+    return @(Get-MumuGuestAnrHint -Text $text)
+}
+
 function Show-InstanceInfo {
     # Was a raw JSON dump; now the same data as an aligned table, with every
     # field the manager reports - curated ones first, the rest sorted below.
@@ -5595,6 +5638,15 @@ function Start-Emulator {
         return
     }
     Write-ScreenNote -Text 'Instance is running' -Tone Green
+    # A booted Android can still be showing 'System UI isn't responding': the
+    # manager's reply carries no guest lines, so the guest log is read once.
+    # Only real ANR text produces the hint - silence is the normal outcome.
+    $anrHints = @(Get-MumuGuestAnrHint -Text $launchText)
+    if ($anrHints.Count -eq 0) { $anrHints = @(Get-MumuGuestAnrFromLogcat -Index $index) }
+    if ($anrHints.Count -gt 0) {
+        Write-ScreenNote -Text 'The guest reported an unresponsive app right after boot.' -Tone Red
+        foreach ($line in $anrHints) { Write-ScreenNote -Text $line -Tone Yellow }
+    }
     Apply-SavedSim -Index $index
     Write-Host ''
     Write-ScreenNote -Text 'Next: [6] apps, [7] settings, [S] screenshot, [RT] root.' -Tone DarkGray
@@ -5705,6 +5757,15 @@ function Restart-Emulator {
         return
     }
     Write-ScreenNote -Text 'Instance is running' -Tone Green
+    # A booted Android can still be showing 'System UI isn't responding': the
+    # manager's reply carries no guest lines, so the guest log is read once.
+    # Only real ANR text produces the hint - silence is the normal outcome.
+    $anrHints = @(Get-MumuGuestAnrHint -Text $launchText)
+    if ($anrHints.Count -eq 0) { $anrHints = @(Get-MumuGuestAnrFromLogcat -Index $index) }
+    if ($anrHints.Count -gt 0) {
+        Write-ScreenNote -Text 'The guest reported an unresponsive app right after boot.' -Tone Red
+        foreach ($line in $anrHints) { Write-ScreenNote -Text $line -Tone Yellow }
+    }
     Apply-SavedSim -Index $index
     Write-Host ''
     Write-ScreenNote -Text 'Next: [6] apps, [7] settings, [S] screenshot, [RT] root.' -Tone DarkGray
@@ -14264,6 +14325,15 @@ function Invoke-BatchAction {
         if ($failed.Count -gt 0 -and ($Action -eq 'launch' -or $Action -eq 'restart')) {
             foreach ($line in @(Get-MumuLaunchFailureHint -Text $script:LastLaunchText)) {
                 Write-Host ("  ! {0}" -f $line) -ForegroundColor Yellow
+            }
+        }
+        # Batch launch/restart ends on a booted instance, which is exactly when
+        # a guest ANR is on screen. -Json stays parseable: hints print here only.
+        if ($Action -eq 'launch' -or $Action -eq 'restart') {
+            foreach ($r in @($results | Where-Object { $_.ok })) {
+                foreach ($line in @(Get-MumuGuestAnrFromLogcat -Index $r.index)) {
+                    Write-Host ("  ! [{0}] {1}" -f $r.index, $line) -ForegroundColor Yellow
+                }
             }
         }
     }
