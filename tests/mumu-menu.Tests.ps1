@@ -5282,6 +5282,69 @@ Describe 'Guest ANR recognition (launch screen, launch/restart paths)' {
     }
 }
 
+Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
+
+    BeforeAll {
+        $script:menuText = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
+        # Every literal payload the menu hands to MuMuManager's adb bridge. The
+        # first token of that payload is what adb treats as its subcommand, so
+        # `--cmd "dumpsys ..."` really means `adb dumpsys ...`.
+        $script:cmdPayloads = @(
+            [regex]::Matches($script:menuText, '--cmd\s+["''](?<payload>[^"'']*)["'']') |
+                ForEach-Object { $_.Groups['payload'].Value }
+        )
+        # Shared detector: a payload that reaches adb with dumpsys as its first
+        # token, i.e. not behind the guest shell prefix.
+        $script:dumpsysOffenders = {
+            param($payloads)
+            @($payloads | Where-Object {
+                $_ -match '(?i)\bdumpsys\b' -and $_ -notmatch '(?i)^\s*(?:shell|sh)\s+dumpsys\b'
+            })
+        }
+    }
+
+    It 'never passes dumpsys to adb without the guest shell prefix' {
+        # Field report: `MuMuManager.exe adb --vmindex 0 --cmd "dumpsys activity
+        # lastanr"` answers `adb.exe: unknown command dumpsys`; the same command
+        # behind `shell` works. Keep every dumpsys payload behind the prefix.
+        $offenders = & $script:dumpsysOffenders $script:cmdPayloads
+        ($offenders -join ' ; ') | Should -BeNullOrEmpty
+    }
+
+    It 'flags the bare form it exists to prevent' {
+        # Proves the guard can fail: the exact shape from the field report is
+        # caught, while the working shape and unrelated commands are not.
+        @(& $script:dumpsysOffenders @('dumpsys activity lastanr')).Count | Should -Be 1
+        @(& $script:dumpsysOffenders @('dumpsys wifi | grep mWifiInfo')).Count | Should -Be 1
+        @(& $script:dumpsysOffenders @('shell dumpsys activity lastanr', 'shell dumpsys wifi', 'logcat -d -t 200')).Count | Should -Be 0
+    }
+
+    It 'still sees the adb payloads it is meant to police (guard is not vacuous)' {
+        @($script:cmdPayloads | Where-Object { $_ -match '(?i)^\s*shell\b' }).Count | Should -BeGreaterThan 5
+        # The scanner must actually be able to see a dumpsys payload, otherwise
+        # the check above could never fail.
+        @($script:cmdPayloads | Where-Object { $_ -match '(?i)\bdumpsys\b' }).Count | Should -BeGreaterThan 0
+    }
+
+    It 'keeps the Test-Network helper prefixing shell so its $run dumpsys stays a shell command' {
+        $f = $script:ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-Network'
+        }, $true) | Select-Object -First 1
+        $t = $f.Extent.Text
+        # The one real dumpsys call in the menu: & $run 'dumpsys wifi | grep ...'
+        $t | Should -Match '& \$run ''dumpsys wifi'
+        # ... is only safe because the helper adds the prefix itself.
+        $t | Should -Match '--cmd "shell \$cmd"'
+    }
+
+    It 'tells the user the working form in the ANR hint' {
+        $joined = @(Get-MumuGuestAnrHint -Text 'ANR in com.android.systemui') -join "`n"
+        $joined | Should -Match '--cmd "shell dumpsys activity lastanr"'
+        $joined | Should -Not -Match '--cmd "dumpsys'
+    }
+}
+
 Describe 'Get-MumuDeviceRepairPlan (repair recipe for [RF])' {
 
     BeforeEach {
