@@ -5285,22 +5285,24 @@ Describe 'Guest ANR recognition (launch screen, launch/restart paths)' {
 Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
 
     BeforeAll {
-        $script:menuText = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
-        # Payloads written as a literal at the call site. The first token of a
-        # payload is what adb treats as its subcommand, so `--cmd "dumpsys ..."`
-        # really means `adb dumpsys ...`.
-        $script:literalPayloads = @(
-            [regex]::Matches($script:menuText, '--cmd\s+["''](?<payload>[^"'']*)["'']') |
-                ForEach-Object { $_.Groups['payload'].Value }
-        )
-        # ... but that regex only sees quoted literals. `--cmd` is a bareword to
-        # PowerShell, not a parameter, and its argument may be a variable:
-        # Get-LogcatSnapshotText builds `$cmd = "logcat -d -t $Lines"` and passes
-        # `--cmd $cmd`, which the text scan cannot see at all. Walk the AST and
+        # `--cmd` is a bareword to PowerShell, not a parameter, and its argument
+        # may be a literal or a variable: Get-LogcatSnapshotText builds
+        # `$cmd = "logcat -d -t $Lines"` and passes `--cmd $cmd`. Walk the AST and
         # resolve such a variable against a literal assigned earlier in the same
         # function; a value with no static shape (Read-Host input, a parameter)
-        # is skipped rather than guessed. Each send keeps the transport it rides
-        # on (`adb` or `sh`), because the prefix rule differs between them.
+        # is skipped rather than guessed. Every real send in the menu is a
+        # command, so this one pass sees all of them - a regex over the file
+        # text added only the ANR hint string, which the hint test covers.
+        # Each send keeps the transport it rides on (`adb` or `sh`), because the
+        # prefix rule differs between them.
+        # The enclosing function is the scope that owns a variable: both passes
+        # below resolve a name against assignments made earlier in that same
+        # function, never against an assignment in a neighbouring one.
+        $script:ownerOf = {
+            param($node)
+            while ($node -and $node -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $node = $node.Parent }
+            return $node
+        }
         $script:GetCmdSends = {
             param($Tree)
             $valueOf = {
@@ -5325,8 +5327,7 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
                     if ($null -eq $payload) {
                         if (-not ($arg -is [System.Management.Automation.Language.VariableExpressionAst])) { continue }
                         $name = $arg.VariablePath.UserPath
-                        $owner = $arg
-                        while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
+                        $owner = & $script:ownerOf $arg
                         $assigns = @($Tree.FindAll({
                             param($n)
                             $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
@@ -5334,9 +5335,7 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
                             $n.Left.VariablePath.UserPath -eq $name
                         }, $true)) | Where-Object {
                             if ($_.Extent.StartOffset -ge $cmdAst.Extent.StartOffset) { return $false }
-                            $holder = $_
-                            while ($holder -and $holder -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $holder = $holder.Parent }
-                            return ($holder -eq $owner)
+                            return ((& $script:ownerOf $_) -eq $owner)
                         } | Sort-Object { $_.Extent.StartOffset } -Descending
                         foreach ($a in $assigns) {
                             $rhs = $a.Right
@@ -5351,7 +5350,6 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
             return $found
         }
         $script:cmdSends = @(& $script:GetCmdSends $script:ast)
-        $script:cmdPayloads = @($script:literalPayloads + @($script:cmdSends | ForEach-Object { $_.Payload }))
         # Shared detector: a payload that reaches adb with dumpsys as its first
         # token, i.e. not behind the guest shell prefix. The transport decides
         # the working form: `adb --cmd` needs `shell dumpsys`, while `sh --cmd`
@@ -5365,10 +5363,8 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
         $script:dumpsysSendOffenders = {
             param($sends)
             @($sends | Where-Object {
-                if ($_.Payload -notmatch '(?i)\bdumpsys\b') { return $false }
-                $shellPrefixed = $_.Payload -match '(?i)^\s*shell\s+dumpsys\b'
                 if ($_.Transport -eq 'sh') { return ($_.Payload -match '(?i)^\s*(?:shell|sh)\s+dumpsys\b') }
-                return (-not $shellPrefixed)
+                return ($_.Payload -match '(?i)\bdumpsys\b') -and ($_.Payload -notmatch '(?i)^\s*shell\s+dumpsys\b')
             })
         }
         # A $run helper keeps the `shell` prefix and takes the bare command from
@@ -5391,8 +5387,7 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
             foreach ($call in $calls) {
                 $payload = $call.CommandElements[1].Value
                 $payloads += $payload
-                $owner = $call
-                while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
+                $owner = & $script:ownerOf $call
                 $helper = @($Tree.FindAll({
                     param($node)
                     $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
@@ -5400,9 +5395,7 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
                     $node.Left.VariablePath.UserPath -eq 'run'
                 }, $true)) | Where-Object {
                     if ($_.Extent.StartOffset -ge $call.Extent.StartOffset) { return $false }
-                    $holder = $_
-                    while ($holder -and $holder -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $holder = $holder.Parent }
-                    return ($holder -eq $owner)
+                    return ((& $script:ownerOf $_) -eq $owner)
                 } | Sort-Object { $_.Extent.StartOffset } -Descending | Select-Object -First 1
                 if ($null -eq $helper) { $offenders += "$payload (no `$run helper)"; continue }
                 $rhs = $helper.Right
@@ -5448,22 +5441,23 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
     It 'polices the sh --cmd sends, where the bare command is the working form' {
         # Get-LogcatSnapshotText and the logcat snapshot paths fall back to
         # `MuMuManager.exe sh --cmd`: those payloads run in the guest shell, so
-        # they must stay visible to the guard (a dumpsys regression there is
-        # still caught on the adb attempt) without being judged by the adb rule.
+        # they must stay visible to the pass (the guard's own run over every
+        # send then applies the sh rule to them).
         $shPayloads = @($script:cmdSends | Where-Object { $_.Transport -eq 'sh' } | ForEach-Object { $_.Payload })
         ($shPayloads -contains 'logcat -d -t $Lines') | Should -BeTrue
         ($shPayloads -contains 'logcat -v time -d -t 200 $flt') | Should -BeTrue
-        @(& $script:dumpsysSendOffenders @($script:cmdSends | Where-Object { $_.Transport -eq 'sh' })).Count | Should -Be 0
     }
 
-    It 'still sees the adb payloads it is meant to police (guard is not vacuous)' {
-        # Pin the payload shapes the scanner has to keep reading instead of
+    It 'still sees the payloads it is meant to police (guard is not vacuous)' {
+        # Pin the payload shapes the AST pass has to keep reading instead of
         # counting them: the helper form (`--cmd "shell $cmd"`, where the caller
-        # supplies the bare command) and the ANR hint text, which is not a
-        # command at all and only the literal scan can see. If either scan goes
-        # blind this fails, instead of the guard passing over an empty list.
-        ($script:cmdPayloads -contains 'shell $cmd') | Should -BeTrue
-        ($script:cmdPayloads -contains 'shell dumpsys activity lastanr') | Should -BeTrue
+        # supplies the bare command), a literal send, and the one built in a
+        # variable. If the pass goes blind this fails, instead of the guard
+        # passing over an empty list. The ANR hint string is not a command, so it
+        # is pinned by the hint test rather than by scanning the menu file.
+        ($script:cmdSends.Payload -contains 'shell $cmd') | Should -BeTrue
+        ($script:cmdSends.Payload -contains 'shell echo ok') | Should -BeTrue
+        ($script:cmdSends.Payload -contains 'logcat -d -t $Lines') | Should -BeTrue
     }
 
     It 'routes every $run ADB call through a helper that adds the shell prefix' {
@@ -5476,6 +5470,28 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
         # The pass has to have reached the one real dumpsys call, otherwise it
         # proved nothing.
         @($audit.Payloads | Where-Object { $_ -match '(?i)^\s*dumpsys\b' }).Count | Should -Be 1
+    }
+
+    It 'flags a $run call with no helper assigned in its function' {
+        # The audit must not silently pass when there is no $run helper to add
+        # the prefix at all: the call still reaches adb with the bare command.
+        $sample = @'
+function f { & $run 'dumpsys wifi' }
+'@
+        $tree = [System.Management.Automation.Language.Parser]::ParseInput($sample, [ref]$null, [ref]$null)
+        $audit = & $script:GetRunHelperAudit $tree
+        ($audit.Offenders -join ' ; ') | Should -Be "dumpsys wifi (no `$run helper)"
+    }
+
+    It 'flags a $run call whose helper is not a scriptblock' {
+        # A helper that is a string rather than a scriptblock cannot add the
+        # prefix either, and must be reported with its own reason.
+        $sample = @'
+function f { $run = 'adb --vmindex 0 --cmd "shell $cmd"'; & $run 'dumpsys wifi' }
+'@
+        $tree = [System.Management.Automation.Language.Parser]::ParseInput($sample, [ref]$null, [ref]$null)
+        $audit = & $script:GetRunHelperAudit $tree
+        ($audit.Offenders -join ' ; ') | Should -Be 'dumpsys wifi ($run is not a scriptblock)'
     }
 
     It 'flags a $run call whose helper drops the shell prefix' {
