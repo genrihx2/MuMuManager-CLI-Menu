@@ -5351,6 +5351,50 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
                 $_ -match '(?i)\bdumpsys\b' -and $_ -notmatch '(?i)^\s*(?:shell|sh)\s+dumpsys\b'
             })
         }
+        # A $run helper keeps the `shell` prefix and takes the bare command from
+        # its caller, so `& $run '<payload>'` is only as safe as the scriptblock
+        # it calls. Audit every such call against the $run scriptblock assigned
+        # earlier in the same function and report the calls that would reach adb
+        # without the prefix (or with no statically visible helper at all).
+        $script:GetRunHelperAudit = {
+            param($Tree)
+            $calls = @($Tree.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                @($node.CommandElements).Count -eq 2 -and
+                $node.CommandElements[0] -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                $node.CommandElements[0].VariablePath.UserPath -eq 'run' -and
+                $node.CommandElements[1] -is [System.Management.Automation.Language.StringConstantExpressionAst]
+            }, $true))
+            $payloads = @()
+            $offenders = @()
+            foreach ($call in $calls) {
+                $payload = $call.CommandElements[1].Value
+                $payloads += $payload
+                $owner = $call
+                while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
+                $helper = @($Tree.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $node.Left.VariablePath.UserPath -eq 'run'
+                }, $true)) | Where-Object {
+                    if ($_.Extent.StartOffset -ge $call.Extent.StartOffset) { return $false }
+                    $holder = $_
+                    while ($holder -and $holder -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $holder = $holder.Parent }
+                    return ($holder -eq $owner)
+                } | Sort-Object { $_.Extent.StartOffset } -Descending | Select-Object -First 1
+                if ($null -eq $helper) { $offenders += "$payload (no `$run helper)"; continue }
+                $rhs = $helper.Right
+                if ($rhs -is [System.Management.Automation.Language.CommandExpressionAst]) { $rhs = $rhs.Expression }
+                if ($rhs -isnot [System.Management.Automation.Language.ScriptBlockExpressionAst]) {
+                    $offenders += "$payload (`$run is not a scriptblock)"
+                    continue
+                }
+                if ($rhs.Extent.Text -notmatch '--cmd\s+"shell \$cmd"') { $offenders += $payload }
+            }
+            [pscustomobject]@{ Payloads = $payloads; Offenders = $offenders }
+        }
     }
 
     It 'never passes dumpsys to adb without the guest shell prefix' {
@@ -5384,40 +5428,28 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
         # prefix lives in the helper, not at the call site. So every
         # `& $run '<payload>'` call is only sound if the $run scriptblock
         # assigned earlier in the same function sends `--cmd "shell $cmd"`.
-        $calls = @($script:ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.CommandAst] -and
-            @($node.CommandElements).Count -eq 2 -and
-            $node.CommandElements[0] -is [System.Management.Automation.Language.VariableExpressionAst] -and
-            $node.CommandElements[0].VariablePath.UserPath -eq 'run' -and
-            $node.CommandElements[1] -is [System.Management.Automation.Language.StringConstantExpressionAst]
-        }, $true))
-        $checked = @()
-        foreach ($call in $calls) {
-            $payload = $call.CommandElements[1].Value
-            $owner = $call
-            while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
-            $helper = @($script:ast.FindAll({
-                param($node)
-                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                $node.Left.VariablePath.UserPath -eq 'run'
-            }, $true)) | Where-Object {
-                if ($_.Extent.StartOffset -ge $call.Extent.StartOffset) { return $false }
-                $holder = $_
-                while ($holder -and $holder -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $holder = $holder.Parent }
-                return ($holder -eq $owner)
-            } | Sort-Object { $_.Extent.StartOffset } -Descending | Select-Object -First 1
-            ($null -ne $helper) | Should -BeTrue -Because "& `$run '$payload' needs a `$run helper in the same function"
-            $rhs = $helper.Right
-            if ($rhs -is [System.Management.Automation.Language.CommandExpressionAst]) { $rhs = $rhs.Expression }
-            ($rhs -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) | Should -BeTrue -Because '`$run must stay a scriptblock helper'
-            $rhs.Extent.Text | Should -Match '--cmd\s+"shell \$cmd"' -Because "& `$run '$payload' sends a bare guest command"
-            $checked += $payload
-        }
-        # The pass has to have reached the one real dumpsys call, otherwise the
-        # loop above proved nothing.
-        @($checked | Where-Object { $_ -match '(?i)^\s*dumpsys\b' }).Count | Should -Be 1
+        $audit = & $script:GetRunHelperAudit $script:ast
+        ($audit.Offenders -join ' ; ') | Should -BeNullOrEmpty
+        # The pass has to have reached the one real dumpsys call, otherwise it
+        # proved nothing.
+        @($audit.Payloads | Where-Object { $_ -match '(?i)^\s*dumpsys\b' }).Count | Should -Be 1
+    }
+
+    It 'flags a $run call whose helper drops the shell prefix' {
+        # The audit above only ever runs over the live menu, which currently has
+        # no such bug, so prove it can fail: a helper that forwards the bare
+        # command must be reported, and the healthy shape next to it must not.
+        $broken = @'
+function f { $run = { param($cmd) & $m adb --vmindex 0 --cmd $cmd }; & $run 'dumpsys wifi' }
+'@
+        $tree = [System.Management.Automation.Language.Parser]::ParseInput($broken, [ref]$null, [ref]$null)
+        $audit = & $script:GetRunHelperAudit $tree
+        ($audit.Offenders -join ' ; ') | Should -Be 'dumpsys wifi'
+        $healthy = @'
+function f { $run = { param($cmd) & $m adb --vmindex 0 --cmd "shell $cmd" }; & $run 'dumpsys wifi' }
+'@
+        $tree = [System.Management.Automation.Language.Parser]::ParseInput($healthy, [ref]$null, [ref]$null)
+        @((& $script:GetRunHelperAudit $tree).Offenders) | Should -BeNullOrEmpty
     }
 
     It 'tells the user the working form in the ANR hint' {
