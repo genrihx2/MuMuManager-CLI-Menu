@@ -5299,8 +5299,9 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
         # `--cmd $cmd`, which the text scan cannot see at all. Walk the AST and
         # resolve such a variable against a literal assigned earlier in the same
         # function; a value with no static shape (Read-Host input, a parameter)
-        # is skipped rather than guessed.
-        $script:GetCmdPayloads = {
+        # is skipped rather than guessed. Each send keeps the transport it rides
+        # on (`adb` or `sh`), because the prefix rule differs between them.
+        $script:GetCmdSends = {
             param($Tree)
             $valueOf = {
                 param($node)
@@ -5314,41 +5315,60 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
                     $flag = $els[$i]
                     if (-not ($flag -is [System.Management.Automation.Language.StringConstantExpressionAst])) { continue }
                     if ($flag.Extent.Text -ne '--cmd') { continue }
-                    $arg = $els[$i + 1]
-                    $literal = & $valueOf $arg
-                    if ($null -ne $literal) { $found += $literal; continue }
-                    if (-not ($arg -is [System.Management.Automation.Language.VariableExpressionAst])) { continue }
-                    $name = $arg.VariablePath.UserPath
-                    $owner = $arg
-                    while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
-                    $assigns = @($Tree.FindAll({
-                        param($n)
-                        $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                        $n.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                        $n.Left.VariablePath.UserPath -eq $name
-                    }, $true)) | Where-Object {
-                        if ($_.Extent.StartOffset -ge $cmdAst.Extent.StartOffset) { return $false }
-                        $holder = $_
-                        while ($holder -and $holder -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $holder = $holder.Parent }
-                        return ($holder -eq $owner)
-                    } | Sort-Object { $_.Extent.StartOffset } -Descending
-                    foreach ($a in $assigns) {
-                        $rhs = $a.Right
-                        if ($rhs -is [System.Management.Automation.Language.CommandExpressionAst]) { $rhs = $rhs.Expression }
-                        $resolved = & $valueOf $rhs
-                        if ($null -ne $resolved) { $found += $resolved; break }
+                    $transport = ''
+                    for ($j = 0; $j -lt $i; $j++) {
+                        $token = $els[$j]
+                        if ($token -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $token.Value -in @('adb', 'sh')) { $transport = $token.Value }
                     }
+                    $arg = $els[$i + 1]
+                    $payload = & $valueOf $arg
+                    if ($null -eq $payload) {
+                        if (-not ($arg -is [System.Management.Automation.Language.VariableExpressionAst])) { continue }
+                        $name = $arg.VariablePath.UserPath
+                        $owner = $arg
+                        while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
+                        $assigns = @($Tree.FindAll({
+                            param($n)
+                            $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                            $n.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                            $n.Left.VariablePath.UserPath -eq $name
+                        }, $true)) | Where-Object {
+                            if ($_.Extent.StartOffset -ge $cmdAst.Extent.StartOffset) { return $false }
+                            $holder = $_
+                            while ($holder -and $holder -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $holder = $holder.Parent }
+                            return ($holder -eq $owner)
+                        } | Sort-Object { $_.Extent.StartOffset } -Descending
+                        foreach ($a in $assigns) {
+                            $rhs = $a.Right
+                            if ($rhs -is [System.Management.Automation.Language.CommandExpressionAst]) { $rhs = $rhs.Expression }
+                            $payload = & $valueOf $rhs
+                            if ($null -ne $payload) { break }
+                        }
+                    }
+                    if ($null -ne $payload) { $found += [pscustomobject]@{ Transport = $transport; Payload = $payload } }
                 }
             }
             return $found
         }
-        $script:cmdPayloads = @($script:literalPayloads + @(& $script:GetCmdPayloads $script:ast))
+        $script:cmdSends = @(& $script:GetCmdSends $script:ast)
+        $script:cmdPayloads = @($script:literalPayloads + @($script:cmdSends | ForEach-Object { $_.Payload }))
         # Shared detector: a payload that reaches adb with dumpsys as its first
-        # token, i.e. not behind the guest shell prefix.
-        $script:dumpsysOffenders = {
-            param($payloads)
-            @($payloads | Where-Object {
-                $_ -match '(?i)\bdumpsys\b' -and $_ -notmatch '(?i)^\s*(?:shell|sh)\s+dumpsys\b'
+        # token, i.e. not behind the guest shell prefix. The transport decides
+        # the working form: `adb --cmd` needs `shell dumpsys`, while `sh --cmd`
+        # already runs the payload in the guest shell, so there the bare command
+        # is correct and a `shell`/`sh` prefix is not.
+        # Checked against MuMuManager 6.8.9.0 on a live MuMu instance:
+        # `sh --vmindex 0 --cmd "dumpsys activity lastanr"` prints the last ANR
+        # section, while the `shell dumpsys ...` and `sh dumpsys ...` forms
+        # print nothing and still exit 0 - the prefix is a silent no-op, not an
+        # error, so nothing else would flag such a send at runtime.
+        $script:dumpsysSendOffenders = {
+            param($sends)
+            @($sends | Where-Object {
+                if ($_.Payload -notmatch '(?i)\bdumpsys\b') { return $false }
+                $shellPrefixed = $_.Payload -match '(?i)^\s*shell\s+dumpsys\b'
+                if ($_.Transport -eq 'sh') { return ($_.Payload -match '(?i)^\s*(?:shell|sh)\s+dumpsys\b') }
+                return (-not $shellPrefixed)
             })
         }
         # A $run helper keeps the `shell` prefix and takes the bare command from
@@ -5400,17 +5420,40 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
     It 'never passes dumpsys to adb without the guest shell prefix' {
         # Field report: `MuMuManager.exe adb --vmindex 0 --cmd "dumpsys activity
         # lastanr"` answers `adb.exe: unknown command dumpsys`; the same command
-        # behind `shell` works. Keep every dumpsys payload behind the prefix.
-        $offenders = & $script:dumpsysOffenders $script:cmdPayloads
-        ($offenders -join ' ; ') | Should -BeNullOrEmpty
+        # behind `shell` works. On `sh --cmd` the opposite holds, as measured on
+        # the live instance and pinned by the test below: the bare command works
+        # and the `shell` form silently returns nothing. Keep every dumpsys
+        # payload in the form its own transport accepts.
+        $offenders = @(& $script:dumpsysSendOffenders $script:cmdSends)
+        (@($offenders | ForEach-Object { "$($_.Transport): $($_.Payload)" }) -join ' ; ') | Should -BeNullOrEmpty
     }
 
     It 'flags the bare form it exists to prevent' {
-        # Proves the guard can fail: the exact shape from the field report is
-        # caught, while the working shape and unrelated commands are not.
-        @(& $script:dumpsysOffenders @('dumpsys activity lastanr')).Count | Should -Be 1
-        @(& $script:dumpsysOffenders @('dumpsys wifi | grep mWifiInfo')).Count | Should -Be 1
-        @(& $script:dumpsysOffenders @('shell dumpsys activity lastanr', 'shell dumpsys wifi', 'logcat -d -t 200')).Count | Should -Be 0
+        # Proves the guard can fail, per transport: on adb only `shell dumpsys`
+        # is safe (a leading `sh` names a subcommand adb does not have), while on
+        # sh the payload already runs in the guest shell.
+        $send = { param($transport, $payload) [pscustomobject]@{ Transport = $transport; Payload = $payload } }
+        @(& $script:dumpsysSendOffenders @(& $send 'adb' 'dumpsys activity lastanr')).Count | Should -Be 1
+        @(& $script:dumpsysSendOffenders @(& $send 'adb' 'dumpsys wifi | grep mWifiInfo')).Count | Should -Be 1
+        @(& $script:dumpsysSendOffenders @(& $send 'adb' 'sh dumpsys activity lastanr')).Count | Should -Be 1
+        @(& $script:dumpsysSendOffenders @(& $send 'sh' 'shell dumpsys activity lastanr')).Count | Should -Be 1
+        @(& $script:dumpsysSendOffenders @(
+            (& $send 'adb' 'shell dumpsys activity lastanr'),
+            (& $send 'adb' 'shell dumpsys wifi'),
+            (& $send 'adb' 'logcat -d -t 200'),
+            (& $send 'sh' 'dumpsys activity lastanr')
+        )).Count | Should -Be 0
+    }
+
+    It 'polices the sh --cmd sends, where the bare command is the working form' {
+        # Get-LogcatSnapshotText and the logcat snapshot paths fall back to
+        # `MuMuManager.exe sh --cmd`: those payloads run in the guest shell, so
+        # they must stay visible to the guard (a dumpsys regression there is
+        # still caught on the adb attempt) without being judged by the adb rule.
+        $shPayloads = @($script:cmdSends | Where-Object { $_.Transport -eq 'sh' } | ForEach-Object { $_.Payload })
+        ($shPayloads -contains 'logcat -d -t $Lines') | Should -BeTrue
+        ($shPayloads -contains 'logcat -v time -d -t 200 $flt') | Should -BeTrue
+        @(& $script:dumpsysSendOffenders @($script:cmdSends | Where-Object { $_.Transport -eq 'sh' })).Count | Should -Be 0
     }
 
     It 'still sees the adb payloads it is meant to police (guard is not vacuous)' {
@@ -5462,7 +5505,7 @@ function f { $run = { param($cmd) & $m adb --vmindex 0 --cmd "shell $cmd" }; & $
         # Get-LogcatSnapshotText has no quoted payload at the call site at all:
         # it assigns $cmd and passes `--cmd $cmd`, so only the AST pass can read
         # the command it actually sends.
-        @($script:cmdPayloads | Where-Object { $_ -match '^logcat -d -t' }).Count | Should -BeGreaterThan 0
+        @($script:cmdSends | Where-Object { $_.Payload -match '^logcat -d -t' }).Count | Should -BeGreaterThan 0
     }
 
     It 'flags a dumpsys command that reaches adb through a variable' {
@@ -5472,9 +5515,10 @@ function f { $run = { param($cmd) & $m adb --vmindex 0 --cmd "shell $cmd" }; & $
 function f { $cmd = 'dumpsys activity lastanr'; & $m adb --vmindex 0 --cmd $cmd }
 '@
         $tree = [System.Management.Automation.Language.Parser]::ParseInput($sample, [ref]$null, [ref]$null)
-        $payloads = @(& $script:GetCmdPayloads $tree)
-        ($payloads -join ' ; ') | Should -Be 'dumpsys activity lastanr'
-        @(& $script:dumpsysOffenders $payloads).Count | Should -Be 1
+        $sends = @(& $script:GetCmdSends $tree)
+        ((@($sends | ForEach-Object { $_.Payload }) -join ' ; ')) | Should -Be 'dumpsys activity lastanr'
+        $sends[0].Transport | Should -Be 'adb'
+        @(& $script:dumpsysSendOffenders $sends).Count | Should -Be 1
     }
 }
 
