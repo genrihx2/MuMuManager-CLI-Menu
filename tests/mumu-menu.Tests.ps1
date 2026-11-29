@@ -5286,13 +5286,63 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
 
     BeforeAll {
         $script:menuText = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
-        # Every literal payload the menu hands to MuMuManager's adb bridge. The
-        # first token of that payload is what adb treats as its subcommand, so
-        # `--cmd "dumpsys ..."` really means `adb dumpsys ...`.
-        $script:cmdPayloads = @(
+        # Payloads written as a literal at the call site. The first token of a
+        # payload is what adb treats as its subcommand, so `--cmd "dumpsys ..."`
+        # really means `adb dumpsys ...`.
+        $script:literalPayloads = @(
             [regex]::Matches($script:menuText, '--cmd\s+["''](?<payload>[^"'']*)["'']') |
                 ForEach-Object { $_.Groups['payload'].Value }
         )
+        # ... but that regex only sees quoted literals. `--cmd` is a bareword to
+        # PowerShell, not a parameter, and its argument may be a variable:
+        # Get-LogcatSnapshotText builds `$cmd = "logcat -d -t $Lines"` and passes
+        # `--cmd $cmd`, which the text scan cannot see at all. Walk the AST and
+        # resolve such a variable against a literal assigned earlier in the same
+        # function; a value with no static shape (Read-Host input, a parameter)
+        # is skipped rather than guessed.
+        $script:GetCmdPayloads = {
+            param($Tree)
+            $valueOf = {
+                param($node)
+                if ($node -is [System.Management.Automation.Language.StringConstantExpressionAst] -or
+                    $node -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) { $node.Value }
+            }
+            $found = @()
+            foreach ($cmdAst in @($Tree.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))) {
+                $els = @($cmdAst.CommandElements)
+                for ($i = 0; $i -lt $els.Count - 1; $i++) {
+                    $flag = $els[$i]
+                    if (-not ($flag -is [System.Management.Automation.Language.StringConstantExpressionAst])) { continue }
+                    if ($flag.Extent.Text -ne '--cmd') { continue }
+                    $arg = $els[$i + 1]
+                    $literal = & $valueOf $arg
+                    if ($null -ne $literal) { $found += $literal; continue }
+                    if (-not ($arg -is [System.Management.Automation.Language.VariableExpressionAst])) { continue }
+                    $name = $arg.VariablePath.UserPath
+                    $owner = $arg
+                    while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
+                    $assigns = @($Tree.FindAll({
+                        param($n)
+                        $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                        $n.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $n.Left.VariablePath.UserPath -eq $name
+                    }, $true)) | Where-Object {
+                        if ($_.Extent.StartOffset -ge $cmdAst.Extent.StartOffset) { return $false }
+                        $holder = $_
+                        while ($holder -and $holder -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $holder = $holder.Parent }
+                        return ($holder -eq $owner)
+                    } | Sort-Object { $_.Extent.StartOffset } -Descending
+                    foreach ($a in $assigns) {
+                        $rhs = $a.Right
+                        if ($rhs -is [System.Management.Automation.Language.CommandExpressionAst]) { $rhs = $rhs.Expression }
+                        $resolved = & $valueOf $rhs
+                        if ($null -ne $resolved) { $found += $resolved; break }
+                    }
+                }
+            }
+            return $found
+        }
+        $script:cmdPayloads = @($script:literalPayloads + @(& $script:GetCmdPayloads $script:ast))
         # Shared detector: a payload that reaches adb with dumpsys as its first
         # token, i.e. not behind the guest shell prefix.
         $script:dumpsysOffenders = {
@@ -5320,28 +5370,79 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
     }
 
     It 'still sees the adb payloads it is meant to police (guard is not vacuous)' {
-        @($script:cmdPayloads | Where-Object { $_ -match '(?i)^\s*shell\b' }).Count | Should -BeGreaterThan 5
-        # The scanner must actually be able to see a dumpsys payload, otherwise
-        # the check above could never fail.
-        @($script:cmdPayloads | Where-Object { $_ -match '(?i)\bdumpsys\b' }).Count | Should -BeGreaterThan 0
+        # Pin the payload shapes the scanner has to keep reading instead of
+        # counting them: the helper form (`--cmd "shell $cmd"`, where the caller
+        # supplies the bare command) and the ANR hint text, which is not a
+        # command at all and only the literal scan can see. If either scan goes
+        # blind this fails, instead of the guard passing over an empty list.
+        ($script:cmdPayloads -contains 'shell $cmd') | Should -BeTrue
+        ($script:cmdPayloads -contains 'shell dumpsys activity lastanr') | Should -BeTrue
     }
 
-    It 'keeps the Test-Network helper prefixing shell so its $run dumpsys stays a shell command' {
-        $f = $script:ast.FindAll({
+    It 'routes every $run ADB call through a helper that adds the shell prefix' {
+        # Payloads handed to a $run helper are bare guest commands: the `shell`
+        # prefix lives in the helper, not at the call site. So every
+        # `& $run '<payload>'` call is only sound if the $run scriptblock
+        # assigned earlier in the same function sends `--cmd "shell $cmd"`.
+        $calls = @($script:ast.FindAll({
             param($node)
-            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-Network'
-        }, $true) | Select-Object -First 1
-        $t = $f.Extent.Text
-        # The one real dumpsys call in the menu: & $run 'dumpsys wifi | grep ...'
-        $t | Should -Match '& \$run ''dumpsys wifi'
-        # ... is only safe because the helper adds the prefix itself.
-        $t | Should -Match '--cmd "shell \$cmd"'
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            @($node.CommandElements).Count -eq 2 -and
+            $node.CommandElements[0] -is [System.Management.Automation.Language.VariableExpressionAst] -and
+            $node.CommandElements[0].VariablePath.UserPath -eq 'run' -and
+            $node.CommandElements[1] -is [System.Management.Automation.Language.StringConstantExpressionAst]
+        }, $true))
+        $checked = @()
+        foreach ($call in $calls) {
+            $payload = $call.CommandElements[1].Value
+            $owner = $call
+            while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
+            $helper = @($script:ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                $node.Left.VariablePath.UserPath -eq 'run'
+            }, $true)) | Where-Object {
+                if ($_.Extent.StartOffset -ge $call.Extent.StartOffset) { return $false }
+                $holder = $_
+                while ($holder -and $holder -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $holder = $holder.Parent }
+                return ($holder -eq $owner)
+            } | Sort-Object { $_.Extent.StartOffset } -Descending | Select-Object -First 1
+            ($null -ne $helper) | Should -BeTrue -Because "& `$run '$payload' needs a `$run helper in the same function"
+            $rhs = $helper.Right
+            if ($rhs -is [System.Management.Automation.Language.CommandExpressionAst]) { $rhs = $rhs.Expression }
+            ($rhs -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) | Should -BeTrue -Because '`$run must stay a scriptblock helper'
+            $rhs.Extent.Text | Should -Match '--cmd\s+"shell \$cmd"' -Because "& `$run '$payload' sends a bare guest command"
+            $checked += $payload
+        }
+        # The pass has to have reached the one real dumpsys call, otherwise the
+        # loop above proved nothing.
+        @($checked | Where-Object { $_ -match '(?i)^\s*dumpsys\b' }).Count | Should -Be 1
     }
 
     It 'tells the user the working form in the ANR hint' {
         $joined = @(Get-MumuGuestAnrHint -Text 'ANR in com.android.systemui') -join "`n"
         $joined | Should -Match '--cmd "shell dumpsys activity lastanr"'
         $joined | Should -Not -Match '--cmd "dumpsys'
+    }
+
+    It 'sees a payload built in a variable, not just a quoted literal' {
+        # Get-LogcatSnapshotText has no quoted payload at the call site at all:
+        # it assigns $cmd and passes `--cmd $cmd`, so only the AST pass can read
+        # the command it actually sends.
+        @($script:cmdPayloads | Where-Object { $_ -match '^logcat -d -t' }).Count | Should -BeGreaterThan 0
+    }
+
+    It 'flags a dumpsys command that reaches adb through a variable' {
+        # The shape this pass exists for: the bare form hidden behind a variable
+        # is caught, so moving `dumpsys ...` into $cmd no longer escapes the guard.
+        $sample = @'
+function f { $cmd = 'dumpsys activity lastanr'; & $m adb --vmindex 0 --cmd $cmd }
+'@
+        $tree = [System.Management.Automation.Language.Parser]::ParseInput($sample, [ref]$null, [ref]$null)
+        $payloads = @(& $script:GetCmdPayloads $tree)
+        ($payloads -join ' ; ') | Should -Be 'dumpsys activity lastanr'
+        @(& $script:dumpsysOffenders $payloads).Count | Should -Be 1
     }
 }
 
