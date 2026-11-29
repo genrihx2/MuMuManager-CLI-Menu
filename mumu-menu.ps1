@@ -12275,7 +12275,7 @@ function Invoke-ADBCommand {
 
     Write-ScreenStep -Text "Running: $cmd"
     Write-Host ''
-    Invoke-Mumu adb --vmindex $index --cmd $cmd
+    Invoke-Mumu adb --vmindex $index --cmd "shell $cmd"
     Write-Host ''
 }
 

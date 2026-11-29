@@ -5511,6 +5511,21 @@ function f { $run = { param($cmd) & $m adb --vmindex 0 --cmd "shell $cmd" }; & $
         @((& $script:GetRunHelperAudit $tree).Offenders) | Should -BeNullOrEmpty
     }
 
+    It 'adds the guest shell prefix to the one shot ADB command' {
+        # Invoke-ADBCommand takes Read-Host input, so no static scan can read the
+        # payload it sends: the prefix has to sit at the call site, exactly as in
+        # ADB-InteractiveShell. Without it a typed `dumpsys activity lastanr`
+        # answers `adb.exe: unknown command dumpsys` and the guard stays blind,
+        # because a bare `--cmd $cmd` has no value to judge.
+        $fn = @($script:ast.FindAll({
+            param($n)
+            $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-ADBCommand'
+        }, $true))[0]
+        $fn | Should -Not -BeNullOrEmpty
+        ($fn.Extent.Text -match '--cmd "shell \$cmd"') | Should -BeTrue
+        ($fn.Extent.Text -match '--cmd \$cmd') | Should -BeFalse
+    }
+
     It 'tells the user the working form in the ANR hint' {
         $joined = @(Get-MumuGuestAnrHint -Text 'ANR in com.android.systemui') -join "`n"
         $joined | Should -Match '--cmd "shell dumpsys activity lastanr"'
