@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.36 | 2026-11-23 | Latest |
+| v10.4.37 | 2026-11-29 | Latest |
+| v10.4.36 | 2026-11-23 | — |
 | v10.4.35 | 2026-11-23 | — |
 | v10.4.34 | 2026-11-22 | — |
 | v10.4.33 | 2026-11-22 | — |
@@ -33,6 +34,16 @@
 | v10.4.18 | 2026-11-12 | — |
 | v10.4.17 | 2026-11-11 | — |
 | v10.4.16 | 2026-11-06 | — |
+
+## v10.4.37 (2026-11-29)
+
+- New: экраны запуска и перезапуска, а также пакетные `launch`/`restart`, распознают ANR внутри гостя. Ответ `Instance is running` гостевого текста не несёт, поэтому после успешной загрузки меню один раз читает снапшот logcat (200 строк) и ищет `ANR in`, `stopped responding`, `isn't responding`/`is not responding` и «не отвечает»; пустой снапшот подсказки не даёт. На попадании поверх зелёного `Instance is running` печатается «The guest reported an unresponsive app right after boot.» и три шага по причине: запас RAM/ядер (`vm_mem` 4 ГБ+, `vm_cpu` 4+), переключение `renderer_mode` vk ↔ dx — если повис System UI, данные кастомного лаунчера — если повис он. В пакетном прогоне подсказка печатается только в текстовой ветке, поэтому `-Json` остаётся разбираемым (в `-Json` её нет вовсе).
+- Fixed: одноразовая ADB-команда `[A]` больше не отправляет ввод без оболочки гостя. Строка шла как `--cmd $cmd`, и adb читал первый же токен как собственную подкоманду: `dumpsys activity lastanr` (та самая команда из ANR-подсказки) падала с `adb.exe: unknown command dumpsys`. Теперь отправка идёт как `--cmd "shell $cmd"`, то есть так же, как в интерактивной оболочке `[AH]`, и эта отправка перестала быть невидимой для тестового стража транспорта `dumpsys`.
+- Changed: тестовый страж транспорта `dumpsys` упрощён без потери покрытия: литеральный regex-скан убран — на живом меню он давал 54 совпадения против 53 у AST-прохода, а всё, что находил только он, было текстом ANR-подсказки и тремя обрезанными экранированными кавычками; подъём к функции-владельцу вынесен в один хелпер; обе защитные ветки аудита (`no $run helper`, `$run is not a scriptblock`) закрыты фикстурами, а новый тест держит `shell`-префикс одноразовой ADB-команды. Раннер `tests/run-pester.ps1` получил `-Filter` и падает на пустом выборе, а тесты авто-синхронизации `RELEASES.md` доведены до стабильных (дочерний процесс через файлы, чтение кода возврата, дайджест фикстуры по частям).
+- Docs: в README добавлен рецепт чистой установки и переустановки MuMu (шаги 1–5 с `[RF]`, `cd` в папку клона, примечание о правах администратора и антивирусе) и сверен с реализацией `[RF]`; повторяющиеся куски README заменены ссылками на разделы; авто-синхронизация `RELEASES.md` покрыта тестами.
+- Tests: **403/403** Pester на pwsh 7.6.10 и Windows PowerShell 5.1; `-Filter '*dumpsys*'` — 12/12; `test-changelog-sync.ps1` и `test-orphan-files.ps1` зелёные; разбор без ошибок, UTF-8 BOM сохранён, CRLF = 0.
+
+**EN summary (v10.4.37):** the launch and restart screens, as well as the batch `launch`/`restart` paths, now recognise a guest-side ANR. The `Instance is running` reply carries no guest text, so after a successful boot the menu reads one 200-line logcat snapshot and looks for `ANR in`, `stopped responding`, `isn't responding`/`is not responding` and the Russian «не отвечает»; an empty snapshot yields no hint. On a hit, on top of the green `Instance is running` line it prints «The guest reported an unresponsive app right after boot.» and three cause-specific steps: headroom (`vm_mem` 4 GB+, `vm_cpu` 4+), `renderer_mode` vk ↔ dx when System UI is the one that hung, and the custom launcher's data when that launcher is the one that hung. Batch runs only print the hint in the text branch, so `-Json` stays parseable (it carries no hint at all). The one-shot ADB command `[A]` stops dropping the guest shell: it used to send `--cmd $cmd`, so adb read the first token as its own subcommand and `dumpsys activity lastanr` - the command the ANR hint itself recommends - died with `adb.exe: unknown command dumpsys`; it now sends `--cmd "shell $cmd"`, exactly like the interactive `[AH]` shell. The dumpsys transport guard in the tests was simplified without losing coverage: the literal regex scan is gone (it matched no real send beyond the AST pass), the ascent to the owning function is one helper, and both defensive audit branches (`no $run helper`, `$run is not a scriptblock`) are pinned by fixtures, with a new test holding the one-shot command's `shell` prefix. The Pester runner gained `-Filter` and fails on an empty selection, and the `RELEASES.md` auto-sync tests were made reliable (child process through files, exit code read explicitly, fixture digest built from parts). Docs: the README gained a clean install-and-reinstall recipe (steps 1-5 with `[RF]`, the `cd` into the clone, the administrator/antivirus note) which was then checked against the `[RF]` implementation, duplicated guidance became links to the sections, and `RELEASES.md` auto-sync is covered by tests. Tests 403/403 on pwsh 7.6.10 and Windows PowerShell 5.1, `-Filter '*dumpsys*'` 12/12, changelog-sync and orphan-files green, parse clean, BOM kept, CRLF 0.
 
 ## v10.4.36 (2026-11-23)
 
