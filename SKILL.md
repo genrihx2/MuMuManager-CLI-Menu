@@ -11,7 +11,7 @@ All operations run locally through the official `MuMuManager.exe`.
 
 ## Project Structure
 ```
-mumu-menu.ps1           # Main script (version lives in $scriptVer, ~line 238)
+mumu-menu.ps1           # Main script (version lives in $scriptVer, line 52)
 mumu-menu.cjs           # JavaScript engine (zero deps): --status/--list/--json, --start/--stop/--restart, --watch, --ps
 mumu-menu.cmd           # Double-click launcher: mumu-menu.ps1 with -ExecutionPolicy Bypass for that process only (repo-only, not in the deployed set)
 bootstrap-update.ps1    # Standalone updater/recovery path (ships inside every release ZIP)

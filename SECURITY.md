@@ -6,7 +6,7 @@
 
 ## Русский
 
-> Актуально для **v10.4.22** (обновлено 2026-11-19).
+> Политика относится к текущему релизу (см. таблицу ниже); текст сверен 2026-11-19.
 
 ### Поддерживаемые версии
 
@@ -426,7 +426,7 @@ The script uses Invoke-WebRequest/curl only to access GitHub API for auto-update
 
 ## English
 
-> Current for **v10.4.22** (updated 2026-11-19).
+> This policy applies to the current release (see the table below); text reviewed 2026-11-19.
 
 ### Supported Versions
 
