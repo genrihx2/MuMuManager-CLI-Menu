@@ -8,6 +8,11 @@ on:
       tag:
         description: 'Release tag to scan (e.g. v1.7.0)'
         required: false
+      audit:
+        description: 'Dispatch the release-guard audit once the verdicts land (release.yml sets it on the GITHUB_TOKEN fallback)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -301,12 +306,17 @@ jobs:
         # release body, so the audit is dispatched from HERE - after the
         # verdict table landed - and not from release.yml right after
         # publish (that race opened a false vt=no guard issue on v1.22.49
-        # and again on the v1.22.53 tag re-point). Release-event runs only:
-        # a manual dispatch may target an already-audited old release and
-        # would just re-open/close noise. `always()` so a scan failure still
-        # runs the guard, which then reports the missing verdicts honestly.
+        # and again on the v1.22.53 tag re-point).
+        # Two callers are meant to reach this step: the release event, and
+        # release.yml's GITHUB_TOKEN fallback, which dispatches this workflow
+        # with audit=true for the tag it just published (that path never
+        # fires the release event, so v10.4.37 shipped with no audit at all).
+        # A plain manual dispatch leaves audit at its `false` default, so
+        # re-scanning an already-audited old release re-opens no guard noise.
+        # `always()` so a scan failure still runs the guard, which then
+        # reports the missing verdicts honestly.
         # Never fails the scan itself: the guard's own run carries the verdict.
-        if: github.event_name == 'release' && always()
+        if: always() && (github.event_name == 'release' || github.event.inputs.audit == 'true')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

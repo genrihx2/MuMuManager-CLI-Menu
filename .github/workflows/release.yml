@@ -599,14 +599,17 @@ jobs:
         # Non-fatal: a manual dispatch of virustotal.yml covers it, and a
         # broken dispatch must never fail an already-published release. The
         # scan itself updates the release body (verdicts) and then dispatches
-        # the release-guard audit, exactly as the release-event path would.
+        # the release-guard audit, exactly as the release-event path would -
+        # which is why audit=true rides along with the dispatch: without it
+        # the guard step skips on this event and the release waits for the
+        # weekly cron (v10.4.37 shipped that way).
         if: steps.tag.outputs.skip != 'true' && steps.ver.outputs.skip != 'true' && steps.create.outputs.used_pat != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
-          gh workflow run virustotal.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG" \
+          gh workflow run virustotal.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG" -f audit=true \
             || echo "::warning::VT dispatch failed - run VirusTotal scan manually for $TAG"
           echo "Dispatched VirusTotal scan for $TAG"
 
