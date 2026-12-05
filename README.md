@@ -137,7 +137,7 @@ mumu-menu.cmd
 
 Лаунчер поднимает PowerShell с `-ExecutionPolicy Bypass` только для этого процесса: системная политика и реестр не меняются, окно закрывается вместе с меню. В ZIP с Releases этого файла нет — там снимайте блокировку через `Unblock-File` или запускайте `powershell -ExecutionPolicy Bypass -File .\mumu-menu.ps1`.
 
-Окно `[UI]` (`mumu-ui.ps1`) из этой же папки открывается без прав администратора командой `mumu-menu.cmd ui`: лаунчер сам добавляет `-STA`, без которого WPF не стартует, и `-ExecutionPolicy Bypass` только для своего процесса.
+Окно `[UI]` (`mumu-ui.ps1`) из этой же папки открывается без прав администратора командой `mumu-menu.cmd ui` или `mumu-ui.cmd`: лаунчер сам добавляет `-STA`, без которого WPF не стартует, и `-ExecutionPolicy Bypass` только для своего процесса.
 
 Меню предоставляет удобный интерактивный интерфейс для выбора инстанса и выполнения операций (ADB, установка APK, бэкап/рестор, spoofing, просмотр логов и т.д.).
 
@@ -217,6 +217,12 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.40 (05.12.2026)
+
+- New: `mumu-ui.cmd` — отдельный лаунчер для `mumu-ui.ps1` (как `mumu-menu.cmd`): двойной клик/запуск без ошибок политики выполнения, с `-STA` и `-ExecutionPolicy Bypass` только для этого процесса.
+
+**EN summary (v10.4.40):** added `mumu-ui.cmd`, a double-click launcher for `mumu-ui.ps1` that avoids Windows execution-policy errors.
 
 ### v10.4.39 (05.12.2026)
 
@@ -600,6 +606,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.40 | 05.12.2026 | Added `mumu-ui.cmd`, a double-click launcher for `mumu-ui.ps1` that avoids Windows execution-policy errors (like `mumu-menu.cmd`)
 | v10.4.39 | 05.12.2026 | New «Приложения» tab in `mumu-ui.ps1`: package list per selected instance via `MuMuManager adb --vmindex` with filter, counter, system-package checkbox, APK install by button and drag-and-drop, launch, force-stop, clear data and uninstall, all in a 30 s job; a stopped instance gets an explanation. New MuMu-style «About» window with logo, name, version from `.version` and an update line («Обновить»/«Повторить») behind «Обновить программу», which restarts the UI when `mumu-ui.ps1` changed. New `mumu-menu.ps1 -Update` headless updater and `mumu-menu.cmd ui` launcher without admin rights. Fixes: the FPS field parses both flat and per-instance `max_frame_rate` answers and keeps the applied number; the create dialog disables Android versions whose `nx_device\<version>` engine is missing, explains errcode 60014 and reports success from the real instance count |
 | v10.4.38 | 05.12.2026 | Security: `.github-token.dpapi` is now written with a restricted ACL - an explicit DACL for the current user, `SYSTEM` and `Administrators` with inheritance off, applied by both the `[K]` save and the legacy-token migration, so deleting the file and re-saving no longer restores the inherited `Authenticated Users` modify right; if `Set-Acl` fails the token is still saved and a warning is printed |
 | v10.4.37 | 30.11.2026 | New: the launch and restart screens and the batch `launch`/`restart` paths now recognise a guest-side ANR — the `Instance is running` reply carries no guest text, so after boot the menu reads one logcat snapshot (`ANR in`, `stopped responding`, `isn't responding`/`is not responding`, «не отвечает») and on top of the green `Instance is running` line prints cause-specific steps: headroom (RAM/cores), `renderer_mode` vk ↔ dx when System UI is the one that hung, and the custom launcher's data when that launcher is the one that hung; batch runs print the hint only in the text branch, so `-Json` stays parseable. Fix `[A]`: the one-shot ADB command sent `--cmd $cmd`, so adb read the first token as its own subcommand and `dumpsys activity lastanr` died with `adb.exe: unknown command dumpsys`; it now sends `--cmd "shell $cmd"` like the interactive `[AH]` shell, which also brings that send under the dumpsys transport guard. The guard itself was simplified without losing coverage: the literal regex scan is gone (it matched no real send beyond the AST pass), the owning-function ascent is one helper, and both defensive audit branches are pinned by fixtures. Docs: the README gained a clean install-and-reinstall recipe checked against the `[RF]` implementation, duplicated guidance became links to the sections, and `RELEASES.md` auto-sync is covered by tests. |

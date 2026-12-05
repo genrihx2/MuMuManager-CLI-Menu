@@ -37,6 +37,12 @@
 | v10.4.17 | 2026-11-11 | — |
 | v10.4.16 | 2026-11-06 | — |
 
+## v10.4.40 (2026-12-05)
+
+- New: `mumu-ui.cmd` — отдельный лаунчер для `mumu-ui.ps1` (как `mumu-menu.cmd`): двойной клик/запуск без ошибок политики выполнения, с `-STA` и `-ExecutionPolicy Bypass` только для этого процесса.
+
+**EN summary (v10.4.40):** added `mumu-ui.cmd`, a double-click launcher for `mumu-ui.ps1` that avoids Windows execution-policy errors.
+
 ## v10.4.39 (2026-12-05)
 
 - New: установка пакетов в формате APKM/APKS/XAPK: распаковка split-APK и установка через `adb install-multiple` — в окне (диалог и перетаскивание) и в меню (`[AK] Install APKM`).
