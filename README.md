@@ -690,6 +690,7 @@ mumu-menu.cmd
   [VE] Virtual environment (enable/disable/remove)
   [FPS] Set frame rate (30/60/90/120/144/240/uncapped)
   [8] Install APK
+  [AK] Install APKM (split bundle)
   [9] Uninstall app
   [G] View logs
 
