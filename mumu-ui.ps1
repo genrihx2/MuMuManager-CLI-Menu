@@ -2081,11 +2081,11 @@ $ui.AppsInstallButton.Add_Click({
     })
 
 $ui.AppsList.Add_DragOver({
-        param($sender, $e)
+        param($source, $e)
         $e.Effects = [System.Windows.DragDropEffects]::None
         if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
             $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop))
-            if (@($files | Where-Object { $e = [IO.Path]::GetExtension([string]$_); $e -ieq '.apk' -or $e -ieq '.apkm' -or $e -ieq '.apks' -or $e -ieq '.xapk' }).Count -gt 0) {
+            if (@($files | Where-Object { $ext = [IO.Path]::GetExtension([string]$_); $ext -ieq '.apk' -or $ext -ieq '.apkm' -or $ext -ieq '.apks' -or $ext -ieq '.xapk' }).Count -gt 0) {
                 $e.Effects = [System.Windows.DragDropEffects]::Copy
             }
         }
@@ -2093,10 +2093,10 @@ $ui.AppsList.Add_DragOver({
     })
 
 $ui.AppsList.Add_Drop({
-        param($sender, $e)
+        param($source, $e)
         $e.Handled = $true
         if (-not $e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) { return }
-        $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop) | Where-Object { $e = [IO.Path]::GetExtension([string]$_); $e -ieq '.apk' -or $e -ieq '.apkm' -or $e -ieq '.apks' -or $e -ieq '.xapk' })
+        $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop) | Where-Object { $ext = [IO.Path]::GetExtension([string]$_); $ext -ieq '.apk' -or $ext -ieq '.apkm' -or $ext -ieq '.apks' -or $ext -ieq '.xapk' })
                     if ($files.Count -eq 0) { Set-Status 'Перетащите файл .apk/.apkm'; return }
         $i = Get-AppsTarget; if (-not $i) { return }
         foreach ($f in $files) { $null = Install-ApkFile -Index $i -Path ([string]$f) }
