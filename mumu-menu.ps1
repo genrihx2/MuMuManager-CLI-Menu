@@ -49,7 +49,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.37'
+$scriptVer = '10.4.38'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -297,6 +297,30 @@ function ConvertFrom-SecureToken {
     finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
 }
 
+# Restrict .github-token.dpapi to this user + SYSTEM + Administrators.
+# Without it a re-created file inherits the folder ACL (Authenticated Users:
+# Modify), which is what a delete + [K] re-save would silently bring back.
+function Set-TokenFileAcl {
+    param([string]$Path)
+    try {
+        $acl = New-Object System.Security.AccessControl.FileSecurity
+        $acl.SetAccessRuleProtection($true, $false)   # explicit only, no inheritance
+        $rights = [System.Security.AccessControl.FileSystemRights]::FullControl
+        $allow  = [System.Security.AccessControl.AccessControlType]::Allow
+        $sids = @(
+            [System.Security.Principal.WindowsIdentity]::GetCurrent().User,
+            (New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-18'),
+            (New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-544')
+        )
+        foreach ($sid in $sids) {
+            $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sid, $rights, $allow)))
+        }
+        Set-Acl -LiteralPath $Path -AclObject $acl -ErrorAction Stop
+    } catch {
+        Write-Warning "Could not restrict permissions on $Path : $($_.Exception.Message)"
+    }
+}
+
 # =========================================================================
 # Менеджер GitHub-токена — чтение (DPAPI-шифрование)
 # =========================================================================
@@ -332,6 +356,7 @@ function Initialize-TokenStorage {
         $sec = ConvertTo-SecureString $Plain -AsPlainText -Force
         ConvertFrom-SecureString -SecureString $sec |
             Set-Content -LiteralPath $DpapiTokenFile -Force -ErrorAction Stop
+        Set-TokenFileAcl -Path $DpapiTokenFile
         if (Test-Path -LiteralPath $TokenFile -PathType Leaf) {
             try {
                 # Best-effort secure wipe before unlink
@@ -8382,6 +8407,7 @@ function Update-Token {
         # Script is Authenticode-signed after [CRT] (see Get-AuthenticodeSignature).
         ConvertFrom-SecureString -SecureString $sec |
             Set-Content -LiteralPath $DpapiTokenFile -Force
+        Set-TokenFileAcl -Path $DpapiTokenFile
         Remove-Item -LiteralPath $TokenFile -Force -ErrorAction SilentlyContinue
         $script:GitHubToken = $plain
         Write-Host "Token valid! User: $($user.login)" -ForegroundColor Green

@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.37 | 2026-11-30 | Latest |
+| v10.4.38 | 2026-12-05 | Latest |
+| v10.4.37 | 2026-11-30 | — |
 | v10.4.36 | 2026-11-23 | — |
 | v10.4.35 | 2026-11-23 | — |
 | v10.4.34 | 2026-11-22 | — |
@@ -34,6 +35,13 @@
 | v10.4.18 | 2026-11-12 | — |
 | v10.4.17 | 2026-11-11 | — |
 | v10.4.16 | 2026-11-06 | — |
+
+## v10.4.38 (2026-12-05)
+
+- Security: `.github-token.dpapi` теперь получает ограниченный ACL при создании и перезаписи: сохранение через `[K]` и миграция legacy-токена выставляют явный DACL (текущий пользователь, `SYSTEM`, `Administrators`) с отключённым наследованием, поэтому удаление файла и повторное сохранение больше не возвращают унаследованный `Modify` для `Authenticated Users`. Если `Set-Acl` не сработал, токен всё равно сохраняется, а в консоль уходит предупреждение.
+- Tests: Pester **402 passed / 1 skipped** на Windows PowerShell 5.1 (node-леги пропущены — Node.js на машине нет); `test-changelog-sync.ps1`, `test-orphan-files.ps1` и `test-dependency-overrides.ps1 -SkipAdvisory` зелёные.
+
+**EN summary (v10.4.38):** a security-only release; the menu behaves exactly as it did. Both token write paths - the `[K]` token save and the legacy-token migration - now call `Set-TokenFileAcl`, which replaces the inherited DACL with an explicit one (the current user, `SYSTEM` and `Administrators`, full control, inheritance disabled), so deleting `.github-token.dpapi` and saving the token again no longer restores the inherited `Authenticated Users` modify right. A failing `Set-Acl` prints a warning but never blocks the save. Tests 402 passed / 1 skipped on Windows PowerShell 5.1 (the node legs need Node.js, which this machine does not have); changelog-sync, orphan-files and dependency-overrides green.
 
 ## v10.4.37 (2026-11-30)
 
