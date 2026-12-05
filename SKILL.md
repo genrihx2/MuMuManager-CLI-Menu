@@ -85,7 +85,7 @@ other operation over to `mumu-menu.ps1`, which stays the reference implementatio
 - `[6]` List installed apps — `[7]` Show settings
 - `[RT]` Enable / disable root (instance) — `[VE]` Virtual environment (enable/disable/remove)
 - `[FPS]` Set frame rate (30/60/90/120/144/240/uncapped, per-instance overview)
-- `[8]` Install APK — `[9]` Uninstall app — `[G]` View logs
+- `[8]` Install APK — `[AK]` Install APKM (split bundle) — `[9]` Uninstall app — `[G]` View logs
 
 ### Batch
 - `[B]` Launch all — `[D]` Shutdown all — `[R]` Restart all — `[I]` Install APK to all

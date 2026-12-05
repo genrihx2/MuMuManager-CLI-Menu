@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.38 | 2026-12-05 | Latest |
+| v10.4.39 | 2026-12-05 | Latest |
+| v10.4.38 | 2026-12-05 | — |
 | v10.4.37 | 2026-11-30 | — |
 | v10.4.36 | 2026-11-23 | — |
 | v10.4.35 | 2026-11-23 | — |
@@ -35,6 +36,19 @@
 | v10.4.18 | 2026-11-12 | — |
 | v10.4.17 | 2026-11-11 | — |
 | v10.4.16 | 2026-11-06 | — |
+
+## v10.4.39 (2026-12-05)
+
+- New: установка пакетов в формате APKM/APKS/XAPK: распаковка split-APK и установка через `adb install-multiple` — в окне (диалог и перетаскивание) и в меню (`[AK] Install APKM`).
+- New: вкладка «Приложения» в окне `mumu-ui.ps1` — пакеты выбранного устройства через `MuMuManager adb --vmindex <i> --cmd "shell pm list packages"`, фильтр и счётчик, чекбокс системных, установка APK кнопкой и перетаскиванием в список, запуск, force-stop, очистка данных и удаление. ADB-вызовы идут в job с таймаутом 30 с; у остановленного инстанса окно объясняет, почему список пуст.
+- New: окно «О программе» в стиле MuMu — логотип, «MuMuManager», версия из `.version` и строка обновления с синей ссылкой «Обновить» / «Повторить»; кнопка «Обновить программу» открывает его, а после установки обновления окно само перезапускает интерфейс.
+- New: `mumu-menu.ps1 -Update` — headless-обновление для окна: тот же путь `[U]`, но без вопроса подтверждения и без перезапуска меню, с кодом 1 при неудачных файлах.
+- New: `mumu-menu.cmd ui` открывает окно без прав администратора (`-STA` и `-ExecutionPolicy Bypass` только для этого процесса).
+- Fixed: поле «Максимальный FPS» больше не пустое: разбираются оба ответа `setting -v all -k max_frame_rate` (плоский `{"max_frame_rate":"60"}` и per-index), в поле попадает только число, а после «Применить» проверенное значение возвращается в поле.
+- Fixed: диалог «Создать устройство» отключает версию без установленного движка (`nx_device\<версия>`) и объясняет это; ошибка `60014 android engine not installed` переводится в понятный статус, а успех определяется по фактическому числу инстансов.
+- Tests: Pester **402 passed / 0 failed / 1 skipped** на Windows PowerShell 5.1; `Parser::ParseFile` для обоих скриптов чист, XAML собирается, `test-changelog-sync.ps1` и `test-orphan-files.ps1` зелёные. Живой прогон окна: обновление списка, FPS 60, вкладка приложений, диалог создания и окно обновления.
+
+**EN summary (v10.4.39):** APKM/APKS/XAPK bundle install is now supported (split APKs are unpacked and installed via `adb install-multiple`) in both the window and the menu (`[AK]`). The WPF window gains an app manager and an updater. A new «Приложения» tab lists the selected instance's packages through `MuMuManager adb --vmindex <i> --cmd "shell pm list packages"` with a filter, a counter, an include-system checkbox, APK install by button or drag-and-drop, launch, force-stop, clear data and uninstall; every ADB call runs in a job with a 30 s timeout, and a stopped instance gets an explanation instead of an empty list. «Обновить программу» now opens a MuMu-style «About» card (logo, name, version from `.version`, and a status line with a blue «Обновить»/«Повторить» link) that runs the update and restarts the window when `mumu-ui.ps1` itself was replaced. `mumu-menu.ps1 -Update` is the headless updater behind that link: the same `[U]` flow without the confirmation prompt and without relaunching the menu, returning 1 when files failed. `mumu-menu.cmd ui` opens the window without administrator rights. Fixes: the FPS field now parses both the flat `{"max_frame_rate":"60"}` answer and the per-instance shape and never shows the dash placeholder; the create dialog disables an Android version whose `nx_device\<version>` engine is absent, explains the `60014 android engine not installed` error in plain language, and trusts the real instance count when reporting success. Tests 402 passed / 1 skipped on Windows PowerShell 5.1; both scripts parse clean, the XAML builds, changelog-sync and orphan-files are green.
 
 ## v10.4.38 (2026-12-05)
 

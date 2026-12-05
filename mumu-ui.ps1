@@ -24,8 +24,14 @@
                                 player rewrites that file from its own store,
                                 so writing it changed nothing on screen.
 
-    Read-only apart from the buttons that say so: refresh and the frame-rate
-    read never write. Runs on PowerShell 5.1 and 7 (needs -STA for WPF).
+    A second tab lists the packages of the selected instance and installs APKs
+    (button or drag and drop), launches, force-stops, clears data and uninstalls
+    them through the same manager adb transport (`adb --vmindex <i> --cmd
+    "shell ..."`), so the window never starts adb.exe on its own.
+
+    Read-only apart from the buttons that say so: refresh, the frame-rate read
+    and the package list never write. Runs on PowerShell 5.1 and 7 (needs -STA
+    for WPF).
 
 .EXAMPLE
     pwsh -NoProfile -STA -File mumu-ui.ps1
@@ -150,6 +156,28 @@ function Get-Brush {
       <Setter Property="Padding" Value="7,2"/>
       <Setter Property="Background" Value="#23242E"/>
     </Style>
+
+    <Style TargetType="TabItem">
+      <Setter Property="Foreground" Value="#8B8FA3"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border x:Name="tab" Background="Transparent" Padding="14,7" Margin="0,0,6,0" CornerRadius="8">
+              <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tab" Property="Background" Value="#1B1C26"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="tab" Property="Background" Value="#1A2233"/>
+                <Setter Property="Foreground" Value="#8CC4FF"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
 
   <Grid Margin="20">
@@ -201,10 +229,15 @@ function Get-Brush {
       </Grid>
     </Border>
 
-    <TextBlock Grid.Row="1" Text="Устройства" FontSize="13" FontWeight="SemiBold"
-                Foreground="#8B8FA3" Margin="4,18,0,8"/>
+    <TabControl x:Name="MainTabs" Grid.Row="1" Grid.RowSpan="3" Background="Transparent" BorderThickness="0" Padding="0">
+      <TabItem x:Name="DevicesTab" Header="Устройства">
+        <Grid Margin="0,10,0,0">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
 
-    <ListView x:Name="InstanceList" Grid.Row="2" Background="Transparent" BorderThickness="0"
+    <ListView x:Name="InstanceList" Grid.Row="0" Background="Transparent" BorderThickness="0"
               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListView.ItemTemplate>
         <DataTemplate>
@@ -244,7 +277,7 @@ function Get-Brush {
       </ListView.ItemTemplate>
     </ListView>
 
-    <Border Grid.Row="3" CornerRadius="12" Background="#14151D" Padding="12" Margin="0,6,0,0">
+    <Border Grid.Row="1" CornerRadius="12" Background="#14151D" Padding="12" Margin="0,6,0,0">
       <StackPanel>
         <WrapPanel Margin="0,0,0,4">
           <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
@@ -264,6 +297,74 @@ function Get-Brush {
         </WrapPanel>
       </StackPanel>
     </Border>
+        </Grid>
+      </TabItem>
+      <TabItem x:Name="AppsTab" Header="Приложения">
+        <Grid Margin="0,10,0,0">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+
+          <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+            <Button x:Name="AppsRefreshButton" Content="Обновить список" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+            <Button x:Name="AppsInstallButton" Content="Установить APK" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
+            <CheckBox x:Name="AppsSystemCheck" Content="Системные" Foreground="#8B8FA3" VerticalAlignment="Center" Margin="0,0,12,4"/>
+            <TextBlock Text="или перетащите .apk/.apkm в список" Foreground="#6E7286" FontSize="11" VerticalAlignment="Center" Margin="0,0,0,4"/>
+          </WrapPanel>
+
+          <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="260"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="AppsFilterBox" Grid.Column="0" Height="30" FontSize="12"
+                     Background="#12131B" Foreground="#E3E6EE" BorderBrush="#2A2C38" BorderThickness="1"
+                     CaretBrush="#8CC4FF" Padding="8,5" VerticalContentAlignment="Center"
+                     ToolTip="Фильтр по имени пакета"/>
+            <TextBlock x:Name="AppsHeader" Grid.Column="1" Text="Приложения: выберите устройство"
+                       Foreground="#7E8296" FontSize="12" VerticalAlignment="Center"
+                       Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+          </Grid>
+
+          <Border Grid.Row="2" CornerRadius="12" Background="#0C0D12" BorderBrush="#1E1F29"
+                  BorderThickness="1" Padding="4">
+            <ListBox x:Name="AppsList" Background="Transparent" BorderThickness="0"
+                     Foreground="#D6D9E4" FontFamily="Consolas" FontSize="12" AllowDrop="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                  <Setter Property="Padding" Value="8,5"/>
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="row" CornerRadius="6" Background="Transparent" Padding="{TemplateBinding Padding}">
+                          <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="#1B1C26"/></Trigger>
+                          <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="#1A2233"/></Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </ListBox.ItemContainerStyle>
+            </ListBox>
+          </Border>
+
+          <WrapPanel Grid.Row="3" Margin="0,8,0,0">
+            <Button x:Name="AppsLaunchButton" Content="Запустить" Style="{StaticResource Accent}" Margin="0,0,8,0"/>
+            <Button x:Name="AppsStopButton" Content="Force-stop" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
+            <Button x:Name="AppsClearButton" Content="Очистить данные" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
+            <Button x:Name="AppsUninstallButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,8,0"/>
+            <TextBlock x:Name="AppsCountText" Foreground="#6E7286" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0"/>
+          </WrapPanel>
+        </Grid>
+      </TabItem>
+    </TabControl>
 
     <Border Grid.Row="4" CornerRadius="12" Background="#14151D" Padding="12" Margin="0,8,0,0">
       <WrapPanel>
@@ -273,6 +374,7 @@ function Get-Brush {
                  Background="#12131B" Foreground="#E3E6EE" BorderBrush="#2A2C38" BorderThickness="1"
                  CaretBrush="#8CC4FF" Padding="8,6" VerticalContentAlignment="Center"/>
         <Button x:Name="ApplyFpsButton" Content="Применить" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
+        <Button x:Name="UpdateButton" Content="Обновить программу" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
         <Button x:Name="CliButton" Content="Консольное меню" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,4"/>
       </WrapPanel>
@@ -294,8 +396,10 @@ function Get-Brush {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'InstanceList', 'RefreshButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'ApplyFpsButton',
-        'CliButton', 'ExitButton', 'LogBox', 'StatusText')) {
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'ApplyFpsButton', 'UpdateButton',
+        'CliButton', 'ExitButton', 'LogBox', 'StatusText',
+        'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
+        'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
     $ui[$name] = $window.FindName($name)
 }
 
@@ -347,6 +451,13 @@ function Get-FrameLimitMap {
     try {
         $raw = (& $script:Mgr setting -v all -k max_frame_rate 2>$null | Out-String)
         $obj = $raw | ConvertFrom-Json
+        # The current manager answers `-v all -k <key>` with a FLAT object
+        # ({"max_frame_rate":"60"}), not one keyed by instance index. Older
+        # builds returned per-instance keys, so accept both shapes.
+        if ($obj.PSObject.Properties.Name -contains 'max_frame_rate') {
+            if ($null -ne $obj.max_frame_rate) { $map['*'] = [string]$obj.max_frame_rate }
+            return $map
+        }
         foreach ($p in $obj.PSObject.Properties) {
             $v = $p.Value.max_frame_rate
             if ($null -ne $v) { $map[[string]$p.Name] = [string]$v }
@@ -361,10 +472,17 @@ function Convert-InstanceRows {
     try { $json = $InfoJson | ConvertFrom-Json } catch { Write-Debug "instance info is not JSON: $($_.Exception.Message)" }
     if (-not $json) { return @() }
     $fpsMap = @{}
+    $fpsFlat = $null
+    $singleInstance = $false
     try {
         $f = $FpsJson | ConvertFrom-Json
-        foreach ($p in $f.PSObject.Properties) {
-            if ($null -ne $p.Value.max_frame_rate) { $fpsMap[[string]$p.Name] = [string]$p.Value.max_frame_rate }
+        $singleInstance = (@($json.PSObject.Properties).Count -eq 1)
+        if ($f.PSObject.Properties.Name -contains 'max_frame_rate') {
+            if ($null -ne $f.max_frame_rate) { $fpsFlat = [string]$f.max_frame_rate }
+        } else {
+            foreach ($p in $f.PSObject.Properties) {
+                if ($null -ne $p.Value.max_frame_rate) { $fpsMap[[string]$p.Name] = [string]$p.Value.max_frame_rate }
+            }
         }
     } catch { Write-Debug "fps map is not JSON: $($_.Exception.Message)" }
     $rows = @()
@@ -383,6 +501,7 @@ function Convert-InstanceRows {
         if ($state -eq 'start_finished') { $label = 'запускается'; $dot = '#F0C64A'; $chip = '#3A3218' }
 
         $fps = $fpsMap[[string]$prop.Name]
+        if (-not $fps -and $singleInstance -and $fpsFlat) { $fps = $fpsFlat }
         $rows += [pscustomobject]@{
             Index          = [string]$prop.Name
             Name           = [string]$inst.name
@@ -401,7 +520,26 @@ function Get-Instances {
     if (-not $script:Mgr) { return @() }
     $info = & $script:Mgr info -v all 2>$null | Out-String
     $fps = & $script:Mgr setting -v all -k max_frame_rate 2>$null | Out-String
-    return @(Convert-InstanceRows -InfoJson $info -FpsJson $fps)
+    $rows = @(Convert-InstanceRows -InfoJson $info -FpsJson $fps)
+    # The bulk `-v all` answer is flat (one value, no instance keys), so a
+    # multi-instance install has to be asked one index at a time for the
+    # cards that came back without a frame limit.
+    foreach ($row in $rows) {
+        if ([string]$row.FpsLabel -eq 'FPS —') {
+            $v = Get-FrameLimit -Index $row.Index
+            if ($v -ne '') { $row.FpsLabel = "FPS $v" }
+        }
+    }
+    return $rows
+}
+
+# Show a numeric limit in the FPS box, never the '—' placeholder: a dash is
+# not a value and used to get copied into the box and then rejected on Apply.
+function Set-FpsField {
+    param($Row)
+    $text = ''
+    if ($Row -and ([string]$Row.FpsLabel -match 'FPS\s*(\d+)')) { $text = $Matches[1] }
+    $ui.FpsBox.Text = $text
 }
 
 function Apply-InstanceRows {
@@ -422,7 +560,7 @@ function Apply-InstanceRows {
         if (-not $ui.InstanceList.SelectedItem) { $ui.InstanceList.SelectedIndex = 0 }
     }
     $sel = $ui.InstanceList.SelectedItem
-    if ($sel) { $ui.FpsBox.Text = ([string]$sel.FpsLabel -replace '^FPS\s*', '') }
+    Set-FpsField -Row $sel
     Set-Status ("Обновлено {0}" -f (Get-Date).ToString('HH:mm:ss'))
 }
 
@@ -439,6 +577,231 @@ function Get-SelectedIndex {
     }
     return [string]$sel.Index
 }
+
+# --- apps tab --------------------------------------------------------------
+# The app list and every app action go through MuMuManager's own adb transport
+# (`adb --vmindex <i> --cmd "shell ..."`), exactly like the console menu: the
+# window never starts adb.exe itself and never manages the bridge. Calls are
+# wrapped in a job so a dead bridge times out instead of freezing the window.
+function Invoke-Adb {
+    param([string]$Index, [string]$Command, [int]$TimeoutSec = 30)
+    if (-not $script:Mgr) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found'; Timeout = $false } }
+    try {
+        $job = Start-Job -ScriptBlock {
+            param($Mgr, $Index, $Command)
+            $prev = $OutputEncoding
+            try {
+                $OutputEncoding = [System.Text.Encoding]::UTF8
+                (& $Mgr adb --vmindex $Index --cmd "shell $Command" 2>&1 | Out-String)
+            } finally { $OutputEncoding = $prev }
+        } -ArgumentList $script:Mgr, $Index, $Command
+    } catch {
+        return [pscustomobject]@{ Ok = $false; Text = $_.Exception.Message; Timeout = $false }
+    }
+    try {
+        if (-not (Wait-Job $job -Timeout $TimeoutSec)) {
+            Stop-Job $job -ErrorAction SilentlyContinue
+            return [pscustomobject]@{ Ok = $false; Text = "adb timeout after ${TimeoutSec}s"; Timeout = $true }
+        }
+        $text = (Receive-Job $job -ErrorAction SilentlyContinue | Out-String).Trim()
+        $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
+        return [pscustomobject]@{ Ok = $ok; Text = $text; Timeout = $false }
+    } finally {
+        Remove-Job $job -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Test-InstanceRunning {
+    param([string]$Index)
+    if (-not $script:Mgr) { return $false }
+    try {
+        $info = ((& $script:Mgr info -v $Index 2>$null | Out-String) | ConvertFrom-Json)
+        return [bool]$info.is_android_started
+    } catch {
+        Write-Debug "instance info failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Get-AppPackages {
+    param([string]$Index, [switch]$IncludeSystem)
+    $cmd = if ($IncludeSystem) { 'pm list packages' } else { 'pm list packages -3' }
+    $r = Invoke-Adb -Index $Index -Command $cmd -TimeoutSec 30
+    $packages = @()
+    foreach ($line in ($r.Text -split "`r?`n")) {
+        if ($line -match '^\s*package:([A-Za-z0-9._]+)\s*$') { $packages += $Matches[1] }
+    }
+    return [pscustomobject]@{ Ok = $r.Ok; Text = $r.Text; Packages = @($packages | Sort-Object -Unique) }
+}
+
+$script:AppsAll = @()
+$script:AppsIndex = ''
+
+function Update-AppsView {
+    $filter = ([string]$ui.AppsFilterBox.Text).Trim()
+    $items = @($script:AppsAll)
+    if ($filter) { $items = @($items | Where-Object { $_ -like "*$filter*" }) }
+    $ui.AppsList.ItemsSource = $items
+    if ($script:AppsAll.Count -gt 0) { $ui.AppsCountText.Text = "$($items.Count) из $($script:AppsAll.Count)" }
+    else { $ui.AppsCountText.Text = '' }
+}
+
+function Update-AppsList {
+    $sel = $ui.InstanceList.SelectedItem
+    if (-not $sel) {
+        $script:AppsAll = @()
+        $script:AppsIndex = ''
+        $ui.AppsHeader.Text = 'Приложения: сначала выберите устройство'
+        Update-AppsView
+        return
+    }
+    $i = [string]$sel.Index
+    $script:AppsIndex = $i
+    $ui.AppsHeader.Text = "Приложения: $($sel.Name) (инстанс $i)"
+    if (-not (Test-InstanceRunning -Index $i)) {
+        $script:AppsAll = @()
+        Update-AppsView
+        Set-Status "Инстанс ${i} не запущен - список приложений читается у работающего Android"
+        return
+    }
+    Set-Status "Читаю пакеты инстанса ${i}..."
+    $r = Get-AppPackages -Index $i -IncludeSystem:([bool]$ui.AppsSystemCheck.IsChecked)
+    $script:AppsAll = @($r.Packages)
+    Update-AppsView
+    if ($r.Ok -and $script:AppsAll.Count -gt 0) { Set-Status "Пакетов: $($script:AppsAll.Count)" }
+    elseif ($r.Ok) { Set-Status 'Список пуст - в этом инстансе нет подходящих пакетов' }
+    else {
+        Set-Status "Пакеты не получены: $($r.Text) - см. лог"
+        Add-DeviceLog ("apps list -> " + $r.Text)
+    }
+}
+
+function Get-AppsTarget {
+    $sel = $ui.InstanceList.SelectedItem
+    if (-not $sel) {
+        Set-Status 'Сначала выберите устройство'
+        [void][System.Windows.MessageBox]::Show('Сначала выберите устройство в списке.', 'Приложения',
+            [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
+        return ''
+    }
+    $i = [string]$sel.Index
+    if (-not (Test-InstanceRunning -Index $i)) {
+        Set-Status "Инстанс ${i} не запущен - ADB недоступен"
+        return ''
+    }
+    return $i
+}
+
+function Get-SelectedPackage {
+    $pkg = [string]$ui.AppsList.SelectedItem
+    if (-not $pkg) {
+        [void][System.Windows.MessageBox]::Show('Сначала выберите пакет в списке.', 'Приложения',
+            [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
+        return ''
+    }
+    if ($pkg -notmatch '^[A-Za-z0-9._]+$') {
+        Set-Status "Недопустимое имя пакета: $pkg"
+        return ''
+    }
+    return $pkg
+}
+
+function Install-ApkFile {
+    param([string]$Index, [string]$Path)
+    $ext = [IO.Path]::GetExtension($Path)
+    if ($ext -ieq '.apkm' -or $ext -ieq '.apks' -or $ext -ieq '.xapk' -or $ext -ieq '.zip') {
+        return (Install-ApkmFile -Index $Index -Path $Path)
+    }
+    if ($ext -ine '.apk') { Add-DeviceLog "пропуск (не .apk/.apkm): $Path"; return $false }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog "APK не найден: $Path"; Set-Status 'APK не найден'; return $false }
+    $name = [IO.Path]::GetFileName($Path)
+    $mb = [math]::Round((Get-Item -LiteralPath $Path).Length / 1MB, 1)
+    Add-DeviceLog "install $Index <- $Path ($mb MB)"
+    Set-Status "Устанавливаю $name ($mb MB) в инстанс $Index..."
+    $result = ''
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $result = (& $script:Mgr control -v $Index app install -apk $Path 2>&1 | Out-String)
+        if ($result -match '"package"') {
+            Add-DeviceLog "install $name -> OK"
+            Set-Status "$name установлен"
+            return $true
+        }
+        if ($result -match 'not handle cmd' -and $attempt -lt 3) {
+            Set-Status "Сервис эмулятора не готов - повтор $attempt/3..."
+            Start-Sleep -Seconds 5
+            continue
+        }
+        break
+    }
+    $msg = $result.Trim()
+    try { $parsed = $result | ConvertFrom-Json; if ($parsed.errmsg) { $msg = $parsed.errmsg } }
+    catch { Write-Debug "install reply is not JSON: $($_.Exception.Message)" }
+    Add-DeviceLog "install $name -> FAILED: $msg"
+    Set-Status "Установка $name не удалась - см. лог"
+    return $false
+}
+
+function Install-ApkmFile {
+    param([string]$Index, [string]$Path)
+    $ext = [IO.Path]::GetExtension($Path)
+    if ($ext -ine '.apkm' -and $ext -ine '.apks' -and $ext -ine '.xapk' -and $ext -ine '.zip') {
+        Add-DeviceLog "пропуск (не .apkm/.apks/.xapk): $Path"; return $false
+    }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog "Пакет не найден: $Path"; Set-Status 'Пакет не найден'; return $false }
+    $name = [IO.Path]::GetFileName($Path)
+    $mb = [math]::Round((Get-Item -LiteralPath $Path).Length / 1MB, 1)
+    Add-DeviceLog "install bundle $Index <- $Path ($mb MB)"
+    Set-Status "Распаковываю $name ($mb MB)..."
+    $temp = Join-Path $env:TEMP ("mumu-apkm-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $temp -Force | Out-Null
+    try {
+        Expand-Archive -LiteralPath $Path -DestinationPath $temp -Force
+        $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
+        if ($apkFiles.Count -eq 0) { Add-DeviceLog "в $name нет .apk"; Set-Status "В $name нет .apk"; return $false }
+        Set-Status "Устанавливаю $name ($($apkFiles.Count) apk) в инстанс $Index..."
+        $quoted = @($apkFiles | ForEach-Object { '"' + $_.FullName + '"' })
+        $cmd = 'install-multiple ' + ($quoted -join ' ')
+        $result = ''
+        $job = $null
+        try {
+            $job = Start-Job -ScriptBlock {
+                param($Mgr, $Index, $Command)
+                $prev = $OutputEncoding
+                try {
+                    $OutputEncoding = [System.Text.Encoding]::UTF8
+                    (& $Mgr adb --vmindex $Index --cmd $Command 2>&1 | Out-String)
+                } finally { $OutputEncoding = $prev }
+            } -ArgumentList $script:Mgr, $Index, $cmd
+            if (-not (Wait-Job $job -Timeout 180)) {
+                Stop-Job $job -ErrorAction SilentlyContinue
+                Add-DeviceLog "install $name -> TIMEOUT"
+                Set-Status "Установка $name превысила время"
+                return $false
+            }
+            $result = (Receive-Job $job -ErrorAction SilentlyContinue | Out-String).Trim()
+        } finally {
+            if ($job) { Remove-Job $job -Force -ErrorAction SilentlyContinue }
+        }
+        if ($result -match '(?i)Success') {
+            Add-DeviceLog "install $name -> OK ($($apkFiles.Count) apk)"
+            Set-Status "$name установлен"
+            return $true
+        }
+        $msg = $result
+        try { $parsed = $result | ConvertFrom-Json; if ($parsed.errmsg) { $msg = $parsed.errmsg } }
+        catch { Write-Debug "bundle install reply is not JSON: $($_.Exception.Message)" }
+        Add-DeviceLog "install $name -> FAILED: $msg"
+        Set-Status "Установка $name не удалась - см. лог"
+        return $false
+    } catch {
+        Add-DeviceLog "install $name -> ERROR: $($_.Exception.Message)"
+        Set-Status "Установка $name не удалась - см. лог"
+        return $false
+    } finally {
+        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 
 # One-line prompt in the window's style, for rename / clone counts and the
 # backup file name. Returns the trimmed text, or $null when cancelled.
@@ -530,6 +893,26 @@ function Show-InputDialog {
 # $create $ has no orientation switch (only --version, --number and --mini), so
 # the dialog offers exactly those three instead of pretending otherwise.
 # Returns $null on cancel, else @{ Version; Count; Mini }.
+# nx_device\<android_version> is the shared Android runtime. MuMuManager cannot
+# create a device for a version whose folder is absent: it answers errcode 60014
+# 'android engine not installed' (seen live: Android 12 on a 15-only install).
+# Known=$false means the install layout was not recognised - do not disable
+# anything then, the manager may still accept the request.
+function Get-InstalledAndroidEngines {
+    if (-not $script:Mgr) { return [pscustomobject]@{ Known = $false; Versions = @() } }
+    try {
+        $root = Join-Path (Split-Path -Parent (Split-Path -Parent $script:Mgr)) 'nx_device'
+        if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+            return [pscustomobject]@{ Known = $false; Versions = @() }
+        }
+        $vers = @()
+        foreach ($d in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
+            if ($d.Name -match '^(\d+)(\.\d+)?$') { $vers += $Matches[1] }
+        }
+        return [pscustomobject]@{ Known = $true; Versions = @($vers | Sort-Object -Unique) }
+    } catch { return [pscustomobject]@{ Known = $false; Versions = @() } }
+}
+
 function Show-CreateDialog {
     [xml]$dlgXaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
@@ -621,6 +1004,8 @@ function Show-CreateDialog {
           <RadioButton x:Name="Ver12" Content="Android 12" GroupName="ver" Style="{StaticResource Seg}"/>
           <RadioButton x:Name="VerAuto" Content="Авто" GroupName="ver" Style="{StaticResource Seg}"/>
         </StackPanel>
+        <TextBlock x:Name="EngineHint" Foreground="#E0B45A" FontSize="11" Margin="0,8,0,0"
+                   TextWrapping="Wrap" Visibility="Collapsed"/>
       </StackPanel>
 
       <StackPanel Grid.Row="2" Margin="0,0,0,18">
@@ -653,6 +1038,29 @@ function Show-CreateDialog {
     $dlg = [Windows.Markup.XamlReader]::Parse($dlgXaml.OuterXml)
     $dlg.Owner = $window
     $dlg.Tag = 1   # device count
+
+    # Offer only versions whose Android engine is really installed: picking a
+    # missing one used to fail with a raw 60014 JSON after the user had chosen
+    # it, which looks like a broken create button.
+    $engines = Get-InstalledAndroidEngines
+    $ver15 = $dlg.FindName('Ver15')
+    $ver12 = $dlg.FindName('Ver12')
+    $verAuto = $dlg.FindName('VerAuto')
+    if ($engines.Known) {
+        $has15 = ($engines.Versions -contains '15')
+        $has12 = ($engines.Versions -contains '12')
+        $missing = @()
+        if (-not $has15) { $ver15.IsEnabled = $false; $ver15.ToolTip = 'Движок Android 15 не установлен'; $missing += 'Android 15' }
+        if (-not $has12) { $ver12.IsEnabled = $false; $ver12.ToolTip = 'Движок Android 12 не установлен'; $missing += 'Android 12' }
+        if ($missing.Count -gt 0) {
+            $hint = $dlg.FindName('EngineHint')
+            $available = if ($engines.Versions.Count -gt 0) { (($engines.Versions | ForEach-Object { "Android {0}" -f $_ }) -join ', ') } else { 'нет установленных движков' }
+            $hint.Text = ('Движок не установлен: {0}. Доступно: {1}. Установите движок через установщик MuMu.' -f ($missing -join ', '), $available)
+            $hint.Visibility = 'Visible'
+        }
+        if (-not $has15 -and $has12) { $ver12.IsChecked = $true }
+        elseif (-not $has15 -and -not $has12) { $verAuto.IsChecked = $true }
+    }
 
     $countText = $dlg.FindName('CountText')
     $dlg.FindName('CountMinus').Add_Click({ if ([int]$dlg.Tag -gt 1) { $dlg.Tag = [int]$dlg.Tag - 1; $countText.Text = [string]$dlg.Tag } })
@@ -1280,6 +1688,166 @@ function Show-SettingsWindow {
 
 
 
+# --- about / update window -------------------------------------------------
+# Mirrors the MuMu "About" screen: dark card, logo, name, version and one
+# status line with a blue action link. The link is the updater: it runs
+# mumu-menu.ps1 -Update and reports the outcome here, then restarts the window
+# when mumu-ui.ps1 itself was replaced.
+function Show-AboutWindow {
+    [xml]$aboutXaml = Expand-XamlNamespace -Text @'
+<Window xmlns="__WPFNS__"
+        xmlns:x="__XAMLNS__"
+        Title="О MuMu Manager" Width="560" Height="430"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FontFamily="Segoe UI">
+  <Window.Resources>
+    <Style x:Key="Link" TargetType="Button">
+      <Setter Property="Foreground" Value="#5AA9FF"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="4,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent"><ContentPresenter/></Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Border CornerRadius="14" Background="#2A2A2A" BorderBrush="#3A3A3A" BorderThickness="1" Margin="12">
+    <Border.Effect>
+      <DropShadowEffect BlurRadius="30" ShadowDepth="0" Opacity="0.55" Color="#000000"/>
+    </Border.Effect>
+    <Grid Margin="18,10,18,0">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <Grid x:Name="AboutHeader" Grid.Row="0" Background="Transparent">
+        <TextBlock Text="О MuMu Manager" FontSize="12" Foreground="#BDBDBD" VerticalAlignment="Center"/>
+        <Button x:Name="AboutClose" Content="✕" HorizontalAlignment="Right" Width="30" Height="26"
+                Background="Transparent" BorderThickness="0" Foreground="#9A9A9A" FontSize="13"
+                Padding="0" Cursor="Hand"/>
+      </Grid>
+
+      <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Border Width="92" Height="92" CornerRadius="22" Background="#2E7CF6" HorizontalAlignment="Center">
+          <Canvas Width="92" Height="92">
+            <Rectangle Canvas.Left="22" Canvas.Top="32" Width="11" Height="28" RadiusX="5.5" RadiusY="5.5" Fill="#FFFFFF">
+              <Rectangle.RenderTransform><RotateTransform Angle="30" CenterX="5.5" CenterY="14"/></Rectangle.RenderTransform>
+            </Rectangle>
+            <Rectangle Canvas.Left="39" Canvas.Top="26" Width="11" Height="44" RadiusX="5.5" RadiusY="5.5" Fill="#FFFFFF">
+              <Rectangle.RenderTransform><RotateTransform Angle="30" CenterX="5.5" CenterY="22"/></Rectangle.RenderTransform>
+            </Rectangle>
+            <Rectangle Canvas.Left="56" Canvas.Top="19" Width="11" Height="60" RadiusX="5.5" RadiusY="5.5" Fill="#FFFFFF">
+              <Rectangle.RenderTransform><RotateTransform Angle="30" CenterX="5.5" CenterY="30"/></Rectangle.RenderTransform>
+            </Rectangle>
+            <Ellipse Canvas.Left="68" Canvas.Top="61" Width="13" Height="13" Fill="#FFFFFF"/>
+          </Canvas>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+          <TextBlock Text="MuMu" FontSize="30" FontWeight="Bold" Foreground="#F4F4F4"/>
+          <TextBlock Text="Manager" FontSize="30" FontWeight="Normal" Foreground="#F4F4F4"/>
+        </StackPanel>
+
+        <TextBlock x:Name="AboutVersion" Text="Версия: —" FontSize="13" Foreground="#9A9A9A"
+                   HorizontalAlignment="Center" Margin="0,10,0,0"/>
+      </StackPanel>
+
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,28">
+        <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#C7C7C7"
+                   VerticalAlignment="Center"/>
+        <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource Link}" Margin="8,0,0,0"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>
+'@
+    $dlg = [Windows.Markup.XamlReader]::Parse($aboutXaml.OuterXml)
+    $dlg.Owner = $window
+
+    $status = $dlg.FindName('AboutStatus')
+    $link = $dlg.FindName('AboutLink')
+    $verText = $dlg.FindName('AboutVersion')
+    $verFile = Join-Path $PSScriptRoot '.version'
+    $readVer = { try { (Get-Content -LiteralPath $verFile -Raw).Trim() } catch { '' } }
+    $showVer = {
+        $v = & $readVer
+        $verText.Text = if ($v) { "Версия: $($v.ToUpperInvariant())" } else { 'Версия: неизвестна' }
+    }
+    & $showVer
+    $dlg.Tag = @{ Running = $false }
+
+    $setState = {
+        param([string]$text, $actionText)
+        $status.Text = $text
+        if ($actionText) { $link.Content = $actionText; $link.Visibility = 'Visible' }
+        else { $link.Visibility = 'Collapsed' }
+        $dlg.Dispatcher.Invoke([Action] { }, 'Background')
+    }
+
+    $dlg.FindName('AboutHeader').Add_MouseLeftButtonDown({
+            try { $dlg.DragMove() } catch { Write-Debug "about drag failed: $($_.Exception.Message)" }
+        })
+    $dlg.FindName('AboutClose').Add_Click({ $dlg.Close() })
+
+    $link.Add_Click({
+            if ($dlg.Tag.Running) { return }
+            $dlg.Tag.Running = $true
+            $link.IsEnabled = $false
+            & $setState 'Проверяю обновления...' $null
+            $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-about-" + [Guid]::NewGuid().ToString('N') + ".log")
+            $errLog = "$log.err"
+            try {
+                $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
+                $uiPath = Join-Path $PSScriptRoot 'mumu-ui.ps1'
+                if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) {
+                    & $setState 'Не найден mumu-menu.ps1' 'Повторить'
+                    return
+                }
+                $uiBefore = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+                $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+                $proc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update') -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+                $out = ''
+                if (Test-Path -LiteralPath $log) { $out = (Get-Content -LiteralPath $log -Raw) }
+                if (Test-Path -LiteralPath $errLog) {
+                    $err = (Get-Content -LiteralPath $errLog -Raw)
+                    if ($err) { $out = ($out + "`r`n" + $err).Trim() }
+                }
+                $uiAfter = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+                $applied = ($proc.ExitCode -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
+                & $showVer
+                if ($applied -and $uiAfter -ne $uiBefore) {
+                    & $setState 'Обновление установлено, перезапускаю...' $null
+                    Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
+                    $dlg.Close()
+                    $window.Close()
+                    return
+                }
+                if ($applied) { & $setState 'Обновление установлено' 'Проверить снова' }
+                elseif ($out -match 'Up to date') { & $setState 'Установлена последняя версия' 'Проверить снова' }
+                else { & $setState 'Ошибка сети, пожалуйста' 'Повторить' }
+            } catch {
+                & $setState 'Ошибка обновления' 'Повторить'
+            } finally {
+                Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
+                $dlg.Tag.Running = $false
+                $link.IsEnabled = $true
+            }
+        })
+
+    $null = $dlg.ShowDialog()
+}
+
 # --- actions ---------------------------------------------------------------
 $ui.RefreshButton.Add_Click({ Update-View })
 
@@ -1295,8 +1863,16 @@ $ui.CreateButton.Add_Click({
         Start-Sleep -Milliseconds 800
         $after = @(Get-Instances).Count
         Update-View
-        if ($r.Ok) { Set-Status ("Устройств создано: {0} (было {1}, стало {2})" -f ($after - $before), $before, $after) }
-        else { Set-Status 'Создание не удалось — подробности в логе' }
+        if ($r.Ok -or $after -gt $before) {
+            # A manager error can still come back after the device folder was
+            # made; the count from info is what the window shows, so trust it.
+            Set-Status ("Устройств создано: {0} (было {1}, стало {2})" -f [Math]::Max(0, $after - $before), $before, $after)
+        } elseif ($r.Text -match '(?i)60014|android engine not installed') {
+            $eng = Get-InstalledAndroidEngines
+            $have = if ($eng.Known -and $eng.Versions.Count -gt 0) { (($eng.Versions | ForEach-Object { "Android {0}" -f $_ }) -join ', ') } else { 'нет установленных движков' }
+            Add-DeviceLog ("Движок Android {0} не установлен. Установлено: {1}. Поставьте движок через установщик MuMu или выберите доступную версию." -f $choice.Version, $have)
+            Set-Status ("Android {0}: движок не установлен - создание невозможно" -f $choice.Version)
+        } else { Set-Status 'Создание не удалось — подробности в логе' }
     })
 
 $ui.SettingsButton.Add_Click({
@@ -1451,9 +2027,16 @@ $ui.ApplyFpsButton.Add_Click({
         Start-Sleep -Milliseconds 500
         $now = [string](Get-FrameLimit -Index $i)
         Update-View
-        if ($now -eq $raw) { Set-Status "FPS инстанса ${i} теперь ${now}" }
+        if ($now -eq $raw) {
+            # Put the verified value back: Update-View redraws the card and must
+            # not replace a just-applied number with the '—' placeholder.
+            $ui.FpsBox.Text = $now
+            Set-Status "FPS инстанса ${i} теперь ${now}"
+        }
         else { Set-Status ("FPS не применился: менеджер отдаёт '{0}' — см. лог" -f $now) }
     })
+
+$ui.UpdateButton.Add_Click({ Show-AboutWindow })
 
 $ui.CliButton.Add_Click({
         $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
@@ -1467,7 +2050,102 @@ $ui.CliButton.Add_Click({
 
 $ui.InstanceList.Add_SelectionChanged({
         $sel = $ui.InstanceList.SelectedItem
-        if ($sel) {$ui.FpsBox.Text = ([string]$sel.FpsLabel -replace '^FPS\s*', '') }
+        if ($sel) {
+            Set-FpsField -Row $sel
+            if ($script:AppsIndex -ne [string]$sel.Index) {
+                $script:AppsAll = @()
+                Update-AppsView
+            }
+            if ($ui.MainTabs.SelectedIndex -eq 1) { Update-AppsList }
+        }
+    })
+
+$ui.MainTabs.Add_SelectionChanged({
+        if ($ui.MainTabs.SelectedIndex -eq 1) { Update-AppsList }
+    })
+
+# --- apps actions ----------------------------------------------------------
+$ui.AppsRefreshButton.Add_Click({ Update-AppsList })
+$ui.AppsFilterBox.Add_TextChanged({ Update-AppsView })
+$ui.AppsSystemCheck.Add_Click({ Update-AppsList })
+
+$ui.AppsInstallButton.Add_Click({
+        $i = Get-AppsTarget; if (-not $i) { return }
+        $dlg = New-Object Microsoft.Win32.OpenFileDialog
+        $dlg.Title = 'Установить APK'
+        $dlg.Filter = 'Android package (*.apk;*.apkm;*.apks;*.xapk)|*.apk;*.apkm;*.apks;*.xapk|Все файлы (*.*)|*.*'
+        $dlg.Multiselect = $true
+        if (-not $dlg.ShowDialog($window)) { Set-Status 'Установка APK отменена'; return }
+        foreach ($f in $dlg.FileNames) { $null = Install-ApkFile -Index $i -Path $f }
+        Update-AppsList
+    })
+
+$ui.AppsList.Add_DragOver({
+        param($sender, $e)
+        $e.Effects = [System.Windows.DragDropEffects]::None
+        if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
+            $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop))
+            if (@($files | Where-Object { $e = [IO.Path]::GetExtension([string]$_); $e -ieq '.apk' -or $e -ieq '.apkm' -or $e -ieq '.apks' -or $e -ieq '.xapk' }).Count -gt 0) {
+                $e.Effects = [System.Windows.DragDropEffects]::Copy
+            }
+        }
+        $e.Handled = $true
+    })
+
+$ui.AppsList.Add_Drop({
+        param($sender, $e)
+        $e.Handled = $true
+        if (-not $e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) { return }
+        $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop) | Where-Object { $e = [IO.Path]::GetExtension([string]$_); $e -ieq '.apk' -or $e -ieq '.apkm' -or $e -ieq '.apks' -or $e -ieq '.xapk' })
+                    if ($files.Count -eq 0) { Set-Status 'Перетащите файл .apk/.apkm'; return }
+        $i = Get-AppsTarget; if (-not $i) { return }
+        foreach ($f in $files) { $null = Install-ApkFile -Index $i -Path ([string]$f) }
+        Update-AppsList
+    })
+
+$ui.AppsLaunchButton.Add_Click({
+        $pkg = Get-SelectedPackage; if (-not $pkg) { return }
+        $i = Get-AppsTarget; if (-not $i) { return }
+        Set-Status "Запускаю $pkg..."
+        $r = Invoke-Adb -Index $i -Command "monkey -p $pkg -c android.intent.category.LAUNCHER 1" -TimeoutSec 30
+        Add-DeviceLog ("launch $pkg -> " + $r.Text)
+        Set-Status $(if ($r.Ok) { "${pkg}: команда запуска отправлена" } else { "Запуск $pkg не удался - см. лог" })
+    })
+
+$ui.AppsStopButton.Add_Click({
+        $pkg = Get-SelectedPackage; if (-not $pkg) { return }
+        $i = Get-AppsTarget; if (-not $i) { return }
+        Set-Status "Останавливаю $pkg..."
+        $r = Invoke-Adb -Index $i -Command "am force-stop $pkg" -TimeoutSec 30
+        Add-DeviceLog ("force-stop $pkg -> " + $(if ($r.Text) { $r.Text } else { "exit ok" }))
+        Set-Status $(if ($r.Ok) { "$pkg остановлен" } else { "Force-stop $pkg не удался - см. лог" })
+    })
+
+$ui.AppsClearButton.Add_Click({
+        $pkg = Get-SelectedPackage; if (-not $pkg) { return }
+        $i = Get-AppsTarget; if (-not $i) { return }
+        $answer = [System.Windows.MessageBox]::Show(
+            ("Данные приложения '{0}' будут удалены (первый запуск). Продолжить?" -f $pkg),
+            'Очистить данные', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Очистка отменена'; return }
+        Set-Status "Очищаю данные $pkg..."
+        $r = Invoke-Adb -Index $i -Command "pm clear $pkg" -TimeoutSec 30
+        $ok = $r.Ok -and ($r.Text -match '(?i)success')
+        Add-DeviceLog ("pm clear $pkg -> " + $r.Text)
+        Set-Status $(if ($ok) { "Данные $pkg очищены" } else { "Очистка $pkg не удалась - см. лог" })
+    })
+
+$ui.AppsUninstallButton.Add_Click({
+        $pkg = Get-SelectedPackage; if (-not $pkg) { return }
+        $i = Get-AppsTarget; if (-not $i) { return }
+        $answer = [System.Windows.MessageBox]::Show(
+            ("Приложение '{0}' и все его данные будут удалены из инстанса {1}. Продолжить?" -f $pkg, $i),
+            'Удалить приложение', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Удаление отменено'; return }
+        Set-Status "Удаляю $pkg..."
+        $r = Invoke-Mgr -Arguments @('control', '-v', $i, 'app', 'uninstall', '-pkg', $pkg) -Label "uninstall $pkg"
+        Update-AppsList
+        Set-Status $(if ($r.Ok) { "$pkg удалён" } else { "Удаление $pkg не удалось - см. лог" })
     })
 
 $ui.ExitButton.Add_Click({$window.Close() })

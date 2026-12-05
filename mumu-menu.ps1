@@ -13,7 +13,11 @@ param(
     # Boot wait for launch/restart. A single VM took ~190 s on the reference
     # machine, so the interactive 120 s budget is too tight for a batch run.
     [int]$TimeoutSec = 300,
-    [switch]$Json
+    [switch]$Json,
+    # One-shot updater for mumu-ui.ps1: runs the same [U] flow without the
+    # confirmation prompt and without relaunching the menu, so the window can
+    # call it and read the exit code.
+    [switch]$Update
 )
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
@@ -49,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.38'
+$scriptVer = '10.4.39'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -2927,7 +2931,7 @@ function Update-FromGitHub {
             return
         }
 
-        $confirm = Read-Host '  Download and verify these files? (y/N)'
+        $confirm = if ($Update) { 'y' } else { Read-Host '  Download and verify these files? (y/N)' }
         if ($confirm -ne 'y' -and $confirm -ne 'Y') {
             Write-Host '  Skipped.' -ForegroundColor DarkGray
             return
@@ -3190,6 +3194,11 @@ function Update-FromGitHub {
             }
         }
         Start-Sleep -Seconds 2
+        if ($Update) {
+            # One-shot mode for the window: never relaunch a menu, and a failed
+            # file count must reach the caller as a non-zero exit code.
+            exit $(if ($failed -gt 0) { 1 } else { 0 })
+        }
         # A clean update relaunches the menu on the new files instead of making
         # the user close the window and start it again. Piped runs have no
         # console: Restart-MenuProcess returns $false there and the old
@@ -3281,6 +3290,16 @@ try {
     }
 } catch {
     Write-Debug ".old cleanup failed: $($_.Exception.Message)"
+}
+
+if ($Update) {
+    # Headless updater used by mumu-ui.ps1: run the same [U] flow with the
+    # prompt answered and without the menu relaunch. It must run before the
+    # startup banner and the passive update check, which are for -Action only.
+    # Update-FromGitHub exits on the apply path (see the $Update branch there);
+    # this covers the up-to-date, declined and fetch-failed early returns.
+    Update-FromGitHub
+    exit 0
 }
 
 # Read-only update check at startup; installs only via menu option [U].
@@ -5243,6 +5262,7 @@ function Show-Menu {
                 '[VE] Virtual environment (enable/disable/remove)'
                 '[FPS] Set frame rate (30/60/90/120/144/240/uncapped)'
                 '[8] Install APK'
+                '[AK] Install APKM (split bundle)'
                 '[9] Uninstall app'
                 '[G] View logs'
             )
@@ -11127,6 +11147,92 @@ function Install-APK {
     Write-Host ''
 }
 
+function Install-APKM {
+    $index = Get-InstanceIndex 'Select instance'
+    if (-not $index) { return }
+    $null = Write-ScreenFrame -Title 'Install APKM:' -Context "instance $index"
+    $apkPath = (Read-Host 'Enter APKM/APKS/XAPK file path').Trim()
+
+    if (-not $apkPath) {
+        Write-ScreenNote -Text 'Cancelled - no file given.' -Tone Yellow
+        Write-Host ''
+        return
+    }
+
+    if (-not (Test-Path -LiteralPath $apkPath)) {
+        Write-ScreenNote -Text "File not found: $apkPath" -Tone Red
+        Write-Host ''
+        return
+    }
+
+    $apkName = Split-Path $apkPath -Leaf
+    $apkSize = '{0:N1} MB' -f ((Get-Item -LiteralPath $apkPath).Length / 1MB)
+    Write-ScreenStep -Text "Installing $apkName ($apkSize)..."
+    $temp = Join-Path $env:TEMP ("mumu-apkm-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $temp -Force | Out-Null
+    try {
+        Expand-Archive -LiteralPath $apkPath -DestinationPath $temp -Force
+        $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
+        if ($apkFiles.Count -eq 0) {
+            Write-ScreenNote -Text 'No .apk files found inside the bundle.' -Tone Red
+            Write-Host ''
+            return
+        }
+        $quoted = @($apkFiles | ForEach-Object { '"' + $_.FullName + '"' })
+        $cmd = 'install-multiple ' + ($quoted -join ' ')
+        $result = & $MumuPath adb --vmindex $index --cmd $cmd 2>&1 | Out-String
+        if ($result -match '(?i)Success') {
+            Write-ScreenNote -Text "$apkName installed ($($apkFiles.Count) apk)." -Tone Green
+            Write-Host ''
+            return
+        }
+        $msg = $result.Trim()
+        try {
+            $parsed = $result | ConvertFrom-Json
+            if ($parsed.errmsg) { $msg = $parsed.errmsg }
+        } catch {
+            Write-Warning "APKM install parse error: $($_.Exception.Message)"
+        }
+        Write-ScreenNote -Text "Install failed: $msg" -Tone Red
+        Write-Host ''
+    } catch {
+        Write-ScreenNote -Text "Install failed: $($_.Exception.Message)" -Tone Red
+        Write-Host ''
+    } finally {
+        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Install-APKM-All {
+    $instances = Get-AllIndices
+    if (-not $instances -or $instances.Count -eq 0) { Write-ScreenNote -Text 'No instances found.' -Tone Yellow; Write-Host ''; return }
+    $apkPath = (Read-Host 'Enter APKM/APKS/XAPK file path').Trim()
+    if (-not $apkPath) { Write-ScreenNote -Text 'Cancelled - no file given.' -Tone Yellow; Write-Host ''; return }
+    if (-not (Test-Path -LiteralPath $apkPath)) { Write-ScreenNote -Text "File not found: $apkPath" -Tone Red; Write-Host ''; return }
+    $apkName = Split-Path $apkPath -Leaf
+    $temp = Join-Path $env:TEMP ("mumu-apkm-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $temp -Force | Out-Null
+    try {
+        Expand-Archive -LiteralPath $apkPath -DestinationPath $temp -Force
+        $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
+        if ($apkFiles.Count -eq 0) { Write-ScreenNote -Text 'No .apk files found inside the bundle.' -Tone Red; Write-Host ''; return }
+        $quoted = @($apkFiles | ForEach-Object { '"' + $_.FullName + '"' })
+        $cmd = 'install-multiple ' + ($quoted -join ' ')
+        foreach ($idx in $instances) {
+            Write-ScreenStep -Text "Installing $apkName to instance $idx..."
+            $result = & $MumuPath adb --vmindex $idx --cmd $cmd 2>&1 | Out-String
+            if ($result -match '(?i)Success') { Write-ScreenNote -Text "Instance ${idx}: $apkName installed." -Tone Green }
+            else { Write-ScreenNote -Text "Instance ${idx}: failed - $($result.Trim())" -Tone Red }
+        }
+        Write-Host ''
+    } catch {
+        Write-ScreenNote -Text "Install failed: $($_.Exception.Message)" -Tone Red
+        Write-Host ''
+    } finally {
+        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Uninstall-App {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
@@ -14405,6 +14511,7 @@ do {
         've' { Show-VirtualEnv }
         'fps' { Set-FrameRate }
         '8' { Install-APK }
+        'ak' { Install-APKM }
         '9' { Uninstall-App }
         'g' { Show-Logs }
         'o' { Clear-AppData }

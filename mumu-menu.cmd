@@ -13,6 +13,7 @@
 ::   mumu-menu.cmd restart [options]      stop, wait 5 s, start, wait for boot
 ::   mumu-menu.cmd logs    [options]      print a logcat snapshot
 ::   mumu-menu.cmd help                   this text
+::   mumu-menu.cmd ui                     open the WPF window (no admin)
 ::
 :: Options (valid for the four verbs above):
 ::   --instance <all|N|N,M>   default all      -> -Instance
@@ -52,6 +53,7 @@ if /i "%~1"=="/h" goto :help
 if /i "%~1"=="--help" goto :help
 if /i "%~1"=="-h" goto :help
 if /i "%~1"=="help" goto :help
+if /i "%~1"=="ui" goto :ui
 
 :: A leading option (for example --force) keeps the interactive menu and
 :: only applies that flag to it.
@@ -122,6 +124,7 @@ echo   stop         Stop the instances.
 echo   restart      Stop, wait 5 seconds, start, wait for Android boot.
 echo   logs         Print a logcat snapshot.
 echo   help         Show this text.
+echo   ui           Open the MuMu Manager window (WPF, no admin).
 echo   (no verb)    Interactive menu.
 echo.
 echo Options:
@@ -138,6 +141,17 @@ echo   mumu-menu.cmd logs --instance all --lines 50 --json
 echo.
 goto :end
 
+:ui
+set "UI_SCRIPT=%SCRIPT_DIR%mumu-ui.ps1"
+if not exist "%UI_SCRIPT%" (
+    echo [ERROR] mumu-ui.ps1 not found next to this launcher.
+    endlocal & exit /b 2
+)
+:: -STA is required by WPF; -ExecutionPolicy Bypass applies to this process
+:: only, so no policy, registry or elevation change is involved.
+"%PS_EXE%" -NoProfile -STA -ExecutionPolicy Bypass -File "%UI_SCRIPT%"
+set "RC=!ERRORLEVEL!"
+endlocal & exit /b %RC%
 :usage_error
 echo.
 echo Run "mumu-menu.cmd help" for the documented verbs and options.
