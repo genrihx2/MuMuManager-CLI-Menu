@@ -53,6 +53,14 @@ Add-Type -AssemblyName WindowsBase
 # the XAML carries a token that is replaced before the parser sees it.
 $script:NsWpf = 'http' + '://schemas.microsoft.com/winfx/2006/xaml/presentation'
 $script:NsXaml = 'http' + '://schemas.microsoft.com/winfx/2006/xaml'
+$script:UiLogFile = Join-Path $PSScriptRoot 'mumu-ui.log'
+function Write-UiLog {
+    param([string]$Level = 'INFO', [string]$Message)
+    try {
+        $line = ("[{0}] [{1}] {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Level, $Message)
+        [System.IO.File]::AppendAllText($script:UiLogFile, ($line + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Write-Debug ("UiLog write failed: " + $_.Exception.Message) }
+}
 function Expand-XamlNamespace {
     param([string]$Text)
     return $Text.Replace('__WPFNS__', $script:NsWpf).Replace('__XAMLNS__', $script:NsXaml)
@@ -61,6 +69,209 @@ function Expand-XamlNamespace {
 # --- manager lookup --------------------------------------------------------
 # The same candidate order the console menu uses, but read-only: this window
 # must open even when MuMu is not installed, and say so instead of failing.
+function Get-MuMuInstallCandidateDirs {
+    param([string[]]$Bases = @())
+    $dirs = New-Object 'System.Collections.Generic.List[string]'
+    $add = {
+        param([string]$Dir)
+        if (-not $Dir) { return }
+        $Dir = $Dir.Trim('"').TrimEnd('\', '/')
+        if (-not (Test-Path -LiteralPath (Join-Path $Dir 'MuMuManager.exe') -PathType Leaf)) { return }
+        if (-not $dirs.Contains($Dir)) { $dirs.Add($Dir) }
+    }
+    if ($PSBoundParameters.ContainsKey('Bases')) { $bases = $Bases } else {
+        $bases = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) |
+            Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) }
+    }
+    foreach ($base in $bases) {
+        foreach ($rel in @(
+                'Netease\MuMuPlayer\nx_main', 'Netease\MuMuPlayer\shell',
+                'Netease\MuMu\nx_main', 'Netease\MuMu\shell',
+                'Netease1\MuMu\nx_main', 'Netease1\MuMu\shell')) {
+            & $add (Join-Path $base $rel)
+        }
+    }
+    foreach ($base in $bases) {
+        foreach ($hint in @(Get-ChildItem -LiteralPath $base -Directory -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -match 'Netease|MuMu' })) {
+            & $add $hint.FullName
+            foreach ($lvl2 in @(Get-ChildItem -LiteralPath $hint.FullName -Directory -ErrorAction SilentlyContinue)) {
+                & $add $lvl2.FullName
+                & $add (Join-Path $lvl2.FullName 'nx_main')
+                & $add (Join-Path $lvl2.FullName 'shell')
+                foreach ($dev in @(Get-ChildItem -LiteralPath (Join-Path $lvl2.FullName 'nx_device') -Directory -ErrorAction SilentlyContinue)) {
+                    & $add (Join-Path $dev.FullName 'shell')
+                }
+            }
+        }
+    }
+    foreach ($key in @('HKLM:\SOFTWARE\Netease\MuMuPlayer', 'HKLM:\SOFTWARE\Netease\MuMu',
+            'HKLM:\SOFTWARE\WOW6432Node\Netease\MuMuPlayer')) {
+        try {
+            $reg = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+            if ($reg -and ($reg.PSObject.Properties.Name -contains 'InstallPath') -and $reg.InstallPath) {
+                $regRoot = ([string]$reg.InstallPath).Trim('"').TrimEnd('\')
+                & $add $regRoot
+                & $add (Join-Path $regRoot 'nx_main')
+                & $add (Join-Path $regRoot 'shell')
+                foreach ($dev in @(Get-ChildItem -LiteralPath (Join-Path $regRoot 'nx_device') -Directory -ErrorAction SilentlyContinue)) {
+                    & $add (Join-Path $dev.FullName 'shell')
+                }
+            }
+        } catch { Write-Debug "Registry lookup failed: $($_.Exception.Message)" }
+    }
+    return @($dirs)
+}
+
+function Get-MuMuActiveManagerPath {
+    if ($script:ActiveManagerOverride) { return [string]$script:ActiveManagerOverride }
+    $v = Get-Variable -Name 'Mgr' -Scope Script -ErrorAction SilentlyContinue
+    if ($v -and $v.Value) { return [string]$v.Value }
+    return ''
+}
+
+function Get-MuMuInstallChoicePath {
+    if ($script:MuMuInstallChoiceFile) { return [string]$script:MuMuInstallChoiceFile }
+    return (Join-Path $PSScriptRoot '.mumu-install')
+}
+
+function Read-MuMuInstallChoice {
+    $file = Get-MuMuInstallChoicePath
+    try {
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return '' }
+        $raw = ([System.IO.File]::ReadAllText($file)).Trim()
+        if (-not $raw) { return '' }
+        if (Test-Path -LiteralPath $raw -PathType Leaf) { return $raw }
+        return ''
+    } catch { Write-Debug "Install choice read failed: $($_.Exception.Message)"; return '' }
+}
+
+function Save-MuMuInstallChoice {
+    param([string]$ManagerPath)
+    if (-not $ManagerPath) { return $false }
+    try {
+        $enc = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText((Get-MuMuInstallChoicePath), $ManagerPath, $enc)
+        return $true
+    } catch { Write-Debug "Install choice write failed: $($_.Exception.Message)"; return $false }
+}
+
+function Get-MumuInstallRoots {
+    $roots = @()
+    if ($script:Mgr) { $roots += (Split-Path -Parent $script:Mgr) }
+    foreach ($proc in (Get-Process -Name 'MuMu*' -ErrorAction SilentlyContinue)) {
+        if ($proc.Path) { $roots += (Split-Path -Parent $proc.Path) }
+    }
+    foreach ($regPath in @(
+        'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',
+        'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',
+        'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*')) {
+        foreach ($key in (Get-ItemProperty -Path $regPath -ErrorAction SilentlyContinue)) {
+            $loc = ''
+            if ($key.PSObject.Properties.Name -contains 'InstallLocation' -and $key.InstallLocation) { $loc = [string]$key.InstallLocation }
+            elseif ($key.PSObject.Properties.Name -contains 'DisplayIcon' -and $key.DisplayIcon) { $loc = ([string]$key.DisplayIcon -split ',')[0] }
+            if (-not $loc) { continue }
+            $displayName = if ($key.PSObject.Properties.Name -contains 'DisplayName') { [string]$key.DisplayName } else { '' }
+            if (($displayName -match 'MuMu') -or ($loc -match 'MuMu')) { $roots += $loc.Trim('"').TrimEnd('\') }
+        }
+    }
+    foreach ($menuRoot in @((Join-Path $env:ProgramData 'Microsoft\\Windows\\Start Menu'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu'))) {
+        $links = @(Get-ChildItem -LiteralPath $menuRoot -Recurse -Filter '*MuMu*.lnk' -ErrorAction SilentlyContinue)
+        if ($links.Count) {
+            $sh = New-Object -ComObject WScript.Shell
+            foreach ($link in $links) {
+                try {
+                    $target = $sh.CreateShortcut($link.FullName).TargetPath
+                    if ($target -and (Test-Path -LiteralPath $target)) { $roots += (Split-Path -Parent $target) }
+                } catch { Write-Debug "Shortcut resolve failed: $($_.Exception.Message)" }
+            }
+        }
+    }
+    $hasTargets = {
+        foreach ($r in $roots) {
+            if ((Test-Path -LiteralPath (Join-Path $r 'MuMuPlayer.exe')) -or
+                (Test-Path -LiteralPath (Join-Path $r 'MuMuNxMain.exe')) -or
+                (Test-Path -LiteralPath (Join-Path $r 'MuMuNxUpdater.exe'))) { return $true }
+        }
+        return $false
+    }
+    if (-not (& $hasTargets)) {
+        foreach ($drive in ([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'Fixed' })) {
+            $driveRoot = $drive.RootDirectory.FullName
+            foreach ($base in @($driveRoot, (Join-Path $driveRoot 'Program Files'), (Join-Path $driveRoot 'Program Files (x86)'))) {
+                foreach ($hintDir in (Get-ChildItem -LiteralPath $base -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'Netease|MuMu' })) {
+                    $candidates = @($hintDir.FullName)
+                    foreach ($lvl2 in (Get-ChildItem -LiteralPath $hintDir.FullName -Directory -ErrorAction SilentlyContinue)) {
+                        $candidates += $lvl2.FullName
+                        foreach ($lvl3 in (Get-ChildItem -LiteralPath $lvl2.FullName -Directory -ErrorAction SilentlyContinue)) {
+                            $candidates += $lvl3.FullName
+                        }
+                    }
+                    foreach ($cand in $candidates) {
+                        if (Test-Path -LiteralPath (Join-Path $cand 'nx_main')) {
+                            $roots += (Join-Path $cand 'nx_main')
+                        } elseif ((Test-Path -LiteralPath (Join-Path $cand 'MuMuPlayer.exe')) -or
+                                  (Test-Path -LiteralPath (Join-Path $cand 'MuMuNxUpdater.exe')) -or
+                                  (Test-Path -LiteralPath (Join-Path $cand 'MuMuNxMain.exe'))) {
+                            $roots += $cand
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return @($roots | Where-Object { $_ } | Sort-Object -Unique)
+}
+
+function Get-MuMuInstalls {
+    param([string[]]$ExtraRoots = @(), [switch]$QueryVersion, [string]$ManagerPath = '')
+    if (-not $ManagerPath) { $ManagerPath = Get-MuMuActiveManagerPath }
+    $dirs = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($d in @(Get-MuMuInstallCandidateDirs) + @($ExtraRoots)) {
+        if (-not $d) { continue }
+        $d = ([string]$d).Trim('"').TrimEnd('\', '/')
+        if (Test-Path -LiteralPath (Join-Path $d 'MuMuManager.exe') -PathType Leaf) { }
+        elseif (Test-Path -LiteralPath (Join-Path $d 'nx_main\MuMuManager.exe') -PathType Leaf) { $d = Join-Path $d 'nx_main' }
+        else { continue }
+        if (-not $dirs.Contains($d)) { $dirs.Add($d) }
+    }
+    $result = @()
+    foreach ($d in $dirs) {
+        $mgr = Join-Path $d 'MuMuManager.exe'
+        $installRoot = $d
+        if ((Split-Path -Leaf $d) -in @('nx_main', 'shell')) { $installRoot = Split-Path -Parent $d }
+        $shell = ''
+        $deviceVer = ''
+        $devRoot = Join-Path $installRoot 'nx_device'
+        if (Test-Path -LiteralPath $devRoot -PathType Container) {
+            $dev = @(Get-ChildItem -LiteralPath $devRoot -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending)[0]
+            if ($dev) {
+                $devShell = Join-Path $dev.FullName 'shell'
+                if (Test-Path -LiteralPath $devShell -PathType Container) { $shell = $devShell; $deviceVer = $dev.Name }
+            }
+        }
+        $layout = if ($shell) { "MuMu 15 device engine (nx_device\$deviceVer\shell)" } elseif ((Split-Path -Leaf $d) -eq 'nx_main') { 'MuMu 6 (nx_main)' } else { 'legacy (shell)' }
+        $product = ''
+        $instances = 0
+        $buildDate = ''
+        try { $buildDate = (Get-Item -LiteralPath $mgr).LastWriteTime.ToString('yyyy-MM-dd') } catch { $buildDate = 'unknown' }
+        if ($QueryVersion) {
+            try {
+                $verJson = & $mgr version 2>$null | ConvertFrom-Json
+                if ($verJson.version) { $product = [string]$verJson.version }
+                $info = & $mgr info -v all 2>$null | ConvertFrom-Json
+                foreach ($k in $info.PSObject.Properties.Name) { $instances++ }
+            } catch { Write-Debug "Install query failed for ${d}: $($_.Exception.Message)" }
+        }
+        $result += [PSCustomObject]@{
+            Root = $d; Manager = $mgr; DeviceShell = $shell; Layout = $layout
+            Product = $product; Instances = $instances; BuildDate = $buildDate
+            IsActive = ($mgr -eq $ManagerPath)
+        }
+    }
+    return @($result)
+}
+
 function Find-MumuManager {
     if ($MumuPath -and (Test-Path -LiteralPath $MumuPath -PathType Leaf)) { return $MumuPath }
     $candidates = @()
@@ -77,7 +288,11 @@ function Find-MumuManager {
     return ''
 }
 
+$script:MuMuInstallChoiceFile = Join-Path $PSScriptRoot '.mumu-install'
+$script:ActiveManagerOverride = $null
 $script:Mgr = Find-MumuManager
+$pinnedInstall = Read-MuMuInstallChoice
+if ($pinnedInstall) { $script:Mgr = $pinnedInstall; $script:ActiveManagerOverride = $pinnedInstall }
 $script:Brush = @{}
 function Get-Brush {
     param([string]$Hex)
@@ -281,6 +496,7 @@ function Get-Brush {
       <StackPanel>
         <WrapPanel Margin="0,0,0,4">
           <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+          <Button x:Name="MuMuInstallButton" Content="MuMu installation (choose active)" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="CreateButton" Content="Создать устройство" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
           <Button x:Name="SettingsButton" Content="Настройки устройства" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="LaunchButton" Content="Запустить" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
@@ -395,7 +611,7 @@ function Get-Brush {
 
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
-foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'InstanceList', 'RefreshButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
+foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
         'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'ApplyFpsButton', 'UpdateButton',
         'CliButton', 'ExitButton', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
@@ -405,8 +621,9 @@ foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'Instance
 
 function Add-DeviceLog {
     param([string]$Text)
-    $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f (Get-Date).ToString('HH:mm:ss'), $Text))
-    $ui.LogBox.ScrollToEnd()
+    try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f (Get-Date).ToString('HH:mm:ss'), $Text)) } catch { Write-Debug ("LogBox append failed: " + $_.Exception.Message) }
+    try { $ui.LogBox.ScrollToEnd() } catch { Write-Debug ("LogBox scroll failed: " + $_.Exception.Message) }
+    Write-UiLog -Level 'INFO' -Message $Text
 }
 
 function Set-Status {
@@ -636,6 +853,8 @@ function Get-AppPackages {
 
 $script:AppsAll = @()
 $script:AppsIndex = ''
+$script:AppsLoadJob = $null
+$script:AppsLoadTimer = $null
 
 function Update-AppsView {
     $filter = ([string]$ui.AppsFilterBox.Text).Trim()
@@ -649,6 +868,8 @@ function Update-AppsView {
 function Update-AppsList {
     $sel = $ui.InstanceList.SelectedItem
     if (-not $sel) {
+        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
+        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
         $script:AppsAll = @()
         $script:AppsIndex = ''
         $ui.AppsHeader.Text = 'Приложения: сначала выберите устройство'
@@ -659,20 +880,47 @@ function Update-AppsList {
     $script:AppsIndex = $i
     $ui.AppsHeader.Text = "Приложения: $($sel.Name) (инстанс $i)"
     if (-not (Test-InstanceRunning -Index $i)) {
+        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
+        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
         $script:AppsAll = @()
         Update-AppsView
         Set-Status "Инстанс ${i} не запущен - список приложений читается у работающего Android"
         return
     }
-    Set-Status "Читаю пакеты инстанса ${i}..."
-    $r = Get-AppPackages -Index $i -IncludeSystem:([bool]$ui.AppsSystemCheck.IsChecked)
-    $script:AppsAll = @($r.Packages)
+    # Read package list synchronously: background jobs do not capture MuMuManager
+    # output reliably, which left the apps tab empty.
+    $script:AppsAll = @()
     Update-AppsView
-    if ($r.Ok -and $script:AppsAll.Count -gt 0) { Set-Status "Пакетов: $($script:AppsAll.Count)" }
-    elseif ($r.Ok) { Set-Status 'Список пуст - в этом инстансе нет подходящих пакетов' }
+    Set-Status ("Reading packages for instance " + $i + "...")
+    $ui.AppsRefreshButton.IsEnabled = $false
+    $includeSystem = [bool]$ui.AppsSystemCheck.IsChecked
+    $text = ''
+    try {
+        $prevEnc = $OutputEncoding
+        try {
+            $OutputEncoding = [System.Text.Encoding]::UTF8
+            $cmd = if ($includeSystem) { 'pm list packages' } else { 'pm list packages -3' }
+            $text = (& $script:Mgr adb --vmindex $i --cmd "shell $cmd" 2>&1 | Out-String)
+        } finally { $OutputEncoding = $prevEnc }
+    } catch {
+        $ui.AppsRefreshButton.IsEnabled = $true
+        Set-Status ("Packages not received: " + $_.Exception.Message)
+        Add-DeviceLog ("apps list -> " + $_.Exception.Message)
+        return
+    }
+    $packages = @()
+    foreach ($line in ($text -split "`r?`n")) {
+        if ($line -match '^\s*package:([A-Za-z0-9._]+)\s*$') { $packages += $Matches[1] }
+    }
+    $script:AppsAll = @($packages | Sort-Object -Unique)
+    Update-AppsView
+    $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
+    $ui.AppsRefreshButton.IsEnabled = $true
+    if ($ok -and $script:AppsAll.Count -gt 0) { Set-Status ("Packages: " + $script:AppsAll.Count) }
+    elseif ($ok) { Set-Status 'Package list is empty for this instance' }
     else {
-        Set-Status "Пакеты не получены: $($r.Text) - см. лог"
-        Add-DeviceLog ("apps list -> " + $r.Text)
+        Set-Status ("Packages not received: " + $text)
+                Add-DeviceLog ("apps list -> " + $text)
     }
 }
 
@@ -871,6 +1119,7 @@ function Show-InputDialog {
 </Window>
 '@
     $dlg = [Windows.Markup.XamlReader]::Parse($inXaml.OuterXml)
+    if (-not $dlg) { Add-DeviceLog 'Show-InputDialog: XAML не распознан'; return $null }
     $dlg.Owner = $window
     $dlg.FindName('DlgHeader').Text = $Title
     $dlg.FindName('DlgLabel').Text = $Label
@@ -885,8 +1134,8 @@ function Show-InputDialog {
     $inputBox.Add_KeyDown({ param($s, $e) if ($e.Key -eq [System.Windows.Input.Key]::Enter) { & $accept } })
     $dlg.Add_ContentRendered({ [void]$inputBox.Focus(); $inputBox.SelectAll() })
 
-    $null = $dlg.ShowDialog()
-    if ($dlg.Tag -is [string]) { return $dlg.Tag.Trim() }
+    try { $null = $dlg.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return $null }
+    if ($dlg -and $dlg.Tag -is [string]) { return $dlg.Tag.Trim() }
     return $null
 }
 
@@ -1037,6 +1286,7 @@ function Show-CreateDialog {
 '@
 
     $dlg = [Windows.Markup.XamlReader]::Parse($dlgXaml.OuterXml)
+    if (-not $dlg) { Add-DeviceLog 'Show-CreateDialog: XAML не распознан'; return $null }
     $dlg.Owner = $window
     $dlg.Tag = 1   # device count
 
@@ -1076,8 +1326,8 @@ function Show-CreateDialog {
             $dlg.Close()
         })
 
-    $null = $dlg.ShowDialog()
-    if ($dlg.Tag -is [hashtable]) { return $dlg.Tag }
+    try { $null = $dlg.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return $null }
+    if ($dlg -and $dlg.Tag -is [hashtable]) { return $dlg.Tag }
     return $null
 }
 
@@ -1628,6 +1878,7 @@ function Show-SettingsWindow {
 '@
 
     $win = [Windows.Markup.XamlReader]::Parse($setXaml.OuterXml)
+    if (-not $win) { Add-DeviceLog 'Show-SettingsWindow: XAML не распознан'; return $null }
     $win.Owner = $window
     $win.FindName('SetTitle').Text = 'Настройки устройства'
     $win.FindName('SetSub').Text = ("{0} · инстанс {1} · самые важные ключи MuMu" -f $DeviceName, $Index)
@@ -1681,7 +1932,7 @@ function Show-SettingsWindow {
         })
     $nav.SelectedIndex = 0
 
-    $null = $win.ShowDialog()
+    try { $null = $win.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return $null }
     $script:SettingsRefresh = $null
     $script:SettingsStatusText = $null
     return $null
@@ -1773,6 +2024,7 @@ function Show-AboutWindow {
 </Window>
 '@
     $dlg = [Windows.Markup.XamlReader]::Parse($aboutXaml.OuterXml)
+    if (-not $dlg) { Add-DeviceLog 'Show-AboutWindow: XAML не распознан'; return }
     $dlg.Owner = $window
 
     $status = $dlg.FindName('AboutStatus')
@@ -1846,10 +2098,50 @@ function Show-AboutWindow {
             }
         })
 
-    $null = $dlg.ShowDialog()
+        try { $null = $dlg.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return }
 }
 
+
 # --- actions ---------------------------------------------------------------
+$ui.MuMuInstallButton.Add_Click({
+    Set-Status 'Читаю установки MuMu...'
+    $installs = @(Get-MuMuInstalls -ExtraRoots @(Get-MumuInstallRoots) -QueryVersion)
+    if (-not $installs.Count) {
+        [void][System.Windows.MessageBox]::Show('Установки MuMu не найдены.', 'MuMu installation (choose active)',
+            [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
+        Set-Status 'Установки MuMu не найдены'
+        return
+    }
+    $lines = @()
+    for ($n = 0; $n -lt $installs.Count; $n++) {
+        $mark = if ($installs[$n].IsActive) { '*' } else { ' ' }
+        $ver = if ($installs[$n].Product) { $installs[$n].Product } else { 'unknown' }
+        $lines += ("[{0}] {1} MuMu {2} - {3} instance(s), build {4}" -f ($n + 1), $mark, $ver, $installs[$n].Instances, $installs[$n].BuildDate)
+        $lines += ("    {0}" -f $installs[$n].Root)
+    }
+    [void][System.Windows.MessageBox]::Show(($lines -join "`r`n"), 'MuMu installations',
+        [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
+    $choice = Show-InputDialog -Title 'MuMu installation (choose active)' -Label ("Номер установки (1-{0}); пусто = отмена" -f $installs.Count) -Value '' -Hint ''
+    $choice = ([string]$choice).Trim()
+    if (-not $choice) { Set-Status 'Выбор установки MuMu отменён'; return }
+    $idx = 0
+    if (-not [int]::TryParse($choice, [ref]$idx) -or $idx -lt 1 -or $idx -gt $installs.Count) {
+        Set-Status ("Неверный номер установки: {0}" -f $choice)
+        return
+    }
+    $target = $installs[$idx - 1]
+    if ($target.IsActive) { Set-Status 'Эта установка MuMu уже активна'; return }
+    $script:Mgr = $target.Manager
+    $script:ActiveManagerOverride = $target.Manager
+    $null = Save-MuMuInstallChoice -ManagerPath $target.Manager
+    $ui.SubHeader.Text = $script:Mgr
+    $script:AppsAll = @()
+    Update-AppsView
+    Update-View
+    Set-Status ("Активная установка MuMu: {0}" -f $target.Manager)
+    Add-DeviceLog ("MuMu install switched -> {0}" -f $target.Manager)
+})
+
 $ui.RefreshButton.Add_Click({ Update-View })
 
 $ui.CreateButton.Add_Click({
@@ -1918,7 +2210,9 @@ $ui.BackupButton.Add_Click({
         $dlg.Title = 'Сохранить резервную копию устройства'
         $dlg.Filter = 'MuMu device data (*.mumudata)|*.mumudata'
         $dlg.FileName = $safe
-        if (-not $dlg.ShowDialog($window)) { Set-Status 'Резервная копия отменена'; return }
+        $ok = $null
+        try { $ok = $dlg.ShowDialog($window) } catch { Add-DeviceLog ("OpenFileDialog error: " + $_.Exception.Message); Set-Status 'Резервная копия отменена'; return }
+        if (-not $ok) { Set-Status 'Резервная копия отменена'; return }
         $dir = [IO.Path]::GetDirectoryName($dlg.FileName)
         $name = [IO.Path]::GetFileNameWithoutExtension($dlg.FileName)
         Set-Status "Сохраняю копию инстанса${i}..."
@@ -1930,7 +2224,9 @@ $ui.RestoreButton.Add_Click({
         $dlg = New-Object Microsoft.Win32.OpenFileDialog
         $dlg.Title = 'Выберите файл резервной копии'
         $dlg.Filter = 'MuMu device data (*.mumudata)|*.mumudata|Все файлы (*.*)|*.*'
-        if (-not $dlg.ShowDialog($window)) { Set-Status 'Восстановление отменено'; return }
+        $ok = $null
+        try { $ok = $dlg.ShowDialog($window) } catch { Add-DeviceLog ("OpenFileDialog error: " + $_.Exception.Message); Set-Status 'Восстановление отменено'; return }
+        if (-not $ok) { Set-Status 'Восстановление отменено'; return }
         $answer = [System.Windows.MessageBox]::Show(
             ("Устройство будет создано из файла:`n{0}`n`nПродолжить?" -f $dlg.FileName),
             'Восстановить устройство', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
@@ -2076,7 +2372,9 @@ $ui.AppsInstallButton.Add_Click({
         $dlg.Title = 'Установить APK'
         $dlg.Filter = 'Android package (*.apk;*.apkm;*.apks;*.xapk)|*.apk;*.apkm;*.apks;*.xapk|Все файлы (*.*)|*.*'
         $dlg.Multiselect = $true
-        if (-not $dlg.ShowDialog($window)) { Set-Status 'Установка APK отменена'; return }
+        $ok = $null
+        try { $ok = $dlg.ShowDialog($window) } catch { Add-DeviceLog ("OpenFileDialog error: " + $_.Exception.Message); Set-Status 'Установка APK отменена'; return }
+        if (-not $ok) { Set-Status 'Установка APK отменена'; return }
         foreach ($f in $dlg.FileNames) { $null = Install-ApkFile -Index $i -Path $f }
         Update-AppsList
     })
@@ -2157,4 +2455,11 @@ $window.Add_Loaded({
         Update-View
     })
 
+$window.Add_Closing({
+        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
+        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
+    })
+
+$window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog ("Необработанное исключение: " + $e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
+Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
 [void]$window.ShowDialog()

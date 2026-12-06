@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.40'
+$scriptVer = '10.4.41'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -183,6 +183,16 @@ if ($ScriptDir -match '^file:///') {
     $ScriptDir = [System.Uri]::new($ScriptDir).LocalPath
 }
 $ScriptDir = $ScriptDir.TrimEnd('\', '/')
+$script:MenuLogFile = Join-Path $ScriptDir 'mumu-menu.log'
+function Write-MenuLog {
+    param([string]$Level = 'INFO', [string]$Message)
+    try {
+        $line = ("[{0}] [{1}] {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Level, $Message)
+        [System.IO.File]::AppendAllText($script:MenuLogFile, ($line + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Write-Debug ("MenuLog write failed: " + $_.Exception.Message) }
+}
+Write-MenuLog -Level 'INFO' -Message 'MuMu Manager menu started'
+trap { Write-MenuLog -Level 'ERROR' -Message ("Unhandled: " + $_); throw }
 $GitHubRepo = 'genrihx2/MuMuManager-CLI-Menu'
 $SkillPath = '.'
 $VersionFile = Join-Path $ScriptDir '.version'

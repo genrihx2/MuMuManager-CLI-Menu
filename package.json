@@ -1,15 +1,18 @@
 {
   "name": "mumu-manager-cli-menu",
-  "version": "10.4.40",
+  "version": "10.4.41",
   "private": true,
   "type": "module",
   "description": "Archil disk storage integration for the MuMuManager CLI Menu repo",
   "scripts": {
     "menu": "node mumu-menu.cjs",
     "check:archil": "node check-archil-persistence.mjs",
+    "check:telemetry": "node check-superlog-telemetry.mjs",
     "test": "node --test tests/archil-storage.test.mjs"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/sdk-node": "0.302.0",
     "disk": "1.12.1"
   },
   "overrides": {
