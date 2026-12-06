@@ -192,7 +192,6 @@ function Write-MenuLog {
     } catch { Write-Debug ("MenuLog write failed: " + $_.Exception.Message) }
 }
 Write-MenuLog -Level 'INFO' -Message 'MuMu Manager menu started'
-trap { Write-MenuLog -Level 'ERROR' -Message ("Unhandled: " + $_); throw }
 $GitHubRepo = 'genrihx2/MuMuManager-CLI-Menu'
 $SkillPath = '.'
 $VersionFile = Join-Path $ScriptDir '.version'
