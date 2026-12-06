@@ -755,7 +755,8 @@ function Install-ApkmFile {
     $temp = Join-Path $env:TEMP ("mumu-apkm-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $temp -Force | Out-Null
     try {
-        Expand-Archive -LiteralPath $Path -DestinationPath $temp -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $temp)
         $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
         if ($apkFiles.Count -eq 0) { Add-DeviceLog "в $name нет .apk"; Set-Status "В $name нет .apk"; return $false }
         Set-Status "Устанавливаю $name ($($apkFiles.Count) apk) в инстанс $Index..."

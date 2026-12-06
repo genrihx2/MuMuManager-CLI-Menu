@@ -11171,7 +11171,8 @@ function Install-APKM {
     $temp = Join-Path $env:TEMP ("mumu-apkm-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $temp -Force | Out-Null
     try {
-        Expand-Archive -LiteralPath $apkPath -DestinationPath $temp -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($apkPath, $temp)
         $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
         if ($apkFiles.Count -eq 0) {
             Write-ScreenNote -Text 'No .apk files found inside the bundle.' -Tone Red
@@ -11213,7 +11214,8 @@ function Install-APKM-All {
     $temp = Join-Path $env:TEMP ("mumu-apkm-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $temp -Force | Out-Null
     try {
-        Expand-Archive -LiteralPath $apkPath -DestinationPath $temp -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($apkPath, $temp)
         $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
         if ($apkFiles.Count -eq 0) { Write-ScreenNote -Text 'No .apk files found inside the bundle.' -Tone Red; Write-Host ''; return }
         $quoted = @($apkFiles | ForEach-Object { '"' + $_.FullName + '"' })
