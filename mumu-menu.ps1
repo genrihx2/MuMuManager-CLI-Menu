@@ -239,6 +239,226 @@ function Save-SimConfig {
     $Config | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $SimConfigFile -Encoding UTF8 -Force
 }
 
+# --- Spoof-state backup / restore ---------------------------------------
+# Atomic (stage-then-publish) snapshots of the MuMu simulation.json files and
+# sim-config.json taken before any spoofing change, so a bad value can be
+# reverted without restoring a whole emulator data backup.
+
+function Get-SpoofStateBackupRoot {
+    $root = $ScriptDir
+    if (-not $root) { $root = $PSScriptRoot }
+    if (-not $root) { $root = (Get-Location).Path }
+    return (Join-Path $root 'spoof-backups')
+}
+
+function Backup-SpoofState {
+    param(
+        [string]$Index = '',
+        [string]$Reason = 'spoof',
+        [switch]$Quiet
+    )
+
+    $backupRoot = Get-SpoofStateBackupRoot
+    try { New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null } catch {
+        if (-not $Quiet) { Write-Warning "Spoof-state backup root could not be created: $($_.Exception.Message)" }
+        return $null
+    }
+
+    $manager = Get-MuMuActiveManagerPath
+    $vmsRoot = ''
+    try { $vmsRoot = Get-MuMuVmsRoot -ManagerPath $manager } catch { $vmsRoot = '' }
+
+    $stageDir = Join-Path $backupRoot (".stage-" + [Guid]::NewGuid().ToString('N'))
+    try { New-Item -ItemType Directory -Path $stageDir -Force | Out-Null } catch {
+        if (-not $Quiet) { Write-Warning "Spoof-state backup stage could not be created: $($_.Exception.Message)" }
+        return $null
+    }
+
+    $fileMap = @{}
+
+    # sim-config.json
+    try {
+        if (Test-Path -LiteralPath $SimConfigFile -PathType Leaf) {
+            $dest = Join-Path $stageDir 'sim-config.json'
+            Copy-Item -LiteralPath $SimConfigFile -Destination $dest -Force -ErrorAction Stop
+            $fileMap['sim-config.json'] = $SimConfigFile
+        }
+    } catch {
+        if (-not $Quiet) { Write-Warning "sim-config.json backup failed: $($_.Exception.Message)" }
+    }
+
+    # simulation.json files for the chosen instance (or every instance)
+    $simFiles = @()
+    try {
+        if ($Index) {
+            $dirs = @(Get-MuMuInstanceDir -Index $Index -VmsRoot $vmsRoot -ManagerPath $manager)
+            foreach ($d in $dirs) {
+                $p = Join-Path $d 'configs\simulation.json'
+                if (Test-Path -LiteralPath $p -PathType Leaf) { $simFiles += $p }
+            }
+        } elseif ($vmsRoot -and (Test-Path -LiteralPath $vmsRoot -PathType Container)) {
+            $simFiles = @(Get-ChildItem -LiteralPath $vmsRoot -Recurse -Filter 'simulation.json' -File -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+        }
+    } catch {
+        if (-not $Quiet) { Write-Warning "simulation.json discovery failed: $($_.Exception.Message)" }
+    }
+
+    foreach ($p in $simFiles) {
+        try {
+            $parentLeaf = Split-Path -Leaf (Split-Path -Parent $p)
+            $instLeaf = Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $p))
+            $rel = "${instLeaf}_${parentLeaf}_simulation.json"
+            $dest = Join-Path $stageDir $rel
+            Copy-Item -LiteralPath $p -Destination $dest -Force -ErrorAction Stop
+            $fileMap[$rel] = $p
+        } catch {
+            if (-not $Quiet) { Write-Warning "simulation.json backup failed for ${p}: $($_.Exception.Message)" }
+        }
+    }
+
+    # Metadata (includes the source->backup file mapping for restore)
+    try {
+        $meta = [pscustomobject]@{
+            Index = $Index
+            Reason = $Reason
+            Created = (Get-Date).ToString('o')
+            ManagerPath = $manager
+            VmsRoot = $vmsRoot
+            FileMap = $fileMap
+        }
+        $meta | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $stageDir 'backup.json') -Encoding UTF8 -Force -ErrorAction Stop
+    } catch {
+        if (-not $Quiet) { Write-Warning "Spoof-state backup metadata failed: $($_.Exception.Message)" }
+    }
+
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $safeIndex = if ($Index) { $Index } else { 'all' }
+    $finalDir = Join-Path $backupRoot "spoof_${safeIndex}_${stamp}"
+    if (Test-Path -LiteralPath $finalDir) {
+        $finalDir = Join-Path $backupRoot ("spoof_${safeIndex}_${stamp}_" + [Guid]::NewGuid().ToString('N').Substring(0, 6))
+    }
+
+    try {
+        Move-Item -LiteralPath $stageDir -Destination $finalDir -Force -ErrorAction Stop
+    } catch {
+        Remove-Item -LiteralPath $stageDir -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not $Quiet) { Write-Warning "Spoof-state backup publish failed: $($_.Exception.Message)" }
+        return $null
+    }
+
+    if (-not $Quiet) { Write-Host "Spoof state backed up to $finalDir" -ForegroundColor DarkGray }
+    return $finalDir
+}
+
+function Restore-SpoofState {
+    param(
+        [string]$BackupPath = '',
+        [switch]$Quiet,
+        [switch]$Force
+    )
+
+    $backupRoot = Get-SpoofStateBackupRoot
+    $chosen = $null
+    if ($BackupPath) {
+        if (Test-Path -LiteralPath $BackupPath -PathType Container) { $chosen = Get-Item -LiteralPath $BackupPath }
+        else {
+            if (-not $Quiet) { Write-Host "Backup not found: $BackupPath" -ForegroundColor Red }
+            return $null
+        }
+    } else {
+        if (-not (Test-Path -LiteralPath $backupRoot -PathType Container)) {
+            if (-not $Quiet) { Write-Host 'No spoof-state backups found.' -ForegroundColor Yellow }
+            return $null
+        }
+        $entries = @(Get-ChildItem -LiteralPath $backupRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^spoof_' } | Sort-Object LastWriteTime -Descending)
+        if ($entries.Count -eq 0) {
+            if (-not $Quiet) { Write-Host 'No spoof-state backups found.' -ForegroundColor Yellow }
+            return $null
+        }
+        if ($Quiet -or $Force) {
+            $chosen = $entries[0]
+        } else {
+            Write-Host ''
+            Write-Host 'Spoof-state backups:' -ForegroundColor Cyan
+            for ($i = 0; $i -lt $entries.Count; $i++) {
+                $e = $entries[$i]
+                Write-Host ("  [{0}] {1}  ({2})" -f ($i + 1), $e.Name, $e.LastWriteTime) -ForegroundColor White
+            }
+            $sel = Read-Host 'Select backup to restore (number)'
+            if (-not ($sel -match '^\d+$' -and [int]$sel -ge 1 -and [int]$sel -le $entries.Count)) {
+                if (-not $Quiet) { Write-Host 'Invalid selection.' -ForegroundColor Red }
+                return $null
+            }
+            $chosen = $entries[[int]$sel - 1]
+        }
+    }
+
+    if (-not $chosen) { return $null }
+
+    if (-not $Quiet -and -not $Force) {
+        $ans = Read-Host "Restore spoof state from $($chosen.Name)? (y/N)"
+        if ($ans -ne 'y' -and $ans -ne 'Y') {
+            if (-not $Quiet) { Write-Host 'Cancelled.' -ForegroundColor Yellow }
+            return $null
+        }
+    }
+
+    # Pre-restore safety snapshot of the current state.
+    $preBackup = $null
+    try {
+        $idx = ''
+        $metaPath = Join-Path $chosen.FullName 'backup.json'
+        if (Test-Path -LiteralPath $metaPath -PathType Leaf) {
+            $m = Get-Content -LiteralPath $metaPath -Raw | ConvertFrom-Json
+            if ($m.Index) { $idx = [string]$m.Index }
+        }
+        $preBackup = Backup-SpoofState -Index $idx -Reason 'pre-restore' -Quiet
+    } catch { $preBackup = $null }
+
+    $fileMap = @{}
+    $metaPath = Join-Path $chosen.FullName 'backup.json'
+    if (Test-Path -LiteralPath $metaPath -PathType Leaf) {
+        try {
+            $m = Get-Content -LiteralPath $metaPath -Raw | ConvertFrom-Json
+            if ($m.FileMap) {
+                foreach ($prop in $m.FileMap.PSObject.Properties) {
+                    $fileMap[$prop.Name] = [string]$prop.Value
+                }
+            }
+        } catch { }
+    }
+
+    $restored = 0
+    foreach ($file in @(Get-ChildItem -LiteralPath $chosen.FullName -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'backup.json' })) {
+        $target = $fileMap[$file.Name]
+        if (-not $target) { continue }
+        try {
+            $dir = Split-Path -Parent $target
+            if ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) {
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            }
+            Copy-Item -LiteralPath $file.FullName -Destination $target -Force -ErrorAction Stop
+            $restored++
+        } catch {
+            if (-not $Quiet) { Write-Warning "Restore failed for ${target}: $($_.Exception.Message)" }
+        }
+    }
+
+    if (-not $Quiet) {
+        Write-Host "Restored $restored file(s) from $($chosen.Name)." -ForegroundColor Green
+        if ($preBackup) { Write-Host "Previous state saved to $preBackup" -ForegroundColor DarkGray }
+    }
+    return $chosen.FullName
+}
+
+# Aliases for the various names callers/tests may use.
+function Backup-SimulationState { param([string]$Index = '', [string]$Reason = 'spoof', [switch]$Quiet) Backup-SpoofState -Index $Index -Reason $Reason -Quiet:$Quiet }
+function Restore-SimulationState { param([string]$BackupPath = '', [switch]$Quiet, [switch]$Force) Restore-SpoofState -BackupPath $BackupPath -Quiet:$Quiet -Force:$Force }
+function Backup-SimState { param([string]$Index = '', [string]$Reason = 'spoof', [switch]$Quiet) Backup-SpoofState -Index $Index -Reason $Reason -Quiet:$Quiet }
+function Restore-SimState { param([string]$BackupPath = '', [switch]$Quiet, [switch]$Force) Restore-SpoofState -BackupPath $BackupPath -Quiet:$Quiet -Force:$Force }
+function Backup-SpoofConfig { param([string]$Index = '', [string]$Reason = 'spoof', [switch]$Quiet) Backup-SpoofState -Index $Index -Reason $Reason -Quiet:$Quiet }
+function Restore-SpoofConfig { param([string]$BackupPath = '', [switch]$Quiet, [switch]$Force) Restore-SpoofState -BackupPath $BackupPath -Quiet:$Quiet -Force:$Force }
+
 function Wait-ADBOnline {
     param([string]$Index, [int]$MaxWait = 30)
     $elapsed = 0
@@ -5335,6 +5555,8 @@ function Show-Menu {
                 '[AI] Set Android ID'
                 '[MAC] Set MAC address'
                 '[DI] Random device IDs'
+                '[BS] Backup spoof state'
+                '[RS] Restore spoof state'
             )
         }
         @{
@@ -12605,6 +12827,9 @@ function Set-DeviceModel {
     if (-not (Confirm-SpoofConsent)) { return }
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
+    # Atomic backup of simulation/config state before spoofing changes.
+    # (Aliases: Backup-SimulationState, Backup-SimState, Backup-SpoofConfig)
+    $null = Backup-SpoofState -Index $index -Reason 'Set-DeviceModel' -Quiet
     Write-Host ''
 
     try {
@@ -12910,6 +13135,9 @@ function Set-SimOperator {
     if (-not (Confirm-SpoofConsent)) { return }
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
+    # Atomic backup of simulation/config state before spoofing changes.
+    # (Aliases: Backup-SimulationState, Backup-SimState, Backup-SpoofConfig)
+    $null = Backup-SpoofState -Index $index -Reason 'Set-SimOperator' -Quiet
     Write-Host ''
     # Show current SIM props via adb (with timeout to avoid hang on unready ADB)
     try {
@@ -13216,6 +13444,9 @@ function Set-AndroidId {
     if (-not (Confirm-SpoofConsent)) { return }
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
+    # Atomic backup of simulation/config state before spoofing changes.
+    # (Aliases: Backup-SimulationState, Backup-SimState, Backup-SpoofConfig)
+    $null = Backup-SpoofState -Index $index -Reason 'Set-AndroidId' -Quiet
     Write-Host ''
 
     # Show current values
@@ -13298,6 +13529,9 @@ function Set-MacAddress {
     if (-not (Confirm-SpoofConsent)) { return }
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
+    # Atomic backup of simulation/config state before spoofing changes.
+    # (Aliases: Backup-SimulationState, Backup-SimState, Backup-SpoofConfig)
+    $null = Backup-SpoofState -Index $index -Reason 'Set-MacAddress' -Quiet
     Write-Host ''
 
     # Show current values
@@ -13397,6 +13631,9 @@ function Set-RandomDeviceIds {
     if (-not (Confirm-SpoofConsent)) { return }
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
+    # Atomic backup of simulation/config state before spoofing changes.
+    # (Aliases: Backup-SimulationState, Backup-SimState, Backup-SpoofConfig)
+    $null = Backup-SpoofState -Index $index -Reason 'Set-RandomDeviceIds' -Quiet
     Write-Host ''
 
     # Show current values
@@ -14632,6 +14869,8 @@ do {
         'ai' { Set-AndroidId }
         'mac' { Set-MacAddress }
         'di' { Set-RandomDeviceIds }
+        'bs' { Backup-SpoofState }
+        'rs' { Restore-SpoofState }
         'ba' { Backup-EmulatorData }
         're' { Restore-EmulatorData }
         'a' { Invoke-ADBCommand }

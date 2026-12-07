@@ -6129,7 +6129,7 @@ Describe 'Set-MacAddress / spoofing behavioral (mocked MuMuManager)' {
             $script:ast = [System.Management.Automation.Language.Parser]::ParseFile($script:menuPath, [ref]$null, [ref]$errs)
             if ($errs -and $errs.Count) { throw "mumu-menu.ps1 has syntax errors: $($errs[0].Message)" }
         }
-        foreach ($name in @('Get-InstanceIndex', 'Set-MacAddress', 'Set-AndroidId', 'Set-DeviceModel', 'Set-RandomDeviceIds')) {
+        foreach ($name in @('Get-InstanceIndex', 'Get-MuMuVmsRoot', 'Get-MuMuInstanceDir', 'Get-MuMuInstanceAndroidVersion', 'Get-SpoofStateBackupRoot', 'Backup-SpoofState', 'Set-MacAddress', 'Set-AndroidId', 'Set-DeviceModel', 'Set-RandomDeviceIds')) {
             $f = $script:ast.FindAll({
                 param($n)
                 $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name
