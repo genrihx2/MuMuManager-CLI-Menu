@@ -13304,8 +13304,6 @@ function Set-MacAddress {
     try {
         $sim = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
         Write-Host 'Current values:' -ForegroundColor DarkGray
-        Write-Host "  Android ID: $(if ($sim.android_id) { $sim.android_id } else { '(not set)' })" -ForegroundColor White
-        Write-Host "  IMEI:       $(if ($sim.imei) { $sim.imei } else { '(not set)' })" -ForegroundColor DarkGray
         Write-Host "  MAC:        $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })" -ForegroundColor White
     } catch {
         Write-Host 'Could not read simulation properties.' -ForegroundColor Yellow
@@ -13324,20 +13322,13 @@ function Set-MacAddress {
         '1' { $newMac = New-RandomMac; Write-Host "  Generated: $newMac" -ForegroundColor Green }
         '2' {
             $userInput = (Read-Host 'Enter MAC address (17 hex chars with colons)').Trim()
-            # MAC validation regex: ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$
-            #   - Exactly 6 groups of 2 hex digits separated by colons (17 chars total)
-            #   - Each octet must be 2 hex chars (0-9, a-f, A-F)
-            #   - Separators must be colons (not dashes or other characters)
-            #   - Full string match (anchored with ^ and $)
-            #   - Accepts any valid hex MAC (not restricted to locally-administered)
-            if (-not $userInput -or $userInput -notmatch '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$') {
+            if ($userInput -notmatch '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$') {
                 Write-Host '  Invalid format. Must be 17 hex characters with colons (e.g. 02:1A:2B:3C:4D:5E).' -ForegroundColor Red
                 return
             }
             $newMac = $userInput.ToLower()
         }
-        # '__null__' is MuMuManager's documented "set to empty" sentinel (-sv, --simu_value).
-        # Do NOT replace it with an empty string; that is not what the CLI expects for a reset.
+        # '__null__' is MuMuManager's documented reset sentinel; do not replace with ''.
         '3' { $newMac = '__null__'; Write-Host '  Will reset to default.' -ForegroundColor Yellow }
         default { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
     }
@@ -13374,7 +13365,7 @@ function Set-MacAddress {
     Write-Host ''
     Write-Host 'NOTE: Changes only take effect after emulator restart.' -ForegroundColor Yellow
     $restart = Read-Host 'Restart now? (y/N)'
-    if ($restart -eq 'y' -or $restart -eq 'Y') {
+    if ($restart -ieq 'y') {
         Write-Host 'Restarting emulator...' -ForegroundColor Cyan
         try {
             & $MumuPath control -v $index restart 2>&1 | Out-Null

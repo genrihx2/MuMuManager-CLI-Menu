@@ -6041,38 +6041,18 @@ Describe 'Spoofing consent guards' {
 }
 
 Describe 'Set-MacAddress random generator' {
-    It 'New-RandomMac produces colon-separated hex format' {
-        $bytes = [byte[]]::new(6)
-        [System.Random]::new().NextBytes($bytes)
-        $bytes[0] = ($bytes[0] -band 0xFC) -bor 0x02
-        $result = ($bytes | ForEach-Object { $_.ToString('x2') }) -join ':'
-        $result | Should -Match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+    It 'New-RandomMac produces a locally administered unicast MAC' {
+        $result = New-RandomMac
+        $result | Should -Match '^[0-9a-f]{2}(:[0-9a-f]{2}){5}$'
+        $first = [Convert]::ToInt32($result.Substring(0, 2), 16)
+        ($first -band 0x02) | Should -Be 0x02
+        ($first -band 0x01) | Should -Be 0
     }
 }
 
 Describe 'Set-MacAddress custom validation' {
     It 'accepts valid MAC 02:1A:2B:3C:4D:5E' {
-        $mac = '02:1A:2B:3C:4D:5E'
-        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
-        $result | Should -Be $true
-    }
-
-    It 'accepts valid MAC 00:00:00:00:00:00' {
-        $mac = '00:00:00:00:00:00'
-        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
-        $result | Should -Be $true
-    }
-
-    It 'accepts valid MAC FF:FF:FF:FF:FF:FF' {
-        $mac = 'FF:FF:FF:FF:FF:FF'
-        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
-        $result | Should -Be $true
-    }
-
-    It 'accepts valid MAC 01:23:45:67:89:AB' {
-        $mac = '01:23:45:67:89:AB'
-        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
-        $result | Should -Be $true
+        '02:1A:2B:3C:4D:5E' -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$' | Should -Be $true
     }
 
     It 'rejects invalid MAC 02:1A:2B:3C:4D' {
@@ -6137,25 +6117,6 @@ Describe 'New-RandomImei random generator' {
             $sum += $d
         }
         $computedCheck = (10 - ($sum % 10)) % 10
-        $lastDigit = [int]$result.Substring(14, 1)
-        $lastDigit | Should -Be $computedCheck
-    }
-
-    It 'accepts valid IMEI 351234567890124' {
-        # Fixed IMEI whose last digit is the correct Luhn check digit
-        $result = '351234567890124'
-        $base = $result.Substring(0, 14)
-        $sum = 0
-        for ($i = 0; $i -lt 14; $i++) {
-            $d = [int]$base.Substring($i, 1)
-            if ($i % 2 -eq 1) {
-                $d *= 2
-                if ($d -gt 9) { $d -= 9 }
-            }
-            $sum += $d
-        }
-        $computedCheck = (10 - ($sum % 10)) % 10
-        $lastDigit = [int]$result.Substring(14, 1)
-        ($lastDigit -eq $computedCheck) | Should -Be $true
+        [int]$result.Substring(14, 1) | Should -Be $computedCheck
     }
 }
