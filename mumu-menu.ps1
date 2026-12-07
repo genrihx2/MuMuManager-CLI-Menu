@@ -12772,6 +12772,7 @@ function Show-SimCheck {
 }
 
 function Show-SimConfig {
+    if (-not (Confirm-SpoofConsent)) { return }
     $cfg = Get-SimConfig
     $entries = @()
     if ($cfg -is [hashtable] -or $cfg -is [PSCustomObject]) {
@@ -12906,6 +12907,7 @@ function Show-SimConfig {
 }
 
 function Set-SimOperator {
+    if (-not (Confirm-SpoofConsent)) { return }
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     Write-Host ''
@@ -13211,6 +13213,7 @@ function New-RandomImei {
 }
 
 function Set-AndroidId {
+    if (-not (Confirm-SpoofConsent)) { return }
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     Write-Host ''

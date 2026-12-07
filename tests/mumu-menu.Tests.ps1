@@ -5997,6 +5997,49 @@ Describe 'Set-MacAddress wiring' {
     }
 }
 
+Describe 'Spoofing consent guards' {
+    # Every spoofing entry point must gate on Confirm-SpoofConsent so a
+    # single policy covers all identifier-spoofing actions. Set-MacAddress
+    # was added with the guard while Set-AndroidId / Set-SimOperator /
+    # Show-SimConfig were not, which is the inconsistency this suite guards
+    # against regressing.
+    It 'Set-DeviceModel gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-DeviceModel' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Set-SimOperator gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-SimOperator' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Show-SimConfig gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Show-SimConfig' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Set-AndroidId gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-AndroidId' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Set-MacAddress gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-MacAddress' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Set-RandomDeviceIds gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-RandomDeviceIds' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+}
+
 Describe 'Set-MacAddress random generator' {
     It 'New-RandomMac produces colon-separated hex format' {
         $bytes = [byte[]]::new(6)
