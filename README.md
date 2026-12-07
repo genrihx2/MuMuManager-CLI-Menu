@@ -765,6 +765,8 @@ mumu-menu.cmd
   [AI] Set Android ID
   [MAC] Set MAC address
   [DI] Random device IDs
+  [BS] Backup spoof state
+  [RS] Restore spoof state
 
   --- Info ---
   [WN] Watch MuMu network + updater
