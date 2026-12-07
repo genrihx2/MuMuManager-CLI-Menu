@@ -49,7 +49,7 @@ $ErrorActionPreference = 'Stop'
 # redirected (CI logs, pipes, this repo's own runners) PowerShell otherwise
 # writes the OEM code page and the Cyrillic comes out as garbage, which makes
 # an otherwise clear failure hard to read.
-try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { $null = $_ }
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $ReadmePath)   { $ReadmePath   = Join-Path $root 'README.md' }
