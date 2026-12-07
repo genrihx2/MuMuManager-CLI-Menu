@@ -6120,3 +6120,176 @@ Describe 'New-RandomImei random generator' {
         [int]$result.Substring(14, 1) | Should -Be $computedCheck
     }
 }
+
+Describe 'Set-MacAddress / spoofing behavioral (mocked MuMuManager)' {
+    BeforeAll {
+        if (-not $script:ast) {
+            $script:menuPath = Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1'
+            $errs = $null
+            $script:ast = [System.Management.Automation.Language.Parser]::ParseFile($script:menuPath, [ref]$null, [ref]$errs)
+            if ($errs -and $errs.Count) { throw "mumu-menu.ps1 has syntax errors: $($errs[0].Message)" }
+        }
+        foreach ($name in @('Get-InstanceIndex', 'Set-MacAddress', 'Set-AndroidId', 'Set-DeviceModel', 'Set-RandomDeviceIds')) {
+            $f = $script:ast.FindAll({
+                param($n)
+                $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name
+            }, $true) | Select-Object -First 1
+            if (-not $f) { throw "$name function not found in mumu-menu.ps1" }
+            . ([scriptblock]::Create($f.Extent.Text))
+        }
+        # Consent is granted for these behavioral tests; the guard itself is
+        # covered by the 'Spoofing consent guards' suite.
+        function Confirm-SpoofConsent { return $true }
+
+        $script:ActiveManagerOverride = Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1'
+        $script:MumuPath = 'FakeSpoofManager'
+        function FakeSpoofManager {
+            $script:managerCalls += ,@($args)
+            if ($args -contains 'info') {
+                return '{"0":{"name":"Android Device","player_state":"start_finished","is_android_started":false}}'
+            }
+            if ($args -contains 'simulation') {
+                return '{"mac_address":"00:11:22:33:44:55","android_id":"0123456789abcdef","imei":"351234567890123"}'
+            }
+            if ($args -contains 'setting') {
+                return '{"phone_brand":"Samsung","phone_model":"Galaxy S23 Ultra","phone_miit":"SM-S918B"}'
+            }
+            return '{}'
+        }
+        function Get-MuMuActiveManagerPath { $script:ActiveManagerOverride }
+
+        $script:promptAnswers = New-Object System.Collections.Queue
+        Mock Read-Host {
+            if ($script:promptAnswers.Count -gt 0) { return $script:promptAnswers.Dequeue() }
+            return ''
+        }
+    }
+
+    BeforeEach {
+        $script:managerCalls = @()
+        $script:promptAnswers = New-Object System.Collections.Queue
+    }
+
+    It 'Set-MacAddress random option builds a locally administered unicast MAC command' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('1')
+        $script:promptAnswers.Enqueue('n')
+        Set-MacAddress | Out-Null
+        $setCall = @($script:managerCalls | Where-Object {
+            $_.Count -ge 7 -and $_[0] -eq 'simulation' -and $_[3] -eq '-sk' -and $_[4] -eq 'mac_address'
+        }) | Select-Object -First 1
+        $setCall | Should -Not -BeNullOrEmpty
+        $mac = $setCall[6]
+        $mac | Should -Match '^[0-9a-f]{2}(:[0-9a-f]{2}){5}$'
+        $first = [Convert]::ToInt32($mac.Substring(0, 2), 16)
+        ($first -band 0x02) | Should -Be 0x02
+        ($first -band 0x01) | Should -Be 0
+    }
+
+    It 'Set-MacAddress custom option normalizes a valid MAC to lowercase' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('2')
+        $script:promptAnswers.Enqueue('02:1A:2B:3C:4D:5E')
+        $script:promptAnswers.Enqueue('n')
+        Set-MacAddress | Out-Null
+        $setCall = @($script:managerCalls | Where-Object {
+            $_.Count -ge 7 -and $_[0] -eq 'simulation' -and $_[3] -eq '-sk' -and $_[4] -eq 'mac_address'
+        }) | Select-Object -First 1
+        $setCall | Should -Not -BeNullOrEmpty
+        $setCall[6] | Should -Be '02:1a:2b:3c:4d:5e'
+    }
+
+    It 'Set-MacAddress rejects a malformed MAC without issuing a set command' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('2')
+        $script:promptAnswers.Enqueue('not-a-mac')
+        Set-MacAddress | Out-Null
+        $setCalls = @($script:managerCalls | Where-Object {
+            $_.Count -ge 7 -and $_[0] -eq 'simulation' -and $_[3] -eq '-sk' -and $_[4] -eq 'mac_address'
+        })
+        $setCalls.Count | Should -Be 0
+    }
+
+    It 'Set-MacAddress clear option sends the __null__ sentinel (not an empty string)' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('3')
+        $script:promptAnswers.Enqueue('n')
+        Set-MacAddress | Out-Null
+        $setCall = @($script:managerCalls | Where-Object {
+            $_.Count -ge 7 -and $_[0] -eq 'simulation' -and $_[3] -eq '-sk' -and $_[4] -eq 'mac_address'
+        }) | Select-Object -First 1
+        $setCall | Should -Not -BeNullOrEmpty
+        $setCall[6] | Should -Be '__null__'
+    }
+
+    It 'Set-MacAddress restarts the instance when confirmed' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('3')
+        $script:promptAnswers.Enqueue('y')
+        Set-MacAddress | Out-Null
+        $restartCall = @($script:managerCalls | Where-Object {
+            $_[0] -eq 'control' -and $_[3] -eq 'restart'
+        }) | Select-Object -First 1
+        $restartCall | Should -Not -BeNullOrEmpty
+    }
+
+    It 'Set-AndroidId custom option normalizes a valid 16-hex value' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('2')
+        $script:promptAnswers.Enqueue('ABCDEF0123456789')
+        $script:promptAnswers.Enqueue('n')
+        Set-AndroidId | Out-Null
+        $setCall = @($script:managerCalls | Where-Object {
+            $_.Count -ge 7 -and $_[0] -eq 'simulation' -and $_[3] -eq '-sk' -and $_[4] -eq 'android_id'
+        }) | Select-Object -First 1
+        $setCall | Should -Not -BeNullOrEmpty
+        $setCall[6] | Should -Be 'abcdef0123456789'
+    }
+
+    It 'Set-AndroidId rejects an invalid value without issuing a set command' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('2')
+        $script:promptAnswers.Enqueue('too-short')
+        Set-AndroidId | Out-Null
+        $setCalls = @($script:managerCalls | Where-Object {
+            $_.Count -ge 7 -and $_[0] -eq 'simulation' -and $_[3] -eq '-sk' -and $_[4] -eq 'android_id'
+        })
+        $setCalls.Count | Should -Be 0
+    }
+
+    It 'Set-AndroidId clear option sends the __null__ sentinel (not an empty string)' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('3')
+        $script:promptAnswers.Enqueue('n')
+        Set-AndroidId | Out-Null
+        $setCall = @($script:managerCalls | Where-Object {
+            $_.Count -ge 7 -and $_[0] -eq 'simulation' -and $_[3] -eq '-sk' -and $_[4] -eq 'android_id'
+        }) | Select-Object -First 1
+        $setCall | Should -Not -BeNullOrEmpty
+        $setCall[6] | Should -Be '__null__'
+    }
+
+    It 'Set-DeviceModel preset builds the expected setting command' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('1')
+        Set-DeviceModel | Out-Null
+        $setCall = @($script:managerCalls | Where-Object {
+            $_[0] -eq 'setting' -and ($_ -contains '-val') -and ($_ -contains 'phone_brand')
+        }) | Select-Object -First 1
+        $setCall | Should -Not -BeNullOrEmpty
+        ($setCall -join ' ') | Should -Match 'phone_brand -val Samsung'
+        ($setCall -join ' ') | Should -Match 'phone_model -val Galaxy S23 Ultra'
+        ($setCall -join ' ') | Should -Match 'phone_miit -val SM-S918B'
+    }
+
+    It 'Set-RandomDeviceIds mac_address mode builds a simulation set command' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('n')
+        Set-RandomDeviceIds -Mode 'mac_address' | Out-Null
+        $setCall = @($script:managerCalls | Where-Object {
+            $_.Count -ge 7 -and $_[0] -eq 'simulation' -and $_[3] -eq '-sk' -and $_[4] -eq 'mac_address'
+        }) | Select-Object -First 1
+        $setCall | Should -Not -BeNullOrEmpty
+        $setCall[6] | Should -Match '^[0-9a-f]{2}(:[0-9a-f]{2}){5}$'
+    }
+}
