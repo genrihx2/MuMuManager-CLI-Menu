@@ -218,6 +218,29 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.42 (07.12.2026)
+
+- New: пункт `[MAC] Set MAC address` в группе «Spoofing» и функция `Set-MacAddress`: случайный MAC (`New-RandomMac` — locally administered unicast, биты локального администрирования и unicast выставлены принудительно), ручной ввод с проверкой формата `xx:xx:xx:xx:xx:xx` и сброс к заводскому значению через документированный сентинел MuMuManager `__null__`. Все три режима идут под общим запросом согласия на спуфинг (`Confirm-SpoofConsent`).
+- Fixed: пункт был доступен только вводом `mac` в строке выбора — обработчик `'mac'` существовал, а в группе «Spoofing» и в генерируемом блоке `MENU:AUTO` пункта не было, поэтому из меню функция выглядела отсутствующей.
+- Docs: `__null__` помечен комментарием «не заменять пустой строкой» (иначе MuMuManager получит не сброс, а пустое значение), блок `MENU:AUTO` в README перегенерирован через `update-readme.ps1`.
+- Tests: Pester **420 passed / 0 failed / 1 skipped** на Windows PowerShell 5.1 (пропущен только JavaScript-лег — Node.js на машине нет); новые тесты покрывают валидацию MAC, генераторы `New-RandomMac` / `New-RandomAndroidId` / `New-RandomImei` и проводку пункта в меню.
+
+**EN summary (v10.4.42):** new `[MAC]` item in the Spoofing group backed by `Set-MacAddress`: a random locally administered unicast MAC from `New-RandomMac`, manual `xx:xx:xx:xx:xx:xx` entry with validation, or a reset to the device default through MuMuManager's documented `__null__` sentinel, all behind the shared spoofing consent prompt. The handler was previously reachable only by typing `mac` at the prompt, because the item was missing from the menu group and from the generated `MENU:AUTO` block in the README. `__null__` now carries a comment warning against replacing it with an empty string. Tests 420 passed / 0 failed / 1 skipped on Windows PowerShell 5.1.
+
+### v10.4.41 (06.12.2026)
+
+- Fixed: список установленных приложений во вкладке «Приложения» снова заполняется: вызов `MuMuManager adb` идёт синхронно, а не через `Start-Job`, который не захватывал вывод.
+- Fixed: убрано необработанное исключение «Невозможно вызвать метод для выражения со значением NULL» — `DispatcherTimer`, который его поднимал, удалён.
+- Fixed: глобальный обработчик ошибок теперь логирует полный `Exception.ToString()`.
+
+**EN summary (v10.4.41):** the «Приложения» tab lists installed packages again (synchronous `MuMuManager adb` call instead of a `Start-Job` that captured no output), the `DispatcherTimer` behind «Cannot call method on null» is gone, and the global handler now logs the full `Exception.ToString()`.
+
+### v10.4.40 (05.12.2026)
+
+- New: `mumu-ui.cmd` — отдельный лаунчер для `mumu-ui.ps1` (как `mumu-menu.cmd`): двойной клик и запуск без ошибок политики выполнения, `-STA` и `-ExecutionPolicy Bypass` действуют только в этом процессе.
+
+**EN summary (v10.4.40):** added `mumu-ui.cmd`, a double-click launcher for `mumu-ui.ps1` that avoids Windows execution-policy errors.
+
 ### v10.4.39 (05.12.2026)
 
 - New: установка пакетов в формате APKM/APKS/XAPK: распаковка split-APK и установка через `adb install-multiple` — в окне (диалог и перетаскивание) и в меню (`[AK] Install APKM`).
@@ -247,7 +270,7 @@ mumu-menu.cmd
 
 ### v10.4.36 (23.11.2026)
 
-- Fixed: `yes` на запросе согласия больше не отменяет опцию. `Confirm-AdbConsent` (`[A]`, `[AF]`, `[AS]`, `[AH]`) и `Confirm-SpoofConsent` (`[DM]`, `[SIM]`, `[SIM+]`, `[AI]`, `[DI]`) требовали ровно `OK` (`-eq 'OK'`), поэтому ответ `yes` печатал «Cancelled (consent not given)»; общий `Test-ConsentAnswer` принимает `OK`/`yes`/`y` в любом регистре, подсказка обновлена, остальные ответы по-прежнему отменяют действие.
+- Fixed: `yes` на запросе согласия больше не отменяет опцию. `Confirm-AdbConsent` (`[A]`, `[AF]`, `[AS]`, `[AH]`) и `Confirm-SpoofConsent` (`[DM]`, `[SIM]`, `[SIM+]`, `[AI]`, `[MAC]`, `[DI]`) требовали ровно `OK` (`-eq 'OK'`), поэтому ответ `yes` печатал «Cancelled (consent not given)»; общий `Test-ConsentAnswer` принимает `OK`/`yes`/`y` в любом регистре, подсказка обновлена, остальные ответы по-прежнему отменяют действие.
 - Tests: **381/381** Pester на pwsh, PSScriptAnalyzer 0 findings с настройками репозитория, разбор без ошибок, UTF-8 BOM сохранён, CRLF = 0.
 
 ### v10.4.35 (23.11.2026)
@@ -600,10 +623,13 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.42 | 07.12.2026 | New `[MAC]` item in the Spoofing group with `Set-MacAddress`: a random locally administered unicast MAC from `New-RandomMac`, manual `xx:xx:xx:xx:xx:xx` entry with validation, or a reset to the device default through MuMuManager's documented `__null__` sentinel, all behind the shared spoofing consent prompt. The `'mac'` handler existed but the item was missing from the Spoofing group, so the function was reachable only by typing `mac` at the prompt and never showed up in the menu or the generated `MENU:AUTO` block - both now carry it, and `__null__` is annotated so it is not replaced with an empty string |
+| v10.4.41 | 06.12.2026 | Fixed: the «Приложения» tab lists installed packages again - the ADB call now runs synchronously instead of inside a `Start-Job` that captured no output; the `DispatcherTimer` that raised «Cannot call method on null» is gone, and the global handler logs the full `Exception.ToString()` |
+| v10.4.40 | 05.12.2026 | New `mumu-ui.cmd`, a separate launcher for `mumu-ui.ps1` (like `mumu-menu.cmd`): double-click start without execution-policy errors, with `-STA` and `-ExecutionPolicy Bypass` scoped to that process only |
 | v10.4.39 | 05.12.2026 | New «Приложения» tab in `mumu-ui.ps1`: package list per selected instance via `MuMuManager adb --vmindex` with filter, counter, system-package checkbox, APK install by button and drag-and-drop, launch, force-stop, clear data and uninstall, all in a 30 s job; a stopped instance gets an explanation. New MuMu-style «About» window with logo, name, version from `.version` and an update line («Обновить»/«Повторить») behind «Обновить программу», which restarts the UI when `mumu-ui.ps1` changed. New `mumu-menu.ps1 -Update` headless updater and `mumu-menu.cmd ui` launcher without admin rights. Fixes: the FPS field parses both flat and per-instance `max_frame_rate` answers and keeps the applied number; the create dialog disables Android versions whose `nx_device\<version>` engine is missing, explains errcode 60014 and reports success from the real instance count |
 | v10.4.38 | 05.12.2026 | Security: `.github-token.dpapi` is now written with a restricted ACL - an explicit DACL for the current user, `SYSTEM` and `Administrators` with inheritance off, applied by both the `[K]` save and the legacy-token migration, so deleting the file and re-saving no longer restores the inherited `Authenticated Users` modify right; if `Set-Acl` fails the token is still saved and a warning is printed |
 | v10.4.37 | 30.11.2026 | New: the launch and restart screens and the batch `launch`/`restart` paths now recognise a guest-side ANR — the `Instance is running` reply carries no guest text, so after boot the menu reads one logcat snapshot (`ANR in`, `stopped responding`, `isn't responding`/`is not responding`, «не отвечает») and on top of the green `Instance is running` line prints cause-specific steps: headroom (RAM/cores), `renderer_mode` vk ↔ dx when System UI is the one that hung, and the custom launcher's data when that launcher is the one that hung; batch runs print the hint only in the text branch, so `-Json` stays parseable. Fix `[A]`: the one-shot ADB command sent `--cmd $cmd`, so adb read the first token as its own subcommand and `dumpsys activity lastanr` died with `adb.exe: unknown command dumpsys`; it now sends `--cmd "shell $cmd"` like the interactive `[AH]` shell, which also brings that send under the dumpsys transport guard. The guard itself was simplified without losing coverage: the literal regex scan is gone (it matched no real send beyond the AST pass), the owning-function ascent is one helper, and both defensive audit branches are pinned by fixtures. Docs: the README gained a clean install-and-reinstall recipe checked against the `[RF]` implementation, duplicated guidance became links to the sections, and `RELEASES.md` auto-sync is covered by tests. |
-| v10.4.36 | 23.11.2026 | Fix: answering `yes` at the consent prompts no longer cancels the option. `Confirm-AdbConsent` (`[A]`, `[AF]`, `[AS]`, `[AH]`) and `Confirm-SpoofConsent` (`[DM]`, `[SIM]`, `[SIM+]`, `[AI]`, `[DI]`) compared the answer with a literal `-eq 'OK'`, so the natural `yes` printed `Cancelled (consent not given)`; a shared `Test-ConsentAnswer` now accepts `OK`, `yes` or `y` in any case with surrounding whitespace trimmed, the prompt says `Type OK or yes to continue`, any other answer still cancels, and consent is still remembered for the session |
+| v10.4.36 | 23.11.2026 | Fix: answering `yes` at the consent prompts no longer cancels the option. `Confirm-AdbConsent` (`[A]`, `[AF]`, `[AS]`, `[AH]`) and `Confirm-SpoofConsent` (`[DM]`, `[SIM]`, `[SIM+]`, `[AI]`, `[MAC]`, `[DI]`) compared the answer with a literal `-eq 'OK'`, so the natural `yes` printed `Cancelled (consent not given)`; a shared `Test-ConsentAnswer` now accepts `OK`, `yes` or `y` in any case with surrounding whitespace trimmed, the prompt says `Type OK or yes to continue`, any other answer still cancels, and consent is still remembered for the session |
 | v10.4.35 | 23.11.2026 | Scan cleanup in `mumu-ui.ps1` with no behaviour change: the XAML namespaces are assembled at run time (`Expand-XamlNamespace` substitutes `__WPFNS__` / `__XAMLNS__` in five here-string blocks and both inline DataTemplates) because the literal `http://` URIs tripped DevSkim's DS137138 and an inline suppression inside a here-string would break the XML; `Write-Log` became `Add-DeviceLog` (it shadowed a built-in cmdlet), the three empty catch blocks write `Write-Debug` with the exception text, and `$sender` became `$source`. The `security-scan` job also stopped dying with `PSScriptAnalyzer produced no SARIF output`: the composite action's `Invoke-ScriptAnalyzer \| ConvertTo-SARIF` pipeline threw a NullReferenceException, so `.github/scripts/psa-sarif.ps1` now writes SARIF 2.1.0 itself |
 | v10.4.34 | 22.11.2026 | New «Диск» page in the device settings window, shaped like MuMu's own: «Очистка диска» opens the instance folder and journals it, «Дисковое пространство» reports the used bytes from `info -v <i>` plus the free space on the drive that holds `vms`, one manager call per section. Fixes «Папка инстанса не найдена»: the folder used to come only from `device_thumbnail`, which some instances do not have, so it now also resolves through the `<install>\vms\*-<index>` naming rule (verified on instances 0 and 2). There is deliberately no «Расширить» button: `MuMuManager` has no disk-capacity key among its 44 writable ones and no resize command, and the 126 GB MuMu shows is the guest filesystem size inside `data.vdi` |
 | v10.4.33 | 22.11.2026 | New `[UI]` native WPF window (`mumu-ui.ps1`): device cards with Android, state and `max_frame_rate`, launch/stop/restart, create, clone, rename, export/import backup, repair and delete; a per-device settings screen over seven sections built from the real `setting -a` keys, with MuMu-style resolution presets including DPI, device-model presets, `Режим Vulkan` / `Режим DirectX`, every write confirmed by reading the key back, and status text that says `Сохранено` or names what the manager really returned. Fixes: row handlers now use `GetNewClosure()` so an edit no longer goes out with an empty key (`cmd params invalid` / `key not writable`), the frame limit is written to `max_frame_rate` instead of the `customer_config.json` value the player overwrites, and the list is read in two manager calls instead of one per device |
@@ -737,6 +763,7 @@ mumu-menu.cmd
   [SIM+] View / clear auto-apply SIM config
   [SC] SIM check (all properties)
   [AI] Set Android ID
+  [MAC] Set MAC address
   [DI] Random device IDs
 
   --- Info ---

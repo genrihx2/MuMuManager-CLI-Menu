@@ -47,7 +47,13 @@ if (-not $pester) {
         # and may not expose ServicePointManager at all - never fatal here.
         Write-Debug "TLS 1.2 hardening not applied: $($_.Exception.Message)" # DevSkim: ignore DS440001 - prose mention, not a protocol setting
     }
-    if (-not $ModuleDir) { $ModuleDir = Join-Path ([IO.Path]::GetTempPath()) 'pester-runner' }
+    if (-not $ModuleDir) {
+        $ModuleDir = Join-Path ([IO.Path]::GetTempPath()) 'pester-runner'
+        # The default directory must be on PSModulePath too, or the module is
+        # installed and then never discovered by the Get-Module call below -
+        # which reported "installation failed" for a perfectly good install.
+        $env:PSModulePath = "$ModuleDir;$env:PSModulePath"
+    }
     New-Item -ItemType Directory -Path $ModuleDir -Force | Out-Null
     if ($PSVersionTable.PSEdition -eq 'Core') {
         # PowerShell 7+ ships PowerShellGet 2.x / PSResourceGet - no NuGet
@@ -77,13 +83,14 @@ if (-not $pester) {
         New-Item -ItemType Directory -Path $ModuleDir -Force | Out-Null
         if ($PesterVersion) {
             # -SkipModuleManifestValidate exists in PSResourceGet 1.x but was
-            # removed in 2.x - probe the cmdlet instead of guessing (a pinned
-            # 5.7.1 manifest validates fine either way).
-            $skipValidate = if ((Get-Command Save-PSResource).Parameters.ContainsKey('SkipModuleManifestValidate')) { '-SkipModuleManifestValidate' } else { $null }
-            if ($skipValidate) {
-                Save-PSResource -Name Pester -Version $PesterVersion -Path $ModuleDir -TrustRepository -SkipModuleManifestValidate
-            } else {
-                Save-PSResource -Name Pester -Version $PesterVersion -Path $ModuleDir -TrustRepository
+            # removed in 2.x. Probing the parameter table is not reliable: it
+            # reports the parameter on cmdlets whose binder then rejects it
+            # ("A parameter cannot be found..."), so the pinned save failed on
+            # a clean profile. Ask the binder instead and retry without it.
+            try {
+                Save-PSResource -Name Pester -Version $PesterVersion -Path $ModuleDir -TrustRepository -SkipModuleManifestValidate -ErrorAction Stop
+            } catch [System.Management.Automation.ParameterBindingException] {
+                Save-PSResource -Name Pester -Version $PesterVersion -Path $ModuleDir -TrustRepository -ErrorAction Stop
             }
         } else {
             Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser -Force -SkipPublisherCheck -AllowClobber

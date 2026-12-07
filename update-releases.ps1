@@ -39,7 +39,7 @@ if (-not (Test-Path -LiteralPath $docPath -PathType Leaf)) {
 # the existing line endings are preserved so a Windows checkout (CRLF) and the
 # ubuntu runner (LF) agree byte for byte.
 $utf8 = [System.Text.UTF8Encoding]::new($false)
-$doc = [System.IO.File]::ReadAllText($docPath)
+$doc = [System.IO.File]::ReadAllText($docPath, $utf8)
 $nl = if ($doc -match "`r`n") { "`r`n" } else { "`n" }
 
 # --- 1. Tags from git -------------------------------------------------------

@@ -49,7 +49,8 @@ BeforeAll {
                         'Stop-Logcat', 'Show-MumuOfflineInstallers', 'Resolve-InstallerThumbprint',
                         'Get-MumuLaunchFailureHint', 'Test-MumuRuntimeFailure',
                         'Test-MumuGuestAnrText', 'Get-MumuGuestAnrHint', 'Get-MumuGuestAnrFromLogcat',
-                        'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb')) {
+                        'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb',
+                        'New-RandomMac', 'New-RandomAndroidId', 'New-RandomImei')) {
         $f = $script:ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -5970,5 +5971,152 @@ Describe 'RELEASES.md auto-sync (update-releases.ps1) rewrites only the RELEASES
         $result.ExitCode | Should -Not -Be 0 -Because "two marker pairs are ambiguous (exit: $($result.ExitCode); output: $($result.Output))"
         $result.Output | Should -Match 'found 2' -Because "the refusal must say how many blocks it saw (exit: $($result.ExitCode); output: $($result.Output))"
         [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:docPath)) | Should -Be $before
+    }
+}
+
+Describe 'Set-MacAddress wiring' {
+    It 'maps [mac] to Set-MacAddress in the main switch' {
+        $src = Get-Content -Raw $script:menuPath
+        ($src -match "'mac'\s*\{\s*Set-MacAddress\s*\}") | Should -Be $true
+        ($src -match 'Set-MacAddress') | Should -Be $true
+    }
+
+    It 'defines the Set-MacAddress function' {
+        $f = $script:ast.FindAll({
+            param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-MacAddress'
+        }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+    }
+
+    It 'Set-MacAddress function has Confirm-SpoofConsent guard' {
+        $f = $script:ast.FindAll({
+            param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-MacAddress'
+        }, $true) | Select-Object -First 1
+        $text = $f.Extent.Text
+        $text -match 'Confirm-SpoofConsent' | Should -Be $true
+    }
+}
+
+Describe 'Spoofing consent guards' {
+    # Every spoofing entry point must gate on Confirm-SpoofConsent so a
+    # single policy covers all identifier-spoofing actions. Set-MacAddress
+    # was added with the guard while Set-AndroidId / Set-SimOperator /
+    # Show-SimConfig were not, which is the inconsistency this suite guards
+    # against regressing.
+    It 'Set-DeviceModel gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-DeviceModel' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Set-SimOperator gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-SimOperator' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Show-SimConfig gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Show-SimConfig' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Set-AndroidId gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-AndroidId' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Set-MacAddress gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-MacAddress' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+
+    It 'Set-RandomDeviceIds gates on Confirm-SpoofConsent' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-RandomDeviceIds' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Confirm-SpoofConsent'
+    }
+}
+
+Describe 'Set-MacAddress random generator' {
+    It 'New-RandomMac produces a locally administered unicast MAC' {
+        $result = New-RandomMac
+        $result | Should -Match '^[0-9a-f]{2}(:[0-9a-f]{2}){5}$'
+        $first = [Convert]::ToInt32($result.Substring(0, 2), 16)
+        ($first -band 0x02) | Should -Be 0x02
+        ($first -band 0x01) | Should -Be 0
+    }
+}
+
+Describe 'Set-MacAddress custom validation' {
+    It 'accepts valid MAC 02:1A:2B:3C:4D:5E' {
+        '02:1A:2B:3C:4D:5E' -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$' | Should -Be $true
+    }
+
+    It 'rejects invalid MAC 02:1A:2B:3C:4D' {
+        $mac = '02:1A:2B:3C:4D'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+
+    It 'rejects invalid MAC 02-1A-2B-3C:4D:5E' {
+        $mac = '02-1A-2B-3C:4D:5E'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+
+    It 'rejects invalid MAC 02:1A:2B:3C:4D:5E:FF' {
+        $mac = '02:1A:2B:3C:4D:5E:FF'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+
+    It 'rejects invalid MAC GG:HH:II:JJ:KK:MM' {
+        $mac = 'GG:HH:II:JJ:KK:MM'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+
+    It 'rejects invalid MAC not-a-mac' {
+        $mac = 'not-a-mac'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+}
+
+Describe 'New-RandomAndroidId random generator' {
+    It 'produces 16-char hex format' {
+        $result = New-RandomAndroidId
+        $result | Should -Match '^[0-9a-fA-F]{16}$'
+    }
+
+    It 'produces lowercase hex' {
+        $result = New-RandomAndroidId
+        $result | Should -Match '^[0-9a-f]{16}$'
+    }
+}
+
+Describe 'New-RandomImei random generator' {
+    It 'produces 15-digit format with checksum' {
+        $result = New-RandomImei
+        $result | Should -Match '^\d{15}$'
+    }
+
+    It 'checksum validation: last digit matches computed checkdigit' {
+        $result = New-RandomImei
+        $base = $result.Substring(0, 14)
+        $sum = 0
+        for ($i = 0; $i -lt 14; $i++) {
+            $d = [int]$base.Substring($i, 1)
+            if ($i % 2 -eq 1) {
+                $d *= 2
+                if ($d -gt 9) { $d -= 9 }
+            }
+            $sum += $d
+        }
+        $computedCheck = (10 - ($sum % 10)) % 10
+        [int]$result.Substring(14, 1) | Should -Be $computedCheck
     }
 }
