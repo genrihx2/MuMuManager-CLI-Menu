@@ -20,6 +20,11 @@
 #     but in the repo they must be bumped with the release: from v10.3.5 to
 #     v10.4.8 the ritual only touched relnotes/.version/$scriptVer, so both
 #     froze at 10.3.4 for nine releases before anyone noticed
+#   - every version documented in README's «Что нового» exists in relnotes.md
+#     and vice versa, compared in both directions. A README-internal check
+#     cannot see a version missing from README altogether: v10.4.40 and
+#     v10.4.41 had relnotes sections only, so the release body built from
+#     README silently lost them while every row/section pair still matched
 #
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File tests\test-changelog-sync.ps1
@@ -40,6 +45,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# The failure messages quote the «Что нового» section title. When stdout is
+# redirected (CI logs, pipes, this repo's own runners) PowerShell otherwise
+# writes the OEM code page and the Cyrillic comes out as garbage, which makes
+# an otherwise clear failure hard to read.
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $ReadmePath)   { $ReadmePath   = Join-Path $root 'README.md' }
@@ -177,6 +187,27 @@ if ($versionTag -match '^v\d+\.\d+\.\d+$') {
     }
 }
 
+# ── Cross-file parity: README «Что нового» <-> relnotes.md sections ──
+# Both changelogs are maintained by hand, and a version documented in only one
+# of them is invisible to every check above: the README pair can be perfectly
+# consistent while relnotes.md documents a release the README never mentions.
+# That is exactly how v10.4.40/v10.4.41 went missing from the published body,
+# so the two version sets are compared in both directions here.
+$relnotesVersions = @()
+if ($relLines) {
+    $relnotesVersions = @($relLines | Where-Object { $_ -match '^##\s+(v\d+\.\d+\.\d+)(\s|$)' } | ForEach-Object { $Matches[1] })
+    foreach ($v in $sectionVersions) {
+        if ($relnotesVersions -notcontains $v) {
+            $failures += "README «Что нового» section '$v' has no relnotes.md section (## $v) - both changelogs must list the same releases"
+        }
+    }
+    foreach ($v in $relnotesVersions) {
+        if ($sectionVersions -notcontains $v) {
+            $failures += "relnotes.md section '$v' has no README «Что нового» section (### $v) and no changelog table row - that release is missing from the README changelog"
+        }
+    }
+}
+
 # ── Self-test mode: mutate temp copies, assert the check catches each case ──
 if ($SelfTest) {
     if ($failures.Count -gt 0) {
@@ -263,25 +294,32 @@ if ($SelfTest) {
             $m = Join-Path $stTmp ("menu-" + [Guid]::NewGuid().ToString('N') + ".ps1")
             $p = Join-Path $stTmp ("package-" + [Guid]::NewGuid().ToString('N') + ".json")
             $l = Join-Path $stTmp ("lock-" + [Guid]::NewGuid().ToString('N') + ".json")
+            $d = Join-Path $stTmp ("readme-" + [Guid]::NewGuid().ToString('N') + ".md")
             [System.IO.File]::WriteAllText($r, "# Notes`n`n## $Tag (15.09.2026)`n- something`n`n## v1.0.0 (14.09.2026)`n- old`n")
+            # The stub README documents the same two versions as the stub
+            # relnotes: the cross-file parity check would otherwise flag every
+            # fixture as inconsistent, and these scenarios test version sync.
+            [System.IO.File]::WriteAllText($d, "| Version | Date | Changes |`n| --- | --- | --- |`n| $Tag | 15.09.2026 | something |`n| v1.0.0 | 14.09.2026 | old |`n`n### $Tag (15.09.2026)`n`n- something`n`n### v1.0.0 (14.09.2026)`n`n- old`n")
             [System.IO.File]::WriteAllText($v, "$Tag")
             [System.IO.File]::WriteAllText($m, "`$scriptVer = '$Ver'`n")
             [System.IO.File]::WriteAllText($p, '{"name":"fixture","version":"' + $Ver + '","private":true}' + "`n")
             [System.IO.File]::WriteAllText($l, '{"name":"fixture","version":"' + $Ver + '","lockfileVersion":3,"packages":{"":{"name":"fixture","version":"' + $Ver + '"}}}' + "`n")
-            return @{ Relnotes = $r; Version = $v; Menu = $m; Package = $p; Lock = $l }
+            return @{ Relnotes = $r; Version = $v; Menu = $m; Package = $p; Lock = $l; Readme = $d }
         }
         function Invoke-VersionCheck {
             param([string]$Name, [hashtable]$Fix, [scriptblock]$Mutate, [switch]$ExpectFail, [string]$MessageMustMatch = '')
             $script:stChecks++
             $r2 = Join-Path $stTmp ("rel-" + $Name + ".md"); $v2 = Join-Path $stTmp ("ver-" + $Name + ".txt"); $m2 = Join-Path $stTmp ("menu-" + $Name + ".ps1")
             $p2 = Join-Path $stTmp ("pkg-" + $Name + ".json"); $l2 = Join-Path $stTmp ("lock-" + $Name + ".json")
+            $d2 = Join-Path $stTmp ("rd-" + $Name + ".md")
+            Copy-Item -LiteralPath $Fix.Readme   -Destination $d2 -Force
             Copy-Item -LiteralPath $Fix.Relnotes -Destination $r2 -Force
             Copy-Item -LiteralPath $Fix.Version  -Destination $v2 -Force
             Copy-Item -LiteralPath $Fix.Menu     -Destination $m2 -Force
             Copy-Item -LiteralPath $Fix.Package  -Destination $p2 -Force
             Copy-Item -LiteralPath $Fix.Lock     -Destination $l2 -Force
             & $Mutate @{ Relnotes = $r2; Version = $v2; Menu = $m2; Package = $p2; Lock = $l2 }
-            $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -ReadmePath $ReadmePath -RelnotesPath $r2 -VersionPath $v2 -MenuPath $m2 -PackagePath $p2 -LockPath $l2 2>&1) | Out-String
+            $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -ReadmePath $d2 -RelnotesPath $r2 -VersionPath $v2 -MenuPath $m2 -PackagePath $p2 -LockPath $l2 2>&1) | Out-String
             $failed = ($LASTEXITCODE -eq 1)
             $ok = if ($ExpectFail) { $failed -and (-not $MessageMustMatch -or $out -match $MessageMustMatch) } else { -not $failed }
             if ($ok) {
@@ -341,6 +379,47 @@ if ($SelfTest) {
             param($p)
             [System.IO.File]::WriteAllText($p.Package, '{not json')
         }
+
+        # ── Cross-file parity scenarios: a release documented on one side only ──
+        # These run against a copy of the real README.md / relnotes.md pair,
+        # because the gap they guard against is a release that exists in one
+        # file. The probe is a non-top release so version sync stays satisfied.
+        function Invoke-CrossFileCheck {
+            param([string]$Name, [scriptblock]$Mutate, [switch]$ExpectFail, [string]$MessageMustMatch = '')
+            $script:stChecks++
+            $rc = Join-Path $stTmp ("xr-" + $Name + ".md")
+            $dc = Join-Path $stTmp ("xd-" + $Name + ".md")
+            Copy-Item -LiteralPath $RelnotesPath -Destination $rc -Force
+            Copy-Item -LiteralPath $ReadmePath   -Destination $dc -Force
+            & $Mutate @{ Relnotes = $rc; Readme = $dc }
+            $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -ReadmePath $dc -RelnotesPath $rc -VersionPath $VersionPath -MenuPath $MenuPath -PackagePath $PackagePath -LockPath $LockPath 2>&1) | Out-String
+            $failed = ($LASTEXITCODE -eq 1)
+            $ok = if ($ExpectFail) { $failed -and (-not $MessageMustMatch -or $out -match $MessageMustMatch) } else { -not $failed }
+            if ($ok) {
+                Write-Host "  [PASS] cross-file: $Name" -ForegroundColor Green
+            } else {
+                Write-Host "  [FAIL] cross-file: $Name (exit=$LASTEXITCODE)" -ForegroundColor Red
+                $script:stFailures++
+            }
+        }
+        $script:cfProbe = $sectionVersions[1]
+        $script:cfRe    = [regex]::Escape($script:cfProbe)
+        # 16. sanity: the untouched pair passes
+        Invoke-CrossFileCheck -Name 'unchanged pair passes' -Mutate { param($p) }
+        # 17. relnotes documents a release the README never had (v10.4.40/41 shape)
+        Invoke-CrossFileCheck -Name 'release only in relnotes' -ExpectFail -MessageMustMatch 'has no README' -Mutate {
+            param($p)
+            $t = @(Get-Content -LiteralPath $p.Readme -Encoding UTF8 | Where-Object {
+                $_ -notmatch ('^###\s+' + $script:cfRe + '(\s|$)') -and $_ -notmatch ('^\|\s*' + $script:cfRe + '\s*\|')
+            })
+            Set-Content -LiteralPath $p.Readme -Value $t -Encoding UTF8
+        }
+        # 18. README documents a release relnotes never had
+        Invoke-CrossFileCheck -Name 'release only in README' -ExpectFail -MessageMustMatch 'has no relnotes\.md section' -Mutate {
+            param($p)
+            $t = @(Get-Content -LiteralPath $p.Relnotes -Encoding UTF8 | Where-Object { $_ -notmatch ('^##\s+' + $script:cfRe + '(\s|$)') })
+            Set-Content -LiteralPath $p.Relnotes -Value $t -Encoding UTF8
+        }
     } finally {
         Remove-Item -LiteralPath $stTmp -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -360,6 +439,7 @@ if ($failures.Count -gt 0) {
 }
 
 Write-Host ("README changelog OK: {0} table rows <-> {1} sections, all matched, no duplicates; release version sync OK: relnotes {2} = .version {3} = scriptVer {4}" -f $rowVersions.Count, $sectionVersions.Count, $relnotesTop, $versionTag, $scriptVer) -ForegroundColor Green
+Write-Host ("Cross-file parity OK: {0} README «Что нового» versions <-> {1} relnotes.md sections, nothing missing on either side" -f $sectionVersions.Count, $relnotesVersions.Count) -ForegroundColor Green
 if ($manifestChecked.Count -gt 0) {
     Write-Host ("Manifest version sync OK: {0}" -f ($manifestChecked -join ', ')) -ForegroundColor Green
 } else {
