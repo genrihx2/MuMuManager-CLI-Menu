@@ -209,9 +209,13 @@ jobs:
         # The published ZIP is rebuilt-by-comparison: every file it must
         # contain is hashed against the exact tag blob (git show). Catches
         # tampered, truncated, or half-uploaded assets after publish.
-        # .version and .ps1 files are committed with LF endings
-        # (.gitattributes), and git show and the CI-built ZIP both emit LF,
-        # so direct hash comparison is valid.
+        # The ZIP is built with `git archive`, which applies the
+        # .gitattributes filters (e.g. *.cmd -> CRLF). The reference hash
+        # must therefore come from the same `git archive` output, not from
+        # the raw blob (`git show`), otherwise text-filtered files (such as
+        # mumu-ui.cmd) compare LF against CRLF and false-positive. This keeps
+        # the full byte-for-byte comparison; it only changes the expected side
+        # to match what the Release workflow actually ships.
         id: zipcheck
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         env:
@@ -285,7 +289,7 @@ jobs:
               echo "- ZIP has $ENTRY_COUNT entries, expected $EXPECTED_COUNT" >> zip-violations.txt
             fi
             for f in $FILES; do
-              EXPECTED_HASH=$(git show "$LATEST:$f" | sha256sum | cut -d' ' -f1)
+              EXPECTED_HASH=$(git archive "$LATEST" "$f" | tar -xO | sha256sum | cut -d' ' -f1)
               if [ ! -f "extracted/$f" ]; then
                 echo "- \`$f\`: missing from the ZIP" >> zip-violations.txt
                 continue
