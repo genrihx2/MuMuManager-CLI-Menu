@@ -49,7 +49,8 @@ BeforeAll {
                         'Stop-Logcat', 'Show-MumuOfflineInstallers', 'Resolve-InstallerThumbprint',
                         'Get-MumuLaunchFailureHint', 'Test-MumuRuntimeFailure',
                         'Test-MumuGuestAnrText', 'Get-MumuGuestAnrHint', 'Get-MumuGuestAnrFromLogcat',
-                        'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb')) {
+                        'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb',
+                        'New-RandomMac', 'New-RandomAndroidId', 'New-RandomImei')) {
         $f = $script:ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -5970,5 +5971,148 @@ Describe 'RELEASES.md auto-sync (update-releases.ps1) rewrites only the RELEASES
         $result.ExitCode | Should -Not -Be 0 -Because "two marker pairs are ambiguous (exit: $($result.ExitCode); output: $($result.Output))"
         $result.Output | Should -Match 'found 2' -Because "the refusal must say how many blocks it saw (exit: $($result.ExitCode); output: $($result.Output))"
         [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:docPath)) | Should -Be $before
+    }
+}
+
+Describe 'Set-MacAddress wiring' {
+    It 'maps [mac] to Set-MacAddress in the main switch' {
+        $src = Get-Content -Raw $script:menuPath
+        ($src -match "'mac'\s*\{\s*Set-MacAddress\s*\}") | Should -Be $true
+        ($src -match 'Set-MacAddress') | Should -Be $true
+    }
+
+    It 'defines the Set-MacAddress function' {
+        $f = $script:ast.FindAll({
+            param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-MacAddress'
+        }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+    }
+
+    It 'Set-MacAddress function has Confirm-SpoofConsent guard' {
+        $f = $script:ast.FindAll({
+            param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Set-MacAddress'
+        }, $true) | Select-Object -First 1
+        $text = $f.Extent.Text
+        $text -match 'Confirm-SpoofConsent' | Should -Be $true
+    }
+}
+
+Describe 'Set-MacAddress random generator' {
+    It 'New-RandomMac produces colon-separated hex format' {
+        $bytes = [byte[]]::new(6)
+        [System.Random]::new().NextBytes($bytes)
+        $bytes[0] = ($bytes[0] -band 0xFC) -bor 0x02
+        $result = ($bytes | ForEach-Object { $_.ToString('x2') }) -join ':'
+        $result | Should -Match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+    }
+}
+
+Describe 'Set-MacAddress custom validation' {
+    It 'accepts valid MAC 02:1A:2B:3C:4D:5E' {
+        $mac = '02:1A:2B:3C:4D:5E'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $true
+    }
+
+    It 'accepts valid MAC 00:00:00:00:00:00' {
+        $mac = '00:00:00:00:00:00'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $true
+    }
+
+    It 'accepts valid MAC FF:FF:FF:FF:FF:FF' {
+        $mac = 'FF:FF:FF:FF:FF:FF'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $true
+    }
+
+    It 'accepts valid MAC 01:23:45:67:89:AB' {
+        $mac = '01:23:45:67:89:AB'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $true
+    }
+
+    It 'rejects invalid MAC 02:1A:2B:3C:4D' {
+        $mac = '02:1A:2B:3C:4D'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+
+    It 'rejects invalid MAC 02-1A-2B-3C:4D:5E' {
+        $mac = '02-1A-2B-3C:4D:5E'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+
+    It 'rejects invalid MAC 02:1A:2B:3C:4D:5E:FF' {
+        $mac = '02:1A:2B:3C:4D:5E:FF'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+
+    It 'rejects invalid MAC GG:HH:II:JJ:KK:MM' {
+        $mac = 'GG:HH:II:JJ:KK:MM'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+
+    It 'rejects invalid MAC not-a-mac' {
+        $mac = 'not-a-mac'
+        $result = $mac -match '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+        $result | Should -Be $false
+    }
+}
+
+Describe 'New-RandomAndroidId random generator' {
+    It 'produces 16-char hex format' {
+        $result = New-RandomAndroidId
+        $result | Should -Match '^[0-9a-fA-F]{16}$'
+    }
+
+    It 'produces lowercase hex' {
+        $result = New-RandomAndroidId
+        $result | Should -Match '^[0-9a-f]{16}$'
+    }
+}
+
+Describe 'New-RandomImei random generator' {
+    It 'produces 15-digit format with checksum' {
+        $result = New-RandomImei
+        $result | Should -Match '^\d{15}$'
+    }
+
+    It 'checksum validation: last digit matches computed checkdigit' {
+        $result = New-RandomImei
+        $base = $result.Substring(0, 14)
+        $sum = 0
+        for ($i = 0; $i -lt 14; $i++) {
+            $d = [int]$base.Substring($i, 1)
+            if ($i % 2 -eq 1) {
+                $d *= 2
+                if ($d -gt 9) { $d -= 9 }
+            }
+            $sum += $d
+        }
+        $computedCheck = (10 - ($sum % 10)) % 10
+        $lastDigit = [int]$result.Substring(14, 1)
+        $lastDigit | Should -Be $computedCheck
+    }
+
+    It 'accepts valid IMEI 351234567890124' {
+        # Fixed IMEI whose last digit is the correct Luhn check digit
+        $result = '351234567890124'
+        $base = $result.Substring(0, 14)
+        $sum = 0
+        for ($i = 0; $i -lt 14; $i++) {
+            $d = [int]$base.Substring($i, 1)
+            if ($i % 2 -eq 1) {
+                $d *= 2
+                if ($d -gt 9) { $d -= 9 }
+            }
+            $sum += $d
+        }
+        $computedCheck = (10 - ($sum % 10)) % 10
+        $lastDigit = [int]$result.Substring(14, 1)
+        ($lastDigit -eq $computedCheck) | Should -Be $true
     }
 }

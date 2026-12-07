@@ -24,8 +24,8 @@ foreach ($f in @($menuScript, $readmePath)) {
 # back on every CI sync run. A BOM-less UTF-8 file is safe for GitHub,
 # PowerShell 5.1 (it only reads .ps1 files here) and every editor.
 $utf8 = [System.Text.UTF8Encoding]::new($false)
-$script = [System.IO.File]::ReadAllText($menuScript)
-$readme = [System.IO.File]::ReadAllText($readmePath)
+$script = [System.IO.File]::ReadAllText($menuScript, $utf8)
+$readme = [System.IO.File]::ReadAllText($readmePath, $utf8)
 $newline = if ($readme -match "`r`n") { "`r`n" } else { "`n" }
 
 # 1. Extract version (strictly numeric, dotted)

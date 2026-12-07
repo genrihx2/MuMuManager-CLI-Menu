@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.41'
+$scriptVer = '10.4.42'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -5333,6 +5333,7 @@ function Show-Menu {
                 '[SIM+] View / clear auto-apply SIM config'
                 '[SC] SIM check (all properties)'
                 '[AI] Set Android ID'
+                '[MAC] Set MAC address'
                 '[DI] Random device IDs'
             )
         }
@@ -13290,9 +13291,100 @@ function Set-AndroidId {
     }
 }
 
+function Set-MacAddress {
+    if (-not (Confirm-SpoofConsent)) { return }
+    $index = Get-InstanceIndex 'Select instance'
+    if (-not $index) { return }
+    Write-Host ''
+
+    # Show current values
+    try {
+        $sim = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
+        Write-Host 'Current values:' -ForegroundColor DarkGray
+        Write-Host "  Android ID: $(if ($sim.android_id) { $sim.android_id } else { '(not set)' })" -ForegroundColor White
+        Write-Host "  IMEI:       $(if ($sim.imei) { $sim.imei } else { '(not set)' })" -ForegroundColor DarkGray
+        Write-Host "  MAC:        $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })" -ForegroundColor White
+    } catch {
+        Write-Host 'Could not read simulation properties.' -ForegroundColor Yellow
+    }
+    Write-Host ''
+
+    Write-Host 'Set MAC address:' -ForegroundColor Cyan
+    Write-Host '  [1] Random (locally administered unicast)' -ForegroundColor White
+    Write-Host '  [2] Custom value (17 hex chars with colons, e.g. 02:1A:2B:3C:4D:5E)' -ForegroundColor White
+    Write-Host '  [3] Clear (reset to default/factory)' -ForegroundColor White
+    Write-Host '  [0] Cancel' -ForegroundColor Yellow
+    $choice = (Read-Host 'Select option').Trim()
+
+    $newMac = $null
+    switch ($choice) {
+        '1' { $newMac = New-RandomMac; Write-Host "  Generated: $newMac" -ForegroundColor Green }
+        '2' {
+            $userInput = (Read-Host 'Enter MAC address (17 hex chars with colons)').Trim()
+            # MAC validation regex: ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$
+            #   - Exactly 6 groups of 2 hex digits separated by colons (17 chars total)
+            #   - Each octet must be 2 hex chars (0-9, a-f, A-F)
+            #   - Separators must be colons (not dashes or other characters)
+            #   - Full string match (anchored with ^ and $)
+            #   - Accepts any valid hex MAC (not restricted to locally-administered)
+            if (-not $userInput -or $userInput -notmatch '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$') {
+                Write-Host '  Invalid format. Must be 17 hex characters with colons (e.g. 02:1A:2B:3C:4D:5E).' -ForegroundColor Red
+                return
+            }
+            $newMac = $userInput.ToLower()
+        }
+        # '__null__' is MuMuManager's documented "set to empty" sentinel (-sv, --simu_value).
+        # Do NOT replace it with an empty string; that is not what the CLI expects for a reset.
+        '3' { $newMac = '__null__'; Write-Host '  Will reset to default.' -ForegroundColor Yellow }
+        default { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    }
+
+    if (-not $newMac) { return }
+
+    try {
+        & $MumuPath simulation -v $index -sk mac_address -sv $newMac 2>&1 | Out-Null
+        if ($newMac -ne '__null__') {
+            Write-Host "  MAC set to: $newMac" -ForegroundColor Green
+        } else {
+            Write-Host '  MAC cleared.' -ForegroundColor Green
+        }
+    } catch {
+        Write-Host "  Failed: $($_.Exception.Message)" -ForegroundColor Red
+        return
+    }
+
+    # Verify
+    try {
+        $sim2 = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
+        $verify = $sim2.mac_address
+        if ($newMac -eq '__null__') {
+            Write-Host "  Verified: MAC is now $(if ($verify) { $verify } else { '(default)' })" -ForegroundColor Green
+        } elseif ($verify -eq $newMac) {
+            Write-Host "  Verified: MAC = $verify" -ForegroundColor Green
+        } else {
+            Write-Host "  Warning: expected $newMac, got $verify" -ForegroundColor Yellow
+        }
+    } catch {
+        Write-Debug "Verify MAC failed: $($_.Exception.Message)"
+    }
+
+    Write-Host ''
+    Write-Host 'NOTE: Changes only take effect after emulator restart.' -ForegroundColor Yellow
+    $restart = Read-Host 'Restart now? (y/N)'
+    if ($restart -eq 'y' -or $restart -eq 'Y') {
+        Write-Host 'Restarting emulator...' -ForegroundColor Cyan
+        try {
+            & $MumuPath control -v $index restart 2>&1 | Out-Null
+            Write-Host 'Emulator restarting. MAC will be active after boot.' -ForegroundColor Green
+        } catch {
+            Write-Host "Restart failed: $($_.Exception.Message). Please restart manually." -ForegroundColor Red
+        }
+    }
+}
+
 function New-RandomAndroidId {
-    # 16 hex chars, e.g. "13f454f21c0f5f57"
-    [guid]::NewGuid().ToString('N').Substring(0, 16)
+    # 16 lowercase hex chars, e.g. "13f454f21c0f5f57"
+    ([guid]::NewGuid().ToString('N').Substring(0, 16)).ToLower()
 }
 
 function New-RandomMac {
@@ -14544,6 +14636,7 @@ do {
         'sim+' { Show-SimConfig }
         'sc' { Show-SimCheck }
         'ai' { Set-AndroidId }
+        'mac' { Set-MacAddress }
         'di' { Set-RandomDeviceIds }
         'ba' { Backup-EmulatorData }
         're' { Restore-EmulatorData }
