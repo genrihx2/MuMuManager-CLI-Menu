@@ -6293,3 +6293,74 @@ Describe 'Set-MacAddress / spoofing behavioral (mocked MuMuManager)' {
         $setCall[6] | Should -Match '^[0-9a-f]{2}(:[0-9a-f]{2}){5}$'
     }
 }
+
+Describe 'Spoof-state backup / restore behavioral (Restore-SpoofState)' {
+    BeforeAll {
+        if (-not $script:ast) {
+            $script:menuPath = Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1'
+            $errs = $null
+            $script:ast = [System.Management.Automation.Language.Parser]::ParseFile($script:menuPath, [ref]$null, [ref]$errs)
+            if ($errs -and $errs.Count) { throw "mumu-menu.ps1 has syntax errors: $($errs[0].Message)" }
+        }
+        foreach ($name in @('Get-MuMuActiveManagerPath', 'Get-MuMuVmsRoot', 'Get-MuMuInstanceAndroidVersion', 'Get-MuMuInstanceDir', 'Get-SpoofStateBackupRoot', 'Backup-SpoofState', 'Restore-SpoofState')) {
+            $f = $script:ast.FindAll({
+                param($n)
+                $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name
+            }, $true) | Select-Object -First 1
+            if (-not $f) { throw "$name function not found in mumu-menu.ps1" }
+            . ([scriptblock]::Create($f.Extent.Text))
+        }
+
+        # Minimal fake install: <root>\nx_main\MuMuManager.exe -> <root>\vms\<instance>\configs
+        $script:fakeRoot = Join-Path $TestDrive 'mumu-install'
+        $script:fakeManager = Join-Path $script:fakeRoot 'nx_main\MuMuManager.exe'
+        New-Item -ItemType Directory -Path (Split-Path -Parent $script:fakeManager) -Force | Out-Null
+        Set-Content -LiteralPath $script:fakeManager -Value ''
+        $script:fakeVms = Join-Path $script:fakeRoot 'vms'
+        $script:instDir = Join-Path $script:fakeVms 'MuMuPlayerGlobal-15.0-0'
+        New-Item -ItemType Directory -Path (Join-Path $script:instDir 'configs') -Force | Out-Null
+
+        function Get-MuMuActiveManagerPath { $script:fakeManager }
+        function Get-MuMuInstanceAndroidVersion { param([string]$Index, [string]$ManagerPath = '', [string]$InfoJson = '') return '' }
+
+        $script:ScriptDir = Join-Path $TestDrive 'work'
+        New-Item -ItemType Directory -Path $script:ScriptDir -Force | Out-Null
+        $script:SimConfigFile = Join-Path $script:ScriptDir 'sim-config.json'
+        $script:SimFile = Join-Path $script:instDir 'configs\simulation.json'
+    }
+
+    BeforeEach {
+        Remove-Item -LiteralPath (Join-Path $script:ScriptDir 'spoof-backups') -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $script:SimFile -Force -ErrorAction SilentlyContinue
+        Set-Content -LiteralPath $script:SimConfigFile -Value 'orig-config'
+    }
+
+    It 'restores files that existed at backup time' {
+        Set-Content -LiteralPath $script:SimFile -Value '{"mac":"aa"}'
+        $backup = Backup-SpoofState -Index '0' -Quiet
+        $backup | Should -Not -BeNullOrEmpty
+
+        Set-Content -LiteralPath $script:SimFile -Value '{"mac":"bb"}'
+        Set-Content -LiteralPath $script:SimConfigFile -Value 'spoofed-config'
+
+        Restore-SpoofState -BackupPath $backup -Quiet | Should -Not -BeNullOrEmpty
+
+        (Get-Content -LiteralPath $script:SimFile -Raw).Trim() | Should -Be '{"mac":"aa"}'
+        (Get-Content -LiteralPath $script:SimConfigFile -Raw).Trim() | Should -Be 'orig-config'
+    }
+
+    It 'deletes a simulation.json that did not exist at backup time' {
+        $backup = Backup-SpoofState -Index '0' -Quiet
+        $backup | Should -Not -BeNullOrEmpty
+        (Test-Path -LiteralPath $script:SimFile) | Should -BeFalse
+        (Get-Content -LiteralPath (Join-Path $backup 'backup.json') -Raw) | Should -Match 'AbsentFiles'
+
+        # A spoofing change creates the file after the backup was taken.
+        Set-Content -LiteralPath $script:SimFile -Value '{"mac":"created-after-backup"}'
+
+        Restore-SpoofState -BackupPath $backup -Quiet | Should -Not -BeNullOrEmpty
+
+        (Test-Path -LiteralPath $script:SimFile) | Should -BeFalse
+        (Get-Content -LiteralPath $script:SimConfigFile -Raw).Trim() | Should -Be 'orig-config'
+    }
+}

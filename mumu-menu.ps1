@@ -275,6 +275,10 @@ function Backup-SpoofState {
     }
 
     $fileMap = @{}
+    # Paths known at backup time that did NOT exist. Restore deletes them so
+    # the instance returns to its exact prior state instead of keeping a file
+    # (e.g. simulation.json) that spoofing created afterwards.
+    $absentMap = @{}
 
     # sim-config.json
     try {
@@ -282,32 +286,44 @@ function Backup-SpoofState {
             $dest = Join-Path $stageDir 'sim-config.json'
             Copy-Item -LiteralPath $SimConfigFile -Destination $dest -Force -ErrorAction Stop
             $fileMap['sim-config.json'] = $SimConfigFile
+        } else {
+            $absentMap['sim-config.json'] = $SimConfigFile
         }
     } catch {
         if (-not $Quiet) { Write-Warning "sim-config.json backup failed: $($_.Exception.Message)" }
     }
 
-    # simulation.json files for the chosen instance (or every instance)
+    # simulation.json files for the chosen instance (or every instance).
+    # Expected paths are collected even when the file is missing, so the
+    # restore knows what to remove.
     $simFiles = @()
     try {
         if ($Index) {
             $dirs = @(Get-MuMuInstanceDir -Index $Index -VmsRoot $vmsRoot -ManagerPath $manager)
             foreach ($d in $dirs) {
-                $p = Join-Path $d 'configs\simulation.json'
-                if (Test-Path -LiteralPath $p -PathType Leaf) { $simFiles += $p }
+                $simFiles += (Join-Path $d 'configs\simulation.json')
             }
         } elseif ($vmsRoot -and (Test-Path -LiteralPath $vmsRoot -PathType Container)) {
             $simFiles = @(Get-ChildItem -LiteralPath $vmsRoot -Recurse -Filter 'simulation.json' -File -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+            foreach ($d in @(Get-ChildItem -LiteralPath $vmsRoot -Directory -ErrorAction SilentlyContinue)) {
+                if ($d.Name -notmatch '-\d+(\.\d+)?-\d+$') { continue }
+                $p = Join-Path $d.FullName 'configs\simulation.json'
+                if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { $simFiles += $p }
+            }
         }
     } catch {
         if (-not $Quiet) { Write-Warning "simulation.json discovery failed: $($_.Exception.Message)" }
     }
 
     foreach ($p in $simFiles) {
+        $parentLeaf = Split-Path -Leaf (Split-Path -Parent $p)
+        $instLeaf = Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $p))
+        $rel = "${instLeaf}_${parentLeaf}_simulation.json"
+        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
+            $absentMap[$rel] = $p
+            continue
+        }
         try {
-            $parentLeaf = Split-Path -Leaf (Split-Path -Parent $p)
-            $instLeaf = Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $p))
-            $rel = "${instLeaf}_${parentLeaf}_simulation.json"
             $dest = Join-Path $stageDir $rel
             Copy-Item -LiteralPath $p -Destination $dest -Force -ErrorAction Stop
             $fileMap[$rel] = $p
@@ -325,6 +341,7 @@ function Backup-SpoofState {
             ManagerPath = $manager
             VmsRoot = $vmsRoot
             FileMap = $fileMap
+            AbsentFiles = $absentMap
         }
         $meta | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $stageDir 'backup.json') -Encoding UTF8 -Force -ErrorAction Stop
     } catch {
@@ -428,6 +445,13 @@ function Restore-SpoofState {
         } catch { Write-Debug "backup.json FileMap parse failed: $($_.Exception.Message)" }
     }
 
+    $absentMap = @{}
+    if ($m -and $m.PSObject.Properties.Name -contains 'AbsentFiles' -and $m.AbsentFiles) {
+        foreach ($prop in $m.AbsentFiles.PSObject.Properties) {
+            if ($prop.Value) { $absentMap[$prop.Name] = [string]$prop.Value }
+        }
+    }
+
     $restored = 0
     foreach ($file in @(Get-ChildItem -LiteralPath $chosen.FullName -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'backup.json' })) {
         $target = $fileMap[$file.Name]
@@ -444,8 +468,25 @@ function Restore-SpoofState {
         }
     }
 
+    # Files that did not exist in the backup are removed, so a restore
+    # really returns the instance to its state at backup time.
+    $removed = 0
+    foreach ($rel in $absentMap.Keys) {
+        $target = $absentMap[$rel]
+        try {
+            if (Test-Path -LiteralPath $target -PathType Leaf) {
+                Remove-Item -LiteralPath $target -Force -ErrorAction Stop
+                $removed++
+            }
+        } catch {
+            if (-not $Quiet) { Write-Warning "Cleanup failed for ${target}: $($_.Exception.Message)" }
+        }
+    }
+
     if (-not $Quiet) {
-        Write-Host "Restored $restored file(s) from $($chosen.Name)." -ForegroundColor Green
+        $summary = "Restored $restored file(s) from $($chosen.Name)."
+        if ($removed -gt 0) { $summary += " Removed $removed file(s) that did not exist at backup time." }
+        Write-Host $summary -ForegroundColor Green
         if ($preBackup) { Write-Host "Previous state saved to $preBackup" -ForegroundColor DarkGray }
     }
     return $chosen.FullName
