@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.42 | 2026-12-07 | Latest |
+| v10.4.43 | 2026-12-08 | Latest |
+| v10.4.42 | 2026-12-07 | — |
 | v10.4.41 | 2026-12-06 | — |
 | v10.4.40 | 2026-12-05 | — |
 | v10.4.39 | 2026-12-05 | — |
@@ -62,6 +63,17 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.43 (2026-12-08)
+
+- New: пункты `[BS] Backup spoof state` и `[RS] Restore spoof state` в группе «Spoofing» — атомарный бэкап состояния спуфинга перед изменениями. `Backup-SpoofState` копирует `sim-config.json` и `configs\simulation.json` выбранного инстанса (или всех) в `spoof-backups\spoof_<idx>_<stamp>` через staging-каталог, который публикуется одним `Move-Item`; `backup.json` хранит карту «бэкап → исходный путь» для восстановления.
+- New: `Restore-SpoofState` показывает доступные бэкапы, перед восстановлением снимает собственную страховочную копию (`pre-restore`) и копирует файлы обратно по карте; псевдонимы (`Backup-SimState`/`Restore-SimState` и др.) сохранены.
+- Fixed: UTF-8 state-файлы читаются с явной `-Encoding UTF8`. Windows PowerShell 5.1 без этого декодирует их системной ANSI-кодировкой и превращает в мохнатый текст (`sim-config.json`, `spoof-backups/backup.json`, DPAPI-токены, конфиги MuMu, HTTP-ответы), тогда как PowerShell 7 читает их как UTF-8 — поведение двух движков расходилось.
+- Fixed: JSON-ответы MuMuManager проходят через `Out-String -Width 4096`; иначе перенос строк на ширине хоста ломал JSON до `ConvertFrom-Json`.
+- Fixed: Release Guard сверяет хэш ZIP с содержимым тега через `git archive` (с учётом `.gitattributes`), а не с рабочей копией, поэтому `mumu-ui.cmd` больше не даёт ложное расхождение.
+- Tests: Pester **433 passed / 0 failed** на Windows PowerShell 5.1 и PowerShell 7; `[BS]`/`[RS]` проверены на живом инстансе MuMu — `simulation.json` и `sim-config.json` восстанавливаются байт-в-байт.
+
+**EN summary (v10.4.43):** new `[BS]`/`[RS]` items in the Spoofing group back up and restore spoof state atomically: `Backup-SpoofState` copies `sim-config.json` and the instance's `configs\simulation.json` into a staging directory published with one `Move-Item`, and `backup.json` maps each backup file to its original path for `Restore-SpoofState`, which takes a pre-restore safety copy first. Reads of UTF-8 state files now pass `-Encoding UTF8` (5.1 otherwise decodes them with the ANSI code page and produces mojibake), MuMuManager JSON goes through `Out-String -Width 4096` so host-width wrapping cannot corrupt it, and the Release Guard compares the ZIP hash against `git archive` output. Tests 433 passed on Windows PowerShell 5.1 and PowerShell 7; `[BS]`/`[RS]` verified against a live instance with byte-for-byte restore.
 
 ## v10.4.42 (2026-12-07)
 

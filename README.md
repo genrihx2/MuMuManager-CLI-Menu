@@ -218,6 +218,17 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.43 (08.12.2026)
+
+- New: пункты `[BS] Backup spoof state` и `[RS] Restore spoof state` в группе «Spoofing» — атомарный бэкап состояния спуфинга перед изменениями. `Backup-SpoofState` копирует `sim-config.json` и `configs\simulation.json` выбранного инстанса (или всех) в `spoof-backups\spoof_<idx>_<stamp>` через staging-каталог, который публикуется одним `Move-Item`; `backup.json` хранит карту «бэкап → исходный путь» для восстановления.
+- New: `Restore-SpoofState` показывает доступные бэкапы, перед восстановлением снимает собственную страховочную копию (`pre-restore`) и копирует файлы обратно по карте; псевдонимы (`Backup-SimState`/`Restore-SimState` и др.) сохранены.
+- Fixed: UTF-8 state-файлы читаются с явной `-Encoding UTF8`. Windows PowerShell 5.1 без этого декодирует их системной ANSI-кодировкой и превращает в мохнатый текст (`sim-config.json`, `spoof-backups/backup.json`, DPAPI-токены, конфиги MuMu, HTTP-ответы), тогда как PowerShell 7 читает их как UTF-8 — поведение двух движков расходилось.
+- Fixed: JSON-ответы MuMuManager проходят через `Out-String -Width 4096`; иначе перенос строк на ширине хоста ломал JSON до `ConvertFrom-Json`.
+- Fixed: Release Guard сверяет хэш ZIP с содержимым тега через `git archive` (с учётом `.gitattributes`), а не с рабочей копией, поэтому `mumu-ui.cmd` больше не даёт ложное расхождение.
+- Tests: Pester **433 passed / 0 failed** на Windows PowerShell 5.1 и PowerShell 7; `[BS]`/`[RS]` проверены на живом инстансе MuMu — `simulation.json` и `sim-config.json` восстанавливаются байт-в-байт.
+
+**EN summary (v10.4.43):** new `[BS]`/`[RS]` items in the Spoofing group back up and restore spoof state atomically: `Backup-SpoofState` copies `sim-config.json` and the instance's `configs\simulation.json` into a staging directory published with one `Move-Item`, and `backup.json` maps each backup file to its original path for `Restore-SpoofState`, which takes a pre-restore safety copy first. Reads of UTF-8 state files now pass `-Encoding UTF8` (5.1 otherwise decodes them with the ANSI code page and produces mojibake), MuMuManager JSON goes through `Out-String -Width 4096` so host-width wrapping cannot corrupt it, and the Release Guard compares the ZIP hash against `git archive` output. Tests 433 passed on Windows PowerShell 5.1 and PowerShell 7; `[BS]`/`[RS]` verified against a live instance with byte-for-byte restore.
+
 ### v10.4.42 (07.12.2026)
 
 - New: пункт `[MAC] Set MAC address` в группе «Spoofing» и функция `Set-MacAddress`: случайный MAC (`New-RandomMac` — locally administered unicast, биты локального администрирования и unicast выставлены принудительно), ручной ввод с проверкой формата `xx:xx:xx:xx:xx:xx` и сброс к заводскому значению через документированный сентинел MuMuManager `__null__`. Все три режима идут под общим запросом согласия на спуфинг (`Confirm-SpoofConsent`).
@@ -623,6 +634,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.43 | 08.12.2026 | New `[BS]`/`[RS]` items in the Spoofing group: `Backup-SpoofState` copies `sim-config.json` and the instance's `configs\simulation.json` into `spoof-backups\spoof_<idx>_<stamp>` via a staging directory published with one `Move-Item` (`backup.json` maps each file back to its original path), and `Restore-SpoofState` lists backups, takes a pre-restore safety copy and copies the files back. Fixed: UTF-8 state files are read with `-Encoding UTF8` (5.1 otherwise decodes them with the ANSI code page and produces mojibake), MuMuManager JSON goes through `Out-String -Width 4096`, and the Release Guard compares the ZIP hash against `git archive` output. Tests 433 passed on Windows PowerShell 5.1 and PowerShell 7; `[BS]`/`[RS]` verified against a live instance with byte-for-byte restore |
 | v10.4.42 | 07.12.2026 | New `[MAC]` item in the Spoofing group with `Set-MacAddress`: a random locally administered unicast MAC from `New-RandomMac`, manual `xx:xx:xx:xx:xx:xx` entry with validation, or a reset to the device default through MuMuManager's documented `__null__` sentinel, all behind the shared spoofing consent prompt. The `'mac'` handler existed but the item was missing from the Spoofing group, so the function was reachable only by typing `mac` at the prompt and never showed up in the menu or the generated `MENU:AUTO` block - both now carry it, and `__null__` is annotated so it is not replaced with an empty string |
 | v10.4.41 | 06.12.2026 | Fixed: the «Приложения» tab lists installed packages again - the ADB call now runs synchronously instead of inside a `Start-Job` that captured no output; the `DispatcherTimer` that raised «Cannot call method on null» is gone, and the global handler logs the full `Exception.ToString()` |
 | v10.4.40 | 05.12.2026 | New `mumu-ui.cmd`, a separate launcher for `mumu-ui.ps1` (like `mumu-menu.cmd`): double-click start without execution-policy errors, with `-STA` and `-ExecutionPolicy Bypass` scoped to that process only |
