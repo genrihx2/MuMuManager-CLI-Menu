@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.43 | 2026-12-08 | Latest |
+| v10.4.44 | 2026-12-08 | Latest |
+| v10.4.43 | 2026-12-08 | — |
 | v10.4.42 | 2026-12-07 | — |
 | v10.4.41 | 2026-12-06 | — |
 | v10.4.40 | 2026-12-05 | — |
@@ -63,6 +64,15 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.44 (2026-12-08)
+
+- New: кнопка «Check for updates» в нижней панели `mumu-ui.ps1` — открывает окно «О MuMu Manager» и сразу запускает проверку обновлений (`Show-AboutWindow -AutoCheck`), без второго клика по ссылке «Обновить»; кнопка «Обновить программу» по-прежнему только открывает окно, а после установки обновления окно само перезапускает интерфейс.
+- Fixed: `Restore-SpoofState` теперь удаляет файлы, которых не было на момент бэкапа: `Backup-SpoofState` пишет в `backup.json` карту `AbsentFiles` («имя в бэкапе → исходный путь»), и восстановление убирает созданный после снимка `simulation.json`, а не оставляет его в инстансе; в режиме «все инстансы» отсутствующие пути собираются по каталогам `*-<ver>-<idx>` под `vms`, а итоговая строка добавляет «Removed N file(s) that did not exist at backup time.»
+- Fixed: пустой `catch` при разборе `backup.json` логирует причину через `Write-Debug` (`PSAvoidUsingEmptyCatchBlock`).
+- Tests: Pester **434 passed / 1 failed** на Windows PowerShell 5.1; новый блок проверяет восстановление с удалением появившегося после бэкапа `simulation.json`, а единственное падение — ADB-фикстура пробы `mumu-f11-probe.ps1`, которая так же красная на предыдущем коммите без этих правок (проверено).
+
+**EN summary (v10.4.44):** the `mumu-ui.ps1` bottom bar gains a "Check for updates" button that opens the About window and starts the update check on load (`Show-AboutWindow -AutoCheck`), so one click reaches «Проверяю обновления...». `Restore-SpoofState` now removes files that did not exist at backup time: `Backup-SpoofState` records an `AbsentFiles` map in `backup.json` (backup name -> original path), the restore deletes a `simulation.json` created after the snapshot (for "all instances" the absent paths are collected from the `*-<ver>-<idx>` folders under `vms`), and the summary line reports how many files were removed. The empty catch around the `backup.json` parse now logs through `Write-Debug`. Tests 434 passed / 1 failed on Windows PowerShell 5.1; the single failure is the `mumu-f11-probe.ps1` ADB fixture, which is equally red on the previous commit without these edits (verified).
 
 ## v10.4.43 (2026-12-08)
 
