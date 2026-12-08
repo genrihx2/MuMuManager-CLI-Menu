@@ -220,7 +220,7 @@ $SimConfigFile = Join-Path $ScriptDir 'sim-config.json'
 function Get-SimConfig {
     if (-not (Test-Path -LiteralPath $SimConfigFile -PathType Leaf)) { return @{} }
     try {
-        $raw = Get-Content -LiteralPath $SimConfigFile -Raw -ErrorAction Stop
+        $raw = Get-Content -LiteralPath $SimConfigFile -Raw -Encoding UTF8 -ErrorAction Stop
         if ([string]::IsNullOrWhiteSpace($raw)) { return @{} }
         $obj = $raw | ConvertFrom-Json -ErrorAction Stop
         # Convert PSCustomObject to hashtable so numeric keys (e.g. "3") work
@@ -409,7 +409,7 @@ function Restore-SpoofState {
         $idx = ''
         $metaPath = Join-Path $chosen.FullName 'backup.json'
         if (Test-Path -LiteralPath $metaPath -PathType Leaf) {
-            $m = Get-Content -LiteralPath $metaPath -Raw | ConvertFrom-Json
+            $m = Get-Content -LiteralPath $metaPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($m.Index) { $idx = [string]$m.Index }
         }
         $preBackup = Backup-SpoofState -Index $idx -Reason 'pre-restore' -Quiet
@@ -419,7 +419,7 @@ function Restore-SpoofState {
     $metaPath = Join-Path $chosen.FullName 'backup.json'
     if (Test-Path -LiteralPath $metaPath -PathType Leaf) {
         try {
-            $m = Get-Content -LiteralPath $metaPath -Raw | ConvertFrom-Json
+            $m = Get-Content -LiteralPath $metaPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($m.FileMap) {
                 foreach ($prop in $m.FileMap.PSObject.Properties) {
                     $fileMap[$prop.Name] = [string]$prop.Value
@@ -560,7 +560,7 @@ function Set-TokenFileAcl {
 function Get-GitHubToken {
     if (Test-Path -LiteralPath $DpapiTokenFile -PathType Leaf) {
         try {
-            $raw = (Get-Content -LiteralPath $DpapiTokenFile -Raw).Trim()
+            $raw = (Get-Content -LiteralPath $DpapiTokenFile -Raw -Encoding UTF8).Trim()
             $sec = $raw | ConvertTo-SecureString -ErrorAction Stop
             return (ConvertFrom-SecureToken $sec)
         } catch {
@@ -1187,7 +1187,7 @@ function Get-MuMuInstanceAndroidVersion {
     try {
         $exe = if ($ManagerPath) { $ManagerPath } else { Get-MuMuActiveManagerPath }
         $text = if ($PSBoundParameters.ContainsKey('InfoJson')) { $InfoJson }
-                else { (& $exe info -v $Index 2>$null | Out-String) }
+                else { (& $exe info -v $Index 2>$null | Out-String -Width 4096) }
         $json = $text | ConvertFrom-Json
         if (-not $json) { return '' }
         # `info -v N` answers keyed by index; fall back to the bare shape.
@@ -1299,7 +1299,7 @@ function Get-MuMuOrphanInstanceDirs {
             if ($PSBoundParameters.ContainsKey('InstanceListJson')) { $text = $InstanceListJson }
             else {
                 $exe = if ($ManagerPath) { $ManagerPath } else { Get-MuMuActiveManagerPath }
-                if ($exe) { $text = (& $exe info -v all 2>$null | Out-String) }
+                if ($exe) { $text = (& $exe info -v all 2>$null | Out-String -Width 4096) }
             }
             if ($text) { $nodes = $text | ConvertFrom-Json }
         } catch {
@@ -4524,7 +4524,7 @@ function Get-ProblemFindings {
             # when the multi-install block landed, and every healthy install
             # then got a false 'could not read the script version' warning.
             # 400 covers the header plus all top-level state with margin.
-            $head = (Get-Content -LiteralPath $MenuPath -TotalCount 400 -ErrorAction SilentlyContinue) -join "`n"
+            $head = (Get-Content -LiteralPath $MenuPath -TotalCount 400 -Encoding UTF8 -ErrorAction SilentlyContinue) -join "`n"
             if ($head -match "\`$scriptVer\s*=\s*'([\d\.]+)'") { $fileVer = $Matches[1] }
         } catch { Write-Debug "scriptVer read failed: $($_.Exception.Message)" }
     }
@@ -5826,7 +5826,7 @@ function Show-InstanceInfo {
 
     $raw = & $MumuPath info -v $index 2>$null
     $info = $null
-    try { $info = ($raw | Out-String) | ConvertFrom-Json } catch { $info = $null }
+    try { $info = ($raw | Out-String -Width 4096) | ConvertFrom-Json } catch { $info = $null }
     # `info -v <n>` returns the instance object; `info -v all` wraps instances
     # in a map keyed by index - accept both shapes.
     if ($info -and -not $info.PSObject.Properties['player_state']) {
@@ -7166,7 +7166,7 @@ function Test-Security {
         try {
             $headArgs = @('-s', '--connect-timeout', '30', '--max-time', '30', '-D', $tmpHead, '-H', "Authorization: token $GitHubToken", 'https://api.github.com/user')
             $rawUser = & curl.exe @headArgs 2>$null
-            $user = (@($rawUser) | Out-String | ConvertFrom-Json)
+            $user = (@($rawUser) | Out-String -Width 4096 | ConvertFrom-Json)
             if (-not $user.login) { return $null }
             $scopes = ''
             if (Test-Path $tmpHead) {
@@ -7257,7 +7257,7 @@ function Test-Security {
     # 3. Script security
     Write-Host '[3] Script security' -ForegroundColor Yellow
     $menuPath = Join-Path $ScriptDir 'mumu-menu.ps1'
-    $menuContent = Get-Content $menuPath -Raw -ErrorAction SilentlyContinue
+    $menuContent = Get-Content $menuPath -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
     if ($menuContent -match 'ghp_[A-Za-z0-9]{36}') {
         Write-Host '  Hardcoded token: FOUND (BAD!)' -ForegroundColor Red
         $dangerCount++
@@ -7726,7 +7726,7 @@ function Get-VTApiKey {
     # 1. Try DPAPI-encrypted file
     if (Test-Path -LiteralPath $dpapiFile) {
         try {
-            $raw = (Get-Content -LiteralPath $dpapiFile -Raw).Trim()
+            $raw = (Get-Content -LiteralPath $dpapiFile -Raw -Encoding UTF8).Trim()
             $sec = $raw | ConvertTo-SecureString -ErrorAction Stop
             $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
             try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim() }
@@ -7739,7 +7739,7 @@ function Get-VTApiKey {
     # 2. Migrate legacy plaintext file
     if (-not $key -and (Test-Path -LiteralPath $plainFile)) {
         try {
-            $key = (Get-Content -LiteralPath $plainFile -Raw).Trim()
+            $key = (Get-Content -LiteralPath $plainFile -Raw -Encoding UTF8).Trim()
             if ($key) {
                 $sec = ConvertTo-SecureString $key -AsPlainText -Force
                 ConvertFrom-SecureString -SecureString $sec | Set-Content -Path $dpapiFile -NoNewline -Encoding UTF8
@@ -8559,7 +8559,7 @@ function Update-Token {
         # Show token info
         try {
             $plain = if ($tokenPath -eq $DpapiTokenFile) {
-                $enc = (Get-Content -LiteralPath $DpapiTokenFile -Raw).Trim()
+                $enc = (Get-Content -LiteralPath $DpapiTokenFile -Raw -Encoding UTF8).Trim()
                 $sec = ConvertTo-SecureString $enc
                 ConvertFrom-SecureToken $sec
             } else {
@@ -9782,7 +9782,7 @@ function Create-GitHubRelease {
 
         $response = ''
         if (Test-Path -LiteralPath $tmpResp) {
-            $response = Get-Content -LiteralPath $tmpResp -Raw
+            $response = Get-Content -LiteralPath $tmpResp -Raw -Encoding UTF8
             Remove-Item $tmpResp -Force -ErrorAction SilentlyContinue
         }
         Remove-Item $tmpPayload -Force -ErrorAction SilentlyContinue
@@ -10776,7 +10776,7 @@ function Show-Settings {
     Write-Host ''
 
     $info = $null
-    try { $info = (& $MumuPath info -v $index 2>$null | Out-String) | ConvertFrom-Json } catch { $info = $null }
+    try { $info = (& $MumuPath info -v $index 2>$null | Out-String -Width 4096) | ConvertFrom-Json } catch { $info = $null }
     if ($info -and -not $info.PSObject.Properties['is_process_started']) {
         $wrapped = $info.PSObject.Properties["$index"]
         if ($wrapped) { $info = $wrapped.Value }
@@ -11090,7 +11090,7 @@ function Set-RootPermission {
 
     $cur = $null
     try {
-        $curJson = & $MumuPath setting -v $index --key root_permission 2>$null | Out-String
+        $curJson = & $MumuPath setting -v $index --key root_permission 2>$null | Out-String -Width 4096
         $parsed = $curJson | ConvertFrom-Json
         if ($null -ne $parsed.root_permission) { $cur = [string]$parsed.root_permission }
     } catch { Write-Debug "root_permission read failed: $($_.Exception.Message)" }
@@ -11154,7 +11154,7 @@ function Set-RootPermission {
     Start-Sleep -Seconds 3
     $final = $applied
     try {
-        $reJson = & $MumuPath setting -v $index --key root_permission 2>$null | Out-String
+        $reJson = & $MumuPath setting -v $index --key root_permission 2>$null | Out-String -Width 4096
         $reParsed = $reJson | ConvertFrom-Json
         if ($null -ne $reParsed.root_permission) { $final = [string]$reParsed.root_permission }
     } catch { Write-Debug "root_permission re-read failed: $($_.Exception.Message)" }
@@ -11203,7 +11203,7 @@ function Set-FrameRate {
                     $cfgFile = Join-Path $instDir 'configs\customer_config.json'
                     if (Test-Path -LiteralPath $cfgFile) {
                         try {
-                            $c = Get-Content -LiteralPath $cfgFile -Raw | ConvertFrom-Json
+                            $c = Get-Content -LiteralPath $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json
                             $fps = $c.setting.frame_setting.desired_framerate
                         } catch { Write-Debug "fps read failed: $_" }
                     }
@@ -11239,7 +11239,7 @@ function Set-FrameRate {
     # --- read current FPS ---
     $curFps = 60
     try {
-        $cfg = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        $cfg = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
         $curFps = [int]$cfg.setting.frame_setting.desired_framerate
     } catch {
         Write-Host "  Failed to read config: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -11304,7 +11304,7 @@ function Set-FrameRate {
     # --- settle + re-read (running player can revert) ---
     Start-Sleep -Seconds 2
     try {
-        $verify = (Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json).setting.frame_setting.desired_framerate
+        $verify = (Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json).setting.frame_setting.desired_framerate
         if ([string]$verify -ne [string]$newFps) {
             Write-Host "  WARNING: player reverted FPS to $verify (instance may be running)." -ForegroundColor Yellow
             Write-Host '  Stop the instance, change FPS, then launch again.' -ForegroundColor Yellow
@@ -12365,7 +12365,7 @@ function Get-SavedWindowSize {
     $cfgPath = Join-Path (Join-Path $InstanceDir 'configs') 'customer_config.json'
     if (-not (Test-Path -LiteralPath $cfgPath -PathType Leaf)) { return @() }
     try {
-        $cfg = Get-Content -LiteralPath $cfgPath -Raw -ErrorAction Stop | ConvertFrom-Json
+        $cfg = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
     } catch { return @() }
     $player = $cfg.setting.player
     if (-not $player) { return @() }
@@ -13724,11 +13724,11 @@ function Set-RandomDeviceIds {
             foreach ($dir in (Get-ChildItem $vmsRoot -Directory)) {
                 $simFile = Join-Path $dir.FullName 'configs\simulation.json'
                 if (Test-Path $simFile) {
-                    $content = Get-Content $simFile -Raw | ConvertFrom-Json
+                    $content = Get-Content $simFile -Raw -Encoding UTF8 | ConvertFrom-Json
                     # Match by IMEI if we set one, otherwise skip
                     if ($vals.ContainsKey('imei') -and $content.imei -eq $vals['imei']) {
                         Write-Host "  Found: $($dir.Name)\configs\simulation.json" -ForegroundColor Green
-                        Write-Host "  Content: $((Get-Content $simFile -Raw).Trim())" -ForegroundColor White
+                        Write-Host "  Content: $((Get-Content $simFile -Raw -Encoding UTF8).Trim())" -ForegroundColor White
                         $found = $true
                         break
                     }
