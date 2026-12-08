@@ -591,6 +591,7 @@ function Get-Brush {
                  CaretBrush="#8CC4FF" Padding="8,6" VerticalContentAlignment="Center"/>
         <Button x:Name="ApplyFpsButton" Content="Применить" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
         <Button x:Name="UpdateButton" Content="Обновить программу" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+        <Button x:Name="CheckUpdatesButton" Content="Check for updates" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
         <Button x:Name="CliButton" Content="Консольное меню" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,4"/>
       </WrapPanel>
@@ -612,7 +613,7 @@ function Get-Brush {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'ApplyFpsButton', 'UpdateButton',
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
         'CliButton', 'ExitButton', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -1946,6 +1947,7 @@ function Show-SettingsWindow {
 # mumu-menu.ps1 -Update and reports the outcome here, then restarts the window
 # when mumu-ui.ps1 itself was replaced.
 function Show-AboutWindow {
+    param([switch]$AutoCheck)
     [xml]$aboutXaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
@@ -2052,7 +2054,7 @@ function Show-AboutWindow {
         })
     $dlg.FindName('AboutClose').Add_Click({ $dlg.Close() })
 
-    $link.Add_Click({
+    $runUpdate = {
             if ($dlg.Tag.Running) { return }
             $dlg.Tag.Running = $true
             $link.IsEnabled = $false
@@ -2096,7 +2098,9 @@ function Show-AboutWindow {
                 $dlg.Tag.Running = $false
                 $link.IsEnabled = $true
             }
-        })
+        }
+    $link.Add_Click($runUpdate)
+    if ($AutoCheck) { $dlg.Add_Loaded({ & $runUpdate }) }
 
         try { $null = $dlg.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return }
 }
@@ -2334,6 +2338,7 @@ $ui.ApplyFpsButton.Add_Click({
     })
 
 $ui.UpdateButton.Add_Click({ Show-AboutWindow })
+$ui.CheckUpdatesButton.Add_Click({ Show-AboutWindow -AutoCheck })
 
 $ui.CliButton.Add_Click({
         $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
