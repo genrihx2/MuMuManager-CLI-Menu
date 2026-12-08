@@ -425,7 +425,7 @@ function Restore-SpoofState {
                     $fileMap[$prop.Name] = [string]$prop.Value
                 }
             }
-        } catch { }
+        } catch { Write-Debug "backup.json FileMap parse failed: $($_.Exception.Message)" }
     }
 
     $restored = 0
