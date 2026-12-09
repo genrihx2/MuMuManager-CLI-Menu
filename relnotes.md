@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.44 | 2026-12-08 | Latest |
+| v10.4.45 | 2026-12-09 | Latest |
+| v10.4.44 | 2026-12-08 | — |
 | v10.4.43 | 2026-12-08 | — |
 | v10.4.42 | 2026-12-07 | — |
 | v10.4.41 | 2026-12-06 | — |
@@ -64,6 +65,16 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.45 (2026-12-09)
+
+- Fixed: `cmd/mumu-menu-cmd` снова собирается: удалён shebang `#!/usr/bin/env go` из первой строки, добавлен `return` после `os.Exit(0)` в `splitVerb`, `switch strings.EqualFold(...) { case true: }` заменены на `if`, `parsePositiveInt` переведён с `fmt.Sscanf` на `strconv.Atoi` (раньше `"3.14"` принималось как `3`), `fmt.Println` в `printHelp` заменён на `fmt.Print`.
+- Changed: разбор `--index`, `--restore`, `--timeout` и `--deep` вынесен в помощники `flagValue`, `hasFlag` и `indexFlag` — три копии блока `--index` с чтением `MUUMU_INDEX` больше не могут разойтись. Ошибка из `parseIndex` теперь несёт причину: `invalid --index "x": not an integer: "x"`.
+- Behaviour: плохое значение `--index` или `MUUMU_INDEX` больше не игнорируется молча — команда останавливается с кодом 1 и понятным сообщением.
+- Tests: Go — `gofmt`, `go vet ./...`, `go build ./...` и `go test ./...` зелёные; добавлены `TestIndexFlag`, `TestParseStartFlags`, `TestParseWaitFlags` и `TestParseStatusFlags`. Pester — **435 passed / 0 failed** на Windows PowerShell 5.1 и PowerShell 7.7.
+- Fixed: ADB-фикстуры в `tests/mumu-menu.Tests.ps1` больше не привязаны к порту 16384: фикстура открывает loopback-`TcpListener` на порту 0 и сообщает выбранный порт, а заглушка `adb.cmd` отвечает тем endpoint'ом, который ей передали, поэтому тест не падает на машине, где в блоке 16384+32*n слушает другой эмулятор.
+
+**EN summary (v10.4.45):** `cmd/mumu-menu-cmd` compiles again (the Go shebang is gone, `splitVerb` returns after `os.Exit(0)`, the `switch` on `strings.EqualFold` became `if`, `parsePositiveInt` uses `strconv.Atoi` so `"3.14"` is rejected, and `printHelp` uses `fmt.Print`). The `--index`/`--restore`/`--timeout`/`--deep` parsing moved into `flagValue`, `hasFlag` and `indexFlag`, so the three copies of the `--index` block and the `MUUMU_INDEX` fallback can no longer drift, and a `parseIndex` error keeps its cause. A bad `--index` or `MUUMU_INDEX` now stops the command with exit code 1 instead of being ignored. The Go checks are green and new tests cover `indexFlag` and the three verb parsers. The ADB fixtures in `tests/mumu-menu.Tests.ps1` bind a loopback `TcpListener` on port 0 and answer with the endpoint they are handed, so a busy 16384+32*n block no longer turns them red; the Pester matrix is 435/435 on Windows PowerShell 5.1 and PowerShell 7.7.
 
 ## v10.4.44 (2026-12-08)
 
