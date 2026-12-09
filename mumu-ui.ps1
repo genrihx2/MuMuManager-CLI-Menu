@@ -782,8 +782,54 @@ function Apply-InstanceRows {
     Set-Status ("Обновлено {0}" -f (Get-Date).ToString('HH:mm:ss'))
 }
 
+# --- asynchronous view refresh ---------------------------------------------
+# MuMuManager spawns cost ~0.5-1.0 s each, so calling them on the UI thread
+# froze the window on every button. The refresh now runs the two manager
+# commands in a background job and applies the result on the UI thread when it
+# is ready; the window stays responsive and the cards update a moment later.
+$script:ViewRefreshJob   = $null
+$script:ViewRefreshTimer = $null
+
+function Start-ViewRefresh {
+    if ($script:ViewRefreshJob -and $script:ViewRefreshJob.State -eq 'Running') { return }
+    if (-not $script:Mgr) { Apply-InstanceRows -Rows @(); return }
+    $mgr = $script:Mgr
+    try {
+        $script:ViewRefreshJob = Start-Job -ScriptBlock {
+            param($Manager)
+            $info = (& $Manager info -v all 2>$null | Out-String)
+            $fps  = (& $Manager setting -v all -k max_frame_rate 2>$null | Out-String)
+            [pscustomobject]@{ Info = $info; Fps = $fps }
+        } -ArgumentList $mgr
+    } catch {
+        Add-DeviceLog ("Refresh job failed to start: " + $_.Exception.Message)
+        Apply-InstanceRows -Rows (Get-Instances)
+        return
+    }
+    if (-not $script:ViewRefreshTimer) {
+        $script:ViewRefreshTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $script:ViewRefreshTimer.Interval = [TimeSpan]::FromMilliseconds(120)
+        $script:ViewRefreshTimer.Add_Tick({
+            if (-not $script:ViewRefreshJob) { $script:ViewRefreshTimer.Stop(); return }
+            if ($script:ViewRefreshJob.State -eq 'Running') { return }
+            try {
+                $res = Receive-Job -Job $script:ViewRefreshJob -ErrorAction Stop
+                if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
+            } catch {
+                Add-DeviceLog ("Refresh failed: " + $_.Exception.Message)
+                try { Apply-InstanceRows -Rows (Get-Instances) } catch { }
+            } finally {
+                Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue
+                $script:ViewRefreshJob = $null
+                $script:ViewRefreshTimer.Stop()
+            }
+        })
+    }
+    $script:ViewRefreshTimer.Start()
+}
+
 function Update-View {
-    Apply-InstanceRows -Rows (Get-Instances)
+    Start-ViewRefresh
 }
 
 function Get-SelectedIndex {
@@ -2463,6 +2509,8 @@ $window.Add_Loaded({
 $window.Add_Closing({
         if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
         if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
+        if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop(); $script:ViewRefreshTimer = $null }
+        if ($script:ViewRefreshJob) { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue; $script:ViewRefreshJob = $null }
     })
 
 $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog ("Необработанное исключение: " + $e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
