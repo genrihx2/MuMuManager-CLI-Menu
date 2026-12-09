@@ -158,7 +158,10 @@ func buildPSArgs(verb string, rest []string) ([]string, error) {
 		}
 	case "start":
 		base = append(base, "Start-Emulator")
-		idx, restore := parseStartFlags(rest)
+		idx, restore, err := parseStartFlags(rest)
+		if err != nil {
+			return nil, err
+		}
 		if idx != nil {
 			base = append(base, "--index", fmt.Sprint(*idx))
 		}
@@ -167,7 +170,10 @@ func buildPSArgs(verb string, rest []string) ([]string, error) {
 		}
 	case "wait":
 		base = append(base, "Wait-ForBoot")
-		idx, timeout := parseWaitFlags(rest)
+		idx, timeout, err := parseWaitFlags(rest)
+		if err != nil {
+			return nil, err
+		}
 		if idx != nil {
 			base = append(base, "--index", fmt.Sprint(*idx))
 		}
@@ -176,7 +182,10 @@ func buildPSArgs(verb string, rest []string) ([]string, error) {
 		}
 	case "status":
 		base = append(base, "Get-StatusTree")
-		idx, deep := parseStatusFlags(rest)
+		idx, deep, err := parseStatusFlags(rest)
+		if err != nil {
+			return nil, err
+		}
 		if idx != nil {
 			base = append(base, "--index", fmt.Sprint(*idx))
 		}
@@ -265,101 +274,84 @@ func exitCode(err error) int {
 // flag helpers
 // ---------------------------------------------------------------------------
 
-func parseStartFlags(rest []string) (*int, bool) {
-	var idx *int
-	var restore bool
-	for i := 0; i < len(rest); i++ {
-		if strings.EqualFold(rest[i], "--index") {
-			if i+1 < len(rest) {
-				if v, err := parseIndex(rest[i+1]); err == nil {
-					idx = &v
-				}
-				i++
-			}
-			continue
-		}
-		if strings.EqualFold(rest[i], "--restore") {
-			restore = true
+// flagValue returns the value that follows the named flag, if both are present.
+func flagValue(rest []string, name string) (string, bool) {
+	for i := 0; i+1 < len(rest); i++ {
+		if strings.EqualFold(rest[i], name) {
+			return rest[i+1], true
 		}
 	}
-	if idx == nil {
-		if v, ok := os.LookupEnv("MUUMU_INDEX"); ok {
-			if iv, err := parseIndex(v); err == nil {
-				idx = &iv
-			}
-		}
-	}
-	if restore == false {
-		if os.Getenv("MUUMU_RESTORE") == "1" {
-			restore = true
-		}
-	}
-	return idx, restore
+	return "", false
 }
 
-func parseWaitFlags(rest []string) (*int, *int) {
-	var idx *int
+// hasFlag reports whether the named flag is anywhere in rest.
+func hasFlag(rest []string, name string) bool {
+	for _, r := range rest {
+		if strings.EqualFold(r, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// indexFlag reads --index from rest, then falls back to MUUMU_INDEX.
+// It returns nil when neither is given.
+func indexFlag(rest []string) (*int, error) {
+	if v, ok := flagValue(rest, "--index"); ok {
+		n, err := parseIndex(v)
+		if err != nil {
+			return nil, err
+		}
+		return &n, nil
+	}
+	v, ok := os.LookupEnv("MUUMU_INDEX")
+	if !ok {
+		return nil, nil
+	}
+	n, err := parseIndex(v)
+	if err != nil {
+		return nil, fmt.Errorf("MUUMU_INDEX: %w", err)
+	}
+	return &n, nil
+}
+
+func parseStartFlags(rest []string) (*int, bool, error) {
+	idx, err := indexFlag(rest)
+	if err != nil {
+		return nil, false, err
+	}
+	restore := hasFlag(rest, "--restore") || os.Getenv("MUUMU_RESTORE") == "1"
+	return idx, restore, nil
+}
+
+func parseWaitFlags(rest []string) (*int, *int, error) {
+	idx, err := indexFlag(rest)
+	if err != nil {
+		return nil, nil, err
+	}
 	var timeout *int
-	for i := 0; i < len(rest); i++ {
-		if strings.EqualFold(rest[i], "--index") {
-			if i+1 < len(rest) {
-				if v, err := parseIndex(rest[i+1]); err == nil {
-					idx = &v
-				}
-				i++
-			}
-			continue
+	if v, ok := flagValue(rest, "--timeout"); ok {
+		n, err := parsePositiveInt(v)
+		if err != nil {
+			return nil, nil, fmt.Errorf("invalid --timeout: %w", err)
 		}
-		if strings.EqualFold(rest[i], "--timeout") {
-			if i+1 < len(rest) {
-				if v, err := parsePositiveInt(rest[i+1]); err == nil {
-					timeout = &v
-				}
-				i++
-			}
-		}
+		timeout = &n
 	}
-	if idx == nil {
-		if v, ok := os.LookupEnv("MUUMU_INDEX"); ok {
-			if iv, err := parseIndex(v); err == nil {
-				idx = &iv
-			}
-		}
-	}
-	return idx, timeout
+	return idx, timeout, nil
 }
 
-func parseStatusFlags(rest []string) (*int, bool) {
-	var idx *int
-	var deep bool
-	for i := 0; i < len(rest); i++ {
-		if strings.EqualFold(rest[i], "--index") {
-			if i+1 < len(rest) {
-				if v, err := parseIndex(rest[i+1]); err == nil {
-					idx = &v
-				}
-				i++
-			}
-			continue
-		}
-		if strings.EqualFold(rest[i], "--deep") {
-			deep = true
-		}
+func parseStatusFlags(rest []string) (*int, bool, error) {
+	idx, err := indexFlag(rest)
+	if err != nil {
+		return nil, false, err
 	}
-	if idx == nil {
-		if v, ok := os.LookupEnv("MUUMU_INDEX"); ok {
-			if iv, err := parseIndex(v); err == nil {
-				idx = &iv
-			}
-		}
-	}
-	return idx, deep
+	return idx, hasFlag(rest, "--deep"), nil
 }
 
 func parseIndex(s string) (int, error) {
 	n, err := parsePositiveInt(s)
 	if err != nil {
-		return 0, fmt.Errorf("invalid --index %q", s)
+		return 0, fmt.Errorf("invalid --index %q: %w", s, err)
 	}
 	return n, nil
 }

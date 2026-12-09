@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -106,6 +107,61 @@ func TestParseIndex(t *testing.T) {
 				t.Errorf("parseIndex(%q) expected error, got %d", tc.in, got)
 			}
 		}
+	}
+}
+
+func TestIndexFlag(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		env     string
+		setEnv  bool
+		want    int
+		wantNil bool
+		wantErr bool
+	}{
+		{"flag wins over env", []string{"--index", "2"}, "5", true, 2, false, false},
+		{"flag is read case-insensitively", []string{"--INDEX", "3"}, "5", true, 3, false, false},
+		{"env used when no flag", []string{"--restore"}, "5", true, 5, false, false},
+		{"nil when neither is given", []string{"--deep"}, "", false, 0, true, false},
+		{"flag without value falls back to env", []string{"--index"}, "5", true, 5, false, false},
+		{"bad flag value", []string{"--index", "x"}, "5", true, 0, false, true},
+		{"bad env value", nil, "x", true, 0, false, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.setEnv {
+				t.Setenv("MUUMU_INDEX", tc.env)
+			} else {
+				t.Setenv("MUUMU_INDEX", "")
+				os.Unsetenv("MUUMU_INDEX")
+			}
+			got, err := indexFlag(tc.args)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("indexFlag(%v) expected error, got %v", tc.args, got)
+				}
+				if !strings.Contains(err.Error(), "--index") {
+					t.Errorf("indexFlag(%v) error = %q, expected mention of --index", tc.args, err.Error())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("indexFlag(%v) unexpected error: %v", tc.args, err)
+			}
+			if tc.wantNil {
+				if got != nil {
+					t.Errorf("indexFlag(%v) = %d, want nil", tc.args, *got)
+				}
+				return
+			}
+			if got == nil {
+				t.Fatalf("indexFlag(%v) = nil, want %d", tc.args, tc.want)
+			}
+			if *got != tc.want {
+				t.Errorf("indexFlag(%v) = %d, want %d", tc.args, *got, tc.want)
+			}
+		})
 	}
 }
 
