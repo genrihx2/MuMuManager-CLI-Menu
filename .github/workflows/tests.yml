@@ -247,3 +247,44 @@ jobs:
 
       - name: Run archil-storage tests
         run: npm test
+
+  cmd-facades:
+    # Neither CLI facade is reachable from the Pester suite: the Go and Rust
+    # code can break without a single PowerShell test noticing (the tree that
+    # v10.4.44 shipped from had a cmd/mumu-menu-cmd that did not compile, and
+    # no job looked). This leg builds and tests both. ubuntu-latest already
+    # carries Go and the Rust toolchain, so no setup action (and no unpinned
+    # action) is needed. The job is deliberately NOT in release.yml
+    # REQUIRED_LEGS yet: the release gate matches leg names exactly, and a
+    # name mismatch would block every release.
+    name: cmd-facades (go + rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Toolchain versions
+        run: |
+          go version
+          cargo --version
+          rustc --version
+
+      - name: Go checks (gofmt, vet, build, test)
+        run: |
+          set -euo pipefail
+          unformatted=$(gofmt -l ./cmd)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt wants to change: $unformatted" >&2
+            exit 1
+          fi
+          go vet ./...
+          go build ./...
+          go test ./...
+
+      - name: Rust checks (fmt, clippy, test)
+        run: |
+          set -euo pipefail
+          cargo fmt --manifest-path cmd/mumu-menu-rs/Cargo.toml --check
+          cargo clippy --manifest-path cmd/mumu-menu-rs/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path cmd/mumu-menu-rs/Cargo.toml

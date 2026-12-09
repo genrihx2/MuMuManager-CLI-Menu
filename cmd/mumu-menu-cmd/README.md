@@ -15,7 +15,26 @@ uses, and exposes a small machine-readable `status` output.
 
 ```bash
 go build -o mumu-menu-cmd ./cmd/mumu-menu-cmd
+go vet ./...
+go test ./...
 ```
+
+## Rust port
+
+The same facade is also available in Rust at `cmd/mumu-menu-rs`. It takes the
+same verbs, flags, env variables, messages and exit codes, and it calls the
+same `mumu-menu.ps1` line. Build it from the repository root:
+
+```bash
+cargo build --release --manifest-path cmd/mumu-menu-rs/Cargo.toml
+cargo test --manifest-path cmd/mumu-menu-rs/Cargo.toml
+cargo fmt --manifest-path cmd/mumu-menu-rs/Cargo.toml --check
+cargo clippy --manifest-path cmd/mumu-menu-rs/Cargo.toml --all-targets -- -D warnings
+```
+
+The binary lands in `cmd/mumu-menu-rs/target/release/mumu-menu-cmd` (`.exe` on
+Windows). Both builds use the same binary name, so keep them in different
+folders.
 
 ## Run
 
