@@ -817,7 +817,7 @@ function Start-ViewRefresh {
                 if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
             } catch {
                 Add-DeviceLog ("Refresh failed: " + $_.Exception.Message)
-                try { Apply-InstanceRows -Rows (Get-Instances) } catch { }
+                throw
             } finally {
                 Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue
                 $script:ViewRefreshJob = $null
