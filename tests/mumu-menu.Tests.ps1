@@ -2510,22 +2510,35 @@ Describe 'Rollback from backup (issue #27)' {
     It 'the probe ADB fallback verifies via adb devices when adb_version is absent' {
         # Regression for the v1.21.8 live catch: MuMu builds without adb_version
         # in the info output made the readiness flag a permanent false positive.
-        $d = Join-Path $TestDrive "adbfallback_$(Get-Random)"
-        New-Item -ItemType Directory -Path (Join-Path $d 'shell') -Force | Out-Null
-        # A fake adb.cmd (real child process - a text .exe cannot execute) that
-        # reports the instance as connected; injected via -AdbPathOverride.
-        $fakeAdb = Join-Path $d 'shell\adb.cmd'
-        $adbBat = "@echo off`r`necho List of devices attached`r`necho 127.0.0.1:16384`tdevice`r`n" # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
-        [System.IO.File]::WriteAllText($fakeAdb, $adbBat)
-        # A MuMuManager stub reporting a running instance without adb_version
-        $stub = Join-Path $d 'MuMuManager.cmd'
-        [System.IO.File]::WriteAllText((Join-Path $d 'mu-stub-out.txt'), '{"0":{"player_state":"start_finished","adb_host_ip":"127.0.0.1","adb_port":16384}}') # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
-        [System.IO.File]::WriteAllText((Join-Path $d 'mu-stub-mode.txt'), 'json')
-        $bat = "@echo off`r`nfindstr /C:`"crash`" `"$(Join-Path $d 'mu-stub-mode.txt')`" >nul 2>&1 && exit /b 3`r`ntype `"$(Join-Path $d 'mu-stub-out.txt')`"`r`n"
-        [System.IO.File]::WriteAllText($stub, $bat)
-        $p = Invoke-MumuManagerProbe -MumuPathOverride $stub -AdbPathOverride $fakeAdb
-        $p.adbReady | Should -BeTrue
-        $p.adbPort | Should -Be 16384
+        # The bridge port is pinned by a real loopback listener instead of a
+        # hard-coded 16384: Find-AdbPort probes the REPORTED port first and
+        # only then scans 16384+32*n, so on a machine where another emulator
+        # listens in that block (16448 here) the probe legitimately resolved a
+        # different port while the stub kept answering for 16384 - a false red.
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0) # DevSkim: ignore DS162092 - loopback fixture for the ADB bridge
+        $listener.Start()
+        try {
+            $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
+            $d = Join-Path $TestDrive "adbfallback_$(Get-Random)"
+            New-Item -ItemType Directory -Path (Join-Path $d 'shell') -Force | Out-Null
+            # A fake adb.cmd (real child process - a text .exe cannot execute)
+            # that reports whatever endpoint it was asked about as connected:
+            # the endpoint arrives as %2 (`connect <host:port>` and
+            # `-s <host:port> devices`), so the stub never contradicts the port
+            # the probe resolved.
+            $fakeAdb = Join-Path $d 'shell\adb.cmd'
+            $adbBat = "@echo off`r`necho List of devices attached`r`necho %2`tdevice`r`n" # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
+            [System.IO.File]::WriteAllText($fakeAdb, $adbBat)
+            # A MuMuManager stub reporting a running instance without adb_version
+            $stub = Join-Path $d 'MuMuManager.cmd'
+            [System.IO.File]::WriteAllText((Join-Path $d 'mu-stub-out.txt'), ('{"0":{"player_state":"start_finished","adb_host_ip":"127.0.0.1","adb_port":' + $port + '}}')) # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
+            [System.IO.File]::WriteAllText((Join-Path $d 'mu-stub-mode.txt'), 'json')
+            $bat = "@echo off`r`nfindstr /C:`"crash`" `"$(Join-Path $d 'mu-stub-mode.txt')`" >nul 2>&1 && exit /b 3`r`ntype `"$(Join-Path $d 'mu-stub-out.txt')`"`r`n"
+            [System.IO.File]::WriteAllText($stub, $bat)
+            $p = Invoke-MumuManagerProbe -MumuPathOverride $stub -AdbPathOverride $fakeAdb
+            $p.adbReady | Should -BeTrue
+            $p.adbPort | Should -Be $port
+        } finally { $listener.Stop() }
     }
 
     It 'the probe ADB fallback does not crash without any adb binary and stays honest' {
@@ -2871,16 +2884,27 @@ Describe 'ADB probe hardening (v1.22.5): explicit connect, candidates, kill-on-t
             # running instance WITHOUT adb_version (forces the ADB-fallback path) plus
             # a controllable adb stub. Defined in BeforeAll: Pester 6 only surfaces
             # helpers declared this way to the It bodies.
-            param([string]$Name, [string]$AdbBatLines)
+            #
+            # The reported port is backed by a real loopback listener and the adb
+            # stub answers whatever endpoint it is handed (%2 of
+            # `connect <host:port>` and `-s <host:port> devices`). A fixed
+            # 16384 made the fixture machine-dependent: Find-AdbPort probes the
+            # reported port and then scans 16384+32*n, so on a host where another
+            # emulator listens in that block (16448 here) the probe resolved a
+            # different port and the stub's hard-coded answer looked offline.
+            param([string]$Name, [string]$AdbBatLines = "echo %2`tdevice")
+            $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0) # DevSkim: ignore DS162092 - loopback fixture for the ADB bridge
+            $listener.Start()
+            $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
             $d = Join-Path $TestDrive "$Name`_$(Get-Random)"
             New-Item -ItemType Directory -Path $d -Force | Out-Null
-            [System.IO.File]::WriteAllText((Join-Path $d 'mu-stub-out.txt'), '{"0":{"player_state":"start_finished","adb_host_ip":"127.0.0.1","adb_port":16384}}') # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
             $out = Join-Path $d 'mu-stub-out.txt'
+            [System.IO.File]::WriteAllText($out, ('{"0":{"player_state":"start_finished","adb_host_ip":"127.0.0.1","adb_port":' + $port + '}}')) # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
             $bat = "@echo off`r`ntype `"$out`"`r`n"
             [System.IO.File]::WriteAllText((Join-Path $d 'MuMuManager.cmd'), $bat)
-            $adb = "@echo off`r`n$AdbBatLines"
+            $adb = "@echo off`r`n$AdbBatLines`r`n"
             [System.IO.File]::WriteAllText((Join-Path $d 'adb.cmd'), $adb)
-            return @{ Dir = $d; Stub = (Join-Path $d 'MuMuManager.cmd'); Adb = (Join-Path $d 'adb.cmd') }
+            return @{ Dir = $d; Stub = (Join-Path $d 'MuMuManager.cmd'); Adb = (Join-Path $d 'adb.cmd'); Port = $port; Listener = $listener }
         }
     }
 
@@ -2890,8 +2914,8 @@ Describe 'ADB probe hardening (v1.22.5): explicit connect, candidates, kill-on-t
         # false positive ("ADB bridge not ready" on a healthy emulator).
         $f = New-AdbTestStub -Name 'adbconnect' -AdbBatLines (
             "if not exist `"%TEMP%\adb-connect-saw-connect.flag`" echo connect %%* >> `"%TEMP%\adb-connect-saw-connect.flag`"`r`n" +
-            "echo connected to 127.0.0.1:16384`r`n" + # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
-            "echo 127.0.0.1:16384`tdevice" # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
+            "echo connected to %2`r`n" + # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
+            "echo %2`tdevice" # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
         )
         try {
             Remove-Item "$env:TEMP\adb-connect-saw-connect.flag" -Force -ErrorAction SilentlyContinue
@@ -2899,6 +2923,7 @@ Describe 'ADB probe hardening (v1.22.5): explicit connect, candidates, kill-on-t
             $p.adbReady | Should -BeTrue
             Test-Path "$env:TEMP\adb-connect-saw-connect.flag" | Should -BeTrue
         } finally {
+            $f.Listener.Stop()
             Remove-Item "$env:TEMP\adb-connect-saw-connect.flag" -Force -ErrorAction SilentlyContinue
         }
     }
@@ -2906,13 +2931,15 @@ Describe 'ADB probe hardening (v1.22.5): explicit connect, candidates, kill-on-t
     It 'the probe prefers adb.exe next to MuMuManager (nx_main layout) over PATH' {
         # v1.22.5 live catch: real adb lives in nx_main\ next to MuMuManager.exe;
         # the old probe only looked at <root>\shell\adb.exe and PATH.
-        $f = New-AdbTestStub -Name 'adborder' -AdbBatLines "echo 127.0.0.1:16384`tdevice" # DevSkim: ignore DS162092 - loopback fixture mimicking the emulator ADB bridge
+        $f = New-AdbTestStub -Name 'adborder'
         # plant both candidates: side-by-side .cmd must win over shell\.cmd
         New-Item -ItemType Directory -Path (Join-Path $f.Dir 'shell') -Force | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $f.Dir 'shell\adb.cmd'), "@echo off`r`necho FROM-SHELL`r`n")
-        $p = Invoke-MumuManagerProbe -MumuPathOverride $f.Stub
-        $p.adbReady | Should -BeTrue
-        $p.adbExeUsed | Should -Be (Join-Path $f.Dir 'adb.cmd')
+        try {
+            $p = Invoke-MumuManagerProbe -MumuPathOverride $f.Stub
+            $p.adbReady | Should -BeTrue
+            $p.adbExeUsed | Should -Be (Join-Path $f.Dir 'adb.cmd')
+        } finally { $f.Listener.Stop() }
     }
 
     It 'a hung adb call is killed by the timeout wrapper and never freezes the probe' {
@@ -2920,10 +2947,12 @@ Describe 'ADB probe hardening (v1.22.5): explicit connect, candidates, kill-on-t
         # probe still completes with honest readiness=false.
         $f = New-AdbTestStub -Name 'adbhang' -AdbBatLines "ping -n 30 127.0.0.1 >/dev/null" # DevSkim: ignore DS162092 - loopback fixture for the kill-on-timeout wrapper
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $p = Invoke-MumuManagerProbe -MumuPathOverride $f.Stub -AdbPathOverride $f.Adb
-        $sw.Stop()
-        $p.adbReady | Should -BeFalse
-        $sw.Elapsed.TotalSeconds | Should -BeLessThan 15
+        try {
+            $p = Invoke-MumuManagerProbe -MumuPathOverride $f.Stub -AdbPathOverride $f.Adb
+            $sw.Stop()
+            $p.adbReady | Should -BeFalse
+            $sw.Elapsed.TotalSeconds | Should -BeLessThan 15
+        } finally { $f.Listener.Stop() }
     }
 }
 
