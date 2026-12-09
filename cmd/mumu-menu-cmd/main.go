@@ -1,4 +1,3 @@
-#!/usr/bin/env go
 //
 // mumu-menu-cmd — CLI facade for mumu-menu.ps1.
 //
@@ -31,6 +30,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -71,13 +71,14 @@ func splitVerb(args []string) (string, []string, error) {
 	case "-h", "--help", "help":
 		printHelp()
 		os.Exit(0)
+		return "", nil, nil
 	default:
 		return "", nil, fmt.Errorf("unknown verb %q; expected run|start|wait|status", v)
 	}
 }
 
 func printHelp() {
-	fmt.Println(`Usage: mumu-menu-cmd <verb> [options]
+	fmt.Print(`Usage: mumu-menu-cmd <verb> [options]
 
 Verbs:
   run            Start the interactive menu (default).
@@ -268,16 +269,16 @@ func parseStartFlags(rest []string) (*int, bool) {
 	var idx *int
 	var restore bool
 	for i := 0; i < len(rest); i++ {
-		switch strings.EqualFold(rest[i], "--index") {
-		case true:
+		if strings.EqualFold(rest[i], "--index") {
 			if i+1 < len(rest) {
-				v, err := parseIndex(rest[i+1])
-				if err == nil {
+				if v, err := parseIndex(rest[i+1]); err == nil {
 					idx = &v
 				}
 				i++
 			}
-		case "--restore":
+			continue
+		}
+		if strings.EqualFold(rest[i], "--restore") {
 			restore = true
 		}
 	}
@@ -300,19 +301,18 @@ func parseWaitFlags(rest []string) (*int, *int) {
 	var idx *int
 	var timeout *int
 	for i := 0; i < len(rest); i++ {
-		switch strings.EqualFold(rest[i], "--index") {
-		case true:
+		if strings.EqualFold(rest[i], "--index") {
 			if i+1 < len(rest) {
-				v, err := parseIndex(rest[i+1])
-				if err == nil {
+				if v, err := parseIndex(rest[i+1]); err == nil {
 					idx = &v
 				}
 				i++
 			}
-		case "--timeout":
+			continue
+		}
+		if strings.EqualFold(rest[i], "--timeout") {
 			if i+1 < len(rest) {
-				v, err := parsePositiveInt(rest[i+1])
-				if err == nil {
+				if v, err := parsePositiveInt(rest[i+1]); err == nil {
 					timeout = &v
 				}
 				i++
@@ -333,16 +333,16 @@ func parseStatusFlags(rest []string) (*int, bool) {
 	var idx *int
 	var deep bool
 	for i := 0; i < len(rest); i++ {
-		switch strings.EqualFold(rest[i], "--index") {
-		case true:
+		if strings.EqualFold(rest[i], "--index") {
 			if i+1 < len(rest) {
-				v, err := parseIndex(rest[i+1])
-				if err == nil {
+				if v, err := parseIndex(rest[i+1]); err == nil {
 					idx = &v
 				}
 				i++
 			}
-		case "--deep":
+			continue
+		}
+		if strings.EqualFold(rest[i], "--deep") {
 			deep = true
 		}
 	}
@@ -365,12 +365,10 @@ func parseIndex(s string) (int, error) {
 }
 
 func parsePositiveInt(s string) (int, error) {
-	v, err := fmt.Sscanf(s, "%d", new(int))
-	if err != nil || v != 1 {
+	out, err := strconv.Atoi(s)
+	if err != nil {
 		return 0, fmt.Errorf("not an integer: %q", s)
 	}
-	var out int
-	fmt.Sscanf(s, "%d", &out)
 	if out < 1 {
 		return 0, fmt.Errorf("must be >= 1: %q", s)
 	}
@@ -382,15 +380,15 @@ func parsePositiveInt(s string) (int, error) {
 // ---------------------------------------------------------------------------
 
 type statusOutput struct {
-	ScriptVersion string            `json:"scriptVersion"`
-	MuMuVersion   string            `json:"muMuVersion"`
-	Instances     []statusInstance  `json:"instances"`
+	ScriptVersion string           `json:"scriptVersion"`
+	MuMuVersion   string           `json:"muMuVersion"`
+	Instances     []statusInstance `json:"instances"`
 }
 
 type statusInstance struct {
-	Index      string   `json:"index"`
-	Name       string   `json:"name"`
-	PlayerState string  `json:"playerState"`
-	Running    bool     `json:"running"`
-	AndroidStarted bool `json:"androidStarted"`
+	Index          string `json:"index"`
+	Name           string `json:"name"`
+	PlayerState    string `json:"playerState"`
+	Running        bool   `json:"running"`
+	AndroidStarted bool   `json:"androidStarted"`
 }

@@ -2,14 +2,15 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
 func TestSplitVerb(t *testing.T) {
 	tests := []struct {
-		in       []string
-		verb     string
-		rest     []string
+		in        []string
+		verb      string
+		rest      []string
 		whitelist []string
 	}{
 		{[]string{}, "run", nil, nil},
@@ -55,7 +56,7 @@ func TestParsePositiveInt(t *testing.T) {
 	tests := []struct {
 		in    string
 		want  int
-	valid bool
+		valid bool
 	}{
 		{"1", 1, true},
 		{"120", 120, true},
@@ -85,7 +86,7 @@ func TestParseIndex(t *testing.T) {
 	tests := []struct {
 		in    string
 		want  int
-	valid bool
+		valid bool
 	}{
 		{"1", 1, true},
 		{"3", 3, true},
