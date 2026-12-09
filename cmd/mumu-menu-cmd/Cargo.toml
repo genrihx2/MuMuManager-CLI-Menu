@@ -3,7 +3,7 @@ name = "mumu-menu-cmd"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.75"
-description = "CLI facade for mumu-menu.ps1 - Rust port of cmd/mumu-menu-cmd"
+description = "CLI facade for mumu-menu.ps1"
 license = "MIT"
 publish = false
 

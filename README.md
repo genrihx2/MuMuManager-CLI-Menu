@@ -10,6 +10,27 @@
 
 Русский. Краткое описание на английском — раздел [English summary](#english-summary) в конце документа.
 
+## Установка
+
+`install.ps1` — установщик. Он скачивает последний релиз, сверяет SHA-256 со
+сайдкаром и распаковывает архив в папку, которую вы укажете. Rust ставить не
+нужно: вместе с релизом публикуется готовая сборка CLI (`mumu-menu-cmd-<tag>-windows-x64.exe`).
+
+```powershell
+# спросит папку (по умолчанию %LOCALAPPDATA%\MuMuManager-CLI-Menu)
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+
+# папка и версия сразу
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Path D:\MuMuMenu -Tag v10.4.45
+
+# без сети: из уже скачанного ZIP (сайдкар .sha256 должен лежать рядом)
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Path D:\MuMuMenu -ZipPath .\MuMuManager-CLI-Menu-v10.4.45.zip
+```
+
+Установка пишет только в выбранную папку: нет ключей реестра, нет правок PATH,
+нет служб. Удаление — удалить папку. Обновление — пункт меню [U] или
+`bootstrap-update.ps1` в той же папке.
+
 ## Возможности
 
 - 🚀 Запуск, выключение, перезагрузка эмулятора

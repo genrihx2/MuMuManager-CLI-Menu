@@ -65,5 +65,5 @@ MuMuManager-CLI-Menu-v*.zip.sha256
 # Archil experiment generated output (regenerated via npm run release:notes in archil/)
 archil/release-notes.json
 
-# Rust build output (cmd/mumu-menu-rs)
-cmd/mumu-menu-rs/target/
+# Rust build output (cmd/mumu-menu-cmd)
+cmd/mumu-menu-cmd/target/

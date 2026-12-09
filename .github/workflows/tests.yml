@@ -248,16 +248,15 @@ jobs:
       - name: Run archil-storage tests
         run: npm test
 
-  cmd-facades:
-    # Neither CLI facade is reachable from the Pester suite: the Go and Rust
-    # code can break without a single PowerShell test noticing (the tree that
-    # v10.4.44 shipped from had a cmd/mumu-menu-cmd that did not compile, and
-    # no job looked). This leg builds and tests both. ubuntu-latest already
-    # carries Go and the Rust toolchain, so no setup action (and no unpinned
-    # action) is needed. The job is deliberately NOT in release.yml
-    # REQUIRED_LEGS yet: the release gate matches leg names exactly, and a
-    # name mismatch would block every release.
-    name: cmd-facades (go + rust)
+  cmd-facade:
+    # The CLI facade is not reachable from the Pester suite: it can break
+    # without a single PowerShell test noticing (the Go facade this replaced
+    # did not compile in the tree v10.4.44 shipped from, and no job looked).
+    # This leg builds and tests the Rust crate. ubuntu-latest already carries
+    # a Rust toolchain, so no setup action (and no unpinned action) is needed.
+    # The job name is listed in release.yml REQUIRED_LEGS and is matched by an
+    # exact string there, so the two must be renamed together.
+    name: cmd-facade (rust)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -266,25 +265,12 @@ jobs:
 
       - name: Toolchain versions
         run: |
-          go version
           cargo --version
           rustc --version
-
-      - name: Go checks (gofmt, vet, build, test)
-        run: |
-          set -euo pipefail
-          unformatted=$(gofmt -l ./cmd)
-          if [ -n "$unformatted" ]; then
-            echo "gofmt wants to change: $unformatted" >&2
-            exit 1
-          fi
-          go vet ./...
-          go build ./...
-          go test ./...
 
       - name: Rust checks (fmt, clippy, test)
         run: |
           set -euo pipefail
-          cargo fmt --manifest-path cmd/mumu-menu-rs/Cargo.toml --check
-          cargo clippy --manifest-path cmd/mumu-menu-rs/Cargo.toml --all-targets -- -D warnings
-          cargo test --manifest-path cmd/mumu-menu-rs/Cargo.toml
+          cargo fmt --manifest-path cmd/mumu-menu-cmd/Cargo.toml --check
+          cargo clippy --manifest-path cmd/mumu-menu-cmd/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path cmd/mumu-menu-cmd/Cargo.toml

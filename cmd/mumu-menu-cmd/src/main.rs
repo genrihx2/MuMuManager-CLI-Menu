@@ -1,8 +1,8 @@
 //
-// mumu-menu-cmd - CLI facade for mumu-menu.ps1 (Rust port of cmd/mumu-menu-cmd).
+// mumu-menu-cmd - CLI facade for mumu-menu.ps1.
 //
 // Build:
-//   cargo build --manifest-path cmd/mumu-menu-rs/Cargo.toml --release
+//   cargo build --manifest-path cmd/mumu-menu-cmd/Cargo.toml --release
 //
 // Usage (pick exactly one top-level verb):
 //   mumu-menu-cmd run            interactive menu (default)
@@ -16,10 +16,9 @@
 //   MUUMU_INDEX      default instance index for verbs that need one
 //   MUUMU_RESTORE    "1" enables --restore behaviour by default
 //
-// The behaviour is kept identical to the Go implementation in
-// cmd/mumu-menu-cmd: same verbs, same flags, same messages, same exit codes.
-// Both are thin dispatchers over the same PS invocation
-// (`powershell -NoProfile -ExecutionPolicy Bypass -File mumu-menu.ps1 ...`).
+// This is a thin dispatcher over the same PS invocation the menu uses
+// (`powershell -NoProfile -ExecutionPolicy Bypass -File mumu-menu.ps1 ...`):
+// no MuMu logic lives here.
 
 use std::env;
 use std::path::PathBuf;
