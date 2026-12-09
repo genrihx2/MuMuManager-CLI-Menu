@@ -242,6 +242,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.48 (09.12.2026)
+
+- Fix: `install.ps1` ships with a UTF-8 BOM so Windows PowerShell 5.1 parses it correctly; `psa-sarif.ps1` clamps the SARIF `startLine` to >= 1 so the CodeQL upload stays valid.
+
+**EN summary (v10.4.48):** `install.ps1` now carries a UTF-8 BOM (fixes PowerShell 5.1 parsing) and the SARIF `startLine` is clamped to >= 1 (keeps the CodeQL upload valid).
+
 ### v10.4.47 (09.12.2026)
 
 - New: `install.cmd` — двойной клик запускает `install.ps1` с нужными флагами и не закрывает окно при ошибке; публикуется как ассет релиза.
@@ -692,6 +698,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.48 | 09.12.2026 | CI: `install.ps1` carries a UTF-8 BOM; SARIF `startLine` clamped to >= 1 |
 | v10.4.47 | 09.12.2026 | `install.cmd` — двойной клик запускает `install.ps1` с нужными флагами, окно не закрывается при ошибке; публикуется как ассет релиза |
 | v10.4.46 | 09.12.2026 | New `install.ps1` installer (downloads a release, checks SHA-256, unpacks into the folder you pick, adds the prebuilt CLI; no registry, no PATH change, shipped as a release asset). The CLI is Rust only: the Go facade and `go.mod` are gone, and the release publishes `mumu-menu-cmd-<tag>-windows-x64.exe` + `.sha256` as a separate asset, so no Rust toolchain is needed (not inside the ZIP: every archive file must exist in the tag for the updater and `Test-ReleaseZip`). The `cmd-facade (rust)` leg is in `REQUIRED_LEGS`; `*.rs`/`*.toml` pinned to `eol=lf` |
 | v10.4.45 | 09.12.2026 | Fixed: `cmd/mumu-menu-cmd` builds again (Go shebang removed, `return` after `os.Exit(0)`, `switch` on `strings.EqualFold` became `if`, `parsePositiveInt` uses `strconv.Atoi` so `"3.14"` is rejected); the `--index`/`--restore`/`--timeout`/`--deep` parsing is shared through `flagValue`, `hasFlag` and `indexFlag`, a `parseIndex` error keeps its cause, and a bad `--index` or `MUUMU_INDEX` now exits 1 with a clear message. New Go tests cover `indexFlag` and the three verb parsers. The ADB fixtures in `tests/mumu-menu.Tests.ps1` bind a loopback listener on port 0, so a busy 16384+32*n block no longer turns them red. Go checks green; Pester 435 passed on Windows PowerShell 5.1 and PowerShell 7 |
