@@ -619,6 +619,7 @@ jobs:
             "$EXENAME" \
             "$EXENAME.sha256" \
             "install.ps1" \
+            "install.cmd" \
             --repo "$GITHUB_REPOSITORY" \
             --title "MuMuManager CLI Menu $TAG" \
             --notes-file relnotes.md

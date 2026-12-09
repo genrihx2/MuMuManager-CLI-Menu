@@ -20,6 +20,9 @@
 # спросит папку (по умолчанию %LOCALAPPDATA%\MuMuManager-CLI-Menu)
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 
+# или двойной клик по install.cmd (лежит рядом) - запускает install.ps1
+# с нужными флагами и не закрывает окно при ошибке.
+
 # папка и версия сразу
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Path D:\MuMuMenu -Tag v10.4.45
 
@@ -238,6 +241,12 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.47 (09.12.2026)
+
+- New: `install.cmd` — двойной клик запускает `install.ps1` с нужными флагами и не закрывает окно при ошибке; публикуется как ассет релиза.
+
+**EN summary (v10.4.47):** `install.cmd` double-clicks into `install.ps1` with the right flags and stays open on failure; shipped as a release asset.
 
 ### v10.4.46 (09.12.2026)
 
@@ -683,6 +692,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.47 | 09.12.2026 | `install.cmd` — двойной клик запускает `install.ps1` с нужными флагами, окно не закрывается при ошибке; публикуется как ассет релиза |
 | v10.4.46 | 09.12.2026 | New `install.ps1` installer (downloads a release, checks SHA-256, unpacks into the folder you pick, adds the prebuilt CLI; no registry, no PATH change, shipped as a release asset). The CLI is Rust only: the Go facade and `go.mod` are gone, and the release publishes `mumu-menu-cmd-<tag>-windows-x64.exe` + `.sha256` as a separate asset, so no Rust toolchain is needed (not inside the ZIP: every archive file must exist in the tag for the updater and `Test-ReleaseZip`). The `cmd-facade (rust)` leg is in `REQUIRED_LEGS`; `*.rs`/`*.toml` pinned to `eol=lf` |
 | v10.4.45 | 09.12.2026 | Fixed: `cmd/mumu-menu-cmd` builds again (Go shebang removed, `return` after `os.Exit(0)`, `switch` on `strings.EqualFold` became `if`, `parsePositiveInt` uses `strconv.Atoi` so `"3.14"` is rejected); the `--index`/`--restore`/`--timeout`/`--deep` parsing is shared through `flagValue`, `hasFlag` and `indexFlag`, a `parseIndex` error keeps its cause, and a bad `--index` or `MUUMU_INDEX` now exits 1 with a clear message. New Go tests cover `indexFlag` and the three verb parsers. The ADB fixtures in `tests/mumu-menu.Tests.ps1` bind a loopback listener on port 0, so a busy 16384+32*n block no longer turns them red. Go checks green; Pester 435 passed on Windows PowerShell 5.1 and PowerShell 7 |
 | v10.4.44 | 08.12.2026 | New "Check for updates" button in `mumu-ui.ps1` opens the About window and starts the update check on load (`Show-AboutWindow -AutoCheck`); `Restore-SpoofState` now deletes files that did not exist at backup time through the `AbsentFiles` map in `backup.json` (a `simulation.json` created after the snapshot is removed and the summary reports how many); the empty catch around the backup.json parse logs through `Write-Debug`. Tests 435 passed on Windows PowerShell 5.1 and PowerShell 7 |

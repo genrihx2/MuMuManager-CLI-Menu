@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.46 | 2026-12-09 | Latest |
+| v10.4.47 | 2026-12-09 | Latest |
+| v10.4.46 | 2026-12-09 | — |
 | v10.4.45 | 2026-12-09 | — |
 | v10.4.44 | 2026-12-08 | — |
 | v10.4.43 | 2026-12-08 | — |
@@ -66,6 +67,12 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.47 (2026-12-09)
+
+- New: `install.cmd` — двойной клик по нему запускает `install.ps1` с нужными флагами (`-ExecutionPolicy Bypass`) и не закрывает окно при ошибке, так что установку можно запустить прямо со страницы релиза без открытия терминала. Файл публикуется тем же релизом.
+
+**EN summary (v10.4.47):** `install.cmd` — a double-click launcher for `install.ps1`. It runs with `-ExecutionPolicy Bypass` and keeps the window open on failure, so the installer can be started straight from the release page without opening a terminal. It ships as a release asset.
 
 ## v10.4.46 (2026-12-09)
 
