@@ -239,6 +239,15 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.46 (09.12.2026)
+
+- New: установщик `install.ps1` — скачивает релиз, сверяет SHA-256, распаковывает в выбранную папку (по умолчанию `%LOCALAPPDATA%\MuMuManager-CLI-Menu`) и добавляет готовую сборку CLI; пишет только в эту папку, удаление — удалить папку; публикуется как ассет релиза.
+- New: CLI теперь один, на Rust: Go-фасад и `go.mod` удалены, `cmd/mumu-menu-cmd` — Rust-крейт с теми же глаголами, флагами, сообщениями и кодами возврата.
+- New: релиз публикует `mumu-menu-cmd-<tag>-windows-x64.exe` (+ `.sha256`) отдельным ассетом, поэтому Rust пользователю не нужен. В ZIP его намеренно нет: каждый файл архива должен быть в теге, иначе апдейтер и `Test-ReleaseZip` его не примут.
+- CI: лег `cmd-facade (rust)` в `REQUIRED_LEGS` — красная сборка Rust блокирует релиз. `*.rs`/`*.toml` закреплены `eol=lf`.
+
+**EN summary (v10.4.46):** `install.ps1` installs a release into a folder you choose (SHA-256 check, unpack, optional prebuilt CLI; nothing outside that folder, shipped as a release asset). The CLI is Rust only now - the Go facade and `go.mod` are gone - and the release publishes `mumu-menu-cmd-<tag>-windows-x64.exe` with a `.sha256` as a separate asset, so no Rust toolchain is needed. That exe is not inside the ZIP on purpose: every archive file must exist in the tag, or the updater and `Test-ReleaseZip` reject the file set. The `cmd-facade (rust)` CI leg is in `REQUIRED_LEGS`, so a red Rust build blocks a release, and `*.rs`/`*.toml` are pinned to `eol=lf`.
+
 ### v10.4.45 (09.12.2026)
 
 - Fixed: `cmd/mumu-menu-cmd` снова собирается — удалён shebang `#!/usr/bin/env go`, добавлен `return` после `os.Exit(0)` в `splitVerb`, `switch strings.EqualFold(...) { case true: }` заменены на `if`, `parsePositiveInt` переведён с `fmt.Sscanf` на `strconv.Atoi` (раньше `"3.14"` принималось как `3`), `fmt.Println` в `printHelp` заменён на `fmt.Print`.
@@ -674,6 +683,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.46 | 09.12.2026 | New `install.ps1` installer (downloads a release, checks SHA-256, unpacks into the folder you pick, adds the prebuilt CLI; no registry, no PATH change, shipped as a release asset). The CLI is Rust only: the Go facade and `go.mod` are gone, and the release publishes `mumu-menu-cmd-<tag>-windows-x64.exe` + `.sha256` as a separate asset, so no Rust toolchain is needed (not inside the ZIP: every archive file must exist in the tag for the updater and `Test-ReleaseZip`). The `cmd-facade (rust)` leg is in `REQUIRED_LEGS`; `*.rs`/`*.toml` pinned to `eol=lf` |
 | v10.4.45 | 09.12.2026 | Fixed: `cmd/mumu-menu-cmd` builds again (Go shebang removed, `return` after `os.Exit(0)`, `switch` on `strings.EqualFold` became `if`, `parsePositiveInt` uses `strconv.Atoi` so `"3.14"` is rejected); the `--index`/`--restore`/`--timeout`/`--deep` parsing is shared through `flagValue`, `hasFlag` and `indexFlag`, a `parseIndex` error keeps its cause, and a bad `--index` or `MUUMU_INDEX` now exits 1 with a clear message. New Go tests cover `indexFlag` and the three verb parsers. The ADB fixtures in `tests/mumu-menu.Tests.ps1` bind a loopback listener on port 0, so a busy 16384+32*n block no longer turns them red. Go checks green; Pester 435 passed on Windows PowerShell 5.1 and PowerShell 7 |
 | v10.4.44 | 08.12.2026 | New "Check for updates" button in `mumu-ui.ps1` opens the About window and starts the update check on load (`Show-AboutWindow -AutoCheck`); `Restore-SpoofState` now deletes files that did not exist at backup time through the `AbsentFiles` map in `backup.json` (a `simulation.json` created after the snapshot is removed and the summary reports how many); the empty catch around the backup.json parse logs through `Write-Debug`. Tests 435 passed on Windows PowerShell 5.1 and PowerShell 7 |
 | v10.4.43 | 08.12.2026 | New `[BS]`/`[RS]` items in the Spoofing group: `Backup-SpoofState` copies `sim-config.json` and the instance's `configs\simulation.json` into `spoof-backups\spoof_<idx>_<stamp>` via a staging directory published with one `Move-Item` (`backup.json` maps each file back to its original path), and `Restore-SpoofState` lists backups, takes a pre-restore safety copy and copies the files back. Fixed: UTF-8 state files are read with `-Encoding UTF8` (5.1 otherwise decodes them with the ANSI code page and produces mojibake), MuMuManager JSON goes through `Out-String -Width 4096`, and the Release Guard compares the ZIP hash against `git archive` output. Tests 433 passed on Windows PowerShell 5.1 and PowerShell 7; `[BS]`/`[RS]` verified against a live instance with byte-for-byte restore |

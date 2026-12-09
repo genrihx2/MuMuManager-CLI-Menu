@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.45 | 2026-12-09 | Latest |
+| v10.4.46 | 2026-12-09 | Latest |
+| v10.4.45 | 2026-12-09 | — |
 | v10.4.44 | 2026-12-08 | — |
 | v10.4.43 | 2026-12-08 | — |
 | v10.4.42 | 2026-12-07 | — |
@@ -65,6 +66,16 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.46 (2026-12-09)
+
+- New: установщик `install.ps1`. Скачивает релиз, сверяет SHA-256 со сайдкаром, распаковывает в папку, которую вы укажете (по умолчанию `%LOCALAPPDATA%\MuMuManager-CLI-Menu`), и кладёт готовую сборку CLI, если она есть в релизе. Пишет только в эту папку: нет ключей реестра, нет правок PATH, нет служб; удаление — удалить папку. Установщик публикуется тем же релизом.
+- New: CLI теперь один — на Rust. Go-фасад и `go.mod` удалены, `cmd/mumu-menu-cmd` это Rust-крейт с теми же глаголами, флагами, сообщениями и кодами возврата. Один реализация вместо двух, которые нужно держать синхронно.
+- New: релиз собирает Windows-сборку CLI (`mumu-menu-cmd-<tag>-windows-x64.exe` + `.sha256`) на runner'е и публикует её отдельным ассетом — Rust пользователю ставить не нужно. Внутри ZIP её нет намеренно: каждый файл архива должен быть в теге, иначе апдейтеры не смогут его сверить и `Test-ReleaseZip` на установке покажет «unexpected».
+- CI: лег `cmd-facade (rust)` (`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`) внесён в `REQUIRED_LEGS` релизного гейта — красная сборка Rust блокирует публикацию.
+- Fixed: `*.rs` и `*.toml` закреплены `eol=lf` в `.gitattributes`, иначе `rustfmt --check` падал на Windows-копии, хотя в CI всё было зелёным.
+
+**EN summary (v10.4.46):** new `install.ps1` installer: it downloads a release, checks the SHA-256 sidecar, unpacks into the folder you choose (default `%LOCALAPPDATA%\MuMuManager-CLI-Menu`), and adds the prebuilt CLI when the release carries it. It writes only inside that folder - no registry keys, no PATH change, no service - and it ships as a release asset. The CLI is now Rust only: the Go facade and `go.mod` are gone and `cmd/mumu-menu-cmd` is the Rust crate with the same verbs, flags, messages and exit codes, so there is one implementation instead of two to keep in step. The release workflow cross-compiles `mumu-menu-cmd-<tag>-windows-x64.exe` (+ `.sha256`) and publishes it as a separate asset, so users need no Rust toolchain; it is deliberately not inside the ZIP, because every archive file must exist in the tag for the updaters to hash it and for `Test-ReleaseZip` to accept the file set. The `cmd-facade (rust)` leg (fmt, clippy, test) is in `REQUIRED_LEGS`, so a red Rust build blocks a release, and `*.rs`/`*.toml` are pinned to `eol=lf` because `rustfmt --check` failed on a Windows checkout while CI stayed green.
 
 ## v10.4.45 (2026-12-09)
 
