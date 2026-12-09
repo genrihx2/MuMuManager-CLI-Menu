@@ -165,6 +165,122 @@ func TestIndexFlag(t *testing.T) {
 	}
 }
 
+func intPtr(v int) *int { return &v }
+
+func checkIndex(t *testing.T, got *int, want *int) {
+	t.Helper()
+	if want == nil {
+		if got != nil {
+			t.Errorf("index = %d, want nil", *got)
+		}
+		return
+	}
+	if got == nil {
+		t.Fatalf("index = nil, want %d", *want)
+	}
+	if *got != *want {
+		t.Errorf("index = %d, want %d", *got, *want)
+	}
+}
+
+func TestParseStartFlags(t *testing.T) {
+	t.Run("index and restore from args", func(t *testing.T) {
+		t.Setenv("MUUMU_INDEX", "5")
+		t.Setenv("MUUMU_RESTORE", "0")
+		idx, restore, err := parseStartFlags([]string{"--index", "2", "--restore"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		checkIndex(t, idx, intPtr(2))
+		if !restore {
+			t.Error("restore = false, want true")
+		}
+	})
+
+	t.Run("restore from env", func(t *testing.T) {
+		t.Setenv("MUUMU_INDEX", "5")
+		t.Setenv("MUUMU_RESTORE", "1")
+		idx, restore, err := parseStartFlags(nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		checkIndex(t, idx, intPtr(5))
+		if !restore {
+			t.Error("restore = false, want true from MUUMU_RESTORE=1")
+		}
+	})
+
+	t.Run("bad index errors", func(t *testing.T) {
+		t.Setenv("MUUMU_RESTORE", "0")
+		if _, _, err := parseStartFlags([]string{"--index", "0"}); err == nil {
+			t.Error("expected error for --index 0, got nil")
+		}
+	})
+}
+
+func TestParseWaitFlags(t *testing.T) {
+	t.Run("index and timeout from args", func(t *testing.T) {
+		t.Setenv("MUUMU_INDEX", "5")
+		idx, timeout, err := parseWaitFlags([]string{"--index", "3", "--timeout", "30"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		checkIndex(t, idx, intPtr(3))
+		checkIndex(t, timeout, intPtr(30))
+	})
+
+	t.Run("index from env, no timeout", func(t *testing.T) {
+		t.Setenv("MUUMU_INDEX", "4")
+		idx, timeout, err := parseWaitFlags(nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		checkIndex(t, idx, intPtr(4))
+		checkIndex(t, timeout, nil)
+	})
+
+	t.Run("bad timeout errors", func(t *testing.T) {
+		t.Setenv("MUUMU_INDEX", "1")
+		if _, _, err := parseWaitFlags([]string{"--timeout", "0"}); err == nil {
+			t.Error("expected error for --timeout 0, got nil")
+		}
+	})
+}
+
+func TestParseStatusFlags(t *testing.T) {
+	t.Run("deep flag with index from env", func(t *testing.T) {
+		t.Setenv("MUUMU_INDEX", "5")
+		idx, deep, err := parseStatusFlags([]string{"--deep"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		checkIndex(t, idx, intPtr(5))
+		if !deep {
+			t.Error("deep = false, want true")
+		}
+	})
+
+	t.Run("plain status has no index", func(t *testing.T) {
+		t.Setenv("MUUMU_INDEX", "")
+		os.Unsetenv("MUUMU_INDEX")
+		idx, deep, err := parseStatusFlags(nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		checkIndex(t, idx, nil)
+		if deep {
+			t.Error("deep = true, want false")
+		}
+	})
+
+	t.Run("bad env errors", func(t *testing.T) {
+		t.Setenv("MUUMU_INDEX", "x")
+		if _, _, err := parseStatusFlags(nil); err == nil {
+			t.Error("expected error for MUUMU_INDEX=x, got nil")
+		}
+	})
+}
+
 func TestStatusOutputShape(t *testing.T) {
 	raw := `{"scriptVersion":"v10.3.5","muMuVersion":"10.3.5.0","instances":[{"index":"1","name":"Test","playerState":"start_finished","running":true,"androidStarted":true}]}`
 	var st statusOutput
