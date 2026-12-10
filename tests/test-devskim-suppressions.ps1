@@ -23,6 +23,7 @@ $known = @(
     'DS173237' # token or key found in source code
     'DS197836' # hash of a time value / insufficient entropy
     'DS440001' # generic hard-coded SSL/TLS protocol
+    'DS440016' # generic hard-coded SSL/TLS protocol (DevSkim CI rule id)
     'DS440020' # .NET hard-coded SSL/TLS versions
 )
 
