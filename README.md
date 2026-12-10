@@ -1,4 +1,4 @@
-# MuMu Manager CLI Menu
+﻿# MuMu Manager CLI Menu
 
 [![Code Scanning](https://github.com/genrihx2/MuMuManager-CLI-Menu/actions/workflows/security-scan.yml/badge.svg)](https://github.com/genrihx2/MuMuManager-CLI-Menu/actions/workflows/security-scan.yml)
 [![Latest Release](https://img.shields.io/github/v/release/genrihx2/MuMuManager-CLI-Menu?label=latest)](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest)
@@ -241,6 +241,13 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.50 (10.12.2026)
+
+- Fix: update check and GitHub token verification no longer hang on Schannel (fast probe + git fallback); empty catch blocks filled.
+- Fix: unhandled NREs in DispatcherTimer ticks of MuMu Manager window logged with stack trace.
+
+**EN summary (v10.4.50):** Update check and GitHub token verification no longer hang on Schannel (fast probe + git fallback); empty catch blocks filled. Unhandled NREs in MuMu Manager window DispatcherTimer ticks caught and logged with full stack trace. Local suite: 445 passed, 0 failed.
 
 ### v10.4.49 (10.12.2026)
 
@@ -705,6 +712,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.50 | 10.12.2026 | Fix: update check and token verification no longer hang on Schannel (fast probe + git fallback); NREs in DispatcherTimer ticks caught and logged with stack trace |
 | v10.4.49 | 10.12.2026 | Tests: new `tests/test-mumu-ui-async.ps1` (10 tests) for the async instance-list refresh, run by `tests/run-pester.ps1` and CI; the runner sets the process-scope execution policy to `Bypass`, so a local run matches CI |
 | v10.4.48 | 09.12.2026 | CI: `install.ps1` carries a UTF-8 BOM; SARIF `startLine` clamped to >= 1 |
 | v10.4.47 | 09.12.2026 | `install.cmd` — двойной клик запускает `install.ps1` с нужными флагами, окно не закрывается при ошибке; публикуется как ассет релиза |

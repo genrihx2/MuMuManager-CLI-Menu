@@ -1,4 +1,4 @@
-# MuMuManager CLI Menu
+﻿# MuMuManager CLI Menu
 
 Главное меню утилиты MuMuManager CLI запускает крупную обёртку mumu-menu.ps1 над машинным кодом MuMuManager CLI. Подменю «Что нового» раскрашивает свой выпуск в терминальном текстовом окне; скрипт публикует свои ноты как настоящие release notes на GitHub.
 
@@ -70,6 +70,13 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.50 (2026-12-10)
+
+- Fix: РїСЂРѕРІРµСЂРєР° РѕР±РЅРѕРІР»РµРЅРёР№ Рё РїСЂРѕРІРµСЂРєР° GitHub-С‚РѕРєРµРЅР° Р±РѕР»СЊС€Рµ РЅРµ РІРёСЃРЅСѓС‚ РЅР° Schannel вЂ” РґРѕР±Р°РІР»РµРЅР° Р±С‹СЃС‚СЂР°СЏ РїСЂРѕРІРµСЂРєР° СЃРІСЏР·Рё (probe СЃ Р¶С‘СЃС‚РєРёРј СѓР±РёР№СЃС‚РІРѕРј РїСЂРѕС†РµСЃСЃР°) Рё Р·Р°РїР°СЃРЅРѕР№ РїСѓС‚СЊ С‡РµСЂРµР· git (OpenSSL). РџСѓСЃС‚С‹Рµ Р±Р»РѕРєРё catch Р·Р°РїРѕР»РЅРµРЅС‹.
+- Fix: РЅРµРѕР±СЂР°Р±РѕС‚Р°РЅРЅС‹Рµ РёСЃРєР»СЋС‡РµРЅРёСЏ (NRE) РІ С‚РёРєР°С… DispatcherTimer РѕРєРЅР° MuMu Manager (РѕР±РЅРѕРІР»РµРЅРёРµ СЃРїРёСЃРєР°, РІРєР»Р°РґРєР° В«РџСЂРёР»РѕР¶РµРЅРёСЏВ», РѕРєРЅРѕ В«Рћ РїСЂРѕРіСЂР°РјРјРµВ») С‚РµРїРµСЂСЊ Р»РѕРіРёСЂСѓСЋС‚СЃСЏ СЃРѕ СЃС‚РµРєС‚СЂРµР№СЃРѕРј Рё РЅРµ СЂРѕРЅСЏСЋС‚ РїСЂРёР»РѕР¶РµРЅРёРµ.
+- DevSkim/PSScriptAnalyzer: РїРѕРґР°РІР»РµРЅРёСЏ РґР»СЏ РЅРѕРІС‹С… РІС‹Р·РѕРІРѕРІ curl СЃ --tlsv1.2.
+
+**EN summary (v10.4.50):** Update check and GitHub token verification no longer hang on Schannel: a fast connectivity probe with a hard kill timeout plus a git (OpenSSL) fallback was added; empty catch blocks filled. Unhandled NREs in the MuMu Manager window DispatcherTimer ticks (instance refresh, Apps tab, About dialog) are now caught, logged with full stack trace and no longer crash the app. DevSkim/PSScriptAnalyzer suppressions added for the new curl --tlsv1.2 calls. Local suite: 445 passed, 0 failed.
 ## v10.4.49 (2026-12-10)
 
 - Tests: новый набор `tests/test-mumu-ui-async.ps1` (10 тестов) проверяет асинхронное обновление списка экземпляров в `mumu-ui.ps1` на настоящем коде скрипта, без копий функций в тесте. Файл включён в `tests/run-pester.ps1`, поэтому полный набор и CI запускают его, а `tests/test-deployed-layout.ps1` копирует его в макет установки.
