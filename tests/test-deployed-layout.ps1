@@ -63,9 +63,6 @@ try {
     New-Item -ItemType Directory -Path $testsDir -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\run-pester.ps1') -Destination (Join-Path $testsDir 'run-pester.ps1') -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\mumu-menu.Tests.ps1') -Destination (Join-Path $testsDir 'mumu-menu.Tests.ps1') -Force
-    # run-pester.ps1 runs every file listed in its Run.Path, so each one has to
-    # exist in the fixture. This suite reads mumu-ui.ps1, which is deployed.
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\test-mumu-ui-async.ps1') -Destination (Join-Path $testsDir 'test-mumu-ui-async.ps1') -Force
 
     # Assert the fixture is genuinely deployed-shaped: none of the repo-only
     # files that a real install never carries may be present.

@@ -757,13 +757,12 @@ function Set-FpsField {
     param($Row)
     $text = ''
     if ($Row -and ([string]$Row.FpsLabel -match 'FPS\s*(\d+)')) { $text = $Matches[1] }
-    if ($ui -and $ui.FpsBox) { $ui.FpsBox.Text = $text }
+    $ui.FpsBox.Text = $text
 }
 
 function Apply-InstanceRows {
     param($Rows)
     $rows = @($Rows)
-    if (-not $ui -or -not $ui.InstanceList) { return }
     $selected = $ui.InstanceList.SelectedItem
     $ui.InstanceList.ItemsSource = $rows
     $ui.StatTotal.Text = [string]$rows.Count
@@ -783,53 +782,8 @@ function Apply-InstanceRows {
     Set-Status ("Обновлено {0}" -f (Get-Date).ToString('HH:mm:ss'))
 }
 
-# --- asynchronous view refresh ---------------------------------------------
-# MuMuManager spawns cost ~0.5-1.0 s each, so calling them on the UI thread
-# froze the window on every button. The refresh now runs the two manager
-# commands in a background job and applies the result on the UI thread when it
-# is ready; the window stays responsive and the cards update a moment later.
-$script:ViewRefreshJob   = $null
-$script:ViewRefreshTimer = $null
-
-function Start-ViewRefresh {
-    if ($script:ViewRefreshJob -and $script:ViewRefreshJob.State -eq 'Running') { return }
-    if (-not $script:Mgr) { Apply-InstanceRows -Rows @(); return }
-    $mgr = $script:Mgr
-    try {
-        $script:ViewRefreshJob = Start-Job -ScriptBlock {
-            param($Manager)
-            $info = (& $Manager info -v all 2>$null | Out-String)
-            $fps  = (& $Manager setting -v all -k max_frame_rate 2>$null | Out-String)
-            [pscustomobject]@{ Info = $info; Fps = $fps }
-        } -ArgumentList $mgr
-    } catch {
-        Add-DeviceLog ("Refresh job failed to start: " + $_.Exception.Message)
-        Apply-InstanceRows -Rows (Get-Instances)
-        return
-    }
-    if (-not $script:ViewRefreshTimer) {
-        $script:ViewRefreshTimer = New-Object System.Windows.Threading.DispatcherTimer
-        $script:ViewRefreshTimer.Interval = [TimeSpan]::FromMilliseconds(120)
-        $script:ViewRefreshTimer.Add_Tick({
-            if (-not $script:ViewRefreshJob) { if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }; return }
-            if ($script:ViewRefreshJob -and $script:ViewRefreshJob.State -eq 'Running') { return }
-            try {
-                $res = Receive-Job -Job $script:ViewRefreshJob -ErrorAction Stop
-                if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
-            } catch {
-                Add-DeviceLog ("Refresh failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
-            } finally {
-                if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue }
-                $script:ViewRefreshJob = $null
-                if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }
-            }
-        })
-    }
-    $script:ViewRefreshTimer.Start()
-}
-
 function Update-View {
-    Start-ViewRefresh
+    Apply-InstanceRows -Rows (Get-Instances)
 }
 
 function Get-SelectedIndex {
@@ -845,53 +799,34 @@ function Get-SelectedIndex {
 # --- apps tab --------------------------------------------------------------
 # The app list and every app action go through MuMuManager's own adb transport
 # (`adb --vmindex <i> --cmd "shell ..."`), exactly like the console menu: the
-# window never starts adb.exe itself and never manages the bridge. Calls run in
-# a child process and poll its exit while pumping the dispatcher, so a dead
-# bridge times out instead of freezing the window.
+# window never starts adb.exe itself and never manages the bridge. Calls are
+# wrapped in a job so a dead bridge times out instead of freezing the window.
 function Invoke-Adb {
     param([string]$Index, [string]$Command, [int]$TimeoutSec = 30)
     if (-not $script:Mgr) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found'; Timeout = $false } }
-    # Run the manager in a child process and poll its exit while pumping the
-    # dispatcher: the UI stays responsive instead of blocking on Wait-Job.
-    $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-adb-" + [Guid]::NewGuid().ToString('N') + ".log")
-    $errLog = "$log.err"
-    $proc = $null
     try {
-        $proc = Start-Process -FilePath $script:Mgr -ArgumentList @('adb', '--vmindex', $Index, '--cmd', ("shell " + $Command)) -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+        $job = Start-Job -ScriptBlock {
+            param($Mgr, $Index, $Command)
+            $prev = $OutputEncoding
+            try {
+                $OutputEncoding = [System.Text.Encoding]::UTF8
+                (& $Mgr adb --vmindex $Index --cmd "shell $Command" 2>&1 | Out-String)
+            } finally { $OutputEncoding = $prev }
+        } -ArgumentList $script:Mgr, $Index, $Command
     } catch {
-        Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
-        Write-Debug ("Invoke-Adb start failed: " + $_.Exception.Message)
+        return [pscustomobject]@{ Ok = $false; Text = $_.Exception.Message; Timeout = $false }
     }
-    if (-not $proc) {
-        $t = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { 'failed to start MuMuManager' }
-        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
-        return [pscustomobject]@{ Ok = $false; Text = $t; Timeout = $false }
-    }
-    $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    $timedOut = $false
-    while (-not $proc.HasExited) {
-        if ((Get-Date) -gt $deadline) { $timedOut = $true; break }
-        if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-Debug ("dispatcher pump failed: " + $_.Exception.Message) } }
-        Start-Sleep -Milliseconds 50
-    }
-    if ($timedOut) {
-        try { $proc.Kill() } catch { Write-Debug ("kill failed: " + $_.Exception.Message) }
-        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
-        return [pscustomobject]@{ Ok = $false; Text = ("adb timeout after ${TimeoutSec}s"); Timeout = $true }
-    }
-    $text = ''
     try {
-        if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
-        if (Test-Path -LiteralPath $errLog) {
-            $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
-            if ($e) { $text = ($text + "`r`n" + $e).Trim() }
+        if (-not (Wait-Job $job -Timeout $TimeoutSec)) {
+            Stop-Job $job -ErrorAction SilentlyContinue
+            return [pscustomobject]@{ Ok = $false; Text = "adb timeout after ${TimeoutSec}s"; Timeout = $true }
         }
+        $text = (Receive-Job $job -ErrorAction SilentlyContinue | Out-String).Trim()
+        $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
+        return [pscustomobject]@{ Ok = $ok; Text = $text; Timeout = $false }
     } finally {
-        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+        Remove-Job $job -Force -ErrorAction SilentlyContinue
     }
-    $text = $text.Trim()
-    $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
-    return [pscustomobject]@{ Ok = $ok; Text = $text; Timeout = $false }
 }
 
 function Test-InstanceRunning {
@@ -919,10 +854,8 @@ function Get-AppPackages {
 
 $script:AppsAll = @()
 $script:AppsIndex = ''
-$script:AppsLoadProc = $null
+$script:AppsLoadJob = $null
 $script:AppsLoadTimer = $null
-$script:AppsLoadLog = $null
-$script:AppsLoadErrLog = $null
 
 function Update-AppsView {
     $filter = ([string]$ui.AppsFilterBox.Text).Trim()
@@ -933,22 +866,11 @@ function Update-AppsView {
     else { $ui.AppsCountText.Text = '' }
 }
 
-function Stop-AppsLoad {
-    if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
-    if ($script:AppsLoadProc) {
-        try { if (-not $script:AppsLoadProc.HasExited) { $script:AppsLoadProc.Kill() } } catch { Write-Debug ("kill failed: " + $_.Exception.Message) }
-        $script:AppsLoadProc = $null
-    }
-    if ($script:AppsLoadLog) { Remove-Item -LiteralPath $script:AppsLoadLog -Force -ErrorAction SilentlyContinue }
-    if ($script:AppsLoadErrLog) { Remove-Item -LiteralPath $script:AppsLoadErrLog -Force -ErrorAction SilentlyContinue }
-    $script:AppsLoadLog = $null
-    $script:AppsLoadErrLog = $null
-}
-
 function Update-AppsList {
     $sel = $ui.InstanceList.SelectedItem
     if (-not $sel) {
-        Stop-AppsLoad
+        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
+        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
         $script:AppsAll = @()
         $script:AppsIndex = ''
         $ui.AppsHeader.Text = 'Приложения: сначала выберите устройство'
@@ -959,90 +881,48 @@ function Update-AppsList {
     $script:AppsIndex = $i
     $ui.AppsHeader.Text = "Приложения: $($sel.Name) (инстанс $i)"
     if (-not (Test-InstanceRunning -Index $i)) {
-        Stop-AppsLoad
+        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
+        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
         $script:AppsAll = @()
         Update-AppsView
         Set-Status "Инстанс ${i} не запущен - список приложений читается у работающего Android"
         return
     }
-    Stop-AppsLoad
+    # Read package list synchronously: background jobs do not capture MuMuManager
+    # output reliably, which left the apps tab empty.
     $script:AppsAll = @()
     Update-AppsView
     Set-Status ("Reading packages for instance " + $i + "...")
     $ui.AppsRefreshButton.IsEnabled = $false
     $includeSystem = [bool]$ui.AppsSystemCheck.IsChecked
-    $cmd = if ($includeSystem) { 'pm list packages' } else { 'pm list packages -3' }
-
-    $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-apps-" + [Guid]::NewGuid().ToString('N') + ".log")
-    $errLog = "$log.err"
-    $proc = $null
+    $text = ''
     try {
-        $proc = Start-Process -FilePath $script:Mgr -ArgumentList @('adb', '--vmindex', $i, '--cmd', ("shell " + $cmd)) -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+        $prevEnc = $OutputEncoding
+        try {
+            $OutputEncoding = [System.Text.Encoding]::UTF8
+            $cmd = if ($includeSystem) { 'pm list packages' } else { 'pm list packages -3' }
+            $text = (& $script:Mgr adb --vmindex $i --cmd "shell $cmd" 2>&1 | Out-String)
+        } finally { $OutputEncoding = $prevEnc }
     } catch {
-        Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
-        Write-Debug ("Update-AppsList start failed: " + $_.Exception.Message)
-    }
-    if (-not $proc) {
         $ui.AppsRefreshButton.IsEnabled = $true
-        Set-Status 'Packages not received: failed to start MuMuManager'
-        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+        Set-Status ("Packages not received: " + $_.Exception.Message)
+        Add-DeviceLog ("apps list -> " + $_.Exception.Message)
         return
     }
-    $script:AppsLoadProc = $proc
-    $script:AppsLoadLog = $log
-    $script:AppsLoadErrLog = $errLog
-    $script:AppsLoadIndex = $i
-
-    $timer = New-Object System.Windows.Threading.DispatcherTimer
-    $timer.Interval = [TimeSpan]::FromMilliseconds(200)
-    $timer.Add_Tick({
-        try {
-        $proc = $script:AppsLoadProc
-        if (-not $proc -or -not $proc.HasExited) { return }
-        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop() }
-        $log = $script:AppsLoadLog
-        $errLog = $script:AppsLoadErrLog
-        $loadIndex = $script:AppsLoadIndex
-        $text = ''
-        try {
-            if ($log -and (Test-Path -LiteralPath $log)) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
-            if ($errLog -and (Test-Path -LiteralPath $errLog)) {
-                $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
-                if ($e) { $text = ($text + "`r`n" + $e).Trim() }
-            }
-        } finally {
-            Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
-            $script:AppsLoadProc = $null
-            $script:AppsLoadLog = $null
-            $script:AppsLoadErrLog = $null
-            if ($ui -and $ui.AppsRefreshButton) { $ui.AppsRefreshButton.IsEnabled = $true }
-        }
-        # Drop a late result if the user switched instances in the meantime.
-        $current = ''
-        $selNow = $null
-        if ($ui -and $ui.InstanceList) { $selNow = $ui.InstanceList.SelectedItem }
-        if ($selNow) { $current = [string]$selNow.Index }
-        if ($loadIndex -ne $current) { return }
-        $packages = @()
-        foreach ($line in ($text -split "`r?`n")) {
-            if ($line -match '^\s*package:([A-Za-z0-9._]+)\s*$') { $packages += $Matches[1] }
-        }
-        $script:AppsAll = @($packages | Sort-Object -Unique)
-        Update-AppsView
-        $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
-        if ($ok -and $script:AppsAll.Count -gt 0) { Set-Status ("Packages: " + $script:AppsAll.Count) }
-        elseif ($ok) { Set-Status 'Package list is empty for this instance' }
-        else {
-            Set-Status ("Packages not received: " + $text)
-            Add-DeviceLog ("apps list -> " + $text)
-        }
-        } catch {
-            Add-DeviceLog ("Apps load tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
-            if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop() }
-        }
-    })
-    $script:AppsLoadTimer = $timer
-    $timer.Start()
+    $packages = @()
+    foreach ($line in ($text -split "`r?`n")) {
+        if ($line -match '^\s*package:([A-Za-z0-9._]+)\s*$') { $packages += $Matches[1] }
+    }
+    $script:AppsAll = @($packages | Sort-Object -Unique)
+    Update-AppsView
+    $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
+    $ui.AppsRefreshButton.IsEnabled = $true
+    if ($ok -and $script:AppsAll.Count -gt 0) { Set-Status ("Packages: " + $script:AppsAll.Count) }
+    elseif ($ok) { Set-Status 'Package list is empty for this instance' }
+    else {
+        Set-Status ("Packages not received: " + $text)
+                Add-DeviceLog ("apps list -> " + $text)
+    }
 }
 
 function Get-AppsTarget {
@@ -2072,7 +1952,7 @@ function Show-AboutWindow {
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
         Title="О MuMu Manager" Width="560" Height="430"
-        WindowStyle="None" AllowsTransparency="False" Background="#1E1E1E"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" FontFamily="Segoe UI">
   <Window.Resources>
@@ -2093,7 +1973,10 @@ function Show-AboutWindow {
     </Style>
   </Window.Resources>
 
-  <Border CornerRadius="14" Background="#2A2A2A" BorderBrush="#3A3A3A" BorderThickness="1">
+  <Border CornerRadius="14" Background="#2A2A2A" BorderBrush="#3A3A3A" BorderThickness="1" Margin="12">
+    <Border.Effect>
+      <DropShadowEffect BlurRadius="30" ShadowDepth="0" Opacity="0.55" Color="#000000"/>
+    </Border.Effect>
     <Grid Margin="18,10,18,0">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
@@ -2178,116 +2061,46 @@ function Show-AboutWindow {
             & $setState 'Проверяю обновления...' $null
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-about-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
-            # The update downloads a release, which can take a minute. It used to
-            # run with Start-Process -Wait on the UI thread: the window could not
-            # paint, so it showed as a bare black rectangle and Windows marked it
-            # "Не отвечает" until the download finished. The download now runs in
-            # a background job, and a DispatcherTimer collects the result here on
-            # the UI thread.
-            $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
-            $uiPath = Join-Path $PSScriptRoot 'mumu-ui.ps1'
-            if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) {
-                & $setState 'Не найден mumu-menu.ps1' 'Повторить'
-                $dlg.Tag.Running = $false
-                $link.IsEnabled = $true
-                return
-            }
-            $uiBefore = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
-            # Start-Process without -Wait returns at once. A Start-Job stood here
-            # before: starting the job blocked the UI thread for seconds, so the
-            # window was marked "Не отвечает" before the update even began.
-            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-            $proc = $null
             try {
-                $proc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update') -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+                $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
+                $uiPath = Join-Path $PSScriptRoot 'mumu-ui.ps1'
+                if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) {
+                    & $setState 'Не найден mumu-menu.ps1' 'Повторить'
+                    return
+                }
+                $uiBefore = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+                $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+                $proc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update') -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+                $out = ''
+                if (Test-Path -LiteralPath $log) { $out = (Get-Content -LiteralPath $log -Raw) }
+                if (Test-Path -LiteralPath $errLog) {
+                    $err = (Get-Content -LiteralPath $errLog -Raw)
+                    if ($err) { $out = ($out + "`r`n" + $err).Trim() }
+                }
+                $uiAfter = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+                $applied = ($proc.ExitCode -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
+                & $showVer
+                if ($applied -and $uiAfter -ne $uiBefore) {
+                    & $setState 'Обновление установлено, перезапускаю...' $null
+                    Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
+                    $dlg.Close()
+                    $window.Close()
+                    return
+                }
+                if ($applied) { & $setState 'Обновление установлено' 'Проверить снова' }
+                elseif ($out -match 'Up to date') { & $setState 'Установлена последняя версия' 'Проверить снова' }
+                else { & $setState 'Ошибка сети, пожалуйста' 'Повторить' }
             } catch {
-                Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
-            }
-            if (-not $proc) {
-                $startErr = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { '' }
+                & $setState 'Ошибка обновления' 'Повторить'
+            } finally {
                 Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                 Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
-                Add-DeviceLog ("Ошибка запуска обновления: $startErr")
-                & $setState 'Ошибка обновления' 'Повторить'
                 $dlg.Tag.Running = $false
                 $link.IsEnabled = $true
-                return
             }
-            $dlg.Tag.Proc = $proc
-            $dlg.Tag.Log = $log
-            $dlg.Tag.ErrLog = $errLog
-            $dlg.Tag.UiBefore = $uiBefore
-            $dlg.Tag.UiPath = $uiPath
-            $timer = New-Object System.Windows.Threading.DispatcherTimer
-            $timer.Interval = [TimeSpan]::FromMilliseconds(250)
-            $timer.Add_Tick({
-                    # The tick runs later, after $runUpdate has returned, so the
-                    # locals are gone. Read the state back from the dialog's tag.
-                    if (-not $dlg.Tag) { return }
-                    $proc = $dlg.Tag.Proc
-                    $log = $dlg.Tag.Log
-                    $errLog = $dlg.Tag.ErrLog
-                    $uiBefore = $dlg.Tag.UiBefore
-                    $uiPath = $dlg.Tag.UiPath
-                    if (-not $proc -or -not $proc.HasExited) { return }
-                    if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
-                    $out = ''
-                    $err = ''
-                    try {
-                        if ($log -and (Test-Path -LiteralPath $log)) { $out = (Get-Content -LiteralPath $log -Raw) }
-                        if ($errLog -and (Test-Path -LiteralPath $errLog)) { $err = (Get-Content -LiteralPath $errLog -Raw) }
-
-                    } catch {
-                        Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
-                        if ($dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
-                    } finally {
-                        Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
-                        Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
-                        if ($dlg.Tag) {
-                            $dlg.Tag.Proc = $null
-                            $dlg.Tag.Log = $null
-                            $dlg.Tag.ErrLog = $null
-                            $dlg.Tag.Timer = $null
-                            $dlg.Tag.Running = $false
-                        }
-                        if ($link) { $link.IsEnabled = $true }
-                    }
-                    if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
-                    $code = $proc.ExitCode
-                    $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
-                    & $showVer
-                    $uiAfter = if ($uiPath -and (Test-Path -LiteralPath $uiPath)) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
-                    if ($applied -and $uiAfter -ne $uiBefore) {
-                        & $setState 'Обновление установлено, перезапускаю...' $null
-                        $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-                        Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
-                        $dlg.Close()
-                        $window.Close()
-                        return
-                    }
-                    if ($applied) { & $setState 'Обновление установлено' 'Проверить снова' }
-                    elseif ($out -match 'Up to date') { & $setState 'Установлена последняя версия' 'Проверить снова' }
-                    else { & $setState 'Ошибка сети, пожалуйста' 'Повторить' }
-                })
-            $dlg.Tag.Timer = $timer
-            $timer.Start()
         }
     $link.Add_Click($runUpdate)
-    $dlg.Add_Closing({
-            # Stop watching only: an update that is already running continues.
-            if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
-            $dlg.Tag.Proc = $null
-        })
-    if ($AutoCheck) {
-        # One dispatcher turn of delay lets the dialog paint before the update
-        # starts, so the window never shows up as an unpainted rectangle.
-        $dlg.Add_Loaded({
-                $kick = New-Object System.Windows.Threading.DispatcherTimer
-                $kick.Interval = [TimeSpan]::FromMilliseconds(150)
-                $kick.Add_Tick({ $kick.Stop(); & $runUpdate })
-                $kick.Start()
-            })
-    }
+    if ($AutoCheck) { $dlg.Add_Loaded({ & $runUpdate }) }
 
         try { $null = $dlg.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return }
 }
@@ -2648,9 +2461,8 @@ $window.Add_Loaded({
     })
 
 $window.Add_Closing({
-        Stop-AppsLoad
-        if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop(); $script:ViewRefreshTimer = $null }
-        if ($script:ViewRefreshJob) { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue; $script:ViewRefreshJob = $null }
+        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
+        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
     })
 
 $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog ("Необработанное исключение: " + $e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })

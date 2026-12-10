@@ -2,8 +2,3 @@
 *.ps1 text eol=lf
 *.md text eol=lf
 *.cmd text eol=crlf
-# Toolchains that reject CRLF in source (gofmt -l, rustfmt --check). Without
-# these rules core.autocrlf=true rewrites the files on checkout and the
-# format checks go red on a Windows working copy while staying green in CI.
-*.rs text eol=lf
-*.toml text eol=lf

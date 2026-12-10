@@ -12,11 +12,6 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 <!-- RELEASES:AUTO:START -->
 | Тег | Дата тега | Опубликован | SHA-256 ZIP |
 |---|---|---|---|
-| [v10.4.49](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.49) | 2026-12-10 | 2026-12-10 | `043c1829c1a0a69db198c7bd13b45cba6406898fddb19242603eda2e87e79a78` |
-| [v10.4.48](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.48) | 2026-12-09 | 2026-12-09 | `0598671405e7fda146deb64c5e1b69f8d28c4f3f1e0f7fa29ef189113d7da581` |
-| [v10.4.47](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.47) | 2026-12-09 | 2026-12-09 | `9bc3f4515008dc642b050b1883aa136802ec8a4a0177c1d027866761dd560bc7` |
-| [v10.4.46](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.46) | 2026-12-09 | 2026-12-09 | `753d66693a6854bc7969481d0b74acad01af78563518c6b2cfdbdf1a84dbefa8` |
-| [v10.4.45](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.45) | 2026-12-09 | 2026-12-09 | `8b1d15bb51f1043232fa29163d865a1bfc52dcd438baf6dc997877eba17ab398` |
 | [v10.4.44](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.44) | 2026-12-08 | 2026-12-08 | `5b53386f08ab59b49abd5157eda43a38d5e388aab2c13b37094294959183c02a` |
 | [v10.4.43](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.43) | 2026-12-08 | 2026-12-08 | `2aeadaec1a531d6676cf033391e14c209617c04fc7162b46b3a7d6f6e76ab7bb` |
 | [v10.4.42](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.42) | 2026-12-07 | 2026-12-07 | `0ff4ca568df46f9b9970826db4cfc60c23c2a9994553b04fc3ed82bae119614f` |
@@ -66,7 +61,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 | [v10.3.3](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.3.3) | 2026-10-21 | 2026-10-21 | `971ec0e4ea6a917767bf984b3294b04f2a125399303c9a66e2119f6df94809a8` |
 | [v10.0.0](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.0.0) | 2026-10-15 | 2026-10-15 | `3a1f0fb57c1ddf44abe0cacfcbe15dd26919621d869ebfb7f3e25ec2626d509d` |
 
-Итого: 53 тегов, 52 опубликованных релизов.
+Итого: 48 тегов, 47 опубликованных релизов.
 <!-- RELEASES:AUTO:END -->
 
 ## Особые случаи

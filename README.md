@@ -10,30 +10,6 @@
 
 Русский. Краткое описание на английском — раздел [English summary](#english-summary) в конце документа.
 
-## Установка
-
-`install.ps1` — установщик. Он скачивает последний релиз, сверяет SHA-256 со
-сайдкаром и распаковывает архив в папку, которую вы укажете. Rust ставить не
-нужно: вместе с релизом публикуется готовая сборка CLI (`mumu-menu-cmd-<tag>-windows-x64.exe`).
-
-```powershell
-# спросит папку (по умолчанию %LOCALAPPDATA%\MuMuManager-CLI-Menu)
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-
-# или двойной клик по install.cmd (лежит рядом) - запускает install.ps1
-# с нужными флагами и не закрывает окно при ошибке.
-
-# папка и версия сразу
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Path D:\MuMuMenu -Tag v10.4.45
-
-# без сети: из уже скачанного ZIP (сайдкар .sha256 должен лежать рядом)
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Path D:\MuMuMenu -ZipPath .\MuMuManager-CLI-Menu-v10.4.45.zip
-```
-
-Установка пишет только в выбранную папку: нет ключей реестра, нет правок PATH,
-нет служб. Удаление — удалить папку. Обновление — пункт меню [U] или
-`bootstrap-update.ps1` в той же папке.
-
 ## Возможности
 
 - 🚀 Запуск, выключение, перезагрузка эмулятора
@@ -241,41 +217,6 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
-
-### v10.4.50 (10.12.2026)
-
-- Fix: update check and GitHub token verification no longer hang on Schannel (fast probe + git fallback); empty catch blocks filled.
-- Fix: unhandled NREs in DispatcherTimer ticks of MuMu Manager window logged with stack trace.
-
-**EN summary (v10.4.50):** Update check and GitHub token verification no longer hang on Schannel (fast probe + git fallback); empty catch blocks filled. Unhandled NREs in MuMu Manager window DispatcherTimer ticks caught and logged with full stack trace. Local suite: 445 passed, 0 failed.
-
-### v10.4.49 (10.12.2026)
-
-- Tests: новый набор `tests/test-mumu-ui-async.ps1` (10 тестов) проверяет асинхронное обновление списка экземпляров в `mumu-ui.ps1` на настоящем коде скрипта. Файл включён в `tests/run-pester.ps1`, поэтому полный набор и CI запускают его, а `tests/test-deployed-layout.ps1` копирует его в макет установки.
-- Tests: `tests/run-pester.ps1` выставляет политику запуска `Bypass` только для своего процесса, поэтому локальный прогон совпадает с CI на машине с `RemoteSigned`. Политика машины не меняется.
-
-**EN summary (v10.4.49):** New `tests/test-mumu-ui-async.ps1` (10 tests) covers the asynchronous instance-list refresh in `mumu-ui.ps1` against the real script code; `tests/run-pester.ps1` runs it in the full suite and CI, and `tests/test-deployed-layout.ps1` copies it into the installed-layout fixture. The runner also sets the process-scope execution policy to `Bypass`, so a local run matches CI on a `RemoteSigned` machine without changing the machine policy.
-
-### v10.4.48 (09.12.2026)
-
-- Fix: `install.ps1` ships with a UTF-8 BOM so Windows PowerShell 5.1 parses it correctly; `psa-sarif.ps1` clamps the SARIF `startLine` to >= 1 so the CodeQL upload stays valid.
-
-**EN summary (v10.4.48):** `install.ps1` now carries a UTF-8 BOM (fixes PowerShell 5.1 parsing) and the SARIF `startLine` is clamped to >= 1 (keeps the CodeQL upload valid).
-
-### v10.4.47 (09.12.2026)
-
-- New: `install.cmd` — двойной клик запускает `install.ps1` с нужными флагами и не закрывает окно при ошибке; публикуется как ассет релиза.
-
-**EN summary (v10.4.47):** `install.cmd` double-clicks into `install.ps1` with the right flags and stays open on failure; shipped as a release asset.
-
-### v10.4.46 (09.12.2026)
-
-- New: установщик `install.ps1` — скачивает релиз, сверяет SHA-256, распаковывает в выбранную папку (по умолчанию `%LOCALAPPDATA%\MuMuManager-CLI-Menu`) и добавляет готовую сборку CLI; пишет только в эту папку, удаление — удалить папку; публикуется как ассет релиза.
-- New: CLI теперь один, на Rust: Go-фасад и `go.mod` удалены, `cmd/mumu-menu-cmd` — Rust-крейт с теми же глаголами, флагами, сообщениями и кодами возврата.
-- New: релиз публикует `mumu-menu-cmd-<tag>-windows-x64.exe` (+ `.sha256`) отдельным ассетом, поэтому Rust пользователю не нужен. В ZIP его намеренно нет: каждый файл архива должен быть в теге, иначе апдейтер и `Test-ReleaseZip` его не примут.
-- CI: лег `cmd-facade (rust)` в `REQUIRED_LEGS` — красная сборка Rust блокирует релиз. `*.rs`/`*.toml` закреплены `eol=lf`.
-
-**EN summary (v10.4.46):** `install.ps1` installs a release into a folder you choose (SHA-256 check, unpack, optional prebuilt CLI; nothing outside that folder, shipped as a release asset). The CLI is Rust only now - the Go facade and `go.mod` are gone - and the release publishes `mumu-menu-cmd-<tag>-windows-x64.exe` with a `.sha256` as a separate asset, so no Rust toolchain is needed. That exe is not inside the ZIP on purpose: every archive file must exist in the tag, or the updater and `Test-ReleaseZip` reject the file set. The `cmd-facade (rust)` CI leg is in `REQUIRED_LEGS`, so a red Rust build blocks a release, and `*.rs`/`*.toml` are pinned to `eol=lf`.
 
 ### v10.4.45 (09.12.2026)
 
@@ -712,11 +653,6 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
-| v10.4.50 | 10.12.2026 | Fix: update check and token verification no longer hang on Schannel (fast probe + git fallback); NREs in DispatcherTimer ticks caught and logged with stack trace |
-| v10.4.49 | 10.12.2026 | Tests: new `tests/test-mumu-ui-async.ps1` (10 tests) for the async instance-list refresh, run by `tests/run-pester.ps1` and CI; the runner sets the process-scope execution policy to `Bypass`, so a local run matches CI |
-| v10.4.48 | 09.12.2026 | CI: `install.ps1` carries a UTF-8 BOM; SARIF `startLine` clamped to >= 1 |
-| v10.4.47 | 09.12.2026 | `install.cmd` — двойной клик запускает `install.ps1` с нужными флагами, окно не закрывается при ошибке; публикуется как ассет релиза |
-| v10.4.46 | 09.12.2026 | New `install.ps1` installer (downloads a release, checks SHA-256, unpacks into the folder you pick, adds the prebuilt CLI; no registry, no PATH change, shipped as a release asset). The CLI is Rust only: the Go facade and `go.mod` are gone, and the release publishes `mumu-menu-cmd-<tag>-windows-x64.exe` + `.sha256` as a separate asset, so no Rust toolchain is needed (not inside the ZIP: every archive file must exist in the tag for the updater and `Test-ReleaseZip`). The `cmd-facade (rust)` leg is in `REQUIRED_LEGS`; `*.rs`/`*.toml` pinned to `eol=lf` |
 | v10.4.45 | 09.12.2026 | Fixed: `cmd/mumu-menu-cmd` builds again (Go shebang removed, `return` after `os.Exit(0)`, `switch` on `strings.EqualFold` became `if`, `parsePositiveInt` uses `strconv.Atoi` so `"3.14"` is rejected); the `--index`/`--restore`/`--timeout`/`--deep` parsing is shared through `flagValue`, `hasFlag` and `indexFlag`, a `parseIndex` error keeps its cause, and a bad `--index` or `MUUMU_INDEX` now exits 1 with a clear message. New Go tests cover `indexFlag` and the three verb parsers. The ADB fixtures in `tests/mumu-menu.Tests.ps1` bind a loopback listener on port 0, so a busy 16384+32*n block no longer turns them red. Go checks green; Pester 435 passed on Windows PowerShell 5.1 and PowerShell 7 |
 | v10.4.44 | 08.12.2026 | New "Check for updates" button in `mumu-ui.ps1` opens the About window and starts the update check on load (`Show-AboutWindow -AutoCheck`); `Restore-SpoofState` now deletes files that did not exist at backup time through the `AbsentFiles` map in `backup.json` (a `simulation.json` created after the snapshot is removed and the summary reports how many); the empty catch around the backup.json parse logs through `Write-Debug`. Tests 435 passed on Windows PowerShell 5.1 and PowerShell 7 |
 | v10.4.43 | 08.12.2026 | New `[BS]`/`[RS]` items in the Spoofing group: `Backup-SpoofState` copies `sim-config.json` and the instance's `configs\simulation.json` into `spoof-backups\spoof_<idx>_<stamp>` via a staging directory published with one `Move-Item` (`backup.json` maps each file back to its original path), and `Restore-SpoofState` lists backups, takes a pre-restore safety copy and copies the files back. Fixed: UTF-8 state files are read with `-Encoding UTF8` (5.1 otherwise decodes them with the ANSI code page and produces mojibake), MuMuManager JSON goes through `Out-String -Width 4096`, and the Release Guard compares the ZIP hash against `git archive` output. Tests 433 passed on Windows PowerShell 5.1 and PowerShell 7; `[BS]`/`[RS]` verified against a live instance with byte-for-byte restore |

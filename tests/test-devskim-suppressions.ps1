@@ -19,15 +19,13 @@ $known = @(
     'DS126858' # weak or broken hash algorithm
     'DS137138' # HTTP-based URL without TLS
     'DS162092' # accessing localhost
-    'DS113853' # custom execution policy (process scope in tests/run-pester.ps1)
     'DS173237' # token or key found in source code
     'DS197836' # hash of a time value / insufficient entropy
     'DS440001' # generic hard-coded SSL/TLS protocol
-    'DS440016' # generic hard-coded SSL/TLS protocol (DevSkim CI rule id)
     'DS440020' # .NET hard-coded SSL/TLS versions
 )
 
-$files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'bootstrap-update.ps1', 'install.ps1', 'tests/run-pester.ps1',
+$files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'bootstrap-update.ps1', 'tests/run-pester.ps1',
     'tests/mumu-menu.Tests.ps1', 'tests/test-bootstrap-update.ps1')
 
 $repoRoot = Split-Path -Parent $PSScriptRoot

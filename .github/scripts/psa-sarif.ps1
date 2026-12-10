@@ -96,7 +96,7 @@ foreach ($d in $diagnostics) {
             [ordered]@{
                 physicalLocation = [ordered]@{
                     artifactLocation = [ordered]@{ uri = (ConvertTo-RelativeUri $d.ScriptPath) }
-                    region           = [ordered]@{ startLine = [Math]::Max(1, [int]$d.Line) }
+                    region           = [ordered]@{ startLine = [int]$d.Line }
                 }
             }
         )

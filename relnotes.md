@@ -12,11 +12,7 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.49 | 2026-12-10 | Latest |
-| v10.4.48 | 2026-12-09 | — |
-| v10.4.47 | 2026-12-09 | — |
-| v10.4.46 | 2026-12-09 | — |
-| v10.4.45 | 2026-12-09 | — |
+| v10.4.45 | 2026-12-09 | Latest |
 | v10.4.44 | 2026-12-08 | — |
 | v10.4.43 | 2026-12-08 | — |
 | v10.4.42 | 2026-12-07 | — |
@@ -69,43 +65,6 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
-
-## v10.4.50 (2026-12-10)
-
-- Fix: РїСЂРѕРІРµСЂРєР° РѕР±РЅРѕРІР»РµРЅРёР№ Рё РїСЂРѕРІРµСЂРєР° GitHub-С‚РѕРєРµРЅР° Р±РѕР»СЊС€Рµ РЅРµ РІРёСЃРЅСѓС‚ РЅР° Schannel вЂ” РґРѕР±Р°РІР»РµРЅР° Р±С‹СЃС‚СЂР°СЏ РїСЂРѕРІРµСЂРєР° СЃРІСЏР·Рё (probe СЃ Р¶С‘СЃС‚РєРёРј СѓР±РёР№СЃС‚РІРѕРј РїСЂРѕС†РµСЃСЃР°) Рё Р·Р°РїР°СЃРЅРѕР№ РїСѓС‚СЊ С‡РµСЂРµР· git (OpenSSL). РџСѓСЃС‚С‹Рµ Р±Р»РѕРєРё catch Р·Р°РїРѕР»РЅРµРЅС‹.
-- Fix: РЅРµРѕР±СЂР°Р±РѕС‚Р°РЅРЅС‹Рµ РёСЃРєР»СЋС‡РµРЅРёСЏ (NRE) РІ С‚РёРєР°С… DispatcherTimer РѕРєРЅР° MuMu Manager (РѕР±РЅРѕРІР»РµРЅРёРµ СЃРїРёСЃРєР°, РІРєР»Р°РґРєР° В«РџСЂРёР»РѕР¶РµРЅРёСЏВ», РѕРєРЅРѕ В«Рћ РїСЂРѕРіСЂР°РјРјРµВ») С‚РµРїРµСЂСЊ Р»РѕРіРёСЂСѓСЋС‚СЃСЏ СЃРѕ СЃС‚РµРєС‚СЂРµР№СЃРѕРј Рё РЅРµ СЂРѕРЅСЏСЋС‚ РїСЂРёР»РѕР¶РµРЅРёРµ.
-- DevSkim/PSScriptAnalyzer: РїРѕРґР°РІР»РµРЅРёСЏ РґР»СЏ РЅРѕРІС‹С… РІС‹Р·РѕРІРѕРІ curl СЃ --tlsv1.2.
-
-**EN summary (v10.4.50):** Update check and GitHub token verification no longer hang on Schannel: a fast connectivity probe with a hard kill timeout plus a git (OpenSSL) fallback was added; empty catch blocks filled. Unhandled NREs in the MuMu Manager window DispatcherTimer ticks (instance refresh, Apps tab, About dialog) are now caught, logged with full stack trace and no longer crash the app. DevSkim/PSScriptAnalyzer suppressions added for the new curl --tlsv1.2 calls. Local suite: 445 passed, 0 failed.
-## v10.4.49 (2026-12-10)
-
-- Tests: новый набор `tests/test-mumu-ui-async.ps1` (10 тестов) проверяет асинхронное обновление списка экземпляров в `mumu-ui.ps1` на настоящем коде скрипта, без копий функций в тесте. Файл включён в `tests/run-pester.ps1`, поэтому полный набор и CI запускают его, а `tests/test-deployed-layout.ps1` копирует его в макет установки.
-- Tests: `tests/run-pester.ps1` выставляет политику запуска `Bypass` только для своего процесса. Локальный прогон теперь совпадает с CI на машине с `RemoteSigned`: раньше две группы тестов падали с `PSSecurityException` на неподписанных скриптах репозитория. Политика машины не меняется, права администратора не нужны.
-- Локальный прогон: 445 прошло, 0 упало.
-
-**EN summary (v10.4.49):** New `tests/test-mumu-ui-async.ps1` (10 tests) covers the asynchronous instance-list refresh in `mumu-ui.ps1` against the real script code, with no copies of the functions in the test. `tests/run-pester.ps1` now runs it in the full suite and CI, and `tests/test-deployed-layout.ps1` copies it into the installed-layout fixture. The runner also sets the process-scope execution policy to `Bypass`, so a local run matches CI on a `RemoteSigned` machine: two test groups used to fail with `PSSecurityException` on the unsigned repo scripts. The machine policy is unchanged and no admin rights are needed. Local suite: 445 passed, 0 failed.
-
-## v10.4.48 (2026-12-09)
-
-- Fix: `install.ps1` публикуется с UTF-8 BOM, чтобы Windows PowerShell 5.1 корректно его читал; `psa-sarif.ps1` ограничивает SARIF `startLine` снизу значением 1, чтобы загрузка CodeQL оставалась валидной.
-
-**EN summary (v10.4.48):** `install.ps1` now carries a UTF-8 BOM (fixes PowerShell 5.1 parsing) and the SARIF `startLine` is clamped to >= 1 (keeps the CodeQL upload valid).
-
-## v10.4.47 (2026-12-09)
-
-- New: `install.cmd` — двойной клик по нему запускает `install.ps1` с нужными флагами (`-ExecutionPolicy Bypass`) и не закрывает окно при ошибке, так что установку можно запустить прямо со страницы релиза без открытия терминала. Файл публикуется тем же релизом.
-
-**EN summary (v10.4.47):** `install.cmd` — a double-click launcher for `install.ps1`. It runs with `-ExecutionPolicy Bypass` and keeps the window open on failure, so the installer can be started straight from the release page without opening a terminal. It ships as a release asset.
-
-## v10.4.46 (2026-12-09)
-
-- New: установщик `install.ps1`. Скачивает релиз, сверяет SHA-256 со сайдкаром, распаковывает в папку, которую вы укажете (по умолчанию `%LOCALAPPDATA%\MuMuManager-CLI-Menu`), и кладёт готовую сборку CLI, если она есть в релизе. Пишет только в эту папку: нет ключей реестра, нет правок PATH, нет служб; удаление — удалить папку. Установщик публикуется тем же релизом.
-- New: CLI теперь один — на Rust. Go-фасад и `go.mod` удалены, `cmd/mumu-menu-cmd` это Rust-крейт с теми же глаголами, флагами, сообщениями и кодами возврата. Один реализация вместо двух, которые нужно держать синхронно.
-- New: релиз собирает Windows-сборку CLI (`mumu-menu-cmd-<tag>-windows-x64.exe` + `.sha256`) на runner'е и публикует её отдельным ассетом — Rust пользователю ставить не нужно. Внутри ZIP её нет намеренно: каждый файл архива должен быть в теге, иначе апдейтеры не смогут его сверить и `Test-ReleaseZip` на установке покажет «unexpected».
-- CI: лег `cmd-facade (rust)` (`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`) внесён в `REQUIRED_LEGS` релизного гейта — красная сборка Rust блокирует публикацию.
-- Fixed: `*.rs` и `*.toml` закреплены `eol=lf` в `.gitattributes`, иначе `rustfmt --check` падал на Windows-копии, хотя в CI всё было зелёным.
-
-**EN summary (v10.4.46):** new `install.ps1` installer: it downloads a release, checks the SHA-256 sidecar, unpacks into the folder you choose (default `%LOCALAPPDATA%\MuMuManager-CLI-Menu`), and adds the prebuilt CLI when the release carries it. It writes only inside that folder - no registry keys, no PATH change, no service - and it ships as a release asset. The CLI is now Rust only: the Go facade and `go.mod` are gone and `cmd/mumu-menu-cmd` is the Rust crate with the same verbs, flags, messages and exit codes, so there is one implementation instead of two to keep in step. The release workflow cross-compiles `mumu-menu-cmd-<tag>-windows-x64.exe` (+ `.sha256`) and publishes it as a separate asset, so users need no Rust toolchain; it is deliberately not inside the ZIP, because every archive file must exist in the tag for the updaters to hash it and for `Test-ReleaseZip` to accept the file set. The `cmd-facade (rust)` leg (fmt, clippy, test) is in `REQUIRED_LEGS`, so a red Rust build blocks a release, and `*.rs`/`*.toml` are pinned to `eol=lf` because `rustfmt --check` failed on a Windows checkout while CI stayed green.
 
 ## v10.4.45 (2026-12-09)
 

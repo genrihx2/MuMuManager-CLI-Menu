@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.50'
+$scriptVer = '10.4.45'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -765,11 +765,11 @@ function Repair-CurlRevocation {
         [string]$ConfigDir = ''
     )
     try {
-        $null = & $CurlExe -s -o NUL --tlsv1.2 --connect-timeout 5 --max-time 10 $ProbeUrl 2>$null # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
+        $null = & $CurlExe -s -o NUL --connect-timeout 10 --max-time 20 $ProbeUrl 2>$null
         if ($LASTEXITCODE -eq 0) { return $false }
         # Only a revocation-only failure can be repaired this way: the same
         # URL must succeed once the lookup is skipped.
-        $null = & $CurlExe -s -o NUL --tlsv1.2 --ssl-no-revoke --connect-timeout 5 --max-time 10 $ProbeUrl 2>$null # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
+        $null = & $CurlExe -s -o NUL --ssl-no-revoke --connect-timeout 10 --max-time 20 $ProbeUrl 2>$null
         if ($LASTEXITCODE -ne 0) { return $false }
         if (-not $ConfigDir) { $ConfigDir = Join-Path ([System.IO.Path]::GetTempPath()) 'mumu-curl-home' }
         if (-not (Test-Path -LiteralPath $ConfigDir)) { New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null }
@@ -791,7 +791,7 @@ $script:CurlRevocationRepaired = Repair-CurlRevocation
 # response. This is exactly the bug behind the false "Token invalid!" in [K].
 function Get-CurlGitHubArgs {
     param([string[]]$ExtraArgs = @(), [string]$Token)
-    $curlArgs = @('-s', '--tlsv1.2') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '30') # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
+    $curlArgs = @('-s') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '30')
     $tk = $Token
     if (-not $PSBoundParameters.ContainsKey('Token')) {
         try { $tk = (Get-Variable -Scope Script -Name GitHubToken -ErrorAction Stop).Value } catch { $tk = $null }
@@ -911,7 +911,7 @@ function Invoke-GitHubGet {
     # whole request ("Update check failed (exit 35)", v1.21.9). The PS-level
     # loop retries them in-process; the header dump (-D) covers every
     # internal attempt, so the ETag/status parsing is unaffected.
-    $curlBase = @('-s', '--tlsv1.2') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', "$TimeoutSec") # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
+    $curlBase = @('-s') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', "$TimeoutSec")
     if ($Url -match '^https://api\.github\.com/repos/.+/contents/') {
         $curlBase += @('-H', 'Accept: application/vnd.github.raw')
     } elseif ($Url -match '^https://api\.github\.com/') {
@@ -2831,43 +2831,6 @@ function Update-FromGitHub {
     }
 
     try {
-        # Fast connectivity probe: on machines where Schannel cannot complete
-        # the TLS handshake (e.g. CRYPT_E_REVOCATION_OFFLINE or a stale CA
-        # store) every curl call below would hang until --max-time. Probe
-        # once with a hard kill so the menu never blocks on a dead network.
-        $probeOk = $false
-        try {
-            $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
-            if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { Write-Debug ("probe kill failed: " + $_.Exception.Message) }; $probeOk = $false }
-        } catch { $probeOk = $false }
-        if (-not $probeOk) {
-            # Schannel on this machine cannot reach GitHub, but git uses its
-            # own TLS backend (OpenSSL) and may still work. Fall back to
-            # `git ls-remote` for a version check only (no file downloads).
-            $gitTag = $null
-            try {
-                $gitOut = & git ls-remote --tags origin 2>$null
-                if ($LASTEXITCODE -eq 0 -and $gitOut) {
-                    $tags = @($gitOut | ForEach-Object { if ($_ -match 'refs/tags/(v[\d.]+)\s*$') { $Matches[1] } })
-                    if ($tags.Count -gt 0) { $gitTag = ($tags | Sort-Object { [version]($_ -replace '^v','') } | Select-Object -Last 1) }
-                }
-            } catch { $gitTag = $null }
-            if ($gitTag) {
-                $localTag = ''
-                if (Test-Path -LiteralPath $VersionFile) { try { $localTag = (Get-Content -LiteralPath $VersionFile -Raw).Trim() } catch { Write-Debug ("version file read failed: " + $_.Exception.Message) } }
-                if ($localTag -and $localTag -ne $gitTag) {
-                    Write-Host "  Update available: $gitTag (current: $localTag)" -ForegroundColor Yellow
-                    Write-Host '  Network (curl/Schannel) is down, so auto-update cannot download. Fix: update Windows/certs or run git with OpenSSL.' -ForegroundColor Yellow
-                } elseif (-not $Passive) {
-                    Write-Host "  Up to date ($gitTag) (via git)" -ForegroundColor DarkGray
-                }
-            } else {
-                if (-not $Passive) { Write-Host '  GitHub unreachable (network/TLS). Skipping update check.' -ForegroundColor Yellow }
-                Write-Debug 'Update check skipped: connectivity probe and git fallback failed.'
-            }
-            return
-        }
-
         # Fetch structured release info via the Get-ReleaseInfo helper (the
         # single transport - token, Accept, ETag cache and retries all live
         # inside Invoke-GitHubGet). -Failure reports why an empty result came
@@ -7242,13 +7205,6 @@ function Test-Security {
     function Test-TokenHttp {
         $tmpHead = Join-Path $env:TEMP ("gh_" + [Guid]::NewGuid().ToString('N') + '.hdr')
         try {
-            # Fast connectivity probe (see update check): avoid a 30s hang on dead Schannel.
-            $probeOk = $false
-            try {
-                $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
-                if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { Write-Debug ("probe kill failed: " + $_.Exception.Message) }; $probeOk = $false }
-            } catch { $probeOk = $false }
-            if (-not $probeOk) { return $null }
             $headArgs = @('-s', '--connect-timeout', '30', '--max-time', '30', '-D', $tmpHead, '-H', "Authorization: token $GitHubToken", 'https://api.github.com/user')
             $rawUser = & curl.exe @headArgs 2>$null
             $user = (@($rawUser) | Out-String -Width 4096 | ConvertFrom-Json)
@@ -8598,19 +8554,6 @@ function Set-EphemeralToken {
     if (ConvertFrom-SecureToken $sec) {
         $plain = ConvertFrom-SecureToken $sec
         Write-Host 'Testing...' -ForegroundColor Yellow
-        # Fast connectivity probe: on machines where Schannel cannot complete
-        # the TLS handshake, every curl call below would hang until --max-time.
-        # Probe once with a hard kill so the token check never blocks.
-        $probeOk = $false
-        try {
-            $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
-            if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { Write-Debug ("probe kill failed: " + $_.Exception.Message) }; $probeOk = $false }
-        } catch { $probeOk = $false }
-        if (-not $probeOk) {
-            Write-Host 'Token check failed: GitHub did not respond (network problem). Nothing was saved.' -ForegroundColor Red
-            Write-Host 'Note: a valid token is NOT invalidated by a failed check. Try again later.' -ForegroundColor Yellow
-            return
-        }
         $rawStr = Invoke-GitHubApiGet -Url 'https://api.github.com/user' -Token $plain
         $user = $rawStr | ConvertFrom-Json
         if ($user.login) {
