@@ -845,34 +845,53 @@ function Get-SelectedIndex {
 # --- apps tab --------------------------------------------------------------
 # The app list and every app action go through MuMuManager's own adb transport
 # (`adb --vmindex <i> --cmd "shell ..."`), exactly like the console menu: the
-# window never starts adb.exe itself and never manages the bridge. Calls are
-# wrapped in a job so a dead bridge times out instead of freezing the window.
+# window never starts adb.exe itself and never manages the bridge. Calls run in
+# a child process and poll its exit while pumping the dispatcher, so a dead
+# bridge times out instead of freezing the window.
 function Invoke-Adb {
     param([string]$Index, [string]$Command, [int]$TimeoutSec = 30)
     if (-not $script:Mgr) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found'; Timeout = $false } }
+    # Run the manager in a child process and poll its exit while pumping the
+    # dispatcher: the UI stays responsive instead of blocking on Wait-Job.
+    $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-adb-" + [Guid]::NewGuid().ToString('N') + ".log")
+    $errLog = "$log.err"
+    $proc = $null
     try {
-        $job = Start-Job -ScriptBlock {
-            param($Mgr, $Index, $Command)
-            $prev = $OutputEncoding
-            try {
-                $OutputEncoding = [System.Text.Encoding]::UTF8
-                (& $Mgr adb --vmindex $Index --cmd "shell $Command" 2>&1 | Out-String)
-            } finally { $OutputEncoding = $prev }
-        } -ArgumentList $script:Mgr, $Index, $Command
+        $proc = Start-Process -FilePath $script:Mgr -ArgumentList @('adb', '--vmindex', $Index, '--cmd', ("shell " + $Command)) -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
     } catch {
-        return [pscustomobject]@{ Ok = $false; Text = $_.Exception.Message; Timeout = $false }
+        Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
+        Write-Debug ("Invoke-Adb start failed: " + $_.Exception.Message)
     }
+    if (-not $proc) {
+        $t = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { 'failed to start MuMuManager' }
+        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+        return [pscustomobject]@{ Ok = $false; Text = $t; Timeout = $false }
+    }
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $timedOut = $false
+    while (-not $proc.HasExited) {
+        if ((Get-Date) -gt $deadline) { $timedOut = $true; break }
+        if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-Debug ("dispatcher pump failed: " + $_.Exception.Message) } }
+        Start-Sleep -Milliseconds 50
+    }
+    if ($timedOut) {
+        try { $proc.Kill() } catch { Write-Debug ("kill failed: " + $_.Exception.Message) }
+        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+        return [pscustomobject]@{ Ok = $false; Text = ("adb timeout after ${TimeoutSec}s"); Timeout = $true }
+    }
+    $text = ''
     try {
-        if (-not (Wait-Job $job -Timeout $TimeoutSec)) {
-            Stop-Job $job -ErrorAction SilentlyContinue
-            return [pscustomobject]@{ Ok = $false; Text = "adb timeout after ${TimeoutSec}s"; Timeout = $true }
+        if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
+        if (Test-Path -LiteralPath $errLog) {
+            $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
+            if ($e) { $text = ($text + "`r`n" + $e).Trim() }
         }
-        $text = (Receive-Job $job -ErrorAction SilentlyContinue | Out-String).Trim()
-        $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
-        return [pscustomobject]@{ Ok = $ok; Text = $text; Timeout = $false }
     } finally {
-        Remove-Job $job -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
     }
+    $text = $text.Trim()
+    $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
+    return [pscustomobject]@{ Ok = $ok; Text = $text; Timeout = $false }
 }
 
 function Test-InstanceRunning {
@@ -900,8 +919,10 @@ function Get-AppPackages {
 
 $script:AppsAll = @()
 $script:AppsIndex = ''
-$script:AppsLoadJob = $null
+$script:AppsLoadProc = $null
 $script:AppsLoadTimer = $null
+$script:AppsLoadLog = $null
+$script:AppsLoadErrLog = $null
 
 function Update-AppsView {
     $filter = ([string]$ui.AppsFilterBox.Text).Trim()
@@ -912,11 +933,22 @@ function Update-AppsView {
     else { $ui.AppsCountText.Text = '' }
 }
 
+function Stop-AppsLoad {
+    if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
+    if ($script:AppsLoadProc) {
+        try { if (-not $script:AppsLoadProc.HasExited) { $script:AppsLoadProc.Kill() } } catch { Write-Debug ("kill failed: " + $_.Exception.Message) }
+        $script:AppsLoadProc = $null
+    }
+    if ($script:AppsLoadLog) { Remove-Item -LiteralPath $script:AppsLoadLog -Force -ErrorAction SilentlyContinue }
+    if ($script:AppsLoadErrLog) { Remove-Item -LiteralPath $script:AppsLoadErrLog -Force -ErrorAction SilentlyContinue }
+    $script:AppsLoadLog = $null
+    $script:AppsLoadErrLog = $null
+}
+
 function Update-AppsList {
     $sel = $ui.InstanceList.SelectedItem
     if (-not $sel) {
-        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
-        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
+        Stop-AppsLoad
         $script:AppsAll = @()
         $script:AppsIndex = ''
         $ui.AppsHeader.Text = 'Приложения: сначала выберите устройство'
@@ -927,48 +959,84 @@ function Update-AppsList {
     $script:AppsIndex = $i
     $ui.AppsHeader.Text = "Приложения: $($sel.Name) (инстанс $i)"
     if (-not (Test-InstanceRunning -Index $i)) {
-        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
-        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
+        Stop-AppsLoad
         $script:AppsAll = @()
         Update-AppsView
         Set-Status "Инстанс ${i} не запущен - список приложений читается у работающего Android"
         return
     }
-    # Read package list synchronously: background jobs do not capture MuMuManager
-    # output reliably, which left the apps tab empty.
+    Stop-AppsLoad
     $script:AppsAll = @()
     Update-AppsView
     Set-Status ("Reading packages for instance " + $i + "...")
     $ui.AppsRefreshButton.IsEnabled = $false
     $includeSystem = [bool]$ui.AppsSystemCheck.IsChecked
-    $text = ''
+    $cmd = if ($includeSystem) { 'pm list packages' } else { 'pm list packages -3' }
+
+    $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-apps-" + [Guid]::NewGuid().ToString('N') + ".log")
+    $errLog = "$log.err"
+    $proc = $null
     try {
-        $prevEnc = $OutputEncoding
-        try {
-            $OutputEncoding = [System.Text.Encoding]::UTF8
-            $cmd = if ($includeSystem) { 'pm list packages' } else { 'pm list packages -3' }
-            $text = (& $script:Mgr adb --vmindex $i --cmd "shell $cmd" 2>&1 | Out-String)
-        } finally { $OutputEncoding = $prevEnc }
+        $proc = Start-Process -FilePath $script:Mgr -ArgumentList @('adb', '--vmindex', $i, '--cmd', ("shell " + $cmd)) -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
     } catch {
+        Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
+        Write-Debug ("Update-AppsList start failed: " + $_.Exception.Message)
+    }
+    if (-not $proc) {
         $ui.AppsRefreshButton.IsEnabled = $true
-        Set-Status ("Packages not received: " + $_.Exception.Message)
-        Add-DeviceLog ("apps list -> " + $_.Exception.Message)
+        Set-Status 'Packages not received: failed to start MuMuManager'
+        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
         return
     }
-    $packages = @()
-    foreach ($line in ($text -split "`r?`n")) {
-        if ($line -match '^\s*package:([A-Za-z0-9._]+)\s*$') { $packages += $Matches[1] }
-    }
-    $script:AppsAll = @($packages | Sort-Object -Unique)
-    Update-AppsView
-    $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
-    $ui.AppsRefreshButton.IsEnabled = $true
-    if ($ok -and $script:AppsAll.Count -gt 0) { Set-Status ("Packages: " + $script:AppsAll.Count) }
-    elseif ($ok) { Set-Status 'Package list is empty for this instance' }
-    else {
-        Set-Status ("Packages not received: " + $text)
-                Add-DeviceLog ("apps list -> " + $text)
-    }
+    $script:AppsLoadProc = $proc
+    $script:AppsLoadLog = $log
+    $script:AppsLoadErrLog = $errLog
+    $script:AppsLoadIndex = $i
+
+    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(200)
+    $timer.Add_Tick({
+        $proc = $script:AppsLoadProc
+        if (-not $proc -or -not $proc.HasExited) { return }
+        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop() }
+        $log = $script:AppsLoadLog
+        $errLog = $script:AppsLoadErrLog
+        $loadIndex = $script:AppsLoadIndex
+        $text = ''
+        try {
+            if ($log -and (Test-Path -LiteralPath $log)) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
+            if ($errLog -and (Test-Path -LiteralPath $errLog)) {
+                $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
+                if ($e) { $text = ($text + "`r`n" + $e).Trim() }
+            }
+        } finally {
+            Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+            $script:AppsLoadProc = $null
+            $script:AppsLoadLog = $null
+            $script:AppsLoadErrLog = $null
+            $ui.AppsRefreshButton.IsEnabled = $true
+        }
+        # Drop a late result if the user switched instances in the meantime.
+        $current = ''
+        $selNow = $ui.InstanceList.SelectedItem
+        if ($selNow) { $current = [string]$selNow.Index }
+        if ($loadIndex -ne $current) { return }
+        $packages = @()
+        foreach ($line in ($text -split "`r?`n")) {
+            if ($line -match '^\s*package:([A-Za-z0-9._]+)\s*$') { $packages += $Matches[1] }
+        }
+        $script:AppsAll = @($packages | Sort-Object -Unique)
+        Update-AppsView
+        $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
+        if ($ok -and $script:AppsAll.Count -gt 0) { Set-Status ("Packages: " + $script:AppsAll.Count) }
+        elseif ($ok) { Set-Status 'Package list is empty for this instance' }
+        else {
+            Set-Status ("Packages not received: " + $text)
+            Add-DeviceLog ("apps list -> " + $text)
+        }
+    })
+    $script:AppsLoadTimer = $timer
+    $timer.Start()
 }
 
 function Get-AppsTarget {
@@ -2567,8 +2635,7 @@ $window.Add_Loaded({
     })
 
 $window.Add_Closing({
-        if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
-        if ($script:AppsLoadJob) { Stop-Job $script:AppsLoadJob -ErrorAction SilentlyContinue; Remove-Job $script:AppsLoadJob -Force -ErrorAction SilentlyContinue; $script:AppsLoadJob = $null }
+        Stop-AppsLoad
         if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop(); $script:ViewRefreshTimer = $null }
         if ($script:ViewRefreshJob) { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue; $script:ViewRefreshJob = $null }
     })
