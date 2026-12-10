@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.45 | 2026-12-09 | Latest |
+| v10.4.46 | 2026-12-10 | Latest |
+| v10.4.45 | 2026-12-09 | — |
 | v10.4.44 | 2026-12-08 | — |
 | v10.4.43 | 2026-12-08 | — |
 | v10.4.42 | 2026-12-07 | — |
@@ -65,6 +66,16 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.46 (2026-12-10)
+
+- Fixed: окно «О программе» больше не показывает чёрный квадрат и не зависает: проверка обновлений запускается без `-Wait` на UI-потоке, а результат собирает `DispatcherTimer` каждые 250 мс; окно стало непрозрачным, запуск отложен на 150 мс, чтобы диалог успел отрисоваться.
+- Fixed: вкладка «Приложения» не замораживает окно и не теряет результат при переключении инстанса: `Invoke-Adb` и `Update-AppsList` ушли в фоновый процесс с перенаправлением вывода, результат отбрасывается, если за время загрузки выбрали другое устройство.
+- Fixed: список устройств обновляется в фоне (`Start-Job` + опрос через `DispatcherTimer` 120 мс), а не синхронно на главном потоке на каждый чих; повторный запрос, пока идёт предыдущий, не плодит второй job.
+- Fixed: тики всех `DispatcherTimer` защищены от null и необработанных исключений: в catch пишется `ScriptStackTrace` и `Exception.StackTrace`, job и кнопка восстанавливаются, а ошибка больше не всплывает как «Необработанное исключение» из `DispatcherTimer.FireTick`.
+- Tests: Pester — **445 passed / 0 failed**; добавлены тесты асинхронного обновления списка на реальном коде `mumu-ui.ps1` с фейковым менеджером.
+
+**EN summary (v10.4.46):** The About window no longer shows a black square or freezes: the update check runs without `-Wait` on the UI thread and a `DispatcherTimer` every 250 ms collects the result; the window is opaque now and the start is delayed by 150 ms so the dialog paints first. The Apps tab no longer freezes the window or loses its result when the instance is switched: `Invoke-Adb` and `Update-AppsList` run in a background process with redirected output, and a late result is dropped once the user picked another instance. The device list refreshes in the background (`Start-Job` plus a 120 ms `DispatcherTimer` poll) instead of synchronously on the main thread, and a second request while one is running does not spawn another job. Every timer tick is guarded against nulls and unhandled exceptions: the catch logs the script stack and the .NET stack, restores the job and the buttons, and nothing surfaces as an unhandled `DispatcherTimer.FireTick` exception any more. Tests: Pester 445 passed / 0 failed, with new async-refresh tests running the real `mumu-ui.ps1` code against a fake manager.
 
 ## v10.4.45 (2026-12-09)
 
