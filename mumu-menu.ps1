@@ -2838,7 +2838,7 @@ function Update-FromGitHub {
         $probeOk = $false
         try {
             $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
-            if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { }; $probeOk = $false }
+            if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { Write-Debug ("probe kill failed: " + $_.Exception.Message) }; $probeOk = $false }
         } catch { $probeOk = $false }
         if (-not $probeOk) {
             # Schannel on this machine cannot reach GitHub, but git uses its
@@ -2854,7 +2854,7 @@ function Update-FromGitHub {
             } catch { $gitTag = $null }
             if ($gitTag) {
                 $localTag = ''
-                if (Test-Path -LiteralPath $VersionFile) { try { $localTag = (Get-Content -LiteralPath $VersionFile -Raw).Trim() } catch { } }
+                if (Test-Path -LiteralPath $VersionFile) { try { $localTag = (Get-Content -LiteralPath $VersionFile -Raw).Trim() } catch { Write-Debug ("version file read failed: " + $_.Exception.Message) } }
                 if ($localTag -and $localTag -ne $gitTag) {
                     Write-Host "  Update available: $gitTag (current: $localTag)" -ForegroundColor Yellow
                     Write-Host '  Network (curl/Schannel) is down, so auto-update cannot download. Fix: update Windows/certs or run git with OpenSSL.' -ForegroundColor Yellow
