@@ -1,4 +1,4 @@
-﻿# MuMuManager CLI Menu
+# MuMuManager CLI Menu
 
 Главное меню утилиты MuMuManager CLI запускает крупную обёртку mumu-menu.ps1 над машинным кодом MuMuManager CLI. Подменю «Что нового» раскрашивает свой выпуск в терминальном текстовом окне; скрипт публикует свои ноты как настоящие release notes на GitHub.
 
