@@ -1998,7 +1998,7 @@ function Show-AboutWindow {
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
         Title="О MuMu Manager" Width="560" Height="430"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStyle="None" AllowsTransparency="False" Background="#1E1E1E"
         ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" FontFamily="Segoe UI">
   <Window.Resources>
@@ -2019,10 +2019,7 @@ function Show-AboutWindow {
     </Style>
   </Window.Resources>
 
-  <Border CornerRadius="14" Background="#2A2A2A" BorderBrush="#3A3A3A" BorderThickness="1" Margin="12">
-    <Border.Effect>
-      <DropShadowEffect BlurRadius="30" ShadowDepth="0" Opacity="0.55" Color="#000000"/>
-    </Border.Effect>
+  <Border CornerRadius="14" Background="#2A2A2A" BorderBrush="#3A3A3A" BorderThickness="1">
     <Grid Margin="18,10,18,0">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
@@ -2107,46 +2104,109 @@ function Show-AboutWindow {
             & $setState 'Проверяю обновления...' $null
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-about-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
-            try {
-                $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
-                $uiPath = Join-Path $PSScriptRoot 'mumu-ui.ps1'
-                if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) {
-                    & $setState 'Не найден mumu-menu.ps1' 'Повторить'
-                    return
-                }
-                $uiBefore = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
-                $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-                $proc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update') -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
-                $out = ''
-                if (Test-Path -LiteralPath $log) { $out = (Get-Content -LiteralPath $log -Raw) }
-                if (Test-Path -LiteralPath $errLog) {
-                    $err = (Get-Content -LiteralPath $errLog -Raw)
-                    if ($err) { $out = ($out + "`r`n" + $err).Trim() }
-                }
-                $uiAfter = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
-                $applied = ($proc.ExitCode -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
-                & $showVer
-                if ($applied -and $uiAfter -ne $uiBefore) {
-                    & $setState 'Обновление установлено, перезапускаю...' $null
-                    Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
-                    $dlg.Close()
-                    $window.Close()
-                    return
-                }
-                if ($applied) { & $setState 'Обновление установлено' 'Проверить снова' }
-                elseif ($out -match 'Up to date') { & $setState 'Установлена последняя версия' 'Проверить снова' }
-                else { & $setState 'Ошибка сети, пожалуйста' 'Повторить' }
-            } catch {
-                & $setState 'Ошибка обновления' 'Повторить'
-            } finally {
-                Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
-                Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
+            # The update downloads a release, which can take a minute. It used to
+            # run with Start-Process -Wait on the UI thread: the window could not
+            # paint, so it showed as a bare black rectangle and Windows marked it
+            # "Не отвечает" until the download finished. The download now runs in
+            # a background job, and a DispatcherTimer collects the result here on
+            # the UI thread.
+            $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
+            $uiPath = Join-Path $PSScriptRoot 'mumu-ui.ps1'
+            if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) {
+                & $setState 'Не найден mumu-menu.ps1' 'Повторить'
                 $dlg.Tag.Running = $false
                 $link.IsEnabled = $true
+                return
             }
+            $uiBefore = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+            # Start-Process without -Wait returns at once. A Start-Job stood here
+            # before: starting the job blocked the UI thread for seconds, so the
+            # window was marked "Не отвечает" before the update even began.
+            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+            $proc = $null
+            try {
+                $proc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update') -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+            } catch {
+                Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
+            }
+            if (-not $proc) {
+                $startErr = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { '' }
+                Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
+                Add-DeviceLog ("Ошибка запуска обновления: $startErr")
+                & $setState 'Ошибка обновления' 'Повторить'
+                $dlg.Tag.Running = $false
+                $link.IsEnabled = $true
+                return
+            }
+            $dlg.Tag.Proc = $proc
+            $dlg.Tag.Log = $log
+            $dlg.Tag.ErrLog = $errLog
+            $dlg.Tag.UiBefore = $uiBefore
+            $dlg.Tag.UiPath = $uiPath
+            $timer = New-Object System.Windows.Threading.DispatcherTimer
+            $timer.Interval = [TimeSpan]::FromMilliseconds(250)
+            $timer.Add_Tick({
+                    # The tick runs later, after $runUpdate has returned, so the
+                    # locals are gone. Read the state back from the dialog's tag.
+                    $proc = $dlg.Tag.Proc
+                    $log = $dlg.Tag.Log
+                    $errLog = $dlg.Tag.ErrLog
+                    $uiBefore = $dlg.Tag.UiBefore
+                    $uiPath = $dlg.Tag.UiPath
+                    if (-not $proc -or -not $proc.HasExited) { return }
+                    if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
+                    $out = ''
+                    $err = ''
+                    try {
+                        if (Test-Path -LiteralPath $log) { $out = (Get-Content -LiteralPath $log -Raw) }
+                        if (Test-Path -LiteralPath $errLog) { $err = (Get-Content -LiteralPath $errLog -Raw) }
+                    } finally {
+                        Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+                        Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
+                        $dlg.Tag.Proc = $null
+                        $dlg.Tag.Log = $null
+                        $dlg.Tag.ErrLog = $null
+                        $dlg.Tag.Timer = $null
+                        $dlg.Tag.Running = $false
+                        $link.IsEnabled = $true
+                    }
+                    if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
+                    $code = $proc.ExitCode
+                    $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
+                    & $showVer
+                    $uiAfter = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+                    if ($applied -and $uiAfter -ne $uiBefore) {
+                        & $setState 'Обновление установлено, перезапускаю...' $null
+                        $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+                        Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
+                        $dlg.Close()
+                        $window.Close()
+                        return
+                    }
+                    if ($applied) { & $setState 'Обновление установлено' 'Проверить снова' }
+                    elseif ($out -match 'Up to date') { & $setState 'Установлена последняя версия' 'Проверить снова' }
+                    else { & $setState 'Ошибка сети, пожалуйста' 'Повторить' }
+                })
+            $dlg.Tag.Timer = $timer
+            $timer.Start()
         }
     $link.Add_Click($runUpdate)
-    if ($AutoCheck) { $dlg.Add_Loaded({ & $runUpdate }) }
+    $dlg.Add_Closing({
+            # Stop watching only: an update that is already running continues.
+            if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
+            $dlg.Tag.Proc = $null
+        })
+    if ($AutoCheck) {
+        # One dispatcher turn of delay lets the dialog paint before the update
+        # starts, so the window never shows up as an unpainted rectangle.
+        $dlg.Add_Loaded({
+                $kick = New-Object System.Windows.Threading.DispatcherTimer
+                $kick.Interval = [TimeSpan]::FromMilliseconds(150)
+                $kick.Add_Tick({ $kick.Stop(); & $runUpdate })
+                $kick.Start()
+            })
+    }
 
         try { $null = $dlg.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return }
 }
