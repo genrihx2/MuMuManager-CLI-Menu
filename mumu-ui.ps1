@@ -817,7 +817,7 @@ function Start-ViewRefresh {
                 $res = Receive-Job -Job $script:ViewRefreshJob -ErrorAction Stop
                 if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
             } catch {
-                Add-DeviceLog ("Refresh failed: " + $_.Exception.Message)
+                Add-DeviceLog ("Refresh failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
             } finally {
                 if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue }
                 $script:ViewRefreshJob = $null
@@ -1037,7 +1037,7 @@ function Update-AppsList {
             Add-DeviceLog ("apps list -> " + $text)
         }
         } catch {
-            Add-DeviceLog ("Apps load tick failed: " + $_.Exception.Message)
+            Add-DeviceLog ("Apps load tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
             if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop() }
         }
     })
@@ -2236,6 +2236,10 @@ function Show-AboutWindow {
                     try {
                         if ($log -and (Test-Path -LiteralPath $log)) { $out = (Get-Content -LiteralPath $log -Raw) }
                         if ($errLog -and (Test-Path -LiteralPath $errLog)) { $err = (Get-Content -LiteralPath $errLog -Raw) }
+
+                    } catch {
+                        Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
+                        if ($dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
                     } finally {
                         Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                         Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
