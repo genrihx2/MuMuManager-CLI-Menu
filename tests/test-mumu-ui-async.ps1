@@ -164,7 +164,7 @@ if (verb === 'info') {
                 $fps  = (& $Manager setting -v all -k max_frame_rate 2>$null | Out-String)
                 [pscustomobject]@{ Info = $info; Fps = $fps }
             } -ArgumentList $script:mgrExe
-            $script:ViewRefreshTimer = New-Object System.Windows.Threading.DispatcherTimer
+            $script:ViewRefreshTimer = & $script:NewTimer
             $script:ViewRefreshTimer.Interval = [TimeSpan]::FromMilliseconds(120)
             $script:ViewRefreshTimer.Start()
         }
@@ -186,6 +186,31 @@ if (verb === 'info') {
                 $script:ViewRefreshJob = $null
                 $script:ViewRefreshTimer.Stop()
             }
+        }
+
+        # The production code builds WPF objects: Get-Brush uses
+        # [System.Windows.Media.BrushConverter] and the refresh creates a
+        # DispatcherTimer. PowerShell resolves those type names only when the
+        # assemblies are loaded, and a GitHub windows runner did not load them on
+        # demand - there the whole suite failed at the first timer with "Cannot
+        # find type [System.Windows.Threading.DispatcherTimer]: verify that the
+        # assembly containing this type is loaded". Load them once, here, before
+        # any production function runs.
+        foreach ($assembly in @('WindowsBase', 'PresentationCore', 'PresentationFramework')) {
+            try {
+                Add-Type -AssemblyName $assembly -ErrorAction Stop
+            } catch {
+                throw ("WPF assembly '$assembly' is not available here ($($_.Exception.Message)). " +
+                    'This suite runs the real mumu-ui.ps1 code, which creates WPF objects, ' +
+                    'so it needs a Windows install with WPF. Nothing else in the file changes that.')
+            }
+        }
+
+        # DispatcherTimer lives in WindowsBase. Load the assembly first: the type
+        # is not always resolvable by name otherwise.
+        $script:NewTimer = {
+            Add-Type -AssemblyName WindowsBase -ErrorAction Stop
+            New-Object System.Windows.Threading.DispatcherTimer
         }
 
         $script:SetMgr = { param([string]$Path) $script:Mgr = $Path }
