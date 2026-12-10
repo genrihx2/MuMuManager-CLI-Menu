@@ -765,11 +765,11 @@ function Repair-CurlRevocation {
         [string]$ConfigDir = ''
     )
     try {
-        $null = & $CurlExe -s -o NUL --tlsv1.2 --connect-timeout 5 --max-time 10 $ProbeUrl 2>$null
+        $null = & $CurlExe -s -o NUL --tlsv1.2 --connect-timeout 5 --max-time 10 $ProbeUrl 2>$null # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
         if ($LASTEXITCODE -eq 0) { return $false }
         # Only a revocation-only failure can be repaired this way: the same
         # URL must succeed once the lookup is skipped.
-        $null = & $CurlExe -s -o NUL --tlsv1.2 --ssl-no-revoke --connect-timeout 5 --max-time 10 $ProbeUrl 2>$null
+        $null = & $CurlExe -s -o NUL --tlsv1.2 --ssl-no-revoke --connect-timeout 5 --max-time 10 $ProbeUrl 2>$null # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
         if ($LASTEXITCODE -ne 0) { return $false }
         if (-not $ConfigDir) { $ConfigDir = Join-Path ([System.IO.Path]::GetTempPath()) 'mumu-curl-home' }
         if (-not (Test-Path -LiteralPath $ConfigDir)) { New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null }
@@ -791,7 +791,7 @@ $script:CurlRevocationRepaired = Repair-CurlRevocation
 # response. This is exactly the bug behind the false "Token invalid!" in [K].
 function Get-CurlGitHubArgs {
     param([string[]]$ExtraArgs = @(), [string]$Token)
-    $curlArgs = @('-s', '--tlsv1.2') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '30')
+    $curlArgs = @('-s', '--tlsv1.2') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '30') # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
     $tk = $Token
     if (-not $PSBoundParameters.ContainsKey('Token')) {
         try { $tk = (Get-Variable -Scope Script -Name GitHubToken -ErrorAction Stop).Value } catch { $tk = $null }
@@ -911,7 +911,7 @@ function Invoke-GitHubGet {
     # whole request ("Update check failed (exit 35)", v1.21.9). The PS-level
     # loop retries them in-process; the header dump (-D) covers every
     # internal attempt, so the ETag/status parsing is unaffected.
-    $curlBase = @('-s', '--tlsv1.2') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', "$TimeoutSec")
+    $curlBase = @('-s', '--tlsv1.2') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', "$TimeoutSec") # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
     if ($Url -match '^https://api\.github\.com/repos/.+/contents/') {
         $curlBase += @('-H', 'Accept: application/vnd.github.raw')
     } elseif ($Url -match '^https://api\.github\.com/') {
@@ -2837,7 +2837,7 @@ function Update-FromGitHub {
         # once with a hard kill so the menu never blocks on a dead network.
         $probeOk = $false
         try {
-            $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden
+            $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
             if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { }; $probeOk = $false }
         } catch { $probeOk = $false }
         if (-not $probeOk) {
