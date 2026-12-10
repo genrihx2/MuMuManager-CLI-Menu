@@ -160,6 +160,10 @@ if (verb === 'info') {
             $env:MUX_FAKE_FPS = $FpsJson
             $script:ViewRefreshJob = Start-Job -ScriptBlock {
                 param($Manager)
+                # Keep the job running long enough that the async contract can be
+                # observed deterministically on fast CI runners (the fake manager
+                # would otherwise exit instantly and flip State to 'Completed').
+                Start-Sleep -Milliseconds 300
                 $info = (& $Manager info -v all 2>$null | Out-String)
                 $fps  = (& $Manager setting -v all -k max_frame_rate 2>$null | Out-String)
                 [pscustomobject]@{ Info = $info; Fps = $fps }
