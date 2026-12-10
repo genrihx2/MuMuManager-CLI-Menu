@@ -171,5 +171,25 @@ if ($Filter -and $executed -eq 0) {
         "so escape [ and ] : -Filter '*``[RepoFiles``]*' instead of -Filter '[RepoFiles]'")
 }
 
+# GitHub Actions shows only the failed test NAME on the run page, and the reason
+# lives in the job log, which needs a token to download. Emit each failure's
+# message as a workflow annotation when running inside Actions, so the reason is
+# visible on the run page (and readable by tooling) without the log.
+if ($env:GITHUB_ACTIONS -eq 'true' -and $result -and $result.FailedCount -gt 0) {
+    foreach ($failed in @($result.Tests | Where-Object { $_.Result -eq 'Failed' })) {
+        $name = if ($failed.ExpandedPath) { $failed.ExpandedPath } else { $failed.Name }
+        $reason = ''
+        if ($failed.ErrorRecord) {
+            $reason = ($failed.ErrorRecord | Out-String).Trim()
+        } elseif ($failed.Result) {
+            $reason = [string]$failed.Result
+        }
+        # One annotation line per failure: fold the newlines and cap the length.
+        $reason = ($reason -replace "`r`n", ' | ' -replace "`n", ' | ' -replace '::', ':')
+        if ($reason.Length -gt 900) { $reason = $reason.Substring(0, 900) + ' ...' }
+        Write-Host "::error title=Pester failure::${name} :: ${reason}"
+    }
+}
+
 if ($result -and $result.FailedCount -gt 0) { exit 1 }
 exit 0
