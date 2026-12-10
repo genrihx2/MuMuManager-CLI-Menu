@@ -36,8 +36,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# CI starts this runner with -ExecutionPolicy Bypass. On a default Windows box
-# (LocalMachine = RemoteSigned) the tests that call Watch-MumuConnections.ps1 and
+# CI starts this runner with -ExecutionPolicy Bypass. On a default Windows box,
+# where the machine policy blocks unsigned scripts, the tests that call
+# Watch-MumuConnections.ps1 and
 # Test-MumuTunnelAB.ps1 with '&' fail with PSSecurityException, because those
 # repo scripts are unsigned - so a local run went red where CI was green. Set
 # the policy for THIS process only: no admin rights, and the machine/user policy
@@ -46,7 +47,7 @@ $ErrorActionPreference = 'Stop'
 $effectivePolicy = Get-ExecutionPolicy
 if ($effectivePolicy -ne 'Bypass' -and $effectivePolicy -ne 'Unrestricted') {
     try {
-        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction Stop
+        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction Stop # DevSkim: ignore DS113853 - process scope only, no policy on the machine is changed
         Write-Host "Execution policy for this run: Bypass (was $effectivePolicy). The machine policy is unchanged."
     } catch {
         # A Group Policy can forbid even the process scope. Do not stop the run:

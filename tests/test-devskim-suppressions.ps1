@@ -19,6 +19,7 @@ $known = @(
     'DS126858' # weak or broken hash algorithm
     'DS137138' # HTTP-based URL without TLS
     'DS162092' # accessing localhost
+    'DS113853' # custom execution policy (process scope in tests/run-pester.ps1)
     'DS173237' # token or key found in source code
     'DS197836' # hash of a time value / insufficient entropy
     'DS440001' # generic hard-coded SSL/TLS protocol
