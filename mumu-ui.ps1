@@ -810,8 +810,8 @@ function Start-ViewRefresh {
         $script:ViewRefreshTimer = New-Object System.Windows.Threading.DispatcherTimer
         $script:ViewRefreshTimer.Interval = [TimeSpan]::FromMilliseconds(120)
         $script:ViewRefreshTimer.Add_Tick({
-            if (-not $script:ViewRefreshJob) { $script:ViewRefreshTimer.Stop(); return }
-            if ($script:ViewRefreshJob.State -eq 'Running') { return }
+            if (-not $script:ViewRefreshJob) { if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }; return }
+            if ($script:ViewRefreshJob -and $script:ViewRefreshJob.State -eq 'Running') { return }
             try {
                 $res = Receive-Job -Job $script:ViewRefreshJob -ErrorAction Stop
                 if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
@@ -819,9 +819,9 @@ function Start-ViewRefresh {
                 Add-DeviceLog ("Refresh failed: " + $_.Exception.Message)
                 throw
             } finally {
-                Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue
+                if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue }
                 $script:ViewRefreshJob = $null
-                $script:ViewRefreshTimer.Stop()
+                if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }
             }
         })
     }
@@ -2159,8 +2159,8 @@ function Show-AboutWindow {
                     $out = ''
                     $err = ''
                     try {
-                        if (Test-Path -LiteralPath $log) { $out = (Get-Content -LiteralPath $log -Raw) }
-                        if (Test-Path -LiteralPath $errLog) { $err = (Get-Content -LiteralPath $errLog -Raw) }
+                        if ($log -and (Test-Path -LiteralPath $log)) { $out = (Get-Content -LiteralPath $log -Raw) }
+                        if ($errLog -and (Test-Path -LiteralPath $errLog)) { $err = (Get-Content -LiteralPath $errLog -Raw) }
                     } finally {
                         Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                         Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
@@ -2175,7 +2175,7 @@ function Show-AboutWindow {
                     $code = $proc.ExitCode
                     $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
                     & $showVer
-                    $uiAfter = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+                    $uiAfter = if ($uiPath -and (Test-Path -LiteralPath $uiPath)) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
                     if ($applied -and $uiAfter -ne $uiBefore) {
                         & $setState 'Обновление установлено, перезапускаю...' $null
                         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
