@@ -5,6 +5,9 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tests/run-pester.ps1
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File tests/run-pester.ps1
+#   The runner also sets the process-scope policy to Bypass itself, so a plain
+#   'pwsh -NoProfile -File tests/run-pester.ps1' matches the CI result on a
+#   RemoteSigned machine without changing the machine policy.
 #   deployed layout (CI): tests/test-deployed-layout.ps1 - wraps this runner
 #   with -ExcludeTag RepoFiles inside a copy holding only deployed files
 #
@@ -32,6 +35,28 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# CI starts this runner with -ExecutionPolicy Bypass. On a default Windows box,
+# where the machine policy blocks unsigned scripts, the tests that call
+# Watch-MumuConnections.ps1 and
+# Test-MumuTunnelAB.ps1 with '&' fail with PSSecurityException, because those
+# repo scripts are unsigned - so a local run went red where CI was green. Set
+# the policy for THIS process only: no admin rights, and the machine/user policy
+# stays exactly as the user set it. '&' runs the script in this same process, so
+# the setting reaches every script the suite calls.
+$effectivePolicy = Get-ExecutionPolicy
+if ($effectivePolicy -ne 'Bypass' -and $effectivePolicy -ne 'Unrestricted') {
+    try {
+        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction Stop # DevSkim: ignore DS113853 - process scope only, no policy on the machine is changed
+        Write-Host "Execution policy for this run: Bypass (was $effectivePolicy). The machine policy is unchanged."
+    } catch {
+        # A Group Policy can forbid even the process scope. Do not stop the run:
+        # only the tests that call repo scripts fail, and the warning says how.
+        Write-Warning ("Could not set the process-scope execution policy: $($_.Exception.Message) " +
+            "Tests that call repo scripts may fail with PSSecurityException while the policy is $effectivePolicy. " +
+            'Rerun with: pwsh -NoProfile -ExecutionPolicy Bypass -File tests/run-pester.ps1')
+    }
+}
 
 if ($ModuleDir) { $env:PSModulePath = "$ModuleDir;$env:PSModulePath" }
 
@@ -116,7 +141,12 @@ if ($PesterVersion -and $loaded -ne [version]$PesterVersion) {
 Write-Host "Pester $loaded on PowerShell $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition))"
 
 $config = New-PesterConfiguration
-$config.Run.Path = Join-Path $PSScriptRoot 'mumu-menu.Tests.ps1'
+# Every Pester file in tests/ goes in this list. A new file is added here, not
+# matched by a wildcard, so a scratch file can never join the suite by accident.
+$config.Run.Path = @(
+    (Join-Path $PSScriptRoot 'mumu-menu.Tests.ps1'),
+    (Join-Path $PSScriptRoot 'test-mumu-ui-async.ps1')
+)
 $config.Run.PassThru = $true
 # Exit only after the -Filter checks below: Run.Exit = $true would end the
 # process inside Invoke-Pester, so a filter matching nothing would never be
@@ -140,6 +170,26 @@ $executed = if ($result) { @($result.Tests | Where-Object { $_.Executed }).Count
 if ($Filter -and $executed -eq 0) {
     throw ("-Filter '$Filter' matched no tests. Full-name matching uses wildcards (-like), " +
         "so escape [ and ] : -Filter '*``[RepoFiles``]*' instead of -Filter '[RepoFiles]'")
+}
+
+# GitHub Actions shows only the failed test NAME on the run page, and the reason
+# lives in the job log, which needs a token to download. Emit each failure's
+# message as a workflow annotation when running inside Actions, so the reason is
+# visible on the run page (and readable by tooling) without the log.
+if ($env:GITHUB_ACTIONS -eq 'true' -and $result -and $result.FailedCount -gt 0) {
+    foreach ($failed in @($result.Tests | Where-Object { $_.Result -eq 'Failed' })) {
+        $name = if ($failed.ExpandedPath) { $failed.ExpandedPath } else { $failed.Name }
+        $reason = ''
+        if ($failed.ErrorRecord) {
+            $reason = ($failed.ErrorRecord | Out-String).Trim()
+        } elseif ($failed.Result) {
+            $reason = [string]$failed.Result
+        }
+        # One annotation line per failure: fold the newlines and cap the length.
+        $reason = ($reason -replace "`r`n", ' | ' -replace "`n", ' | ' -replace '::', ':')
+        if ($reason.Length -gt 900) { $reason = $reason.Substring(0, 900) + ' ...' }
+        Write-Host "::error title=Pester failure::${name} :: ${reason}"
+    }
 }
 
 if ($result -and $result.FailedCount -gt 0) { exit 1 }
