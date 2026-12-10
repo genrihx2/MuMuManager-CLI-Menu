@@ -757,12 +757,13 @@ function Set-FpsField {
     param($Row)
     $text = ''
     if ($Row -and ([string]$Row.FpsLabel -match 'FPS\s*(\d+)')) { $text = $Matches[1] }
-    $ui.FpsBox.Text = $text
+    if ($ui -and $ui.FpsBox) { $ui.FpsBox.Text = $text }
 }
 
 function Apply-InstanceRows {
     param($Rows)
     $rows = @($Rows)
+    if (-not $ui -or -not $ui.InstanceList) { return }
     $selected = $ui.InstanceList.SelectedItem
     $ui.InstanceList.ItemsSource = $rows
     $ui.StatTotal.Text = [string]$rows.Count
@@ -817,7 +818,6 @@ function Start-ViewRefresh {
                 if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
             } catch {
                 Add-DeviceLog ("Refresh failed: " + $_.Exception.Message)
-                throw
             } finally {
                 if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue }
                 $script:ViewRefreshJob = $null
@@ -996,6 +996,7 @@ function Update-AppsList {
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(200)
     $timer.Add_Tick({
+        try {
         $proc = $script:AppsLoadProc
         if (-not $proc -or -not $proc.HasExited) { return }
         if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop() }
@@ -1014,11 +1015,12 @@ function Update-AppsList {
             $script:AppsLoadProc = $null
             $script:AppsLoadLog = $null
             $script:AppsLoadErrLog = $null
-            $ui.AppsRefreshButton.IsEnabled = $true
+            if ($ui -and $ui.AppsRefreshButton) { $ui.AppsRefreshButton.IsEnabled = $true }
         }
         # Drop a late result if the user switched instances in the meantime.
         $current = ''
-        $selNow = $ui.InstanceList.SelectedItem
+        $selNow = $null
+        if ($ui -and $ui.InstanceList) { $selNow = $ui.InstanceList.SelectedItem }
         if ($selNow) { $current = [string]$selNow.Index }
         if ($loadIndex -ne $current) { return }
         $packages = @()
@@ -1033,6 +1035,10 @@ function Update-AppsList {
         else {
             Set-Status ("Packages not received: " + $text)
             Add-DeviceLog ("apps list -> " + $text)
+        }
+        } catch {
+            Add-DeviceLog ("Apps load tick failed: " + $_.Exception.Message)
+            if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop() }
         }
     })
     $script:AppsLoadTimer = $timer
@@ -2217,6 +2223,7 @@ function Show-AboutWindow {
             $timer.Add_Tick({
                     # The tick runs later, after $runUpdate has returned, so the
                     # locals are gone. Read the state back from the dialog's tag.
+                    if (-not $dlg.Tag) { return }
                     $proc = $dlg.Tag.Proc
                     $log = $dlg.Tag.Log
                     $errLog = $dlg.Tag.ErrLog
@@ -2232,12 +2239,14 @@ function Show-AboutWindow {
                     } finally {
                         Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                         Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
-                        $dlg.Tag.Proc = $null
-                        $dlg.Tag.Log = $null
-                        $dlg.Tag.ErrLog = $null
-                        $dlg.Tag.Timer = $null
-                        $dlg.Tag.Running = $false
-                        $link.IsEnabled = $true
+                        if ($dlg.Tag) {
+                            $dlg.Tag.Proc = $null
+                            $dlg.Tag.Log = $null
+                            $dlg.Tag.ErrLog = $null
+                            $dlg.Tag.Timer = $null
+                            $dlg.Tag.Running = $false
+                        }
+                        if ($link) { $link.IsEnabled = $true }
                     }
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
                     $code = $proc.ExitCode
