@@ -810,20 +810,25 @@ function Start-ViewRefresh {
     if (-not $script:ViewRefreshTimer) {
         $script:ViewRefreshTimer = New-Object System.Windows.Threading.DispatcherTimer
         $script:ViewRefreshTimer.Interval = [TimeSpan]::FromMilliseconds(120)
-        $script:ViewRefreshTimer.Add_Tick({
+        $viewTick = {
+            # Poll only. While the job runs, do nothing: no cleanup here, or the
+            # first tick (job still Running) kills the refresh and the list
+            # stays empty forever and every button looks dead.
             if (-not $script:ViewRefreshJob) { if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }; return }
-            if ($script:ViewRefreshJob -and $script:ViewRefreshJob.State -eq 'Running') { return }
+            if ($script:ViewRefreshJob.State -eq 'Running') { return }
             try {
                 $res = Receive-Job -Job $script:ViewRefreshJob -ErrorAction Stop
                 if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
             } catch {
-                Add-DeviceLog ("Refresh failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
+                try { Add-DeviceLog ("Refresh failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("tick log failed: " + $_.Exception.Message) }
             } finally {
-                if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue }
+                try { if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue } } catch { Write-Debug ("job cleanup failed: " + $_.Exception.Message) }
                 $script:ViewRefreshJob = $null
                 if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }
             }
-        })
+        }
+        $script:ViewRefreshTick = $viewTick
+        $script:ViewRefreshTimer.Add_Tick($viewTick)
     }
     $script:ViewRefreshTimer.Start()
 }
@@ -995,7 +1000,7 @@ function Update-AppsList {
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(200)
-    $timer.Add_Tick({
+    $appsTick = {
         try {
         $proc = $script:AppsLoadProc
         if (-not $proc -or -not $proc.HasExited) { return }
@@ -1010,6 +1015,8 @@ function Update-AppsList {
                 $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
                 if ($e) { $text = ($text + "`r`n" + $e).Trim() }
             }
+        } catch {
+            try { Add-DeviceLog ("Apps load read failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("tick log failed: " + $_.Exception.Message) }
         } finally {
             Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
             $script:AppsLoadProc = $null
@@ -1040,7 +1047,9 @@ function Update-AppsList {
             Add-DeviceLog ("Apps load tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
             if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop() }
         }
-    })
+    }
+    $timer.Add_Tick($appsTick)
+    $script:AppsLoadTick = $appsTick
     $script:AppsLoadTimer = $timer
     $timer.Start()
 }
@@ -2152,6 +2161,7 @@ function Show-AboutWindow {
     $verFile = Join-Path $PSScriptRoot '.version'
     $readVer = { try { (Get-Content -LiteralPath $verFile -Raw).Trim() } catch { '' } }
     $showVer = {
+        if (-not $verText) { return }
         $v = & $readVer
         $verText.Text = if ($v) { "Версия: $($v.ToUpperInvariant())" } else { 'Версия: неизвестна' }
     }
@@ -2160,10 +2170,12 @@ function Show-AboutWindow {
 
     $setState = {
         param([string]$text, $actionText)
-        $status.Text = $text
-        if ($actionText) { $link.Content = $actionText; $link.Visibility = 'Visible' }
-        else { $link.Visibility = 'Collapsed' }
-        $dlg.Dispatcher.Invoke([Action] { }, 'Background')
+        if ($status) { $status.Text = $text }
+        if ($link) {
+            if ($actionText) { $link.Content = $actionText; $link.Visibility = 'Visible' }
+            else { $link.Visibility = 'Collapsed' }
+        }
+        if ($dlg -and $dlg.Dispatcher) { $dlg.Dispatcher.Invoke([Action] { }, 'Background') }
     }
 
     $dlg.FindName('AboutHeader').Add_MouseLeftButtonDown({
@@ -2172,6 +2184,9 @@ function Show-AboutWindow {
     $dlg.FindName('AboutClose').Add_Click({ $dlg.Close() })
 
     $runUpdate = {
+          try {
+            if (-not $dlg) { return }
+            if (-not $dlg.Tag) { $dlg.Tag = @{ Running = $false } }
             if ($dlg.Tag.Running) { return }
             $dlg.Tag.Running = $true
             $link.IsEnabled = $false
@@ -2221,8 +2236,10 @@ function Show-AboutWindow {
             $timer = New-Object System.Windows.Threading.DispatcherTimer
             $timer.Interval = [TimeSpan]::FromMilliseconds(250)
             $timer.Add_Tick({
+                  try {
                     # The tick runs later, after $runUpdate has returned, so the
                     # locals are gone. Read the state back from the dialog's tag.
+                    if (-not $dlg) { return }
                     if (-not $dlg.Tag) { return }
                     $proc = $dlg.Tag.Proc
                     $log = $dlg.Tag.Log
@@ -2268,15 +2285,26 @@ function Show-AboutWindow {
                     if ($applied) { & $setState 'Обновление установлено' 'Проверить снова' }
                     elseif ($out -match 'Up to date') { & $setState 'Установлена последняя версия' 'Проверить снова' }
                     else { & $setState 'Ошибка сети, пожалуйста' 'Повторить' }
+                  } catch {
+                    try { Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("tick log failed: " + $_.Exception.Message) }
+                    try { if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() } } catch { Write-Debug ("timer stop failed: " + $_.Exception.Message) }
+                  }
                 })
             $dlg.Tag.Timer = $timer
             $timer.Start()
+          } catch {
+            try { Add-DeviceLog ("About update failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("about log failed: " + $_.Exception.Message) }
+            try { if ($dlg -and $dlg.Tag) { $dlg.Tag.Running = $false } } catch { Write-Debug ("about state failed: " + $_.Exception.Message) }
+            try { if ($link) { $link.IsEnabled = $true } } catch { Write-Debug ("about link failed: " + $_.Exception.Message) }
+          }
         }
     $link.Add_Click($runUpdate)
     $dlg.Add_Closing({
             # Stop watching only: an update that is already running continues.
-            if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
-            $dlg.Tag.Proc = $null
+            try {
+                if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
+                if ($dlg -and $dlg.Tag) { $dlg.Tag.Proc = $null }
+            } catch { Write-Debug ("about closing failed: " + $_.Exception.Message) }
         })
     if ($AutoCheck) {
         # One dispatcher turn of delay lets the dialog paint before the update
@@ -2284,7 +2312,12 @@ function Show-AboutWindow {
         $dlg.Add_Loaded({
                 $kick = New-Object System.Windows.Threading.DispatcherTimer
                 $kick.Interval = [TimeSpan]::FromMilliseconds(150)
-                $kick.Add_Tick({ $kick.Stop(); & $runUpdate })
+                $kick.Add_Tick({
+                    try { $kick.Stop() } catch { Write-Debug ("kick stop failed: " + $_.Exception.Message) }
+                    try { & $runUpdate } catch {
+                        try { Add-DeviceLog ("About kick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("kick log failed: " + $_.Exception.Message) }
+                    }
+                })
                 $kick.Start()
             })
     }
