@@ -2831,6 +2831,43 @@ function Update-FromGitHub {
     }
 
     try {
+        # Fast connectivity probe: on machines where Schannel cannot complete
+        # the TLS handshake (e.g. CRYPT_E_REVOCATION_OFFLINE or a stale CA
+        # store) every curl call below would hang until --max-time. Probe
+        # once with a hard kill so the menu never blocks on a dead network.
+        $probeOk = $false
+        try {
+            $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden
+            if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { }; $probeOk = $false }
+        } catch { $probeOk = $false }
+        if (-not $probeOk) {
+            # Schannel on this machine cannot reach GitHub, but git uses its
+            # own TLS backend (OpenSSL) and may still work. Fall back to
+            # `git ls-remote` for a version check only (no file downloads).
+            $gitTag = $null
+            try {
+                $gitOut = & git ls-remote --tags origin 2>$null
+                if ($LASTEXITCODE -eq 0 -and $gitOut) {
+                    $tags = @($gitOut | ForEach-Object { if ($_ -match 'refs/tags/(v[\d.]+)\s*$') { $Matches[1] } })
+                    if ($tags.Count -gt 0) { $gitTag = ($tags | Sort-Object { [version]($_ -replace '^v','') } | Select-Object -Last 1) }
+                }
+            } catch { $gitTag = $null }
+            if ($gitTag) {
+                $localTag = ''
+                if (Test-Path -LiteralPath $VersionFile) { try { $localTag = (Get-Content -LiteralPath $VersionFile -Raw).Trim() } catch { } }
+                if ($localTag -and $localTag -ne $gitTag) {
+                    Write-Host "  Update available: $gitTag (current: $localTag)" -ForegroundColor Yellow
+                    Write-Host '  Network (curl/Schannel) is down, so auto-update cannot download. Fix: update Windows/certs or run git with OpenSSL.' -ForegroundColor Yellow
+                } elseif (-not $Passive) {
+                    Write-Host "  Up to date ($gitTag) (via git)" -ForegroundColor DarkGray
+                }
+            } else {
+                if (-not $Passive) { Write-Host '  GitHub unreachable (network/TLS). Skipping update check.' -ForegroundColor Yellow }
+                Write-Debug 'Update check skipped: connectivity probe and git fallback failed.'
+            }
+            return
+        }
+
         # Fetch structured release info via the Get-ReleaseInfo helper (the
         # single transport - token, Accept, ETag cache and retries all live
         # inside Invoke-GitHubGet). -Failure reports why an empty result came
