@@ -59,14 +59,39 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { $null =
 function Write-Step { param([string]$Message) Write-Host "==> $Message" -ForegroundColor Cyan }
 function Exit-Fail { param([string]$Message) Write-Host "ERROR: $Message" -ForegroundColor Red; exit 1 }
 
+# Some Windows builds cannot verify certificate revocation offline and Schannel
+# aborts the handshake (CRYPT_E_REVOCATION_OFFLINE, exit 35). When that happens
+# the menu's main script flips to --ssl-no-revoke for its own process; mirror
+# that behaviour here so the installer works on the same machines.
+$script:CurlExtraArgs = @()
+
 function Get-RemoteFile {
     param([string]$Url, [string]$Destination)
     # curl.exe ships with Windows 10/11; -L follows the release redirect, and
     # the exit code is the only reliable failure signal (5.1 turns native
     # stderr into ErrorRecords under $ErrorActionPreference='Stop').
-    & curl.exe -sSL --fail --connect-timeout 30 --retry 2 --retry-delay 2 -o $Destination $Url
-    if ($LASTEXITCODE -ne 0) { return $false }
-    return (Test-Path -LiteralPath $Destination -PathType Leaf)
+    $baseArgs = @('-sSL', '--tlsv1.2', '--fail', '--connect-timeout', '30', '--retry', '2', '--retry-delay', '2') + $script:CurlExtraArgs + @('-o', $Destination, $Url)
+    & curl.exe @baseArgs
+    if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $Destination -PathType Leaf)) { return $true }
+
+    # Retry once with certificate-revocation checking disabled (exit 35 case).
+    if ($script:CurlExtraArgs -notcontains '--ssl-no-revoke') {
+        & curl.exe @('-sSL', '--tlsv1.2', '--ssl-no-revoke', '--fail', '--connect-timeout', '30', '--retry', '2', '--retry-delay', '2', '-o', $Destination, $Url)
+        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $Destination -PathType Leaf)) {
+            $script:CurlExtraArgs = @('--ssl-no-revoke')
+            return $true
+        }
+    }
+
+    # Last resort for environments where curl.exe's schannel cannot connect at
+    # all: use PowerShell's HTTP stack with TLS 1.2 forced.
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing -ErrorAction Stop | Out-Null
+        return (Test-Path -LiteralPath $Destination -PathType Leaf)
+    } catch {
+        return $false
+    }
 }
 
 function Get-SidecarHash {
@@ -118,7 +143,7 @@ try {
         }
         $assetNames = @($rel.assets | ForEach-Object { [string]$_.name })
     } elseif ($Tag -eq 'latest') {
-        Exit-Fail "cannot read the latest release of $Repo (no network, or the API answered with an error)"
+        Exit-Fail "cannot read the latest release of $Repo (no network, or the API answered with an error). Check your connection/proxy, or pass -ZipPath to a locally downloaded release ZIP."
     }
 } finally {
     Remove-Item -LiteralPath $tmpRelease -Force -ErrorAction SilentlyContinue
