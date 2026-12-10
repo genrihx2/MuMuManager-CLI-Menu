@@ -7242,6 +7242,13 @@ function Test-Security {
     function Test-TokenHttp {
         $tmpHead = Join-Path $env:TEMP ("gh_" + [Guid]::NewGuid().ToString('N') + '.hdr')
         try {
+            # Fast connectivity probe (see update check): avoid a 30s hang on dead Schannel.
+            $probeOk = $false
+            try {
+                $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
+                if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { Write-Debug ("probe kill failed: " + $_.Exception.Message) }; $probeOk = $false }
+            } catch { $probeOk = $false }
+            if (-not $probeOk) { return $null }
             $headArgs = @('-s', '--connect-timeout', '30', '--max-time', '30', '-D', $tmpHead, '-H', "Authorization: token $GitHubToken", 'https://api.github.com/user')
             $rawUser = & curl.exe @headArgs 2>$null
             $user = (@($rawUser) | Out-String -Width 4096 | ConvertFrom-Json)
@@ -8591,6 +8598,19 @@ function Set-EphemeralToken {
     if (ConvertFrom-SecureToken $sec) {
         $plain = ConvertFrom-SecureToken $sec
         Write-Host 'Testing...' -ForegroundColor Yellow
+        # Fast connectivity probe: on machines where Schannel cannot complete
+        # the TLS handshake, every curl call below would hang until --max-time.
+        # Probe once with a hard kill so the token check never blocks.
+        $probeOk = $false
+        try {
+            $probe = Start-Process -FilePath 'curl.exe' -ArgumentList @('-s', '-o', 'NUL', '--tlsv1.2', '--connect-timeout', '3', '--max-time', '5', 'https://api.github.com/zen') -PassThru -WindowStyle Hidden # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel
+            if ($probe.WaitForExit(6000)) { $probeOk = ($probe.ExitCode -eq 0) } else { try { $probe.Kill() } catch { Write-Debug ("probe kill failed: " + $_.Exception.Message) }; $probeOk = $false }
+        } catch { $probeOk = $false }
+        if (-not $probeOk) {
+            Write-Host 'Token check failed: GitHub did not respond (network problem). Nothing was saved.' -ForegroundColor Red
+            Write-Host 'Note: a valid token is NOT invalidated by a failed check. Try again later.' -ForegroundColor Yellow
+            return
+        }
         $rawStr = Invoke-GitHubApiGet -Url 'https://api.github.com/user' -Token $plain
         $user = $rawStr | ConvertFrom-Json
         if ($user.login) {
