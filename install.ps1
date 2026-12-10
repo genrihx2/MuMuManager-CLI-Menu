@@ -70,13 +70,13 @@ function Get-RemoteFile {
     # curl.exe ships with Windows 10/11; -L follows the release redirect, and
     # the exit code is the only reliable failure signal (5.1 turns native
     # stderr into ErrorRecords under $ErrorActionPreference='Stop').
-    $baseArgs = @('-sSL', '--tlsv1.2', '--fail', '--connect-timeout', '30', '--retry', '2', '--retry-delay', '2') + $script:CurlExtraArgs + @('-o', $Destination, $Url) # DevSkim: ignore DS440016 - force TLS 1.2 for Schannel on older Windows builds
+    $baseArgs = @('-sSL', '--tlsv1.2', '--fail', '--connect-timeout', '30', '--retry', '2', '--retry-delay', '2') + $script:CurlExtraArgs + @('-o', $Destination, $Url) # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel on older Windows builds
     & curl.exe @baseArgs
     if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $Destination -PathType Leaf)) { return $true }
 
     # Retry once with certificate-revocation checking disabled (exit 35 case).
     if ($script:CurlExtraArgs -notcontains '--ssl-no-revoke') {
-        & curl.exe @('-sSL', '--tlsv1.2', '--ssl-no-revoke', '--fail', '--connect-timeout', '30', '--retry', '2', '--retry-delay', '2', '-o', $Destination, $Url) # DevSkim: ignore DS440016 - force TLS 1.2 for Schannel on older Windows builds
+        & curl.exe @('-sSL', '--tlsv1.2', '--ssl-no-revoke', '--fail', '--connect-timeout', '30', '--retry', '2', '--retry-delay', '2', '-o', $Destination, $Url) # DevSkim: ignore DS440001,DS440016 - force TLS 1.2 for Schannel on older Windows builds
         if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $Destination -PathType Leaf)) {
             $script:CurlExtraArgs = @('--ssl-no-revoke')
             return $true
@@ -86,7 +86,7 @@ function Get-RemoteFile {
     # Last resort for environments where curl.exe's schannel cannot connect at
     # all: use PowerShell's HTTP stack with TLS 1.2 forced.
     try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 # DevSkim: ignore DS440020,DS440016 - PS 5.1 needs the explicit TLS 1.2 opt-in
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 # DevSkim: ignore DS440001,DS440016,DS440020 - PS 5.1 needs the explicit TLS 1.2 opt-in
         Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing -ErrorAction Stop | Out-Null
         return (Test-Path -LiteralPath $Destination -PathType Leaf)
     } catch {
