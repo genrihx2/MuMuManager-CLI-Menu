@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.48 | 2026-12-09 | Latest |
+| v10.4.49 | 2026-12-10 | Latest |
+| v10.4.48 | 2026-12-09 | — |
 | v10.4.47 | 2026-12-09 | — |
 | v10.4.46 | 2026-12-09 | — |
 | v10.4.45 | 2026-12-09 | — |
@@ -68,6 +69,14 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.49 (2026-12-10)
+
+- Tests: новый набор `tests/test-mumu-ui-async.ps1` (10 тестов) проверяет асинхронное обновление списка экземпляров в `mumu-ui.ps1` на настоящем коде скрипта, без копий функций в тесте. Файл включён в `tests/run-pester.ps1`, поэтому полный набор и CI запускают его, а `tests/test-deployed-layout.ps1` копирует его в макет установки.
+- Tests: `tests/run-pester.ps1` выставляет политику запуска `Bypass` только для своего процесса. Локальный прогон теперь совпадает с CI на машине с `RemoteSigned`: раньше две группы тестов падали с `PSSecurityException` на неподписанных скриптах репозитория. Политика машины не меняется, права администратора не нужны.
+- Локальный прогон: 445 прошло, 0 упало.
+
+**EN summary (v10.4.49):** New `tests/test-mumu-ui-async.ps1` (10 tests) covers the asynchronous instance-list refresh in `mumu-ui.ps1` against the real script code, with no copies of the functions in the test. `tests/run-pester.ps1` now runs it in the full suite and CI, and `tests/test-deployed-layout.ps1` copies it into the installed-layout fixture. The runner also sets the process-scope execution policy to `Bypass`, so a local run matches CI on a `RemoteSigned` machine: two test groups used to fail with `PSSecurityException` on the unsigned repo scripts. The machine policy is unchanged and no admin rights are needed. Local suite: 445 passed, 0 failed.
 
 ## v10.4.48 (2026-12-09)
 

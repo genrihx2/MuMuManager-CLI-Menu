@@ -242,6 +242,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.49 (10.12.2026)
+
+- Tests: новый набор `tests/test-mumu-ui-async.ps1` (10 тестов) проверяет асинхронное обновление списка экземпляров в `mumu-ui.ps1` на настоящем коде скрипта. Файл включён в `tests/run-pester.ps1`, поэтому полный набор и CI запускают его, а `tests/test-deployed-layout.ps1` копирует его в макет установки.
+- Tests: `tests/run-pester.ps1` выставляет политику запуска `Bypass` только для своего процесса, поэтому локальный прогон совпадает с CI на машине с `RemoteSigned`. Политика машины не меняется.
+
+**EN summary (v10.4.49):** New `tests/test-mumu-ui-async.ps1` (10 tests) covers the asynchronous instance-list refresh in `mumu-ui.ps1` against the real script code; `tests/run-pester.ps1` runs it in the full suite and CI, and `tests/test-deployed-layout.ps1` copies it into the installed-layout fixture. The runner also sets the process-scope execution policy to `Bypass`, so a local run matches CI on a `RemoteSigned` machine without changing the machine policy.
+
 ### v10.4.48 (09.12.2026)
 
 - Fix: `install.ps1` ships with a UTF-8 BOM so Windows PowerShell 5.1 parses it correctly; `psa-sarif.ps1` clamps the SARIF `startLine` to >= 1 so the CodeQL upload stays valid.
@@ -698,6 +705,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.49 | 10.12.2026 | Tests: new `tests/test-mumu-ui-async.ps1` (10 tests) for the async instance-list refresh, run by `tests/run-pester.ps1` and CI; the runner sets the process-scope execution policy to `Bypass`, so a local run matches CI |
 | v10.4.48 | 09.12.2026 | CI: `install.ps1` carries a UTF-8 BOM; SARIF `startLine` clamped to >= 1 |
 | v10.4.47 | 09.12.2026 | `install.cmd` — двойной клик запускает `install.ps1` с нужными флагами, окно не закрывается при ошибке; публикуется как ассет релиза |
 | v10.4.46 | 09.12.2026 | New `install.ps1` installer (downloads a release, checks SHA-256, unpacks into the folder you pick, adds the prebuilt CLI; no registry, no PATH change, shipped as a release asset). The CLI is Rust only: the Go facade and `go.mod` are gone, and the release publishes `mumu-menu-cmd-<tag>-windows-x64.exe` + `.sha256` as a separate asset, so no Rust toolchain is needed (not inside the ZIP: every archive file must exist in the tag for the updater and `Test-ReleaseZip`). The `cmd-facade (rust)` leg is in `REQUIRED_LEGS`; `*.rs`/`*.toml` pinned to `eol=lf` |
