@@ -2372,6 +2372,10 @@ function Show-AboutWindow {
 
         <TextBlock x:Name="AboutVersion" Text="Версия: —" FontSize="13" Foreground="#9A9A9A"
                    HorizontalAlignment="Center" Margin="0,10,0,0"/>
+        <TextBlock x:Name="AboutPing" Text="Ping: —" FontSize="12" Foreground="#9A9A9A"
+                   HorizontalAlignment="Center" Margin="0,4,0,0"/>
+        <TextBlock x:Name="AboutSource" Text="Источник обновлений: —" FontSize="12" Foreground="#9A9A9A"
+                   HorizontalAlignment="Center" Margin="0,2,0,0"/>
       </StackPanel>
 
       <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,28">
@@ -2404,6 +2408,8 @@ function Show-AboutWindow {
     $logBox = $dlg.FindName('AboutLogBox')
     $logText = $dlg.FindName('AboutLog')
     $verText = $dlg.FindName('AboutVersion')
+    $pingText = $dlg.FindName('AboutPing')
+    $sourceText = $dlg.FindName('AboutSource')
     $verFile = Join-Path $PSScriptRoot '.version'
     $readVer = { try { (Get-Content -LiteralPath $verFile -Raw).Trim() } catch { '' } }
     $showVer = {
@@ -2411,7 +2417,24 @@ function Show-AboutWindow {
         $v = & $readVer
         $verText.Text = if ($v) { "Версия: $($v.ToUpperInvariant())" } else { 'Версия: неизвестна' }
     }
+    $showPing = {
+        if (-not $pingText) { return }
+        $reachable = $false
+        try {
+            $null = & curl.exe -sS --connect-timeout 3 --max-time 5 -o NUL https://api.github.com/zen 2>$null
+            if ($LASTEXITCODE -eq 0) { $reachable = $true }
+        } catch { Write-Debug ("ping failed: " + $_.Exception.Message) }
+        $pingText.Text = if ($reachable) { 'Ping: GitHub OK' } else { 'Ping: GitHub недоступен' }
+        $pingText.Foreground = if ($reachable) { '#6FCF6F' } else { '#E06C6C' }
+    }
+    $showSource = {
+        if (-not $sourceText) { return }
+        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } else { 'GitHub' }
+        $sourceText.Text = "Источник обновлений: $src"
+    }
     & $showVer
+    & $showPing
+    & $showSource
     $dlg.Tag = @{ Running = $false; Started = $null }
 
     # Updater log lines under the status: the window shows what the hidden

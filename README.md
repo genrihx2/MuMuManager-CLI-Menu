@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.76 (11.12.2026)
+
+- Feat: About window shows ping status and update source (GitHub/CDN).
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.76):** About window shows ping status and update source (GitHub/CDN). Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.75 (11.12.2026)
 
 - Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated".
@@ -896,6 +903,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.76 | 11.12.2026 | Feat: About window shows ping status and update source (GitHub/CDN). Pester 436 passed / 0 failed |
 | v10.4.75 | 11.12.2026 | Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated". Pester 436 passed / 0 failed |
 | v10.4.74 | 11.12.2026 | Feat: bootstrap-update.cmd launcher ships in release ZIP and arrives via [U]; Fix: About window no longer hangs on "Проверяю обновления..." when GitHub unreachable. Pester 446 passed / 0 failed |
 | v10.4.73 | 11.12.2026 | Fix: Restart-MenuProcess no longer blocked by Test-MenuConsoleAttached gate. Pester 446 passed / 0 failed |
