@@ -72,7 +72,7 @@ $repo       = 'genrihx2/MuMuManager-CLI-Menu'
 $apiBase    = "https://api.github.com/repos/$repo"
 $files      = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd')
 $maxRetries = 3
-$retryDelay = 3   # seconds between retries
+$retryDelay = 1   # seconds between retries
 
 # Retry flags for curl calls that build cmd strings. curl's own --retry
 # ignores TLS handshake failures (exit 35) - the flaky-network class behind
@@ -123,6 +123,7 @@ function Invoke-CurlWithApiFallback {
     param([object[]]$CurlArgs, [string]$Url)
     $CurlArgs = @($CurlArgs | Where-Object { $null -ne $_ })
     if (-not $script:GitHubApiIps) { $script:GitHubApiIps = @('140.82.121.6', '140.82.114.6', '140.82.112.6', '140.82.113.6') }
+    if (-not (Test-Path variable:script:GitHubApiWorkingIp)) { $script:GitHubApiWorkingIp = $null }
     $hostName = ''
     try { $hostName = ([Uri]$Url).Host } catch { Write-Debug "curl URL parse failed: $($_.Exception.Message)" }
     if ($hostName -ne 'api.github.com') {
@@ -133,6 +134,15 @@ function Invoke-CurlWithApiFallback {
     # A failed attempt leaves a partial -o file behind: clear it before a retry.
     $outPath = ''
     for ($i = 0; $i -lt ($CurlArgs.Count - 1); $i++) { if ($CurlArgs[$i] -eq '-o') { $outPath = $CurlArgs[$i + 1] } }
+    if ($script:GitHubApiWorkingIp) {
+        if ($outPath) { Remove-Item -LiteralPath $outPath -Force -ErrorAction SilentlyContinue }
+        $tryArgs = @('--resolve', "api.github.com:443:$($script:GitHubApiWorkingIp)") + $CurlArgs
+        $last = & curl.exe @tryArgs
+        $lastCode = $LASTEXITCODE
+        if ($lastCode -eq 0) { $script:GitHubApiWorkingIp = $ip; return [pscustomobject]@{ Code = 0; Out = $last } }
+        if ($transportCodes -notcontains $lastCode) { return [pscustomobject]@{ Code = $lastCode; Out = $last } }
+        $script:GitHubApiWorkingIp = $null
+    }
     if ($script:GitHubApiDirectOk -ne $false) {
         $plain = & curl.exe @CurlArgs
         $code = $LASTEXITCODE
@@ -155,7 +165,7 @@ function Invoke-CurlWithApiFallback {
 }
 
 $script:CurlRetryStr = ' --retry 3 --retry-delay 2'
-$script:CurlRetryArgs = @('--retry', '3', '--retry-delay', '2')
+$script:CurlRetryArgs = @('--retry', '3', '--retry-delay', '1')
 if (Test-CurlCapability) {
     $script:CurlRetryStr += ' --retry-all-errors'
     $script:CurlRetryArgs += '--retry-all-errors'
@@ -631,7 +641,7 @@ Write-Host ''
 function Invoke-CurlGet {
     param([string]$Url)
     for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
-        $curlArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3+json')
+        $curlArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '20', '-H', 'Accept: application/vnd.github.v3+json')
         if ($token) { $curlArgs += @('-H', "Authorization: token $token") }
         $curlArgs += $Url
         $r = Invoke-CurlWithApiFallback -CurlArgs $curlArgs -Url $Url
@@ -647,7 +657,7 @@ function Invoke-CurlGet {
                 # round-trip (v1.22.43 field report: one line per request).
                 $script:token = $null
                 Write-Host "  Saved token disabled for this run - re-save via mumu-menu [K] (DPAPI) or use -NoAuth." -ForegroundColor DarkGray
-                $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3+json', $Url)
+                $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '20', '-H', 'Accept: application/vnd.github.v3+json', $Url)
                 $r2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthArgs -Url $Url
                 $result2 = $r2.Out
                 if ($r2.Code -eq 0 -and $result2) {
@@ -664,7 +674,7 @@ function Invoke-CurlGet {
         # 404/5xx fails anonymously too, so a valid token is never blamed.
         if ($token -and $r.Code -eq 22) {
             Write-Host "  HTTP error with token attached (curl exit 22) - retrying without auth..." -ForegroundColor Yellow
-            $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3+json', $Url)
+            $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '20', '-H', 'Accept: application/vnd.github.v3+json', $Url)
             $r2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthArgs -Url $Url
             $result2 = $r2.Out
             if ($r2.Code -eq 0 -and $result2) {
@@ -692,7 +702,7 @@ function Download-File {
         # tests/test-bootstrap-update.ps1) get no flags, so the hardening
         # leaves the offline harness untouched.
         $protoArgs = if ($Url -match '^https://') { @('--proto', '=https', '--proto-redir', '=https') } else { @() }
-        $dlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '120', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile)
+        $dlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile)
         if ($token) { $dlArgs += @('-H', "Authorization: token $token") }
         $dlArgs += $Url
         $dl = Invoke-CurlWithApiFallback -CurlArgs $dlArgs -Url $Url
@@ -703,7 +713,7 @@ function Download-File {
             # decides whether the token is the problem; the CDN mirror below
             # stays as the transport-level fallback.
             if ($token) {
-                $noAuthDl = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '120', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $Url)
+                $noAuthDl = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $Url)
                 $dl2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthDl -Url $Url
                 $haveBody = ($dl2.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
                 if ($haveBody) {
@@ -725,7 +735,7 @@ function Download-File {
             if ($Url -match '^https://api\.github\.com/repos/([^/]+)/contents/(.+)\?ref=([^&]+)$') {
                 $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
                 Write-Host "  api.github.com failed - retrying via cdn.jsdelivr.net mirror..." -ForegroundColor DarkGray
-                $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '120', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
+                $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
                 & curl.exe @cdnArgs | Out-Null
                 $haveBody = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
             }
@@ -811,7 +821,7 @@ function Invoke-CurlGetRaw {
     try {
         # Same HTTPS pin as Download-File: this call also writes a file.
         $protoArgs = if ($Url -match '^https://') { @('--proto', '=https', '--proto-redir', '=https') } else { @() }
-        $curlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '30', '--max-time', '60', '-H', 'Accept: application/vnd.github.raw', '-o', $tmpFile)
+        $curlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '20', '-H', 'Accept: application/vnd.github.raw', '-o', $tmpFile)
         if ($token) { $curlArgs += @('-H', "Authorization: token $token") }
         $curlArgs += $Url
         $r = Invoke-CurlWithApiFallback -CurlArgs $curlArgs -Url $Url
