@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.64'
+$scriptVer = '10.4.65'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -10055,7 +10055,11 @@ function Create-Certificate {
             Write-Host "  EKU  : $ekuStatus" -ForegroundColor $(if ($hasEku) { 'Green' } else { 'Yellow' })
             Write-Host "  Valid: $($existing.NotBefore.ToString('yyyy-MM-dd')) -> $($existing.NotAfter.ToString('yyyy-MM-dd'))" -ForegroundColor DarkGray
             $sig = Get-AuthenticodeSignature (Join-Path $ScriptDir 'mumu-menu.ps1') -ErrorAction SilentlyContinue
-            if ($sig) { Write-Host "  Script signature: $($sig.Status)" -ForegroundColor $(if ($sig.Status -eq 'Valid') { 'Green' } else { 'Yellow' }) }
+            if ($sig) {
+                $sigColor = if ($sig.Status -eq 'Valid') { 'Green' } elseif ($sig.Status -eq 'NotSigned') { 'DarkGray' } else { 'Yellow' }
+                $sigNote = if ($sig.Status -eq 'NotSigned') { '  (скрипты поставляются неподписанными; подпись создаётся локально через [CRT])' } else { '' }
+                Write-Host ("  Script signature: $($sig.Status)" + $sigNote) -ForegroundColor $sigColor
+            }
             Write-Host ''
         } else {
             Write-Host 'No certificate found.' -ForegroundColor Yellow
