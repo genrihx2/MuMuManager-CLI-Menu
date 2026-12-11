@@ -696,6 +696,24 @@ function Get-Brush {
 </Window>
 '@
 
+# Optional external layout: if mumu-ui.xaml exists next to the script, load it
+# instead of the built-in layout. This lets you change colors, sizes and layout
+# without editing mumu-ui.ps1. If the file is missing or fails to parse, the
+# built-in layout is used.
+$externalXaml = Join-Path $PSScriptRoot 'mumu-ui.xaml'
+if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
+    try {
+        $rawXaml = [System.IO.File]::ReadAllText($externalXaml)
+        if ($rawXaml -notmatch '__WPFNS__') {
+            $rawXaml = $rawXaml.Replace('xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"', 'xmlns="__WPFNS__"')
+        }
+        $xaml = Expand-XamlNamespace -Text $rawXaml
+        Write-UiLog -Level 'INFO' -Message ("Loaded external layout: " + $externalXaml)
+    } catch {
+        Write-UiLog -Level 'WARN' -Message ("External layout failed, using built-in: " + $_.Exception.Message)
+    }
+}
+
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',

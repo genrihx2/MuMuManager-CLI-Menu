@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.62 | 2026-12-11 | Latest |
+| v10.4.63 | 2026-12-11 | Latest |
+| v10.4.62 | 2026-12-11 | — |
 | v10.4.61 | 2026-12-11 | — |
 | v10.4.60 | 2026-12-11 | — |
 | v10.4.59 | 2026-12-11 | — |
@@ -82,6 +83,11 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.63 (2026-12-11)
+
+- Feature: external UI layout - if mumu-ui.xaml exists next to the script, it is loaded instead of the built-in layout; falls back on parse error.
+- Tests: Pester — 446 passed / 0 failed; PSScriptAnalyzer — 0 findings.
 
 ## v10.4.62 (2026-12-11)
 

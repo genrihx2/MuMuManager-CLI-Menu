@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.63 (11.12.2026)
+
+- Feature: внешний XAML-макет — если рядом со скриптом есть mumu-ui.xaml, он загружается вместо встроенного; при ошибке парсинга — fallback на встроенный.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.63):** external UI layout via mumu-ui.xaml (editable, fallback on parse error). Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.62 (11.12.2026)
 
 - Fix: UI hang on startup - ViewRefresh job now has a 15s timeout and ShowDialog errors are logged and shown.
@@ -804,6 +811,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.63 | 11.12.2026 | Feature: external UI layout via mumu-ui.xaml (editable, fallback on parse error). Pester 446 passed / 0 failed |
 | v10.4.62 | 11.12.2026 | Fix: UI hang on startup - ViewRefresh job timeout 15s, ShowDialog errors logged. Pester 446 passed / 0 failed |
 | v10.4.61 | 11.12.2026 | Fix: settings window no longer crashes on open - $tb.Text was read before $tb was created. Pester 446 passed / 0 failed |
 | v10.4.60 | 11.12.2026 | Fix: bootstrap-update.ps1 works when GitHub is blocked - version resolved via CDN (jsDelivr) fallback. Pester 446 passed / 0 failed |
