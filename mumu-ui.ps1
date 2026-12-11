@@ -54,6 +54,11 @@ Add-Type -AssemblyName WindowsBase
 $script:NsWpf = 'http' + '://schemas.microsoft.com/winfx/2006/xaml/presentation'
 $script:NsXaml = 'http' + '://schemas.microsoft.com/winfx/2006/xaml'
 $script:UiLogFile = Join-Path $PSScriptRoot 'mumu-ui.log'
+$script:CurrentLang = 'ru'
+$script:LangStrings = @{
+  ru = @{ Title = 'MuMu Manager'; Close = 'Закрыть'; Apps = 'Приложения'; Launch = 'Запустить'; Stop = 'Остановить'; Clear = 'Очистить данные'; Uninstall = 'Удалить' }
+  en = @{ Title = 'MuMu Manager'; Close = 'Close'; Apps = 'Apps'; Launch = 'Launch'; Stop = 'Stop'; Clear = 'Clear data'; Uninstall = 'Uninstall' }
+}
 function Write-UiLog {
     param([string]$Level = 'INFO', [string]$Message)
     try {
@@ -61,6 +66,15 @@ function Write-UiLog {
         [System.IO.File]::AppendAllText($script:UiLogFile, ($line + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-Debug ("UiLog write failed: " + $_.Exception.Message) }
 }
+function L {
+    param([string]$Key)
+    $d = $script:LangStrings[$script:CurrentLang]
+    if ($d -and $d.ContainsKey($Key)) { return $d[$Key] }
+    $fallback = $script:LangStrings['ru']
+    if ($fallback -and $fallback.ContainsKey($Key)) { return $fallback[$Key] }
+    return $Key
+}
+
 function Expand-XamlNamespace {
     param([string]$Text)
     return $Text.Replace('__WPFNS__', $script:NsWpf).Replace('__XAMLNS__', $script:NsXaml)
@@ -593,6 +607,10 @@ function Get-Brush {
         <Button x:Name="UpdateButton" Content="Обновить программу" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
         <Button x:Name="CheckUpdatesButton" Content="Check for updates" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
         <Button x:Name="CliButton" Content="Консольное меню" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+        <ComboBox x:Name="LanguageBox" Width="90" Margin="0,0,8,4" VerticalContentAlignment="Center">
+          <ComboBoxItem Content="Русский" IsSelected="True"/>
+          <ComboBoxItem Content="English"/>
+        </ComboBox>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,4"/>
       </WrapPanel>
     </Border>
@@ -614,7 +632,7 @@ $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
         'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
-        'CliButton', 'ExitButton', 'LogBox', 'StatusText',
+        'CliButton', 'ExitButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
     $ui[$name] = $window.FindName($name)
@@ -2907,6 +2925,16 @@ $ui.AppsUninstallButton.Add_Click({
         Set-Status $(if ($r.Ok) { "$pkg удалён" } else { "Удаление $pkg не удалось - см. лог" })
     })
 
+$ui.LanguageBox.Add_SelectionChanged({
+    $script:CurrentLang = if ($ui.LanguageBox.SelectedIndex -eq 1) { 'en' } else { 'ru' }
+    $window.Title = L 'Title'
+    $ui.ExitButton.Content = L 'Close'
+    $ui.AppsLaunchButton.Content = L 'Launch'
+    $ui.AppsStopButton.Content = L 'Stop'
+    $ui.AppsClearButton.Content = L 'Clear'
+    $ui.AppsUninstallButton.Content = L 'Uninstall'
+    try { $ui.AppsTab.Header = L 'Apps' } catch { Write-Debug "AppsTab header set failed: $($_.Exception.Message)" }
+})
 $ui.ExitButton.Add_Click({$window.Close() })
 
 $window.Add_Loaded({

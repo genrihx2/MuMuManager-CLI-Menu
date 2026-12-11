@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.53 (11.12.2026)
+
+- New: каркас локализации интерфейса (RU/EN): переключатель языка в окне, функция L(), словарь строк.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.53):** localization scaffold (RU/EN) - language switcher in the window, L() helper, string dictionary. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.52 (11.12.2026)
 
 - Fixed: блокировка .update-lock больше не остаётся навсегда, если процесс-владелец умер или PID переиспользован другим процессом. Порог свежести снижен с 30 до 15 секунд.
@@ -733,6 +740,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.53 | 11.12.2026 | New: localization scaffold (RU/EN) - language switcher in the window, L() helper, string dictionary. Pester 446 passed / 0 failed |
 | v10.4.52 | 11.12.2026 | Fixed: stale .update-lock no longer blocks updates when the owning process died or its PID was reused; freshness floor lowered from 30 s to 15 s. Pester 446 passed / 0 failed |
 | v10.4.51 | 11.12.2026 | Fixed: app buttons (launch/stop/clear/uninstall) no longer lose the selected package when the package list refreshes - the list now keeps its selection across refreshes and the chosen package is remembered, so the buttons act on the highlighted row instead of showing «Сначала выберите пакет». Fixed: `Invoke-Adb` no longer crashes when the manager's log file is still locked by the exiting process (retry up to 1 s). Pester 446 passed / 0 failed |
 | v10.4.50 | 11.12.2026 | Fixed: the window froze during an APK install - the install ran on the UI thread and waited with `Wait-Job` up to 180 s, so a 715 MB XAPK left the window unpainted with the button stuck; it now runs in a background job with `Invoke-UiPump` and ticking seconds, extraction refreshes every 25 entries and blocks writes outside the temp folder. Fixed: `INSTALL_FAILED_NO_MATCHING_ABIS` now says the APK has no libraries for this emulator - take an arm64-v8a or x86_64 build (low space, signatures, old Android, broken APK and missing ADB too). Fixed: the About window always names the outcome and ends the log with `Итог: ...`, writes it to `mumu-ui.log`, and waits 1.5 s before a restart closes it. Fixed: `Remove-InstallZoneMark` drops the Mark-of-the-Web so a ZIP copy no longer shows «Неизвестный издатель». Pester 446 passed / 0 failed |
