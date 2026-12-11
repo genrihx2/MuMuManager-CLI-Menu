@@ -12,6 +12,7 @@
 mumu-menu.ps1
 mumu-menu.cjs
 bootstrap-update.ps1
+bootstrap-update.cmd
 README.md
 SKILL.md
 .version
