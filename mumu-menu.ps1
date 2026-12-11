@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.74'
+$scriptVer = '10.4.75'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -3787,6 +3787,14 @@ if ($Update) {
     # Update-FromGitHub exits on the apply path (see the $Update branch there);
     # this covers the up-to-date, declined and fetch-failed early returns.
     if (-not $script:GitHubApiQuick) {
+        # GitHub is unreachable: delegate to bootstrap-update.ps1, which has
+        # a CDN (jsDelivr) fallback for both the version check and the file
+        # downloads, so an update can still complete on a restricted network.
+        $bs = Join-Path $ScriptDir 'bootstrap-update.ps1'
+        if (Test-Path -LiteralPath $bs -PathType Leaf) {
+            & $bs
+            exit $LASTEXITCODE
+        }
         Write-Host 'Update check skipped: api.github.com is unreachable.' -ForegroundColor DarkGray
         exit 1
     }

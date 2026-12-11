@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.75 (11.12.2026)
+
+- Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated".
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.75):** About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback) and recognizes "Done: N file(s) updated". Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.74 (11.12.2026)
 
 - Feat: launcher `bootstrap-update.cmd` теперь поставляется в релизном ZIP и доставляется через `[U]` (обёртка с Bypass, аналог `mumu-ui.cmd`).
@@ -889,6 +896,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.75 | 11.12.2026 | Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated". Pester 436 passed / 0 failed |
 | v10.4.74 | 11.12.2026 | Feat: bootstrap-update.cmd launcher ships in release ZIP and arrives via [U]; Fix: About window no longer hangs on "Проверяю обновления..." when GitHub unreachable. Pester 446 passed / 0 failed |
 | v10.4.73 | 11.12.2026 | Fix: Restart-MenuProcess no longer blocked by Test-MenuConsoleAttached gate. Pester 446 passed / 0 failed |
 | v10.4.72 | 11.12.2026 | Fix: mumu-menu.ps1 _DlFile adds --fail and CDN fallback regex now matches owner/repo. Pester 446 passed / 0 failed |

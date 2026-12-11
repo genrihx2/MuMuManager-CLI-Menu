@@ -2597,7 +2597,7 @@ function Show-AboutWindow {
                     }
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
                     $code = $proc.ExitCode
-                    $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
+                    $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing|Done: \d+ file')
                     & $showVer
                     $uiAfter = if ($uiPath -and (Test-Path -LiteralPath $uiPath)) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
                     # One verdict for every outcome: the window must never end

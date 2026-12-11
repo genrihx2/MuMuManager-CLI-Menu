@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.74 | 2026-12-11 | Latest |
+| v10.4.75 | 2026-12-11 | Latest |
+| v10.4.74 | 2026-12-11 | - |
 | v10.4.73 | 2026-12-11 | — |
 | v10.4.72 | 2026-12-11 | — |
 | v10.4.71 | 2026-12-11 | — |
@@ -94,6 +95,12 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.75 (2026-12-11)
+
+- Fix: About window now updates on restricted networks where api.github.com is unreachable - delegates to bootstrap-update.ps1 (CDN fallback) instead of skipping.
+- Fix: About window recognizes "Done: N file(s) updated" as a successful update.
+- Tests: Pester - 436 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.74 (2026-12-11)
 
