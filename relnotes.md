@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.67 | 2026-12-11 | Latest |
+| v10.4.68 | 2026-12-11 | Latest |
+| v10.4.67 | 2026-12-11 | — |
 | v10.4.66 | 2026-12-11 | — |
 | v10.4.65 | 2026-12-11 | — |
 | v10.4.64 | 2026-12-11 | — |
@@ -87,6 +88,11 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.68 (2026-12-11)
+
+- Fix: CDN fallback regex now matches repo names with slash (owner/repo) - previously never triggered.
+- Tests: Pester — 446 passed / 0 failed; PSScriptAnalyzer — 0 findings.
 
 ## v10.4.67 (2026-12-11)
 
