@@ -32,32 +32,28 @@ if (-not (Test-Path -LiteralPath $SettingsPath)) { throw "settings not found: $S
 
 Write-Host "PSScriptAnalyzer $((Get-Module PSScriptAnalyzer).Version)"
 
-# Same scope as the action: the whole tree, minus VCS metadata, dependencies
-# and local tool caches. One call keeps this fast; the per-file fallback below
-# only runs when that call throws, so the failing file is named in the log.
+# Scan file by file. A whole-tree -Recurse scan throws
+# "Object reference not set to an instance of an object" on this repository
+# (PSScriptAnalyzer 1.25), which GitHub surfaces as a code scanning
+# configuration error, so we never use -Recurse.
 $skip = '[\\/](\.git|node_modules|\.tools|\.cloud-attachments)[\\/]'
+$files = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include '*.ps1', '*.psm1', '*.psd1' -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch $skip } |
+        Sort-Object FullName)
+Write-Host "scanning $($files.Count) file(s)"
 $diagnostics = @()
-try {
-    # No -Exclude here: PSScriptAnalyzer 1.25 throws a NullReferenceException for
-    # this tree when -Exclude is combined with -Recurse, which is the same shape
-    # of failure the runner reported.
-    $diagnostics = @(Invoke-ScriptAnalyzer -Path $Root -Recurse -Settings $SettingsPath)
-} catch {
-    Write-Host "::warning::tree scan threw: $($_.Exception.Message) - retrying per file to name the offender"
-    $files = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include '*.ps1', '*.psm1', '*.psd1' -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch $skip } |
-            Sort-Object FullName)
-    Write-Host "scanning $($files.Count) file(s)"
-    $diagnostics = @()
-    foreach ($file in $files) {
-        try {
-            $diagnostics += @(Invoke-ScriptAnalyzer -Path $file.FullName -Settings $SettingsPath)
-        } catch {
-            Write-Host "::error file=$($file.Name)::PSScriptAnalyzer threw on $($file.FullName): $($_.Exception.Message)"
-            throw
-        }
+foreach ($file in $files) {
+    try {
+        $diagnostics += @(Invoke-ScriptAnalyzer -Path $file.FullName -Settings $SettingsPath)
+    } catch {
+        Write-Host "::error file=$($file.Name)::PSScriptAnalyzer threw on $($file.FullName): $($_.Exception.Message)"
+        throw
     }
 }
+# Drop diagnostics from gitignored/local-only trees (.cloud-attachments,
+# node_modules, .tools) so a stray temp script can never become a code-
+# scanning alert or fail this check.
+$diagnostics = @($diagnostics | Where-Object { $_.ScriptPath -notmatch $skip })
 Write-Host "findings: $($diagnostics.Count)"
 foreach ($d in $diagnostics) {
     Write-Host ("  {0}  {1}:{2}  {3}" -f $d.RuleName, $d.ScriptName, $d.Line, $d.Message)
