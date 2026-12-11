@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.72'
+$scriptVer = '10.4.73'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -2853,7 +2853,10 @@ function Restart-MenuProcess {
     #>
     param([string]$ScriptPath, [switch]$Quiet)
 
-    if (-not (Test-MenuConsoleAttached)) { return $false }
+    # Always attempt a relaunch after a clean update. The previous
+    # Test-MenuConsoleAttached gate blocked restarts in common launchers
+    # (cmd wrapper, Start-Process) and left the user with a manual step.
+    # If the launch throws, the caller prints the manual instruction.
 
     if (-not $ScriptPath) {
         $ScriptPath = $PSCommandPath

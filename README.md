@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.73 (11.12.2026)
+
+- Fix: Restart-MenuProcess больше не блокируется проверкой Test-MenuConsoleAttached — перезапуск после чистого обновления.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.73):** Restart-MenuProcess no longer blocked by Test-MenuConsoleAttached gate. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.72 (11.12.2026)
 
 - Fix: _DlFile в mumu-menu.ps1 добавлен --fail и CDN fallback regex теперь матчит owner/repo (раньше был сломан, никогда не срабатывал).
@@ -874,6 +881,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.73 | 11.12.2026 | Fix: Restart-MenuProcess no longer blocked by Test-MenuConsoleAttached gate. Pester 446 passed / 0 failed |
 | v10.4.72 | 11.12.2026 | Fix: mumu-menu.ps1 _DlFile adds --fail and CDN fallback regex now matches owner/repo. Pester 446 passed / 0 failed |
 | v10.4.71 | 11.12.2026 | Feat: offline update cache (restore from newest complete local backup when GitHub unreachable). Pester 446 passed / 0 failed |
 | v10.4.70 | 11.12.2026 | Fix: bootstrap-update.ps1 Test-UpdateLockStale now checks PID/process (parity with mumu-menu.ps1). Pester 446 passed / 0 failed |
