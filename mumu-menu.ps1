@@ -2557,6 +2557,19 @@ function Repair-Installation {
                     }
                     & curl.exe @($dlBase + @($url))
                 }
+                # Known-IP fallback: when DNS resolves api.github.com to a
+                # wrong address, retry against the known GitHub IPs via
+                # --resolve (keeps SNI and the certificate check on
+                # api.github.com, so a wrong address can only fail).
+                if ((-not (Test-Path -LiteralPath $tmp) -or (Get-Item -LiteralPath $tmp -ErrorAction SilentlyContinue).Length -eq 0) -and $url -match '^https://api\.github\.com/') {
+                    foreach ($ip in $script:GitHubApiIps) {
+                        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+                        $ipArgs = @('-sS', '--fail', '--retry', '1', '--retry-delay', '1', '--connect-timeout', '5', '--max-time', '12', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmp, '--resolve', "api.github.com:443:$ip", $url)
+                        & curl.exe @ipArgs
+                        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmp) -and (Get-Item -LiteralPath $tmp -ErrorAction SilentlyContinue).Length -gt 0) { break }
+                        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+                    }
+                }
                 $haveBody = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmp) -and (Get-Item -LiteralPath $tmp -ErrorAction SilentlyContinue).Length -gt 0)
                 if (-not $haveBody) { throw 'download failed (file not created)' }
                 $bytes = [System.IO.File]::ReadAllBytes($tmp)
