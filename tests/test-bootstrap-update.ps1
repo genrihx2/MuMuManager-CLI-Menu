@@ -814,6 +814,18 @@ try {
     Assert-True -Name 'the header states that re-signing reuses an existing certificate' -Condition (($bRaw -match 'never creates or imports') -and ($bRaw -match 'Root/CA/AuthRoot')) -Detail 'certificate behaviour is undocumented'
 
 
+    # ── T17: GitHub API IP cache and DNS fallback wiring ─────────────
+    Write-Host 'T17: GitHub API IP cache and DNS fallback are wired' -ForegroundColor Cyan
+    Assert-True -Name 'working IP variable is initialized' -Condition ($bRaw -match 'if \(-not \(Test-Path variable:script:GitHubApiWorkingIp\)\)') -Detail 'working IP init missing'
+    Assert-True -Name 'cached working IP is tried first via --resolve' -Condition ($bRaw.Contains('api.github.com:443:$($script:GitHubApiWorkingIp)')) -Detail 'cached IP resolve missing'
+    Assert-True -Name 'foreach loop caches the first working IP on success' -Condition ($bRaw -match 'if \(\$lastCode -eq 0\) \{ \$script:GitHubApiWorkingIp = \$ip; return') -Detail 'IP cache on success missing'
+    $cachedStart = $bRaw.IndexOf('if ($script:GitHubApiWorkingIp) {')
+    $cachedEnd = $bRaw.IndexOf('if ($script:GitHubApiDirectOk -ne $false) {')
+    $cachedBlock = if ($cachedStart -ge 0 -and $cachedEnd -gt $cachedStart) { $bRaw.Substring($cachedStart, $cachedEnd - $cachedStart) } else { '' }
+    Assert-True -Name 'cached branch does not overwrite cache with undefined ip' -Condition (-not ($cachedBlock -match '\$script:GitHubApiWorkingIp = \$ip')) -Detail 'broken cache assignment remains'
+    Assert-True -Name 'known GitHub IP list is present' -Condition ($bRaw -match "140\.82\.121\.6") -Detail 'known IP list missing'
+    Assert-True -Name 'transport failure codes include 28 (timeout)' -Condition ($bRaw -match '@\(6, 7, 28, 35, 52, 55, 56\)') -Detail 'transport codes missing'
+
     $passCount = 0
     if ($script:failures -eq 0) { $passCount = 1 }
     Write-Host ''
