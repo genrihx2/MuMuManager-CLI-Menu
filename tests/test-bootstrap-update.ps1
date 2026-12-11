@@ -97,6 +97,16 @@ if (-not $fn) { throw 'Download-File function not found in bootstrap-update.ps1'
 # Dot-source the real function into this script's scope.
 . ([scriptblock]::Create($fn.Extent.Text))
 
+# The curl calls go through this helper (wrong DNS for api.github.com falls back
+# to the known addresses with --resolve). Dot-source it too, so the extracted
+# functions below stay self-contained.
+$fallbackFn = $ast.FindAll({
+    param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-CurlWithApiFallback'
+}, $true) | Select-Object -First 1
+if (-not $fallbackFn) { throw 'Invoke-CurlWithApiFallback function not found in bootstrap-update.ps1' }
+. ([scriptblock]::Create($fallbackFn.Extent.Text))
+
 # Production-equivalent environment for the extracted function. No leg below
 # touches the network: every response is a file:// fixture, a loopback socket
 # or a stubbed helper, so GITHUB_TOKEN no longer changes what this harness

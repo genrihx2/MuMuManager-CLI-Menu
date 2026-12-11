@@ -2080,7 +2080,7 @@ function Show-AboutWindow {
     [xml]$aboutXaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
-        Title="О MuMu Manager" Width="560" Height="430"
+        Title="О MuMu Manager" Width="560" Height="530"
         WindowStyle="None" AllowsTransparency="False" Background="#1E1E1E"
         ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" FontFamily="Segoe UI">
@@ -2142,10 +2142,21 @@ function Show-AboutWindow {
                    HorizontalAlignment="Center" Margin="0,10,0,0"/>
       </StackPanel>
 
-      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,28">
-        <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#C7C7C7"
-                   VerticalAlignment="Center"/>
-        <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource Link}" Margin="8,0,0,0"/>
+      <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,28">
+        <ProgressBar x:Name="AboutProgress" Width="320" Height="4" Minimum="0" Maximum="100"
+                     Visibility="Collapsed" Background="#3A3A3A" Foreground="#2E7CF6"
+                     BorderThickness="0" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+          <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#C7C7C7"
+                     VerticalAlignment="Center"/>
+          <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource Link}" Margin="8,0,0,0"/>
+        </StackPanel>
+        <Border x:Name="AboutLogBox" Margin="0,14,0,0" Padding="8,6" Width="508"
+                Background="#232323" BorderBrush="#333333" BorderThickness="1" CornerRadius="6"
+                Visibility="Collapsed">
+          <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
+                     Foreground="#9A9A9A" TextWrapping="NoWrap" LineHeight="15"/>
+        </Border>
       </StackPanel>
     </Grid>
   </Border>
@@ -2157,6 +2168,9 @@ function Show-AboutWindow {
 
     $status = $dlg.FindName('AboutStatus')
     $link = $dlg.FindName('AboutLink')
+    $prog = $dlg.FindName('AboutProgress')
+    $logBox = $dlg.FindName('AboutLogBox')
+    $logText = $dlg.FindName('AboutLog')
     $verText = $dlg.FindName('AboutVersion')
     $verFile = Join-Path $PSScriptRoot '.version'
     $readVer = { try { (Get-Content -LiteralPath $verFile -Raw).Trim() } catch { '' } }
@@ -2166,7 +2180,18 @@ function Show-AboutWindow {
         $verText.Text = if ($v) { "Версия: $($v.ToUpperInvariant())" } else { 'Версия: неизвестна' }
     }
     & $showVer
-    $dlg.Tag = @{ Running = $false }
+    $dlg.Tag = @{ Running = $false; Started = $null }
+
+    # Updater log lines under the status: the window shows what the hidden
+    # mumu-menu.ps1 -Update process prints, so a run is never a blank wait.
+    $showLog = {
+        param($lines)
+        if (-not $logText -or -not $logBox) { return }
+        $text = (@($lines) | Where-Object { $_ -and $_.Trim() }) -join "`n"
+        if (-not $text) { $logBox.Visibility = 'Collapsed'; return }
+        $logText.Text = $text
+        $logBox.Visibility = 'Visible'
+    }
 
     $setState = {
         param([string]$text, $actionText)
@@ -2175,7 +2200,28 @@ function Show-AboutWindow {
             if ($actionText) { $link.Content = $actionText; $link.Visibility = 'Visible' }
             else { $link.Visibility = 'Collapsed' }
         }
+        # An action link means the run is over (done or failed): hide the bar.
+        if ($actionText -and $prog) { $prog.Visibility = 'Collapsed'; $prog.IsIndeterminate = $false }
         if ($dlg -and $dlg.Dispatcher) { $dlg.Dispatcher.Invoke([Action] { }, 'Background') }
+    }
+
+    # $null = indeterminate (work started, no count yet), -1 = hide,
+    # 0..100 = percent of the files the updater has finished.
+    $setProgress = {
+        param($percent)
+        if (-not $prog) { return }
+        if ($null -eq $percent) {
+            $prog.IsIndeterminate = $true
+            $prog.Value = 0
+            $prog.Visibility = 'Visible'
+        } elseif ($percent -lt 0) {
+            $prog.IsIndeterminate = $false
+            $prog.Visibility = 'Collapsed'
+        } else {
+            $prog.IsIndeterminate = $false
+            $prog.Value = [double]$percent
+            $prog.Visibility = 'Visible'
+        }
     }
 
     $dlg.FindName('AboutHeader').Add_MouseLeftButtonDown({
@@ -2189,8 +2235,11 @@ function Show-AboutWindow {
             if (-not $dlg.Tag) { $dlg.Tag = @{ Running = $false } }
             if ($dlg.Tag.Running) { return }
             $dlg.Tag.Running = $true
+            $dlg.Tag.Started = Get-Date
             $link.IsEnabled = $false
-            & $setState 'Проверяю обновления...' $null
+            & $setState 'Проверяю обновления... 0 с' $null
+            & $setProgress $null
+            & $showLog @()
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-about-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
             # The update downloads a release, which can take a minute. It used to
@@ -2203,6 +2252,7 @@ function Show-AboutWindow {
             $uiPath = Join-Path $PSScriptRoot 'mumu-ui.ps1'
             if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) {
                 & $setState 'Не найден mumu-menu.ps1' 'Повторить'
+                & $showLog @('Не найден mumu-menu.ps1 рядом с mumu-ui.ps1')
                 $dlg.Tag.Running = $false
                 $link.IsEnabled = $true
                 return
@@ -2224,6 +2274,7 @@ function Show-AboutWindow {
                 Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
                 Add-DeviceLog ("Ошибка запуска обновления: $startErr")
                 & $setState 'Ошибка обновления' 'Повторить'
+                & $showLog (@($startErr -split "`r?`n"))
                 $dlg.Tag.Running = $false
                 $link.IsEnabled = $true
                 return
@@ -2251,8 +2302,37 @@ function Show-AboutWindow {
                     $errLog = $dlg.Tag.ErrLog
                     $uiBefore = $dlg.Tag.UiBefore
                     $uiPath = $dlg.Tag.UiPath
-                    if (-not $proc -or -not $proc.HasExited) { return }
+                    if ($proc -and -not $proc.HasExited) {
+                        # Show that the run is alive: elapsed seconds, then the
+                        # updater's own (i/total) download counter as a percent.
+                        $elapsed = 0
+                        if ($dlg.Tag.Started) { $elapsed = [int]((Get-Date) - $dlg.Tag.Started).TotalSeconds }
+                        $done = 0; $total = 0
+                        $tailLines = @()
+                        try {
+                            if ($log -and (Test-Path -LiteralPath $log)) {
+                                $tailLines = @(Get-Content -LiteralPath $log -Tail 8 -ErrorAction SilentlyContinue)
+                                foreach ($line in $tailLines) {
+                                    if ($line -match 'Downloading\s+\S+\s+\((\d+)/(\d+)\)') {
+                                        $done = [int]$Matches[1]; $total = [int]$Matches[2]
+                                    }
+                                }
+                            }
+                        } catch { Write-Debug ("about progress read failed: " + $_.Exception.Message) }
+                        & $showLog $tailLines
+                        if ($total -gt 0) {
+                            $pct = [int](100 * ($done - 1) / $total)
+                            & $setState ("Скачивание: {0} из {1} — {2}% · {3} с" -f $done, $total, $pct, $elapsed) $null
+                            & $setProgress $pct
+                        } else {
+                            & $setState ("Проверяю обновления... {0} с" -f $elapsed) $null
+                            & $setProgress $null
+                        }
+                        return
+                    }
+                    if (-not $proc) { return }
                     if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
+                    & $setProgress -1
                     $out = ''
                     $err = ''
                     try {
@@ -2275,6 +2355,7 @@ function Show-AboutWindow {
                         if ($link) { $link.IsEnabled = $true }
                     }
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
+                    & $showLog (@($out -split "`r?`n") | Select-Object -Last 8)
                     $code = $proc.ExitCode
                     $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
                     & $showVer
@@ -2289,6 +2370,7 @@ function Show-AboutWindow {
                     }
                     if ($applied) { & $setState 'Обновление установлено' 'Проверить снова' }
                     elseif ($out -match 'Up to date') { & $setState 'Установлена последняя версия' 'Проверить снова' }
+                    elseif ($out -match 'Another update is already running|Another update started while') { & $setState 'Другое обновление уже идёт' 'Повторить' }
                     else { & $setState 'Ошибка сети, пожалуйста' 'Повторить' }
                   } catch {
                     try { Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("tick log failed: " + $_.Exception.Message) }

@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.48 | 2026-12-11 | Latest |
+| v10.4.49 | 2026-12-11 | Latest |
+| v10.4.48 | 2026-12-11 | — |
 | v10.4.47 | 2026-12-11 | — |
 | v10.4.46 | 2026-12-10 | — |
 | v10.4.45 | 2026-12-09 | — |
@@ -68,6 +69,15 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.49 (2026-12-11)
+
+- New: окно «О программе» показывает ход обновления, гадать «началось или нет» больше не нужно. Над строкой статуса есть тонкая полоса: пока счётчика нет, она бежит; когда пошла закачка, заполняется по проценту. В статусе идёт время (`Проверяю обновления... 15 с`), затем `Скачивание: 3 из 13 — 15% · 12 с`. Под ним — тёмный блок с последними строками журнала апдейтера (`Downloading mumu-ui.ps1 (3/13)...`, `... OK (120.4 KB)`). После конца журнал остаётся на экране, полоса скрывается.
+- Fixed: `bootstrap-update.ps1` больше не падает с `curl: (35) schannel: failed to receive handshake`. На этой машине `api.github.com` резолвится в чужой `217.60.179.6`, и TLS-рукопожатие обрывается. Новая функция `Invoke-CurlWithApiFallback` при сетевой ошибке (коды 6, 7, 28, 35, 52, 55, 56) повторяет запрос по известным адресам GitHub через `--resolve`: имя и проверка сертификата остаются на `api.github.com`, поэтому чужой адрес может только не пустить. Настоящий ответ HTTP (401, 404) ответом и считается, повтора нет.
+- Fixed: блокировка обновления от мёртвого updater'а больше не держит 10 минут. В файле `.update-lock` записан PID: если такого процесса нет (или его время запуска позже записи блокировки — PID переиспользован), блокировка считается устаревшей сразу. Свежая блокировка моложе 30 секунд не ломается. В окне «О программе» отказ теперь называется «Другое обновление уже идёт», а не «Ошибка сети».
+- Tests: тест асинхронной задачи в `tests/test-mumu-ui-async.ps1` больше не ждёт фиксированные 300 мс, а держит задачу на файле-замке до проверки — на медленном CI он больше не падает. Pester — **446 passed / 0 failed**; `tests/test-bootstrap-update.ps1` — все тесты; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.49):** the About window now shows update progress, so a run is never a blank wait: a thin bar runs while there is no count, fills by percent once files download, the status line carries elapsed seconds (`Проверяю обновления... 15 с`) and then `Downloading: 3 of 13 - 15%`, and a dark box under it shows the last updater log lines. The box stays after the run ends and the bar hides. `bootstrap-update.ps1` no longer dies with `curl: (35) schannel: failed to receive handshake` when `api.github.com` resolves to a foreign address: the new `Invoke-CurlWithApiFallback` retries transport failures (curl exit 6, 7, 28, 35, 52, 55, 56) against the known GitHub addresses with `--resolve`, which keeps the name and the certificate check on `api.github.com`, so a wrong address can only fail; a real HTTP answer is never retried. The update lock now breaks at once when the recorded PID is gone or was reused (its start time is later than the lock), with a 30 s floor for a fresh lock, and the window names the refusal "Другое обновление уже идёт". The async UI test uses a file gate instead of a fixed 300 ms sleep, so a slow CI runner cannot finish the job before the check. Pester 446 passed / 0 failed; the bootstrap regression suite passes; PSScriptAnalyzer clean.
 
 ## v10.4.48 (2026-12-11)
 

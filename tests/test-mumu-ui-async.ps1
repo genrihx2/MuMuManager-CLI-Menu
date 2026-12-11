@@ -155,19 +155,26 @@ if (verb === 'info') {
         # calls it instead of Start-ViewRefresh so the job is already owned and the
         # timer can be created deterministically.
         $script:StartRealRefresh = {
-            param([string]$InfoJson, [string]$FpsJson)
+            param([string]$InfoJson, [string]$FpsJson, [string]$Gate = '')
             $env:MUX_FAKE_INFO = $InfoJson
             $env:MUX_FAKE_FPS = $FpsJson
             $script:ViewRefreshJob = Start-Job -ScriptBlock {
-                param($Manager)
-                # Keep the job running long enough that the async contract can be
-                # observed deterministically on fast CI runners (the fake manager
-                # would otherwise exit instantly and flip State to 'Completed').
-                Start-Sleep -Milliseconds 300
+                param($Manager, $Gate)
+                # Deterministic async contract: with a gate the job blocks until
+                # the test creates that file, so State is 'Running' whenever the
+                # test looks - a fixed sleep lost that race on a loaded runner.
+                # Without a gate, keep the job alive briefly so the state flip
+                # stays observable (the fake manager would exit instantly).
+                if ($Gate) {
+                    $deadline = (Get-Date).AddSeconds(60)
+                    while (-not (Test-Path -LiteralPath $Gate) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 50 }
+                } else {
+                    Start-Sleep -Milliseconds 300
+                }
                 $info = (& $Manager info -v all 2>$null | Out-String)
                 $fps  = (& $Manager setting -v all -k max_frame_rate 2>$null | Out-String)
                 [pscustomobject]@{ Info = $info; Fps = $fps }
-            } -ArgumentList $script:mgrExe
+            } -ArgumentList $script:mgrExe, $Gate
             $script:ViewRefreshTimer = & $script:NewTimer
             $script:ViewRefreshTimer.Interval = [TimeSpan]::FromMilliseconds(120)
             $script:ViewRefreshTimer.Start()
@@ -257,19 +264,38 @@ if (verb === 'info') {
     Describe 'Start-ViewRefresh (async job)' {
 
         It 'starts a background job and a 120 ms dispatcher timer' {
-            & $script:StartRealRefresh -InfoJson '{"0":{"name":"Sim0","android_version":"13","is_android_started":true}}' -FpsJson '{"max_frame_rate":"60"}'
-            $s = & $script:Snapshot
-            $s.Job | Should -Not -BeNullOrEmpty
-            $s.Job.State | Should -Be 'Running'
-            $s.Timer | Should -Not -BeNullOrEmpty
-            $s.Timer.Interval | Should -Be ([TimeSpan]::FromMilliseconds(120))
+            # Gate, not a sleep: the job stays Running until the test creates the
+            # gate file, so a loaded CI runner cannot finish it before the check.
+            $gate = Join-Path ([IO.Path]::GetTempPath()) ("mux-gate-" + [Guid]::NewGuid().ToString('N') + '.tmp')
+            $s = $null
+            & $script:StartRealRefresh -InfoJson '{"0":{"name":"Sim0","android_version":"13","is_android_started":true}}' -FpsJson '{"max_frame_rate":"60"}' -Gate $gate
+            try {
+                $s = & $script:Snapshot
+                $s.Job | Should -Not -BeNullOrEmpty
+                $s.Job.State | Should -Be 'Running'
+                $s.Timer | Should -Not -BeNullOrEmpty
+                $s.Timer.Interval | Should -Be ([TimeSpan]::FromMilliseconds(120))
+            } finally {
+                Set-Content -LiteralPath $gate -Value 'go' -Encoding Ascii
+                if ($s -and $s.Job) { Wait-Job -Job $s.Job -Timeout 60 | Out-Null }
+                Remove-Item -LiteralPath $gate -Force -ErrorAction SilentlyContinue
+            }
         }
 
         It 'returns without a new job while the current one is still running' {
-            & $script:StartRealRefresh -InfoJson '{"0":{"name":"Sim0","android_version":"13","is_android_started":true}}' -FpsJson '{"max_frame_rate":"60"}'
-            $first = (& $script:Snapshot).Job
-            Start-ViewRefresh
-            (& $script:Snapshot).Job | Should -Be $first
+            # Same gate: the contract under test needs a job that is still running.
+            $gate = Join-Path ([IO.Path]::GetTempPath()) ("mux-gate-" + [Guid]::NewGuid().ToString('N') + '.tmp')
+            $first = $null
+            & $script:StartRealRefresh -InfoJson '{"0":{"name":"Sim0","android_version":"13","is_android_started":true}}' -FpsJson '{"max_frame_rate":"60"}' -Gate $gate
+            try {
+                $first = (& $script:Snapshot).Job
+                Start-ViewRefresh
+                (& $script:Snapshot).Job | Should -Be $first
+            } finally {
+                Set-Content -LiteralPath $gate -Value 'go' -Encoding Ascii
+                if ($first) { Wait-Job -Job $first -Timeout 60 | Out-Null }
+                Remove-Item -LiteralPath $gate -Force -ErrorAction SilentlyContinue
+            }
         }
 
         It 'shows an empty list when no manager path is set' {

@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.48'
+$scriptVer = '10.4.49'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -1994,8 +1994,27 @@ function Test-UpdateLockStale {
     $limit = if ($script:UpdateLockStaleMinutes) { [int]$script:UpdateLockStaleMinutes } else { 10 }
     try {
         if (-not (Test-Path -LiteralPath $LockPath -PathType Leaf)) { return $false }
-        $age = ((Get-Date) - (Get-Item -LiteralPath $LockPath).LastWriteTime).TotalMinutes
-        return ($age -gt $limit)
+        $item = Get-Item -LiteralPath $LockPath
+        $age = ((Get-Date) - $item.LastWriteTime).TotalMinutes
+        if ($age -gt $limit) { return $true }
+        # The lock names its holder (PID + start time). When a killed or crashed
+        # updater leaves the file behind, the PID is gone: waiting the full 10
+        # minutes then is pointless. A 30 s floor keeps a lock that was just
+        # created from being broken before its owner is visible. A reused PID
+        # is caught by the start time - the new owner started after the lock
+        # was written.
+        if ($age -lt 0.5) { return $false }
+        $line = ''
+        try { $line = Get-Content -LiteralPath $LockPath -TotalCount 1 -ErrorAction Stop } catch { Write-Debug "Lock owner read failed: $($_.Exception.Message)" }
+        if (-not ($line -match '^PID (\d+) started ')) { return $false }
+        $ownerPid = [int]$Matches[1]
+        if ($ownerPid -eq $PID) { return $false }
+        $owner = Get-Process -Id $ownerPid -ErrorAction SilentlyContinue
+        if (-not $owner) { return $true }
+        try {
+            if ($owner.StartTime -gt $item.LastWriteTime.AddSeconds(5)) { return $true }
+        } catch { Write-Debug "Lock owner start time failed: $($_.Exception.Message)" }
+        return $false
     } catch {
         # Unreadable lock - treat as fresh rather than break someone's live update.
         Write-Debug "Lock staleness check failed: $($_.Exception.Message)"
@@ -3414,10 +3433,15 @@ function Update-FromGitHub {
             }
         }
 
+        # (i/total) on the Downloading line: the About window of mumu-ui.ps1
+        # reads it from this log to show a percent while the download runs.
+        $fileNo = 0
+        $fileTotal = @($files).Count
         foreach ($f in $files) {
+            $fileNo++
             $dest = Join-Path $ScriptDir $f
             $rawUrl = "https://api.github.com/repos/$GitHubRepo/contents/$SkillPath/$f`?ref=$pinnedRef"
-            Write-Host "  Downloading $f..." -ForegroundColor Yellow
+            Write-Host ("  Downloading {0} ({1}/{2})..." -f $f, $fileNo, $fileTotal) -ForegroundColor Yellow
             try {
                 $tmpDl = Join-Path $env:TEMP ('mumu_dl_' + [Guid]::NewGuid().ToString('N') + '.tmp')
                 _DlFile $rawUrl $tmpDl

@@ -52,6 +52,22 @@
 - PowerShell 5.1+ или PowerShell 7+
 - MuMu Emulator 6.x (тестировано на V6.7.1, минимально поддерживаемая версия: 4.0.0.3179)
 - Node.js 18+ — опционально, только для JavaScript-движка
+- macOS — не поддерживается (см. раздел [macOS](#macos))
+
+## macOS
+
+Меню работает только на Windows. Вот почему:
+
+- Окно «О программе» сделано на WPF, а сетка окон `[L]` вызывает `user32` — это интерфейсы Windows.
+- Токен GitHub хранится в файле `.github-token.dpapi`, зашифрованном через DPAPI. DPAPI также есть только в Windows.
+- Меню вызывает `MuMuManager.exe` и `adb` по именам Windows-файлов.
+- Путь к эмулятору меню ищет в реестре и в папках Windows.
+
+Что доступно про macOS:
+
+- Пункт `[OI]` (офлайн-инсталляторы) показывает и сборку для macOS — файл `.dmg` с именем и размером. Меню только читает заголовки CDN. Оно не скачивает и не ставит `.dmg`.
+- Чтобы поставить MuMu на Mac, скачайте установщик с https://www.mumuplayer.com/ вручную.
+- JavaScript-движок `node mumu-menu.cjs` тоже ищет `MuMuManager.exe`, поэтому на macOS он не запустится.
 
 ## Установка
 
@@ -217,6 +233,15 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.49 (11.12.2026)
+
+- New: окно «О программе» показывает ход обновления, гадать «началось или нет» больше не нужно. Над строкой статуса есть тонкая полоса: пока счётчика нет, она бежит; когда пошла закачка, заполняется по проценту. В статусе идёт время (`Проверяю обновления... 15 с`), затем `Скачивание: 3 из 13 — 15% · 12 с`. Под ним — тёмный блок с последними строками журнала апдейтера (`Downloading mumu-ui.ps1 (3/13)...`, `... OK (120.4 KB)`). После конца журнал остаётся на экране, полоса скрывается.
+- Fixed: `bootstrap-update.ps1` больше не падает с `curl: (35) schannel: failed to receive handshake`. На этой машине `api.github.com` резолвится в чужой `217.60.179.6`, и TLS-рукопожатие обрывается. Новая функция `Invoke-CurlWithApiFallback` при сетевой ошибке (коды 6, 7, 28, 35, 52, 55, 56) повторяет запрос по известным адресам GitHub через `--resolve`: имя и проверка сертификата остаются на `api.github.com`, поэтому чужой адрес может только не пустить. Настоящий ответ HTTP (401, 404) ответом и считается, повтора нет.
+- Fixed: блокировка обновления от мёртвого updater'а больше не держит 10 минут. В файле `.update-lock` записан PID: если такого процесса нет (или его время запуска позже записи блокировки — PID переиспользован), блокировка считается устаревшей сразу. Свежая блокировка моложе 30 секунд не ломается. В окне «О программе» отказ теперь называется «Другое обновление уже идёт», а не «Ошибка сети».
+- Tests: тест асинхронной задачи в `tests/test-mumu-ui-async.ps1` больше не ждёт фиксированные 300 мс, а держит задачу на файле-замке до проверки — на медленном CI он больше не падает. Pester — **446 passed / 0 failed**; `tests/test-bootstrap-update.ps1` — все тесты; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.49):** the About window now shows update progress, so a run is never a blank wait: a thin bar runs while there is no count, fills by percent once files download, the status line carries elapsed seconds (`Проверяю обновления... 15 с`) and then `Downloading: 3 of 13 - 15%`, and a dark box under it shows the last updater log lines. The box stays after the run ends and the bar hides. `bootstrap-update.ps1` no longer dies with `curl: (35) schannel: failed to receive handshake` when `api.github.com` resolves to a foreign address: the new `Invoke-CurlWithApiFallback` retries transport failures (curl exit 6, 7, 28, 35, 52, 55, 56) against the known GitHub addresses with `--resolve`, which keeps the name and the certificate check on `api.github.com`, so a wrong address can only fail; a real HTTP answer is never retried. The update lock now breaks at once when the recorded PID is gone or was reused (its start time is later than the lock), with a 30 s floor for a fresh lock, and the window names the refusal "Другое обновление уже идёт". The async UI test uses a file gate instead of a fixed 300 ms sleep, so a slow CI runner cannot finish the job before the check. Pester 446 passed / 0 failed; the bootstrap regression suite passes; PSScriptAnalyzer clean.
 
 ### v10.4.48 (11.12.2026)
 
@@ -680,6 +705,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.49 | 11.12.2026 | New: the About window shows update progress - a bar, elapsed seconds, `Downloading: 3 of 13 - 15%` once files start, and the last updater log lines under it; the log box stays after the run and the bar hides. Fixed: `bootstrap-update.ps1` failed with `curl: (35) schannel: failed to receive handshake` when `api.github.com` resolved to a foreign address - `Invoke-CurlWithApiFallback` retries transport failures (6, 7, 28, 35, 52, 55, 56) on the known GitHub addresses with `--resolve` and never retries a real HTTP answer. Fixed: a lock left by a dead updater breaks at once (dead PID or a reused one, 30 s floor) and the window says "Другое обновление уже идёт". Tests: the async UI test uses a file gate instead of a 300 ms sleep; Pester 446 passed / 0 failed |
 | v10.4.48 | 11.12.2026 | Fixed: API calls no longer hang when DNS answers with a foreign address - `api.github.com` resolved to `217.60.179.6` here and the TLS handshake never finished, so `[K]` reported "GitHub did not respond (network problem)" for a valid token; an empty response is now retried against the known GitHub addresses with `--resolve` (the certificate check stays on `api.github.com`), and the startup probe skips the direct attempt when the plain name is known bad. The `[K]` screen names the token kind from its prefix (`gho_` OAuth, `ghp_` classic, `github_pat_` fine-grained) and no longer prints an empty `Scope`; `Set-TokenFileAcl` uses `icacls` first because `Set-Acl` fails with "SeSecurityPrivilege" on some hosts. Pester 445 passed / 0 failed |
 | v10.4.47 | 11.12.2026 | Fixed: the About window no longer stays on "Проверяю обновления..." - the 250 ms tick was a `GetNewClosure()` copy created inside `$runUpdate`, which takes only local variables, so the inherited `$dlg` was empty and the tick returned silently; it is a plain script block now and the final status appears by itself. Fixed: the menu no longer hangs at startup on "Update check (read-only)..." when `api.github.com` is unreachable - a fast probe (`Test-GitHubApiFast`, one `curl` without retries, about 4 s) skips the update check with one line, the `--retry-all-errors` and TLS-repair probes use shorter timeouts (2/3 s and 3/6 s), and the TLS repair runs only when the API is reachable. Pester 445 passed / 0 failed |
 | v10.4.46 | 10.12.2026 | Fixed: the About window no longer freezes or shows as a black rectangle - the update check runs without `-Wait` on the UI thread and a 250 ms `DispatcherTimer` collects the result, the window is opaque and starts 150 ms late so it paints first; the Apps tab and the device list refresh in the background (`Start-Job` / a redirected-output process plus a 120 ms poll) instead of blocking the UI thread, a late Apps result is dropped after an instance switch, and every timer tick is null-guarded and logs its stack instead of surfacing as an unhandled `DispatcherTimer.FireTick` exception. Pester 445 passed / 0 failed, with new async-refresh tests on the real `mumu-ui.ps1` code |
@@ -855,6 +881,8 @@ mumu-menu.cmd
 <!-- MENU:AUTO:END -->
 
 ## English summary
+
+Windows only: the menu uses PowerShell and WPF, the DPAPI token store, `MuMuManager.exe` and `adb`, so macOS is not supported. On macOS you can only see the official `.dmg` name and size in the `[OI]` offline-installer list - the menu does not download or install it. Install MuMu for Mac from https://www.mumuplayer.com/ by hand.
 
 A compact interactive PowerShell menu to manage local Netease MuMu Emulator instances: start/stop/clone/delete instances, APK install/uninstall, ADB tooling, backups, device spoofing (model, IMEI, Android ID, MAC), screenshots/screenrecord, log viewing (adb logcat snapshot/live), GitHub token manager, self-update with SHA-256 verification and VirusTotal scans for releases. See Releases or relnotes.md for full changelog and security notes.
 

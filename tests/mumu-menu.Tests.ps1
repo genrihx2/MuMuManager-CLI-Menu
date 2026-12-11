@@ -1203,14 +1203,28 @@ Describe 'Update lock (issue #24)' {
         Test-Path -LiteralPath (Join-Path $dir '.update-lock') | Should -BeFalse
     }
 
-    It 'treats a fresh lock as not stale and a 20-minute-old lock as stale' {
+    It 'treats a fresh lock from a live process as not stale and a 20-minute-old lock as stale' {
         $dir = Join-Path $TestDrive "lock3_$(Get-Random)"
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         $fresh = Join-Path $dir '.update-lock'
-        Set-Content -LiteralPath $fresh -Value 'PID 111 started 2026-09-15 12:00:00'
+        # $PID: the holder has to exist, otherwise a fresh lock is a leftover.
+        Set-Content -LiteralPath $fresh -Value "PID $PID started 2026-09-15 12:00:00"
+        (Get-Item -LiteralPath $fresh).LastWriteTime = (Get-Date).AddMinutes(-2)
         Test-UpdateLockStale -LockPath $fresh | Should -BeFalse
         (Get-Item -LiteralPath $fresh).LastWriteTime = (Get-Date).AddMinutes(-20)
         Test-UpdateLockStale -LockPath $fresh | Should -BeTrue
+    }
+
+    It 'treats a fresh lock from a dead PID as stale at once' {
+        $dir = Join-Path $TestDrive "lock3b_$(Get-Random)"
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        $dead = Join-Path $dir '.update-lock'
+        Set-Content -LiteralPath $dead -Value 'PID 111 started 2026-09-15 12:00:00'
+        (Get-Item -LiteralPath $dead).LastWriteTime = (Get-Date).AddMinutes(-2)
+        Test-UpdateLockStale -LockPath $dead | Should -BeTrue
+        New-UpdateLock -Dir $dir | Should -BeTrue
+        Remove-UpdateLock -Dir $dir
+        Test-Path -LiteralPath $dead | Should -BeFalse
     }
 
     It 'breaks a stale lock and acquires afterwards' {
