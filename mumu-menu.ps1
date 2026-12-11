@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.55'
+$scriptVer = '10.4.56'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -799,7 +799,7 @@ function Test-CurlCapability {
         return $false
     }
 }
-$script:CurlRetryArgs = @('--retry', '3', '--retry-delay', '2')
+$script:CurlRetryArgs = @('--retry', '2', '--retry-delay', '1')
 $script:CurlRetryStr  = ' --retry 3 --retry-delay 2'
 
 # Detects whether this curl build accepts --retry-all-errors (curl >= 7.71).
@@ -2536,7 +2536,7 @@ function Repair-Installation {
                 # PowerShell 5.1 a redirected native stderr turns the first
                 # curl error line into a terminating error (bootstrap field
                 # report, v10.2.0) - plain text on both engines instead.
-                $dlBase = @('-sS', '--fail', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '60', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmp)
+                $dlBase = @('-sS', '--fail', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmp)
                 if ($GitHubToken) { & curl.exe @($dlBase + @('-H', "Authorization: token $GitHubToken", $url)) }
                 else { & curl.exe @($dlBase + @($url)) }
                 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tmp) -or (Get-Item -LiteralPath $tmp -ErrorAction SilentlyContinue).Length -eq 0) {
@@ -3395,7 +3395,7 @@ function Update-FromGitHub {
             $maxRetries = 3
             $baseDelay = 2
             for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
-                $baseArgs = @('-s', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '60',
+                $baseArgs = @('-s', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '30',
                               '-H', 'Accept: application/vnd.github.v3.raw', '-o', $Out)
                 if (-not $NoAuth) { $baseArgs += '-L' }
 
@@ -9055,7 +9055,7 @@ function Download-Repository {
                 $fUrl = "https://api.github.com/repos/$GitHubRepo/contents/$f?ref=$tagName"
                 $fDest = Join-Path $targetDir $f
                 Write-Host "  $f" -ForegroundColor Yellow -NoNewline
-                $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '60', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
+                $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
                 if ($GitHubToken) { $dlArgs += @('-H', "Authorization: token $GitHubToken") }
                 & curl.exe @dlArgs 2>$null | Out-Null
                 if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $fDest) -and (Get-Item -LiteralPath $fDest).Length -gt 0) {
@@ -9162,7 +9162,7 @@ function Download-Repository {
                 $fUrl = "https://api.github.com/repos/$GitHubRepo/contents/$f?ref=$tag"
                 $fDest = Join-Path $targetDir $f
                 Write-Host "  $f" -ForegroundColor Yellow -NoNewline
-                $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '60', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
+                $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
                 if ($GitHubToken) { $dlArgs += @('-H', "Authorization: token $GitHubToken") }
                 & curl.exe @dlArgs 2>$null | Out-Null
                 if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $fDest) -and (Get-Item -LiteralPath $fDest).Length -gt 0) {
@@ -9389,7 +9389,7 @@ function Download-Repository {
                     $fUrl = "https://api.github.com/repos/$GitHubRepo/contents/$f?ref=$remoteTag"
                     $fDest = Join-Path $ScriptDir $f
                     Write-Host "  $f" -ForegroundColor Yellow -NoNewline
-                    $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '60', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
+                    $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
                     if ($GitHubToken) { $dlArgs += @('-H', "Authorization: token $GitHubToken") }
                     & curl.exe @dlArgs 2>$null | Out-Null
                     if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $fDest) -and (Get-Item -LiteralPath $fDest).Length -gt 0) {
@@ -9742,7 +9742,7 @@ function Fix-ReleaseEncoding {
 
     Write-Host ''
     Write-Host 'Updating release notes...' -ForegroundColor Cyan
-    $patchArgs = @('-s', '--connect-timeout', '30', '--max-time', '60', '-X', 'PATCH', '-H', "Authorization: token $GitHubToken", '-H', 'Accept: application/vnd.github.v3+json', '-H', 'Content-Type: application/json; charset=utf-8', '-d', "@$jsonFile", "https://api.github.com/repos/$GitHubRepo/releases/$($chosen.id)")
+    $patchArgs = @('-s', '--connect-timeout', '30', '--max-time', '30', '-X', 'PATCH', '-H', "Authorization: token $GitHubToken", '-H', 'Accept: application/vnd.github.v3+json', '-H', 'Content-Type: application/json; charset=utf-8', '-d', "@$jsonFile", "https://api.github.com/repos/$GitHubRepo/releases/$($chosen.id)")
     $result = & curl.exe @patchArgs 2>$null | Out-String
 
     Remove-Item $jsonFile -Force -ErrorAction SilentlyContinue
