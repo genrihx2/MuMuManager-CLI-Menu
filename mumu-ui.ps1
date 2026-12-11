@@ -1224,7 +1224,7 @@ function Invoke-UiPump {
     # pressed button stayed pressed and Windows marked it "Не отвечает".
     # Invoke at Background priority is the classic DoEvents: the dispatcher
     # drains everything above it (paint, input) before running the empty action.
-    param([int]$Milliseconds = 150)
+    param([int]$Milliseconds = 50)
     try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-Debug "ui pump failed: $($_.Exception.Message)" }
     if ($Milliseconds -gt 0) { Start-Sleep -Milliseconds $Milliseconds }
 }
@@ -1378,7 +1378,7 @@ function Install-ApkmFile {
                 $waited = [int]((Get-Date) - $started).TotalSeconds
                 if ($waited -ge 180) { break }
                 Set-Status ("Устанавливаю {0} ({1} apk) в инстанс {2}... {3} с" -f $name, $apkFiles.Count, $Index, $waited)
-                Invoke-UiPump -Milliseconds 250
+                Invoke-UiPump -Milliseconds 50
             }
             if ($job.State -eq 'Running') {
                 Stop-Job $job -ErrorAction SilentlyContinue
