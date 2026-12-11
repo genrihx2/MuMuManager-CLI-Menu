@@ -75,6 +75,42 @@ function L {
     return $Key
 }
 
+function Show-AppSettingsWindow {
+    $w = New-Object System.Windows.Window
+    $w.Title = 'Настройки'
+    $w.Width = 420
+    $w.Height = 260
+    $w.WindowStartupLocation = 'CenterOwner'
+    $w.Owner = $window
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $sp.Margin = '12'
+    $lbl = New-Object System.Windows.Controls.TextBlock
+    $lbl.Text = 'Язык:'
+    $sp.Children.Add($lbl) | Out-Null
+    $cb = New-Object System.Windows.Controls.ComboBox
+    $cb.Items.Add('Русский') | Out-Null
+    $cb.Items.Add('English') | Out-Null
+    $cb.SelectedIndex = if ($script:CurrentLang -eq 'en') { 1 } else { 0 }
+    $sp.Children.Add($cb) | Out-Null
+    $lbl2 = New-Object System.Windows.Controls.TextBlock
+    $lbl2.Text = 'Путь к MuMuManager.exe:'
+    $lbl2.Margin = '0,8,0,0'
+    $sp.Children.Add($lbl2) | Out-Null
+    $tb = New-Object System.Windows.Controls.TextBox
+    $tb.Text = $script:Mgr
+    $sp.Children.Add($tb) | Out-Null
+    $btn = New-Object System.Windows.Controls.Button
+    $btn.Content = 'Сохранить'
+    $btn.Margin = '0,8,0,0'
+    $btn.Add_Click({
+        $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
+        $script:Mgr = $tb.Text
+        $w.Close()
+    })
+    $sp.Children.Add($btn) | Out-Null
+    $w.Content = $sp
+    [void]$w.ShowDialog()
+}
 function Expand-XamlNamespace {
     param([string]$Text)
     return $Text.Replace('__WPFNS__', $script:NsWpf).Replace('__XAMLNS__', $script:NsXaml)
@@ -611,6 +647,7 @@ function Get-Brush {
           <ComboBoxItem Content="Русский" IsSelected="True"/>
           <ComboBoxItem Content="English"/>
         </ComboBox>
+        <Button x:Name="AppSettingsButton" Content="Настройки" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,4"/>
       </WrapPanel>
     </Border>
@@ -632,7 +669,7 @@ $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
         'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
-        'CliButton', 'ExitButton', 'LanguageBox', 'LogBox', 'StatusText',
+        'CliButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
     $ui[$name] = $window.FindName($name)
@@ -2935,6 +2972,7 @@ $ui.LanguageBox.Add_SelectionChanged({
     $ui.AppsUninstallButton.Content = L 'Uninstall'
     try { $ui.AppsTab.Header = L 'Apps' } catch { Write-Debug "AppsTab header set failed: $($_.Exception.Message)" }
 })
+$ui.AppSettingsButton.Add_Click({ Show-AppSettingsWindow })
 $ui.ExitButton.Add_Click({$window.Close() })
 
 $window.Add_Loaded({
