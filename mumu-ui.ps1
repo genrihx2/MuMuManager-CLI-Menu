@@ -54,6 +54,7 @@ Add-Type -AssemblyName WindowsBase
 $script:NsWpf = 'http' + '://schemas.microsoft.com/winfx/2006/xaml/presentation'
 $script:NsXaml = 'http' + '://schemas.microsoft.com/winfx/2006/xaml'
 $script:UiLogFile = Join-Path $PSScriptRoot 'mumu-ui.log'
+$script:SettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
 $script:CurrentLang = 'ru'
 $script:LangStrings = @{
   ru = @{ Title = 'MuMu Manager'; Close = 'Закрыть'; Apps = 'Приложения'; Launch = 'Запустить'; Stop = 'Остановить'; Clear = 'Очистить данные'; Uninstall = 'Удалить' }
@@ -75,6 +76,23 @@ function L {
     return $Key
 }
 
+function Load-UiSettings {
+    try {
+        if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return }
+        $raw = [System.IO.File]::ReadAllText($script:SettingsFile)
+        $obj = $raw | ConvertFrom-Json
+        if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
+        if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
+    } catch { Write-Debug "Load-UiSettings failed: $($_.Exception.Message)" }
+}
+function Save-UiSettings {
+    param([string]$Language, [string]$MuMuPath)
+    try {
+        $obj = @{ Language = $Language; MuMuPath = $MuMuPath }
+        $json = $obj | ConvertTo-Json -Compress
+        [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Write-Debug "Save-UiSettings failed: $($_.Exception.Message)" }
+}
 function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
     $w.Title = 'Настройки'
@@ -91,6 +109,7 @@ function Show-AppSettingsWindow {
     $cb.Items.Add('Русский') | Out-Null
     $cb.Items.Add('English') | Out-Null
     $cb.SelectedIndex = if ($script:CurrentLang -eq 'en') { 1 } else { 0 }
+    $tb.Text = $script:Mgr
     $sp.Children.Add($cb) | Out-Null
     $lbl2 = New-Object System.Windows.Controls.TextBlock
     $lbl2.Text = 'Путь к MuMuManager.exe:'
@@ -105,6 +124,7 @@ function Show-AppSettingsWindow {
     $btn.Add_Click({
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
         $script:Mgr = $tb.Text
+        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr
         $w.Close()
     })
     $sp.Children.Add($btn) | Out-Null
@@ -2988,5 +3008,13 @@ $window.Add_Closing({
     })
 
 $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog ("Необработанное исключение: " + $e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
+                     Load-UiSettings
+                     $window.Title = L 'Title'
+                     $ui.ExitButton.Content = L 'Close'
+                     try { $ui.AppsLaunchButton.Content = L 'Launch' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
+                     try { $ui.AppsStopButton.Content = L 'Stop' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
+                     try { $ui.AppsClearButton.Content = L 'Clear' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
+                     try { $ui.AppsUninstallButton.Content = L 'Uninstall' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
+                     try { $ui.AppsTab.Header = L 'Apps' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
 [void]$window.ShowDialog()
