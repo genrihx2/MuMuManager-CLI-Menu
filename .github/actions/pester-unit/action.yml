@@ -47,55 +47,55 @@ runs:
         "PESTER_PIN=$([string]($env:PESTER_VERSION -ne 'preinstalled'))" >> $env:GITHUB_ENV
         Write-Host "engine=$exe pester=$env:PESTER_VERSION dir=$dir"
 
-    # Prepare the private Pester copy once, with pwsh: PSResourceGet works
-    # here regardless of which engine later imports the module - a saved
-    # module directory is engine-independent. PESTER_VERSION comes from
-    # the input context; PESTER_DIR flows through GITHUB_ENV from step 1.
+    # Prepare the private Pester copy once, with pwsh. The module is fetched
+    # from NuGet (PSGallery blocks the Depot runner IP range with 403) and
+    # extracted into $PESTER_DIR\Pester. PESTER_VERSION comes from the input
+    # context; PESTER_DIR flows through GITHUB_ENV from step 1.
     - shell: pwsh
       if: ${{ inputs.pester != 'preinstalled' }}
       env:
         PESTER_VERSION: ${{ inputs.pester }}
       run: |
         $ErrorActionPreference = 'Stop'
-        if (Test-Path -LiteralPath (Join-Path $env:PESTER_DIR 'Pester')) { Write-Host 'Pester already saved'; return }
-        try {
-          [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 # DevSkim: ignore DS440020,DS440001 - gallery download needs the explicit TLS 1.2 opt-in on Windows PowerShell
-        } catch {
-          Write-Debug "TLS 1.2 hardening not applied: $($_.Exception.Message)" # DevSkim: ignore DS440001 - prose mention, not a protocol setting
-        }
-        $storeDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'PSResourceGet'
-        New-Item -ItemType Directory -Path $storeDir -Force | Out-Null
-        $storeFile = Join-Path $storeDir 'PSResourceRepository.xml'
-        if (-not (Test-Path -LiteralPath $storeFile -PathType Leaf)) {
-          Set-Content -LiteralPath $storeFile -Value '<?xml version="1.0" encoding="utf-8"?><configuration><RepositoryStore /></configuration>' -Encoding UTF8
-        }
-        # PSGallery is pre-registered on the CI image - 'already exists'
-        # would be a terminating error under Stop, so check first.
-        if (-not (Get-PSResourceRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
-          Register-PSResourceRepository -PSGallery -Trusted -ErrorAction Stop
-        }
-        # Save-PSResource -Path refuses a nonexistent directory (CI catch) -
-        # the runner's copy of this logic creates it only when IT installs.
+        if (Test-Path -LiteralPath (Join-Path $env:PESTER_DIR 'Pester\Pester.psd1')) { Write-Host 'Pester already saved'; return }
+        # PSGallery blocks the Depot runner IP range (403), so fetch the
+        # pinned module from NuGet instead. The nupkg ships the module files
+        # under tools/, which we extract straight into $PESTER_DIR\Pester.
         New-Item -ItemType Directory -Path $env:PESTER_DIR -Force | Out-Null
-        # -SkipModuleManifestValidate: probe first - PSResourceGet 1.x has
-        # it, 2.x removed it (the pin's manifest validates fine either way).
-        # The PSGallery call is wrapped in a retry loop: the gallery has
-        # returned transient 5xx (Bad Gateway) during runs, which fails the
-        # whole release gate even though the code under test is fine.
-        $saveArgs = @{ Name = 'Pester'; Version = $env:PESTER_VERSION; Path = $env:PESTER_DIR; TrustRepository = $true }
-        if ((Get-Command Save-PSResource).Parameters.ContainsKey('SkipModuleManifestValidate')) { $saveArgs['SkipModuleManifestValidate'] = $true }
+        $pesterDir = Join-Path $env:PESTER_DIR 'Pester'
+        New-Item -ItemType Directory -Path $pesterDir -Force | Out-Null
+        $nupkg = Join-Path ([IO.Path]::GetTempPath()) "pester-$env:PESTER_VERSION.nupkg"
+        $url = "https://www.nuget.org/api/v2/package/Pester/$env:PESTER_VERSION"
         for ($attempt = 1; $attempt -le 3; $attempt++) {
           try {
-            Save-PSResource @saveArgs
+            & curl.exe -sSL --retry 3 --connect-timeout 15 --max-time 120 -o $nupkg $url
+            if ($LASTEXITCODE -ne 0) { throw "curl exit $LASTEXITCODE" }
+            if (-not (Test-Path -LiteralPath $nupkg -PathType Leaf)) { throw 'download produced no file' }
             break
           } catch {
             if ($attempt -ge 3) { throw }
-            Write-Host "Save-PSResource attempt $attempt failed: $($_.Exception.Message) - retrying in 10s" -ForegroundColor Yellow
+            Write-Host "Pester download attempt $attempt failed: $($_.Exception.Message) - retrying in 10s" -ForegroundColor Yellow
             Start-Sleep -Seconds 10
           }
         }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($nupkg)
+        try {
+          foreach ($entry in $zip.Entries) {
+            if ($entry.FullName -like 'tools/*' -and -not $entry.FullName.EndsWith('/')) {
+              $rel = $entry.FullName.Substring('tools/'.Length)
+              $target = Join-Path $pesterDir $rel
+              $parent = Split-Path -Parent $target
+              if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+              [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
+            }
+          }
+        } finally {
+          $zip.Dispose()
+        }
+        Remove-Item -LiteralPath $nupkg -ErrorAction SilentlyContinue
         Write-Host "saved Pester $env:PESTER_VERSION -> $env:PESTER_DIR"
-        Get-ChildItem -LiteralPath $env:PESTER_DIR | ForEach-Object { Write-Host "  $($_.Name)" }
+        Get-ChildItem -LiteralPath $pesterDir | ForEach-Object { Write-Host "  $($_.Name)" }
 
     # The suite run itself, on the matrix engine. Pinned legs point the
     # runner at the private copy; the canary leg uses the image's Pester.
