@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.47 | 2026-12-11 | Latest |
+| v10.4.48 | 2026-12-11 | Latest |
+| v10.4.47 | 2026-12-11 | — |
 | v10.4.46 | 2026-12-10 | — |
 | v10.4.45 | 2026-12-09 | — |
 | v10.4.44 | 2026-12-08 | — |
@@ -67,6 +68,15 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.48 (2026-12-11)
+
+- Fixed: запросы к `api.github.com` больше не висят, когда DNS отдаёт чужой адрес (на этой машине имя резолвилось в `217.60.179.6` и TLS-рукопожатие не завершалось). Если ответ пустой, запрос повторяется по известным адресам GitHub через `--resolve`; сертификат по-прежнему проверяется на `api.github.com`, поэтому чужой адрес может только не пустить. Проба при старте запоминает, работает ли обычное имя, и при плохом DNS не тратит таймаут на первую попытку. Из-за этого `[K]` писал «GitHub did not respond (network problem)» для рабочего токена, а проверка обновлений не доходила до конца.
+- Fixed: экран `[K]` показывает тип токена по префиксу (`gho_` — OAuth, `ghp_` — classic, `github_pat_` — fine-grained) и не печатает пустой `Scope`; раньше любой токен назывался «Classic PAT».
+- Fixed: `Set-TokenFileAcl` сначала применяет `icacls`; `Set-Acl` на некоторых машинах падает с «SeSecurityPrivilege», и файл токена оставался с правами папки.
+- Tests: Pester — **445 passed / 0 failed**; PSScriptAnalyzer по проектным настройкам — 0 замечаний.
+
+**EN summary (v10.4.48):** API calls no longer hang when DNS answers with a foreign address (on this machine `api.github.com` resolved to `217.60.179.6` and the TLS handshake never finished). An empty response is retried against the known GitHub addresses with `--resolve`, which keeps the certificate check on `api.github.com`, so a wrong address can only fail. The startup probe records whether the plain name works, and a known-bad answer skips the direct attempt instead of burning a timeout. This was why `[K]` reported "GitHub did not respond (network problem)" for a valid token and why the update check never finished. The `[K]` screen now names the token kind from its prefix (`gho_` OAuth, `ghp_` classic, `github_pat_` fine-grained) and no longer prints an empty `Scope`. `Set-TokenFileAcl` uses `icacls` first, because `Set-Acl` fails with "SeSecurityPrivilege" on some hosts and left the token file with the folder ACL. Tests: Pester 445 passed / 0 failed; PSScriptAnalyzer clean with the project settings.
 
 ## v10.4.47 (2026-12-11)
 
