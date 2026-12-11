@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.83 (11.12.2026)
+
+- Fall back to local backup on 403/network failure in bootstrap-update
+- Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.83):** Fall back to local backup on 403/network failure in bootstrap-update Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.82 (11.12.2026)
 
 - Increase bootstrap download timeout and retries for slow networks
@@ -243,10 +250,10 @@ mumu-menu.cmd
 
 ### v10.4.81 (11.12.2026)
 
-- Probe and disable rejected GitHub token in bootstrap-update to avoid 403
+- Probe and disable rejected GitHub token in bootstrap-update (403)
 - Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
 
-**EN summary (v10.4.81):** Probe and disable rejected GitHub token in bootstrap-update to avoid 403 Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
+**EN summary (v10.4.81):** Probe and disable rejected GitHub token in bootstrap-update (403) Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
 
 ### v10.4.80 (11.12.2026)
 
@@ -945,8 +952,9 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.83 | 11.12.2026 | Fall back to local backup on 403/network failure in bootstrap-update Pester 448 passed / 0 failed |
 | v10.4.82 | 11.12.2026 | Increase bootstrap download timeout and retries for slow networks Pester 448 passed / 0 failed |
-| v10.4.81 | 11.12.2026 | Probe and disable rejected GitHub token in bootstrap-update to avoid 403 Pester 448 passed / 0 failed |
+| v10.4.81 | 11.12.2026 | Probe and disable rejected GitHub token in bootstrap-update (403) Pester 448 passed / 0 failed |
 | v10.4.80 | 11.12.2026 | Fix bootstrap IP cache; CI retry; UI responsiveness; ZIP download dir Pester 448 passed / 0 failed |
 | v10.4.79 | 11.12.2026 | Fix update-ceiling hang; PSSA scan config; ZIP download dir; hang-detection tests Pester 448 passed / 0 failed |
 | v10.4.78 | 11.12.2026 | Hang detection for update lock. Pester 448 passed / 0 failed |
