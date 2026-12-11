@@ -576,6 +576,19 @@ function ConvertFrom-SecureToken {
 # Modify), which is what a delete + [K] re-save would silently bring back.
 function Set-TokenFileAcl {
     param([string]$Path)
+    # icacls first: Set-Acl with an explicit, inheritance-free DACL needs
+    # SeSecurityPrivilege on some hosts and failed with "The process does not
+    # possess the 'SeSecurityPrivilege' privilege", so the token file kept the
+    # folder ACL (Authenticated Users: Modify). icacls grants the same three
+    # SIDs without that privilege; Set-Acl stays as the fallback.
+    try {
+        $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $icOut = & icacls.exe $Path /inheritance:r /grant:r "*$sid`:(F)" '*S-1-5-18:(F)' '*S-1-5-32-544:(F)' 2>&1
+        if ($LASTEXITCODE -eq 0) { return }
+        Write-Debug "icacls failed on $Path : $($icOut -join ' ')"
+    } catch {
+        Write-Debug "icacls threw on $Path : $($_.Exception.Message)"
+    }
     try {
         $acl = New-Object System.Security.AccessControl.FileSecurity
         $acl.SetAccessRuleProtection($true, $false)   # explicit only, no inheritance
@@ -710,6 +723,18 @@ function Resolve-GitRefSha {
 # network activity; any other outcome (success or a network error like exit
 # 35) means the option was accepted. Missing curl -> catch -> $false, which
 # degrades every caller to plain --retry. ProbeUrl is injectable for tests.
+# Known GitHub API addresses, used when the local DNS answer for
+# api.github.com is wrong. Field case: the name resolved to 217.60.179.6 (a
+# foreign address) and every TLS handshake hung, so [K] reported "GitHub did
+# not respond" for a valid token and the update check never finished. The
+# fallback keeps the URL and the certificate check on api.github.com, so a
+# wrong address can only fail the handshake - it can never impersonate GitHub.
+$script:GitHubApiIps = @('140.82.121.6', '140.82.114.6', '140.82.112.6', '140.82.113.6')
+# Set by Test-GitHubApiFast: $false means the plain name is unusable, so every
+# API call skips the direct attempt (it would cost a full timeout) and goes
+# straight to the pinned addresses.
+$script:GitHubApiDirectOk = $null
+
 # Fast reachability probe for api.github.com. On a host that cannot open a TLS
 # connection to the API, the retry loops and the revocation probes below spend
 # minutes before they give up: the console sat on "Update check (read-only)..."
@@ -722,11 +747,19 @@ function Test-GitHubApiFast {
     if (-not $curl) { return $true }
     $tmpOut = Join-Path ([IO.Path]::GetTempPath()) ('gh_probe_' + [Guid]::NewGuid().ToString('N'))
     try {
-        $code = & $curl.Source -s -o $tmpOut --connect-timeout $TimeoutSec --max-time $TimeoutSec -w '%{http_code}' 'https://api.github.com/rate_limit' 2>$null
-        $code = ([string]($code -join '')).Trim()
-        # 000 = curl never got an HTTP answer (DNS, connect, TLS). Any real
-        # status means the API is reachable, even a 403 rate limit.
-        return ($code -match '^\d{3}$') -and ($code -ne '000')
+        foreach ($ip in (@('') + $script:GitHubApiIps)) {
+            $resolveArgs = if ($ip) { @('--resolve', "api.github.com:443:$ip") } else { @() }
+            $code = & $curl.Source -s -o $tmpOut @resolveArgs --connect-timeout $TimeoutSec --max-time $TimeoutSec -w '%{http_code}' 'https://api.github.com/rate_limit' 2>$null
+            $code = ([string]($code -join '')).Trim()
+            # 000 = curl never got an HTTP answer (DNS, connect, TLS). Any real
+            # status means the API is reachable, even a 403 rate limit.
+            if (($code -match '^\d{3}$') -and ($code -ne '000')) {
+                $script:GitHubApiDirectOk = (-not $ip)
+                return $true
+            }
+        }
+        $script:GitHubApiDirectOk = $false
+        return $false
     } catch {
         Write-Debug "GitHub reachability probe failed: $($_.Exception.Message)"
         return $false
@@ -843,11 +876,32 @@ function Invoke-CurlUtf8 {
         # the array as one argv entry and curl would reject the fused options.
         # -o before the URL makes curl write the body instead of printing it.
         $fileArgs = @($CurlArgs) + @('-o', $tmp)
-        & curl.exe @fileArgs $Url 2>$null | Out-Null
-        if (-not (Test-Path -LiteralPath $tmp -PathType Leaf)) { return '' }
-        # File.ReadAllText with an explicit encoding also strips a BOM; empty
-        # (transport failure / 304) comes back as '' and keeps the old contract.
-        return [System.IO.File]::ReadAllText($tmp, [System.Text.Encoding]::UTF8)
+        $isApi = $Url -match '^https://api\.github\.com/'
+        # Skip the direct attempt when the startup probe already proved that the
+        # local DNS answer for api.github.com is unusable (wrong address, hung
+        # handshake): that attempt costs a full timeout before the fallback.
+        if (-not $isApi -or $script:GitHubApiDirectOk -ne $false) {
+            & curl.exe @fileArgs $Url 2>$null | Out-Null
+            # File.ReadAllText with an explicit encoding also strips a BOM;
+            # empty (transport failure) comes back as '' and keeps the contract.
+            $body = if (Test-Path -LiteralPath $tmp -PathType Leaf) { [System.IO.File]::ReadAllText($tmp, [System.Text.Encoding]::UTF8) } else { '' }
+            if ($body -or -not $isApi) { return $body }
+        }
+        if (-not $isApi) { return '' }
+        # Empty body from the API = the request never completed. A wrong DNS
+        # answer for api.github.com is a real field case, so retry the same URL
+        # against the known addresses; --resolve keeps the certificate check on
+        # api.github.com, so a wrong address can only fail, never impersonate.
+        foreach ($ip in $script:GitHubApiIps) {
+            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+            $retryArgs = @($CurlArgs) + @('--resolve', "api.github.com:443:$ip", '--connect-timeout', '5', '--max-time', '12', '-o', $tmp)
+            & curl.exe @retryArgs $Url 2>$null | Out-Null
+            if (Test-Path -LiteralPath $tmp -PathType Leaf) {
+                $retryBody = [System.IO.File]::ReadAllText($tmp, [System.Text.Encoding]::UTF8)
+                if ($retryBody) { return $retryBody }
+            }
+        }
+        return ''
     } finally {
         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
     }
@@ -955,24 +1009,47 @@ function Invoke-GitHubGet {
         $tmpFile = Join-Path $env:TEMP ('gh_resp_' + [Guid]::NewGuid().ToString('N') + '.json')
         $cmdArgs += @('-D', $hdrFile, '-o', $tmpFile)
         if ($Etag) { $cmdArgs += @('-H', "If-None-Match: $Etag") }
-        # try/catch: under ErrorActionPreference=Stop a curl stderr write
-        # (TLS warning, retry notice) would surface as terminating - treat
-        # it as an empty attempt instead of crashing the fetch.
-        try { $null = & curl.exe @cmdArgs $UrlToUse 2>$null }
-        catch { Write-Debug "curl threw: $($_.Exception.Message)" }
+        # A wrong DNS answer for api.github.com is a real field case: the name
+        # resolved to a foreign address and every handshake hung, so the token
+        # check and the update check reported a network failure. When an
+        # attempt produces no HTTP status, retry the same URL against the known
+        # API addresses; --resolve keeps SNI and the certificate check on
+        # api.github.com, so a wrong address can only fail, never impersonate.
+        $resolveIps = @()
+        if ($UrlToUse -match '^https://api\.github\.com/') { $resolveIps = @($script:GitHubApiIps) }
+        # A known-bad DNS answer skips the direct attempt: it would burn a full
+        # timeout on every call before the pinned address is tried.
+        $directArgs = if ($script:GitHubApiDirectOk -eq $false -and $resolveIps.Count -gt 0) { @() } else { @('') }
         $status = ''; $newEtag = ''
-        if (Test-Path $hdrFile) {
-            try {
-                $hdrText = [System.IO.File]::ReadAllText($hdrFile)
-                foreach ($m in [regex]::Matches($hdrText, '(?m)^HTTP/\S+\s+(\d+)')) { $status = $m.Groups[1].Value }
-                # --retry can produce several responses in one dump - the
-                # last one is the final answer. (?i): GitHub emits 'ETag:'
-                # with a capital E - a lowercase-only pattern never matched,
-                # which silently killed the whole ETag cache (session AND
-                # file store) until the E2E drill caught it (v1.22.1).
-                foreach ($em in [regex]::Matches($hdrText, '(?im)^etag:\s*(\S+)')) { $newEtag = $em.Groups[1].Value }
-            } catch { Write-Debug "Header parse failed: $($_.Exception.Message)" }
-            Remove-Item $hdrFile -Force -ErrorAction SilentlyContinue
+        $attempt = 0
+        foreach ($ip in (@($directArgs) + $resolveIps)) {
+            if ($attempt -gt 0) {
+                Remove-Item $hdrFile -Force -ErrorAction SilentlyContinue
+                Remove-Item $tmpFile -Force -ErrorAction SilentlyContinue
+            }
+            $attempt++
+            $tryArgs = @($cmdArgs)
+            if ($ip) { $tryArgs += @('--resolve', "api.github.com:443:$ip", '--connect-timeout', '5', '--max-time', '12') }
+            # try/catch: under ErrorActionPreference=Stop a curl stderr write
+            # (TLS warning, retry notice) would surface as terminating - treat
+            # it as an empty attempt instead of crashing the fetch.
+            try { $null = & curl.exe @tryArgs $UrlToUse 2>$null }
+            catch { Write-Debug "curl threw: $($_.Exception.Message)" }
+            $status = ''; $newEtag = ''
+            if (Test-Path $hdrFile) {
+                try {
+                    $hdrText = [System.IO.File]::ReadAllText($hdrFile)
+                    foreach ($m in [regex]::Matches($hdrText, '(?m)^HTTP/\S+\s+(\d+)')) { $status = $m.Groups[1].Value }
+                    # --retry can produce several responses in one dump - the
+                    # last one is the final answer. (?i): GitHub emits 'ETag:'
+                    # with a capital E - a lowercase-only pattern never matched,
+                    # which silently killed the whole ETag cache (session AND
+                    # file store) until the E2E drill caught it (v1.22.1).
+                    foreach ($em in [regex]::Matches($hdrText, '(?im)^etag:\s*(\S+)')) { $newEtag = $em.Groups[1].Value }
+                } catch { Write-Debug "Header parse failed: $($_.Exception.Message)" }
+                Remove-Item $hdrFile -Force -ErrorAction SilentlyContinue
+            }
+            if ($status) { break }
         }
         $body = $null
         if ((Test-Path $tmpFile) -and (Get-Item $tmpFile -ErrorAction SilentlyContinue).Length -gt 0) {
@@ -8634,6 +8711,7 @@ function Update-Token {
 
     if ($stored) {
         # Show token info
+        $user = $null
         try {
             $plain = if ($tokenPath -eq $DpapiTokenFile) {
                 $enc = (Get-Content -LiteralPath $DpapiTokenFile -Raw -Encoding UTF8).Trim()
@@ -8652,8 +8730,12 @@ function Update-Token {
             if ($user.login) {
                 Write-Host "  Token:   $masked" -ForegroundColor Green
                 Write-Host "  User:    $($user.login)" -ForegroundColor Green
-                Write-Host "  Scope:   $($user.permissions -join ', ')" -ForegroundColor DarkGray
-                Write-Host "  Type:    $(if ($user.plan) { 'OAuth' } else { 'Classic PAT' })" -ForegroundColor DarkGray
+                # /user does not report scopes or the token kind: permissions
+                # is a repository field, and plan is absent for most tokens, so
+                # every token used to print an empty Scope and "Classic PAT".
+                if ($user.permissions) { Write-Host "  Scope:   $($user.permissions -join ', ')" -ForegroundColor DarkGray }
+                $kind = if ($plain -like 'gho_*') { 'OAuth' } elseif ($plain -like 'github_pat_*') { 'Fine-grained PAT' } elseif ($plain -like 'ghp_*') { 'Classic PAT' } else { 'Unknown' }
+                Write-Host "  Type:    $kind" -ForegroundColor DarkGray
             } else {
                 Write-Host "  Token:   $masked (INVALID)" -ForegroundColor Red
             }
@@ -8675,7 +8757,7 @@ function Update-Token {
             Write-Host 'Token removed! Auto-update works without token for public repos.' -ForegroundColor Green
             return
         } elseif ($choice -eq '2') {
-            if ($user.login) {
+            if ($user -and $user.login) {
                 Write-Host "Token is valid for user: $($user.login)" -ForegroundColor Green
             } else {
                 Write-Host 'Token is invalid or expired!' -ForegroundColor Red
