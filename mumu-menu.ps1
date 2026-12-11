@@ -2570,6 +2570,27 @@ function Repair-Installation {
                         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
                     }
                 }
+                # CDN transport fallback: one attempt through cdn.jsdelivr.net
+                # (same pinned commit, byte-identical bodies). Transport only -
+                # the SHA-256 gate still validates every byte. Mirror serves
+                # public repos anonymously, so no auth header is sent.
+                if ((-not (Test-Path -LiteralPath $tmp) -or (Get-Item -LiteralPath $tmp -ErrorAction SilentlyContinue).Length -eq 0) -and $url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)$') {
+                    $cdnRepo = $Matches[1]
+                    $cdnPath = $Matches[2]
+                    $cdnRef = ''
+                    if ($cdnPath -match '^(.+)\?ref=([^&]+)$') {
+                        $cdnPath = $Matches[1]
+                        $cdnRef = $Matches[2]
+                    }
+                    if ($cdnRef) {
+                        $cdnPath = $cdnPath -replace '(^|/)\./', '$1'
+                        $cdnUrl = "https://cdn.jsdelivr.net/gh/$cdnRepo@$cdnRef/$cdnPath"
+                        Write-Host '    api.github.com failed - retrying via cdn.jsdelivr.net mirror...' -ForegroundColor DarkGray
+                        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+                        $cdnArgs = @('-sS', '--fail', '--retry', '1', '--retry-delay', '1', '--connect-timeout', '10', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmp, $cdnUrl)
+                        & curl.exe @cdnArgs
+                    }
+                }
                 $haveBody = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmp) -and (Get-Item -LiteralPath $tmp -ErrorAction SilentlyContinue).Length -gt 0)
                 if (-not $haveBody) { throw 'download failed (file not created)' }
                 $bytes = [System.IO.File]::ReadAllBytes($tmp)
