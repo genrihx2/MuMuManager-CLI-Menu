@@ -45,7 +45,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: depot-ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - name: Checkout
@@ -644,7 +644,7 @@ jobs:
   # rewrites nothing and commits nothing.
   docs-index:
     needs: release
-    runs-on: depot-ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout

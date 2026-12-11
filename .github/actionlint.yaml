@@ -1,0 +1,6 @@
+# actionlint configuration
+# Declare Depot runner labels as self-hosted so actionlint does not
+# flag them as unknown runner labels.
+self-hosted-runner:
+  labels:
+    - depot-ubuntu-latest

@@ -47,7 +47,7 @@ permissions:
 
 jobs:
   audit:
-    runs-on: depot-ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout

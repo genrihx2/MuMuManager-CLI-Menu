@@ -36,7 +36,7 @@ permissions:
 
 jobs:
   purge-mirror:
-    runs-on: depot-ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Purge jsDelivr @main cache for distributed files
