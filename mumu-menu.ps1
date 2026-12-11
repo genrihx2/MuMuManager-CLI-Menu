@@ -9185,20 +9185,32 @@ function Download-Repository {
         $targetDir = Get-TargetPath 'Download to'
         if (-not $targetDir) { return }
 
+        if (-not (Test-Path -LiteralPath $targetDir)) {
+            New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+        }
         $zipPath = Join-Path $targetDir $zipAsset.name
 
         Write-Host ''
         Write-Host "Downloading $($zipAsset.name)..." -ForegroundColor Cyan
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $errFile = Join-Path ([IO.Path]::GetTempPath()) ("mumu-dl-" + [Guid]::NewGuid().ToString('N') + '.err')
         $zipArgs = @('-#', '--fail', '--connect-timeout', '30', '--max-time', '300', '--retry', '3', '--retry-delay', '3', '-L', '-o', $zipPath, $zipUrl)
         if ($GitHubToken) { $zipArgs += @('-H', "Authorization: token $GitHubToken") }
-        & curl.exe @zipArgs 2>$null
+        & curl.exe @zipArgs 2>$errFile
+        $curlExit = $LASTEXITCODE
         $sw.Stop()
 
-        if (-not (Test-Path -LiteralPath $zipPath)) {
+        if ($curlExit -ne 0 -or -not (Test-Path -LiteralPath $zipPath) -or (Get-Item -LiteralPath $zipPath).Length -eq 0) {
             Write-Host 'Download failed!' -ForegroundColor Red
+            if (Test-Path -LiteralPath $errFile) {
+                $errMsg = (Get-Content -LiteralPath $errFile -Raw).Trim()
+                if ($errMsg) { Write-Host "  $errMsg" -ForegroundColor DarkGray }
+            }
+            Write-Host "  curl exit code: $curlExit" -ForegroundColor DarkGray
+            Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue
             return
         }
+        Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue
 
 
         $actualSize = (Get-Item -LiteralPath $zipPath).Length
@@ -9291,20 +9303,32 @@ function Download-Repository {
         $targetDir = Get-TargetPath 'Download to'
         if (-not $targetDir) { return }
 
+        if (-not (Test-Path -LiteralPath $targetDir)) {
+            New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+        }
         $zipPath = Join-Path $targetDir $zipAsset.name
 
         Write-Host ''
         Write-Host "Downloading $($zipAsset.name)..." -ForegroundColor Cyan
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $errFile = Join-Path ([IO.Path]::GetTempPath()) ("mumu-dl-" + [Guid]::NewGuid().ToString('N') + '.err')
         $zipArgs = @('-#', '--fail', '--connect-timeout', '30', '--max-time', '300', '--retry', '3', '--retry-delay', '3', '-L', '-o', $zipPath, $zipUrl)
         if ($GitHubToken) { $zipArgs += @('-H', "Authorization: token $GitHubToken") }
-        & curl.exe @zipArgs 2>$null
+        & curl.exe @zipArgs 2>$errFile
+        $curlExit = $LASTEXITCODE
         $sw.Stop()
 
-        if (-not (Test-Path -LiteralPath $zipPath)) {
+        if ($curlExit -ne 0 -or -not (Test-Path -LiteralPath $zipPath) -or (Get-Item -LiteralPath $zipPath).Length -eq 0) {
             Write-Host 'Download failed!' -ForegroundColor Red
+            if (Test-Path -LiteralPath $errFile) {
+                $errMsg = (Get-Content -LiteralPath $errFile -Raw).Trim()
+                if ($errMsg) { Write-Host "  $errMsg" -ForegroundColor DarkGray }
+            }
+            Write-Host "  curl exit code: $curlExit" -ForegroundColor DarkGray
+            Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue
             return
         }
+        Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue
 
 
         $actualSize = (Get-Item -LiteralPath $zipPath).Length
