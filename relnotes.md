@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.46 | 2026-12-10 | Latest |
+| v10.4.47 | 2026-12-11 | Latest |
+| v10.4.46 | 2026-12-10 | — |
 | v10.4.45 | 2026-12-09 | — |
 | v10.4.44 | 2026-12-08 | — |
 | v10.4.43 | 2026-12-08 | — |
@@ -66,6 +67,14 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.47 (2026-12-11)
+
+- Fixed: окно «О программе» больше не застревает на «Проверяю обновления...». Тик 250 мс создавался как замыкание `GetNewClosure()` внутри `$runUpdate`, а такое замыкание копирует только локальные переменные: `$dlg` наследуется из `Show-AboutWindow`, внутри тика он был пуст, и тик молча выходил. Теперь это обычный блок скрипта (область функции жива, пока идёт `ShowDialog`), и итог — «Ошибка сети, пожалуйста» или «Установлена последняя версия» — появляется сам.
+- Fixed: меню больше не висит на старте на строке «Update check (read-only)...», когда `api.github.com` недоступен. Добавлена быстрая проба `Test-GitHubApiFast` (один `curl` без повторов, около 4 с): при недоступном API проверка обновлений пропускается одной строкой, и меню открывается сразу. Пробы поддержки `--retry-all-errors` и ремонта TLS ускорены (2/3 с и 3/6 с), а ремонт TLS запускается только при доступном API.
+- Tests: Pester — **445 passed / 0 failed**; PSScriptAnalyzer по проектным настройкам — 0 замечаний.
+
+**EN summary (v10.4.47):** The About window no longer stays on "Проверяю обновления...": the 250 ms tick was a `GetNewClosure()` copy created inside `$runUpdate`, and such a copy takes only local variables - `$dlg` is inherited from `Show-AboutWindow`, so it was empty inside the tick and the tick returned silently. It is a plain script block now (the function scope stays alive while `ShowDialog` pumps messages), and the final status appears by itself. The menu no longer hangs at startup on "Update check (read-only)..." when `api.github.com` is unreachable: a fast probe (`Test-GitHubApiFast`, one `curl` without retries, about 4 s) skips the update check with one line, the `--retry-all-errors` and TLS-repair probes use shorter timeouts (2/3 s and 3/6 s), and the TLS repair runs only when the API is reachable. Tests: Pester 445 passed / 0 failed; PSScriptAnalyzer clean with the project settings.
 
 ## v10.4.46 (2026-12-10)
 
