@@ -2468,6 +2468,7 @@ function Show-AboutWindow {
             if ($dlg.Tag.Running) { return }
             $dlg.Tag.Running = $true
             $dlg.Tag.Started = Get-Date
+            $dlg.Tag.TimedOut = $false
             $link.IsEnabled = $false
             & $setState 'Проверяю обновления... 0 с' $null
             & $setProgress $null
@@ -2535,6 +2536,14 @@ function Show-AboutWindow {
                     $uiBefore = $dlg.Tag.UiBefore
                     $uiPath = $dlg.Tag.UiPath
                     if ($proc -and -not $proc.HasExited) {
+                        # Hard ceiling so a stuck updater can never hold the window
+                        # forever: kill it after 5 minutes and let the next tick
+                        # report the outcome instead of spinning on "Проверяю...".
+                        if ($elapsed -ge 300 -and -not $dlg.Tag.TimedOut) {
+                            $dlg.Tag.TimedOut = $true
+                            try { $proc.Kill() } catch { Write-Debug ("kill failed: " + $_.Exception.Message) }
+                            return
+                        }
                         # Show that the run is alive: elapsed seconds, then the
                         # updater's own (i/total) download counter as a percent.
                         $elapsed = 0
@@ -2598,6 +2607,8 @@ function Show-AboutWindow {
                     $restart = $applied -and ($uiAfter -ne $uiBefore)
                     $verdict = if ($restart) { 'Обновление установлено, перезапускаю...' }
                                elseif ($applied) { 'Обновление установлено' }
+                               elseif ($dlg.Tag.TimedOut) { 'Превышено время ожидания' }
+                               elseif ($out -match 'unreachable|skipped') { 'Нет связи с GitHub' }
                                elseif ($out -match 'Up to date') { 'Установлена последняя версия' }
                                elseif ($out -match 'Another update is already running|Another update started while') { 'Другое обновление уже идёт' }
                                elseif ($out -match 'No ZIP found') { 'Ошибка: архив релиза не найден' }

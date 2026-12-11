@@ -3732,6 +3732,10 @@ if ($Update) {
     # startup banner and the passive update check, which are for -Action only.
     # Update-FromGitHub exits on the apply path (see the $Update branch there);
     # this covers the up-to-date, declined and fetch-failed early returns.
+    if (-not $script:GitHubApiQuick) {
+        Write-Host 'Update check skipped: api.github.com is unreachable.' -ForegroundColor DarkGray
+        exit 1
+    }
     Update-FromGitHub
     exit 0
 }
