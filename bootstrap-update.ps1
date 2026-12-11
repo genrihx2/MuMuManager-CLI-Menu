@@ -1175,38 +1175,40 @@ if ($remoteTag -and -not $NoVerify) {
     }
 }
 
+# Pin the tag to its commit SHA ONCE per run (issue #22), not per file:
+# the contents API resolves ?ref=<tag> at fetch time, so a CDN edge can
+# serve the previous commit's blob minutes after a tag push; a commit SHA
+# is immutable. Failure to resolve keeps the plain tag URL (and the SHA-256
+# verification still covers every downloaded byte).
+$tag = if ($remoteTag) { $remoteTag } else { 'main' }
+if (-not (Test-GitSha $tag)) {
+    $pinned = Invoke-CurlGetRaw "https://api.github.com/repos/$repo/git/ref/tags/$tag"
+    $pt = if ($pinned) { $pinned.Trim() } else { '' }
+    if ($pt -and -not ($pt.StartsWith('{') -and $pt -match '"message"\s*:\s*')) {
+        try {
+            $po = ($pt | ConvertFrom-Json).object
+            if ($po -and $po.sha -and (Test-GitSha $po.sha)) {
+                if ($po.type -eq 'tag') {
+                    $p2 = Invoke-CurlGetRaw "https://api.github.com/repos/$repo/git/tags/$($po.sha)"
+                    $p2t = if ($p2) { $p2.Trim() } else { '' }
+                    if ($p2t -and -not ($p2t.StartsWith('{') -and $p2t -match '"message"\s*:\s*')) {
+                        $po2 = ($p2t | ConvertFrom-Json).object
+                        if ($po2 -and $po2.sha -and (Test-GitSha $po2.sha)) { $tag = $po2.sha } else { $tag = $po.sha }
+                    } else { $tag = $po.sha }
+                } else { $tag = $po.sha }
+                Write-Host "  (tag pinned to commit $($tag.Substring(0, 8)))" -ForegroundColor DarkGray
+            }
+        } catch { Write-Debug "Download-loop ref pin failed: $($_.Exception.Message)" }
+    }
+}
+
 foreach ($f in $files) {
     # Heartbeat: keep the lock fresh while a healthy update runs.
     try { $lp = Join-Path $TargetDir '.update-lock'; if (Test-Path -LiteralPath $lp) { (Get-Item -LiteralPath $lp).LastWriteTime = Get-Date } } catch { Write-Debug "Lock heartbeat failed: $($_.Exception.Message)" }
-    $dest = Join-Path $TargetDir $f
+        $dest = Join-Path $TargetDir $f
     # The updater itself goes to .new: never overwrite the running script.
     if ($f -eq 'bootstrap-update.ps1') { $dest = "$dest.new" }
-    $tag = if ($remoteTag) { $remoteTag } else { 'main' }
-    # Issue #22: pin a tag name to its commit SHA before fetching. The
-    # contents API resolves ?ref=<tag> at fetch time, so a CDN edge can
-    # serve the previous commit's blob minutes after a tag push; a commit
-    # SHA is immutable. Failure to resolve keeps the plain tag URL (and the
-    # SHA-256 verification still covers every downloaded byte).
-    if (-not (Test-GitSha $tag)) {
-        $pinned = Invoke-CurlGetRaw "https://api.github.com/repos/$repo/git/ref/tags/$tag"
-        $pt = if ($pinned) { $pinned.Trim() } else { '' }
-        if ($pt -and -not ($pt.StartsWith('{') -and $pt -match '"message"\s*:\s*')) {
-            try {
-                $po = ($pt | ConvertFrom-Json).object
-                if ($po -and $po.sha -and (Test-GitSha $po.sha)) {
-                    if ($po.type -eq 'tag') {
-                        $p2 = Invoke-CurlGetRaw "https://api.github.com/repos/$repo/git/tags/$($po.sha)"
-                        $p2t = if ($p2) { $p2.Trim() } else { '' }
-                        if ($p2t -and -not ($p2t.StartsWith('{') -and $p2t -match '"message"\s*:\s*')) {
-                            $po2 = ($p2t | ConvertFrom-Json).object
-                            if ($po2 -and $po2.sha -and (Test-GitSha $po2.sha)) { $tag = $po2.sha } else { $tag = $po.sha }
-                        } else { $tag = $po.sha }
-                    } else { $tag = $po.sha }
-                    Write-Host "  (tag pinned to commit $($tag.Substring(0, 8)))" -ForegroundColor DarkGray
-                }
-            } catch { Write-Debug "Download-loop ref pin failed: $($_.Exception.Message)" }
-        }
-    }
+
     $url = "https://api.github.com/repos/$repo/contents/$f`?ref=$tag"
 
     Write-Host "  $f" -ForegroundColor Yellow -NoNewline
