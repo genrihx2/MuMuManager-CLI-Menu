@@ -161,6 +161,16 @@ function Invoke-CurlWithApiFallback {
         if ($lastCode -eq 0) { return [pscustomobject]@{ Code = 0; Out = $last } }
         if ($transportCodes -notcontains $lastCode) { return [pscustomobject]@{ Code = $lastCode; Out = $last } }
     }
+    # Transport-only CDN fallback: if every known IP failed, try jsDelivr mirror
+    # for contents-API URLs (same pinned commit, anonymous, no token).
+    if ($Url -match '^https://api\.github\.com/repos/([^/]+)/contents/(.+)\?ref=([^&]+)$') {
+        $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
+        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3.raw', $cdnUrl)
+        $cdnOut = & curl.exe @cdnArgs
+        $cdnCode = $LASTEXITCODE
+        if ($cdnCode -eq 0) { return [pscustomobject]@{ Code = 0; Out = $cdnOut } }
+        if ($transportCodes -notcontains $cdnCode) { return [pscustomobject]@{ Code = $cdnCode; Out = $cdnOut } }
+    }
     return [pscustomobject]@{ Code = $lastCode; Out = $last }
 }
 

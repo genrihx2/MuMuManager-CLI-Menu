@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.57 (11.12.2026)
+
+- New: CDN fallback (jsDelivr) в Invoke-CurlWithApiFallback — для всех curl-вызовов, не только Download-File.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.57):** CDN fallback (jsDelivr) in Invoke-CurlWithApiFallback - for all curl calls, not only Download-File. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.56 (11.12.2026)
 
 - Fix: уменьшены таймауты и число попыток (max-time 15 сек, retry 2) — обновление не зависает на 0%.
@@ -761,6 +768,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.57 | 11.12.2026 | New: CDN fallback (jsDelivr) in Invoke-CurlWithApiFallback - for all curl calls, not only Download-File. Pester 446 passed / 0 failed |
 | v10.4.56 | 11.12.2026 | Fix: reduced timeouts and retries (max-time 15s, retry 2) - update no longer hangs at 0%. Pester 446 passed / 0 failed |
 | v10.4.55 | 11.12.2026 | Perf: update speedup (cached GitHub IP, 10/30s timeouts) - 119s to 56s. Pester 446 passed / 0 failed |
 | v10.4.54 | 11.12.2026 | New: settings window (language, MuMuManager.exe path) in mumu-ui.ps1. Pester 446 passed / 0 failed |
