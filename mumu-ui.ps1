@@ -924,6 +924,9 @@ function Get-AppPackages {
 
 $script:AppsAll = @()
 $script:AppsIndex = ''
+# One install at a time: the install functions pump the dispatcher, so a second
+# click can arrive while the first install still runs.
+$script:InstallBusy = $false
 $script:AppsLoadProc = $null
 $script:AppsLoadTimer = $null
 $script:AppsLoadLog = $null
@@ -1084,6 +1087,35 @@ function Get-SelectedPackage {
     return $pkg
 }
 
+function Invoke-UiPump {
+    # Runs the queued WPF work while a long call runs on this thread. A 700 MB
+    # bundle install blocked the dispatcher for minutes: the window froze, the
+    # pressed button stayed pressed and Windows marked it "Не отвечает".
+    # Invoke at Background priority is the classic DoEvents: the dispatcher
+    # drains everything above it (paint, input) before running the empty action.
+    param([int]$Milliseconds = 150)
+    try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-Debug "ui pump failed: $($_.Exception.Message)" }
+    if ($Milliseconds -gt 0) { Start-Sleep -Milliseconds $Milliseconds }
+}
+
+function Get-ApkInstallHint {
+    # Plain-language reason for the common adb install failures. The raw adb
+    # text stays in the log; the status line gets one actionable sentence, so a
+    # failed install is not just "см. лог".
+    param([string]$Text)
+    if (-not $Text) { return '' }
+    if ($Text -match 'INSTALL_FAILED_NO_MATCHING_ABIS|INSTALL_FAILED_CPU_ABI_INCOMPATIBLE') {
+        return 'APK не подходит по процессору: в нём нет библиотек для этого эмулятора. Возьмите сборку для arm64-v8a или x86_64 (обычно есть пометка arm, x86 или universal).'
+    }
+    if ($Text -match 'INSTALL_FAILED_INSUFFICIENT_STORAGE') { return 'В инстансе мало места: освободите его и повторите установку.' }
+    if ($Text -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match') { return 'Уже стоит версия с другой подписью: удалите приложение и установите заново.' }
+    if ($Text -match 'INSTALL_FAILED_VERSION_DOWNGRADE') { return 'Версия ниже установленной: сначала удалите приложение.' }
+    if ($Text -match 'INSTALL_FAILED_OLDER_SDK') { return 'Приложение требует более новый Android, чем в этом инстансе.' }
+    if ($Text -match 'INSTALL_FAILED_INVALID_APK|INSTALL_PARSE_FAILED') { return 'APK повреждён или это не установочный файл.' }
+    if ($Text -match 'device offline|no devices|device not found|not running') { return 'ADB не видит инстанс: запустите его и повторите.' }
+    return ''
+}
+
 function Install-ApkFile {
     param([string]$Index, [string]$Path)
     $ext = [IO.Path]::GetExtension($Path)
@@ -1092,13 +1124,40 @@ function Install-ApkFile {
     }
     if ($ext -ine '.apk') { Add-DeviceLog "пропуск (не .apk/.apkm): $Path"; return $false }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog "APK не найден: $Path"; Set-Status 'APK не найден'; return $false }
+    if ($script:InstallBusy) { Set-Status 'Установка уже идёт'; return $false }
+    $script:InstallBusy = $true
+    try {
     $name = [IO.Path]::GetFileName($Path)
     $mb = [math]::Round((Get-Item -LiteralPath $Path).Length / 1MB, 1)
     Add-DeviceLog "install $Index <- $Path ($mb MB)"
     Set-Status "Устанавливаю $name ($mb MB) в инстанс $Index..."
     $result = ''
     for ($attempt = 1; $attempt -le 3; $attempt++) {
-        $result = (& $script:Mgr control -v $Index app install -apk $Path 2>&1 | Out-String)
+        # Same contract as the bundle path: the install runs in a job and the
+        # wait pumps the dispatcher, so a 150 MB APK does not freeze the window.
+        $job = $null
+        try {
+            $job = Start-Job -ScriptBlock {
+                param($Mgr, $Index, $Apk)
+                (& $Mgr control -v $Index app install -apk $Apk 2>&1 | Out-String)
+            } -ArgumentList $script:Mgr, $Index, $Path
+            $started = Get-Date
+            while ($job.State -eq 'Running') {
+                $waited = [int]((Get-Date) - $started).TotalSeconds
+                if ($waited -ge 300) { break }
+                Set-Status ("Устанавливаю {0} ({1} MB) в инстанс {2}... {3} с" -f $name, $mb, $Index, $waited)
+                Invoke-UiPump -Milliseconds 250
+            }
+            if ($job.State -eq 'Running') {
+                Stop-Job $job -ErrorAction SilentlyContinue
+                Add-DeviceLog "install $name -> TIMEOUT"
+                Set-Status "Установка $name превысила время"
+                return $false
+            }
+            $result = (Receive-Job $job -ErrorAction SilentlyContinue | Out-String)
+        } finally {
+            if ($job) { Remove-Job $job -Force -ErrorAction SilentlyContinue }
+        }
         if ($result -match '"package"') {
             Add-DeviceLog "install $name -> OK"
             Set-Status "$name установлен"
@@ -1106,7 +1165,8 @@ function Install-ApkFile {
         }
         if ($result -match 'not handle cmd' -and $attempt -lt 3) {
             Set-Status "Сервис эмулятора не готов - повтор $attempt/3..."
-            Start-Sleep -Seconds 5
+            # 5 s of waiting in slices, so the window keeps painting.
+            for ($t = 0; $t -lt 25; $t++) { Invoke-UiPump -Milliseconds 200 }
             continue
         }
         break
@@ -1115,8 +1175,11 @@ function Install-ApkFile {
     try { $parsed = $result | ConvertFrom-Json; if ($parsed.errmsg) { $msg = $parsed.errmsg } }
     catch { Write-Debug "install reply is not JSON: $($_.Exception.Message)" }
     Add-DeviceLog "install $name -> FAILED: $msg"
-    Set-Status "Установка $name не удалась - см. лог"
+    $hint = Get-ApkInstallHint -Text $result
+    if ($hint) { Add-DeviceLog "install $name -> причина: $hint"; Set-Status $hint }
+    else { Set-Status "Установка $name не удалась - см. лог" }
     return $false
+    } finally { $script:InstallBusy = $false }
 }
 
 function Install-ApkmFile {
@@ -1126,15 +1189,40 @@ function Install-ApkmFile {
         Add-DeviceLog "пропуск (не .apkm/.apks/.xapk): $Path"; return $false
     }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog "Пакет не найден: $Path"; Set-Status 'Пакет не найден'; return $false }
+    if ($script:InstallBusy) { Set-Status 'Установка уже идёт'; return $false }
+    $script:InstallBusy = $true
     $name = [IO.Path]::GetFileName($Path)
     $mb = [math]::Round((Get-Item -LiteralPath $Path).Length / 1MB, 1)
     Add-DeviceLog "install bundle $Index <- $Path ($mb MB)"
     Set-Status "Распаковываю $name ($mb MB)..."
+    Invoke-UiPump -Milliseconds 0
     $temp = Join-Path $env:TEMP ("mumu-apkm-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $temp -Force | Out-Null
     try {
         Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $temp)
+        # Entry by entry instead of ExtractToDirectory: a 700 MB bundle took long
+        # enough that the window became unresponsive, and a single call cannot
+        # pump. Every 25 entries the status is refreshed and the dispatcher runs.
+        $tempFull = [System.IO.Path]::GetFullPath($temp)
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($Path)
+        try {
+            $entryCount = @($zip.Entries | Where-Object { -not $_.FullName.EndsWith('/') }).Count
+            $done = 0
+            foreach ($entry in $zip.Entries) {
+                if ($entry.FullName.EndsWith('/')) { continue }
+                $target = [System.IO.Path]::GetFullPath((Join-Path $temp $entry.FullName))
+                # Zip-slip guard: never write outside the temp folder.
+                if (-not $target.StartsWith($tempFull, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+                $targetDir = [System.IO.Path]::GetDirectoryName($target)
+                if ($targetDir -and -not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
+                $done++
+                if (($done % 25) -eq 0) {
+                    Set-Status ("Распаковываю {0}: {1} из {2}" -f $name, $done, $entryCount)
+                    Invoke-UiPump -Milliseconds 0
+                }
+            }
+        } finally { $zip.Dispose() }
         $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
         if ($apkFiles.Count -eq 0) { Add-DeviceLog "в $name нет .apk"; Set-Status "В $name нет .apk"; return $false }
         Set-Status "Устанавливаю $name ($($apkFiles.Count) apk) в инстанс $Index..."
@@ -1151,7 +1239,17 @@ function Install-ApkmFile {
                     (& $Mgr adb --vmindex $Index --cmd $Command 2>&1 | Out-String)
                 } finally { $OutputEncoding = $prev }
             } -ArgumentList $script:Mgr, $Index, $cmd
-            if (-not (Wait-Job $job -Timeout 180)) {
+            # Wait by hand and pump the dispatcher: Wait-Job blocked the UI
+            # thread, so a 700 MB bundle froze the window and the pressed button
+            # stayed pressed. DispatcherTimer ticks and repaints keep running.
+            $started = Get-Date
+            while ($job.State -eq 'Running') {
+                $waited = [int]((Get-Date) - $started).TotalSeconds
+                if ($waited -ge 180) { break }
+                Set-Status ("Устанавливаю {0} ({1} apk) в инстанс {2}... {3} с" -f $name, $apkFiles.Count, $Index, $waited)
+                Invoke-UiPump -Milliseconds 250
+            }
+            if ($job.State -eq 'Running') {
                 Stop-Job $job -ErrorAction SilentlyContinue
                 Add-DeviceLog "install $name -> TIMEOUT"
                 Set-Status "Установка $name превысила время"
@@ -1170,7 +1268,9 @@ function Install-ApkmFile {
         try { $parsed = $result | ConvertFrom-Json; if ($parsed.errmsg) { $msg = $parsed.errmsg } }
         catch { Write-Debug "bundle install reply is not JSON: $($_.Exception.Message)" }
         Add-DeviceLog "install $name -> FAILED: $msg"
-        Set-Status "Установка $name не удалась - см. лог"
+        $hint = Get-ApkInstallHint -Text $result
+        if ($hint) { Add-DeviceLog "install $name -> причина: $hint"; Set-Status $hint }
+        else { Set-Status "Установка $name не удалась - см. лог" }
         return $false
     } catch {
         Add-DeviceLog "install $name -> ERROR: $($_.Exception.Message)"
@@ -1178,6 +1278,7 @@ function Install-ApkmFile {
         return $false
     } finally {
         Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+        $script:InstallBusy = $false
     }
 }
 
@@ -2355,26 +2456,42 @@ function Show-AboutWindow {
                         if ($link) { $link.IsEnabled = $true }
                     }
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
-                    & $showLog (@($out -split "`r?`n") | Select-Object -Last 8)
                     $code = $proc.ExitCode
                     $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing')
                     & $showVer
                     $uiAfter = if ($uiPath -and (Test-Path -LiteralPath $uiPath)) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
-                    if ($applied -and $uiAfter -ne $uiBefore) {
-                        & $setState 'Обновление установлено, перезапускаю...' $null
+                    # One verdict for every outcome: the window must never end
+                    # silently. A run that installed files used to close the
+                    # dialog right away, so the message never painted and the
+                    # window just vanished.
+                    $restart = $applied -and ($uiAfter -ne $uiBefore)
+                    $verdict = if ($restart) { 'Обновление установлено, перезапускаю...' }
+                               elseif ($applied) { 'Обновление установлено' }
+                               elseif ($out -match 'Up to date') { 'Установлена последняя версия' }
+                               elseif ($out -match 'Another update is already running|Another update started while') { 'Другое обновление уже идёт' }
+                               elseif ($out -match 'No ZIP found') { 'Ошибка: архив релиза не найден' }
+                               elseif ($code -eq 0) { 'Обновление завершено' }
+                               else { "Ошибка обновления (код $code)" }
+                    $actionText = if ($restart) { $null } elseif ($applied -or $out -match 'Up to date') { 'Проверить снова' } else { 'Повторить' }
+                    Add-DeviceLog (("About update: {0} (exit {1}, restart {2})" -f $verdict, $code, $restart))
+                    $logLines = @(@($out -split "`r?`n") | Select-Object -Last 7) + @("Итог: $verdict")
+                    & $showLog $logLines
+                    & $setState $verdict $actionText
+                    if ($restart) {
+                        # Give the text a moment to paint: without it the window
+                        # disappeared before anyone could read the result.
+                        Start-Sleep -Milliseconds 1500
                         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
                         Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
                         $dlg.Close()
                         $window.Close()
-                        return
                     }
-                    if ($applied) { & $setState 'Обновление установлено' 'Проверить снова' }
-                    elseif ($out -match 'Up to date') { & $setState 'Установлена последняя версия' 'Проверить снова' }
-                    elseif ($out -match 'Another update is already running|Another update started while') { & $setState 'Другое обновление уже идёт' 'Повторить' }
-                    else { & $setState 'Ошибка сети, пожалуйста' 'Повторить' }
                   } catch {
                     try { Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("tick log failed: " + $_.Exception.Message) }
                     try { if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() } } catch { Write-Debug ("timer stop failed: " + $_.Exception.Message) }
+                    # Silence is the one outcome that must not happen: name it.
+                    try { & $setProgress -1 } catch { Write-Debug ("progress reset failed: " + $_.Exception.Message) }
+                    try { & $setState 'Ошибка обновления (см. журнал)' 'Повторить' } catch { Write-Debug ("status reset failed: " + $_.Exception.Message) }
                   }
                 })
             $dlg.Tag.Timer = $timer

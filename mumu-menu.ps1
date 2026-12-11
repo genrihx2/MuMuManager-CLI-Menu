@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.49'
+$scriptVer = '10.4.50'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -632,6 +632,27 @@ function Get-GitHubToken {
         return $plain
     }
     return ''
+}
+
+function Remove-InstallZoneMark {
+    # Mark-of-the-Web: a folder unpacked from a downloaded ZIP carries a
+    # Zone.Identifier stream on every file, and Windows then asks
+    # "Не удается проверить издателя" for each .cmd and .ps1. A .cmd cannot be
+    # code-signed at all, so dropping the zone mark is the only fix (it is what
+    # Unblock-File does). Returns the number of files unblocked.
+    param([string]$Dir)
+    $count = 0
+    try {
+        foreach ($f in @(Get-ChildItem -LiteralPath $Dir -File -ErrorAction SilentlyContinue)) {
+            $zone = Get-Item -LiteralPath $f.FullName -Stream 'Zone.Identifier' -ErrorAction SilentlyContinue
+            if (-not $zone) { continue }
+            Unblock-File -LiteralPath $f.FullName -ErrorAction SilentlyContinue
+            $count++
+        }
+    } catch {
+        Write-Debug "Zone mark cleanup failed: $($_.Exception.Message)"
+    }
+    return $count
 }
 
 function Initialize-TokenStorage {
@@ -10001,7 +10022,10 @@ function Create-Certificate {
         Write-Host ''
 
         $existing = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.FriendlyName -eq 'MuMuManager-CLI-Menu-Token' }
-        $defaultName = ''
+        # Default publisher name: this is what Windows shows as "Издатель"
+        # (Publisher) in the file-signature and launch prompts for a signed
+        # mumu-menu.ps1. Overridable with option [3]/[6].
+        $defaultName = 'MuMu Manager CLI Menu'
         $defaultEmail = ''
         $curName = $defaultName
         $curEmail = $defaultEmail
@@ -14991,6 +15015,11 @@ function Invoke-BatchAction {
     # swallowed by the caller's assignment along with that object.
     $script:BatchExitCode = if ($failed.Count -gt 0) { 1 } else { 0 }
 }
+
+# A ZIP-extracted copy shows "Неизвестный издатель" for mumu-menu.cmd and every
+# .ps1 until the Mark-of-the-Web is gone. Clear it once per start, silently:
+# it writes nothing but the zone stream and keeps batch output parseable.
+$null = Remove-InstallZoneMark -Dir $ScriptDir
 
 if ($Action) {
     # No banner, no status line, no update check: stdout stays parseable.

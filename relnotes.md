@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.49 | 2026-12-11 | Latest |
+| v10.4.50 | 2026-12-11 | Latest |
+| v10.4.49 | 2026-12-11 | — |
 | v10.4.48 | 2026-12-11 | — |
 | v10.4.47 | 2026-12-11 | — |
 | v10.4.46 | 2026-12-10 | — |
@@ -69,6 +70,19 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.50 (2026-12-11)
+
+- Fixed: окно перестало застывать во время установки APK. Раньше установка шла в потоке окна и ждала конца через `Wait-Job` до 180 с: на XAPK в 715 МБ окно не рисовалось и не принимало клики, а кнопка оставалась нажатой. Теперь установка идёт в фоновой задаче, а окно тем временем перерисовывается (`Invoke-UiPump`), в статусе тикают секунды: `Устанавливаю ... (5 apk) в инстанс 2... 12 с`.
+- Fixed: распаковка XAPK/APKM идёт по файлам, каждые 25 записей статус обновляется — `Распаковываю ...: 150 из 900` — и окно остаётся живым. Добавлена защита от записи за пределы временной папки.
+- New: `InstallBusy` — второй клик во время установки не запускает вторую установку, а пишет «Установка уже идёт».
+- New: понятные причины ошибок установки. Для `INSTALL_FAILED_NO_MATCHING_ABIS` статус говорит: «APK не подходит по процессору: в нём нет библиотек для этого эмулятора. Возьмите сборку для arm64-v8a или x86_64». Так же объясняются мало места, другая подпись, старая версия Android, битый APK и недоступный ADB; причина пишется и в лог.
+- Fixed: окно «О программе» всегда называет итог обновления: `Обновление установлено`, `Обновление установлено, перезапускаю...`, `Установлена последняя версия`, `Другое обновление уже идёт`, `Ошибка обновления (код N)`. В журнале последняя строка — `Итог: ...`, итог пишется и в `mumu-ui.log`. При перезапуске окно ждёт 1,5 секунды, чтобы текст успели прочитать; раньше окно закрывалось молча.
+- Fixed: «Неизвестный издатель» больше не появляется у копии, распакованной из ZIP. `mumu-menu.ps1` при старте снимает метку Mark-of-the-Web со своих файлов (`Remove-InstallZoneMark`); `.cmd` подписать нельзя, а без метки Windows не спрашивает.
+- New: имя сертификата по умолчанию в `[CRT]` — `MuMu Manager CLI Menu`, чтобы в поле «Издатель» было это имя.
+- Tests: Pester — **446 passed / 0 failed**; `tests/test-bootstrap-update.ps1` — все тесты; PSScriptAnalyzer — 0 замечаний по `mumu-menu.ps1`, `mumu-ui.ps1`, `bootstrap-update.ps1`.
+
+**EN summary (v10.4.50):** the window no longer freezes while an APK installs. The install ran on the UI thread and waited with `Wait-Job` for up to 180 s, so a 715 MB XAPK left the window unpainted and deaf to clicks, with the button stuck pressed. The install now runs in a background job while `Invoke-UiPump` keeps the dispatcher alive, and the status ticks seconds. XAPK/APKM extraction goes file by file with a status refresh every 25 entries and a guard against writes outside the temp folder. `InstallBusy` refuses a second install with «Установка уже идёт». Install failures now get a plain reason: `INSTALL_FAILED_NO_MATCHING_ABIS` says the APK has no libraries for this emulator and to take an arm64-v8a or x86_64 build; low space, signature mismatch, old Android, broken APK and missing ADB are explained too, and the reason goes to the log. The About window always names the outcome (`Обновление установлено`, `... перезапускаю...`, `Установлена последняя версия`, `Другое обновление уже идёт`, `Ошибка обновления (код N)`), ends the log with `Итог: ...`, writes it to `mumu-ui.log`, and waits 1.5 s before a restart closes the window. `Remove-InstallZoneMark` drops the Mark-of-the-Web from the install's files at start, so a ZIP-extracted copy no longer shows «Неизвестный издатель» (a `.cmd` cannot be signed at all), and the default `[CRT]` certificate name is `MuMu Manager CLI Menu`. Pester 446 passed / 0 failed; the bootstrap regression suite passes; PSScriptAnalyzer clean on all three scripts.
 
 ## v10.4.49 (2026-12-11)
 
