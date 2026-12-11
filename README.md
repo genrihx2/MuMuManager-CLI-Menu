@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.72 (11.12.2026)
+
+- Fix: _DlFile в mumu-menu.ps1 добавлен --fail и CDN fallback regex теперь матчит owner/repo (раньше был сломан, никогда не срабатывал).
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.72):** mumu-menu.ps1 _DlFile adds --fail and CDN fallback regex now matches owner/repo. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.71 (11.12.2026)
 
 - Feat: offline update cache — при недоступности GitHub восстанавливает файлы из новейшего полного локального backup.
@@ -867,6 +874,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.72 | 11.12.2026 | Fix: mumu-menu.ps1 _DlFile adds --fail and CDN fallback regex now matches owner/repo. Pester 446 passed / 0 failed |
 | v10.4.71 | 11.12.2026 | Feat: offline update cache (restore from newest complete local backup when GitHub unreachable). Pester 446 passed / 0 failed |
 | v10.4.70 | 11.12.2026 | Fix: bootstrap-update.ps1 Test-UpdateLockStale now checks PID/process (parity with mumu-menu.ps1). Pester 446 passed / 0 failed |
 | v10.4.69 | 11.12.2026 | Fix: stale update lock no longer kept alive by reused PowerShell PID. Pester 446 passed / 0 failed |

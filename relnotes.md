@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.71 | 2026-12-11 | Latest |
+| v10.4.72 | 2026-12-11 | Latest |
+| v10.4.71 | 2026-12-11 | — |
 | v10.4.70 | 2026-12-11 | — |
 | v10.4.69 | 2026-12-11 | — |
 | v10.4.68 | 2026-12-11 | — |
@@ -91,6 +92,11 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.72 (2026-12-11)
+
+- Fix: mumu-menu.ps1 _DlFile adds --fail and CDN fallback regex now matches owner/repo (was broken, never triggered).
+- Tests: Pester — 446 passed / 0 failed; PSScriptAnalyzer — 0 findings.
 
 ## v10.4.71 (2026-12-11)
 

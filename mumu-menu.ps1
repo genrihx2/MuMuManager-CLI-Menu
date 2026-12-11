@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.71'
+$scriptVer = '10.4.72'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -3402,7 +3402,7 @@ function Update-FromGitHub {
             $maxRetries = 3
             $baseDelay = 2
             for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
-                $baseArgs = @('-s', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '30',
+                $baseArgs = @('-s', '--fail', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '30',
                               '-H', 'Accept: application/vnd.github.v3.raw', '-o', $Out)
                 if (-not $NoAuth) { $baseArgs += '-L' }
 
@@ -3446,7 +3446,7 @@ function Update-FromGitHub {
             # The mirror is public; no auth header is ever attached. -L is not set
             # here: jsDelivr serves directly and we must not follow redirects to
             # raw.githubusercontent.com (project-invariant, v1.13.3).
-            if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $Url -match '^https://api\.github\.com/repos/([^/]+)/contents/(.+)$') {
+            if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)$') {
                 $ghRepo = $Matches[1]
                 $pathPart = $Matches[2]
                 $refPart = ''
