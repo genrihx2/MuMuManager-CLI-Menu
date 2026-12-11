@@ -40,7 +40,15 @@ runs:
         PESTER_VERSION: ${{ inputs.pester }}
         TESTS_SHELL: ${{ inputs.shell }}
       run: |
-        $exe = if ($env:TESTS_SHELL -eq 'powershell') { 'powershell.exe' } else { 'pwsh.exe' }
+        $exe = if ($env:TESTS_SHELL -eq 'powershell') {
+          if (Get-Command powershell.exe -ErrorAction SilentlyContinue) { 'powershell.exe' }
+          elseif (Get-Command powershell -CommandType Application -ErrorAction SilentlyContinue) { 'powershell' }
+          else { 'pwsh' }
+        } else {
+          if (Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue) { 'pwsh' }
+          elseif (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' }
+          else { 'powershell.exe' }
+        }
         $dir = Join-Path ([IO.Path]::GetTempPath()) "pester-$env:PESTER_VERSION"
         "SHELL_EXE=$exe"                                                 >> $env:GITHUB_ENV
         "PESTER_DIR=$dir"                                                >> $env:GITHUB_ENV
@@ -68,7 +76,10 @@ runs:
         $url = "https://www.nuget.org/api/v2/package/Pester/$env:PESTER_VERSION"
         for ($attempt = 1; $attempt -le 3; $attempt++) {
           try {
-            & curl.exe -sSL --retry 3 --connect-timeout 15 --max-time 120 -o $nupkg $url
+            $curl = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' }
+                    elseif (Get-Command curl -CommandType Application -ErrorAction SilentlyContinue) { 'curl' }
+                    else { 'curl' }
+            & $curl -sSL --retry 3 --connect-timeout 15 --max-time 120 -o $nupkg $url
             if ($LASTEXITCODE -ne 0) { throw "curl exit $LASTEXITCODE" }
             if (-not (Test-Path -LiteralPath $nupkg -PathType Leaf)) { throw 'download produced no file' }
             break
@@ -126,5 +137,8 @@ runs:
       run: |
         $ErrorActionPreference = 'Stop'
         if ($env:PESTER_VERSION -eq 'preinstalled') { throw 'deployed layout requires a pinned Pester version' }
-        & pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tests/test-deployed-layout.ps1 -ModuleDir "$env:PESTER_DIR"
+        $pwsh = if (Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue) { 'pwsh' }
+                elseif (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' }
+                else { 'powershell.exe' }
+        & $pwsh -NoProfile -ExecutionPolicy Bypass -File tests/test-deployed-layout.ps1 -ModuleDir "$env:PESTER_DIR"
         exit $LASTEXITCODE
