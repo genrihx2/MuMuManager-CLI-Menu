@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.46'
+$scriptVer = '10.4.47'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -710,6 +710,32 @@ function Resolve-GitRefSha {
 # network activity; any other outcome (success or a network error like exit
 # 35) means the option was accepted. Missing curl -> catch -> $false, which
 # degrades every caller to plain --retry. ProbeUrl is injectable for tests.
+# Fast reachability probe for api.github.com. On a host that cannot open a TLS
+# connection to the API, the retry loops and the revocation probes below spend
+# minutes before they give up: the console sat on "Update check (read-only)..."
+# and the menu never appeared (field report). One short curl without retries
+# answers "can we talk to the API at all" in a few seconds, once per start.
+function Test-GitHubApiFast {
+    param([int]$TimeoutSec = 4)
+    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    # No curl: let the normal path make and report the attempt itself.
+    if (-not $curl) { return $true }
+    $tmpOut = Join-Path ([IO.Path]::GetTempPath()) ('gh_probe_' + [Guid]::NewGuid().ToString('N'))
+    try {
+        $code = & $curl.Source -s -o $tmpOut --connect-timeout $TimeoutSec --max-time $TimeoutSec -w '%{http_code}' 'https://api.github.com/rate_limit' 2>$null
+        $code = ([string]($code -join '')).Trim()
+        # 000 = curl never got an HTTP answer (DNS, connect, TLS). Any real
+        # status means the API is reachable, even a 403 rate limit.
+        return ($code -match '^\d{3}$') -and ($code -ne '000')
+    } catch {
+        Write-Debug "GitHub reachability probe failed: $($_.Exception.Message)"
+        return $false
+    } finally {
+        Remove-Item -LiteralPath $tmpOut -Force -ErrorAction SilentlyContinue
+    }
+}
+$script:GitHubApiQuick = Test-GitHubApiFast -TimeoutSec 3
+
 function Test-CurlCapability {
     param([string]$CurlExe = 'curl.exe', [string]$ProbeUrl = 'https://api.github.com/')
     try {
@@ -731,7 +757,7 @@ $script:CurlRetryStr  = ' --retry 3 --retry-delay 2'
 function Test-CurlRetrySupport {
     param([string]$CurlExe = 'curl.exe')
     try {
-        $null = & $CurlExe -s --retry-all-errors --connect-timeout 10 --max-time 15 'https://api.github.com/zen' 2>$null
+        $null = & $CurlExe -s --retry-all-errors --connect-timeout 2 --max-time 3 'https://api.github.com/zen' 2>$null
         return ($LASTEXITCODE -ne 2)
     } catch {
         return $false
@@ -765,11 +791,11 @@ function Repair-CurlRevocation {
         [string]$ConfigDir = ''
     )
     try {
-        $null = & $CurlExe -s -o NUL --connect-timeout 10 --max-time 20 $ProbeUrl 2>$null
+        $null = & $CurlExe -s -o NUL --connect-timeout 3 --max-time 6 $ProbeUrl 2>$null
         if ($LASTEXITCODE -eq 0) { return $false }
         # Only a revocation-only failure can be repaired this way: the same
         # URL must succeed once the lookup is skipped.
-        $null = & $CurlExe -s -o NUL --ssl-no-revoke --connect-timeout 10 --max-time 20 $ProbeUrl 2>$null
+        $null = & $CurlExe -s -o NUL --ssl-no-revoke --connect-timeout 3 --max-time 6 $ProbeUrl 2>$null
         if ($LASTEXITCODE -ne 0) { return $false }
         if (-not $ConfigDir) { $ConfigDir = Join-Path ([System.IO.Path]::GetTempPath()) 'mumu-curl-home' }
         if (-not (Test-Path -LiteralPath $ConfigDir)) { New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null }
@@ -782,7 +808,10 @@ function Repair-CurlRevocation {
         return $false
     }
 }
-$script:CurlRevocationRepaired = Repair-CurlRevocation
+$script:CurlRevocationRepaired = $false
+# Probe only on a reachable host: two dead probes on an offline network just
+# delay the menu, and an offline host has nothing to repair.
+if ($script:GitHubApiQuick) { $script:CurlRevocationRepaired = Repair-CurlRevocation }
 
 # Builds a curl ARGUMENT ARRAY for a GitHub API GET. Always use this instead of
 # string interpolation like "-s$script:CurlRetryStr" - under PS 5.1 that
@@ -3576,7 +3605,14 @@ if ($Update) {
 # Skipped for -Action runs: a batch caller asked for one operation, not for a
 # network round-trip and banner noise mixed into its output.
 if (-not $Action) {
-    try { Update-FromGitHub -Passive } catch { Write-Debug "Startup update check failed: $($_.Exception.Message)" }
+    # Probe first: without a reachable API the full check sits in curl retries
+    # for minutes and the menu does not load (field report). One short probe
+    # decides, and the skip is one line instead of a stuck console.
+    if ($script:GitHubApiQuick) {
+        try { Update-FromGitHub -Passive } catch { Write-Debug "Startup update check failed: $($_.Exception.Message)" }
+    } else {
+        Write-Host 'Update check skipped: api.github.com is unreachable.' -ForegroundColor DarkGray
+    }
 }
 
 # Auto-detected versions of the player/updater EXEs (never manual input).

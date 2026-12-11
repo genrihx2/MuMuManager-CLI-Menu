@@ -2236,6 +2236,11 @@ function Show-AboutWindow {
             $timer = New-Object System.Windows.Threading.DispatcherTimer
             $timer.Interval = [TimeSpan]::FromMilliseconds(250)
             $timer.Add_Tick({
+                # Plain script block on purpose: it is created in this function's
+                # scope, which stays alive while ShowDialog pumps messages. A
+                # GetNewClosure() copy lost $dlg here (it is inherited from the
+                # function scope, not local), so the tick returned at once and
+                # the status stayed on "Проверяю обновления...".
                   try {
                     # The tick runs later, after $runUpdate has returned, so the
                     # locals are gone. Read the state back from the dialog's tag.
@@ -2299,27 +2304,40 @@ function Show-AboutWindow {
           }
         }
     $link.Add_Click($runUpdate)
+    # Keep the handler in the dialog tag: the kick timer below fires from a
+    # nested event handler whose scope is gone by then, so a plain $runUpdate
+    # lookup there returned an invalid object on every tick.
+    $dlg.Tag.RunUpdate = $runUpdate
     $dlg.Add_Closing({
             # Stop watching only: an update that is already running continues.
             try {
                 if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
+                if ($dlg -and $dlg.Tag -and $dlg.Tag.KickTimer) { $dlg.Tag.KickTimer.Stop(); $dlg.Tag.KickTimer = $null }
                 if ($dlg -and $dlg.Tag) { $dlg.Tag.Proc = $null }
             } catch { Write-Debug ("about closing failed: " + $_.Exception.Message) }
-        })
+        }.GetNewClosure())
     if ($AutoCheck) {
         # One dispatcher turn of delay lets the dialog paint before the update
         # starts, so the window never shows up as an unpainted rectangle.
         $dlg.Add_Loaded({
-                $kick = New-Object System.Windows.Threading.DispatcherTimer
-                $kick.Interval = [TimeSpan]::FromMilliseconds(150)
-                $kick.Add_Tick({
-                    try { $kick.Stop() } catch { Write-Debug ("kick stop failed: " + $_.Exception.Message) }
-                    try { & $runUpdate } catch {
-                        try { Add-DeviceLog ("About kick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("kick log failed: " + $_.Exception.Message) }
-                    }
-                })
-                $kick.Start()
-            })
+                try {
+                    $kick = New-Object System.Windows.Threading.DispatcherTimer
+                    $kick.Interval = [TimeSpan]::FromMilliseconds(150)
+                    $dlg.Tag.KickTimer = $kick
+                    $kick.Add_Tick({
+                        # Stop first, through the tag: a self-reference to $kick
+                        # did not resolve here, so the timer kept firing.
+                        try { if ($dlg.Tag -and $dlg.Tag.KickTimer) { $dlg.Tag.KickTimer.Stop() } } catch { Write-Debug ("kick stop failed: " + $_.Exception.Message) }
+                        try {
+                            $ru = if ($dlg.Tag) { $dlg.Tag.RunUpdate } else { $null }
+                            if ($ru) { & $ru }
+                        } catch {
+                            try { Add-DeviceLog ("About kick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("kick log failed: " + $_.Exception.Message) }
+                        }
+                    }.GetNewClosure())
+                    $kick.Start()
+                } catch { Write-Debug ("kick start failed: " + $_.Exception.Message) }
+            }.GetNewClosure())
     }
 
         try { $null = $dlg.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return }
