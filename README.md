@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.70 (11.12.2026)
+
+- Fix: Test-UpdateLockStale в bootstrap-update.ps1 теперь проверяет PID/процесс (паритет с mumu-menu.ps1) — застрявшие lock от упавших апдейтеров ломаются сразу.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.70):** bootstrap-update.ps1 Test-UpdateLockStale now checks PID/process (parity with mumu-menu.ps1). Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.69 (11.12.2026)
 
 - Fix: застрявший lock обновления больше не держится переиспользованным PID PowerShell (проверка CommandLine).
@@ -853,6 +860,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.70 | 11.12.2026 | Fix: bootstrap-update.ps1 Test-UpdateLockStale now checks PID/process (parity with mumu-menu.ps1). Pester 446 passed / 0 failed |
 | v10.4.69 | 11.12.2026 | Fix: stale update lock no longer kept alive by reused PowerShell PID. Pester 446 passed / 0 failed |
 | v10.4.68 | 11.12.2026 | Fix: CDN fallback regex now matches repo names with slash (owner/repo). Pester 446 passed / 0 failed |
 | v10.4.67 | 11.12.2026 | Fix: Download-File tries jsDelivr mirror on rate-limit/auth error body. Pester 446 passed / 0 failed |

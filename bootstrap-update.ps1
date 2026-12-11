@@ -264,8 +264,26 @@ function Test-UpdateLockStale {
     $limit = if ($script:UpdateLockStaleMinutes) { [int]$script:UpdateLockStaleMinutes } else { 10 }
     try {
         if (-not (Test-Path -LiteralPath $LockPath -PathType Leaf)) { return $false }
-        $age = ((Get-Date) - (Get-Item -LiteralPath $LockPath).LastWriteTime).TotalMinutes
-        return ($age -gt $limit)
+        $item = Get-Item -LiteralPath $LockPath
+        $age = ((Get-Date) - $item.LastWriteTime).TotalMinutes
+        if ($age -gt $limit) { return $true }
+        if ($age -lt 0.25) { return $false }
+        $line = ''
+        try { $line = Get-Content -LiteralPath $LockPath -TotalCount 1 -ErrorAction Stop } catch { Write-Debug "Lock owner read failed: $($_.Exception.Message)" }
+        if (-not ($line -match '^PID (\d+) started ')) { return $false }
+        $ownerPid = [int]$Matches[1]
+        if ($ownerPid -eq $PID) { return $false }
+        $owner = Get-Process -Id $ownerPid -ErrorAction SilentlyContinue
+        if (-not $owner) { return $true }
+        if ($owner.ProcessName -notmatch 'powershell|pwsh') { return $true }
+        try {
+            if ($owner.StartTime -gt $item.LastWriteTime.AddSeconds(5)) { return $true }
+        } catch { Write-Debug "Lock owner start time failed: $($_.Exception.Message)" }
+        try {
+            $cmdLine = (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $ownerPid" -ErrorAction Stop).CommandLine
+            if ($cmdLine -and ($cmdLine -notmatch 'bootstrap-update|mumu-menu')) { return $true }
+        } catch { Write-Debug "Lock owner command line check failed: $($_.Exception.Message)" }
+        return $false
     } catch {
         Write-Debug "Lock staleness check failed: $($_.Exception.Message)"
         return $false
