@@ -2420,10 +2420,20 @@ function Show-AboutWindow {
     $showPing = {
         if (-not $pingText) { return }
         $reachable = $false
+        $urls = @('https://api.github.com/zen')
+        $ips = @('140.82.121.6','140.82.114.6','140.82.112.6','140.82.113.6')
         try {
             $null = & curl.exe -sS --connect-timeout 3 --max-time 5 -o NUL https://api.github.com/zen 2>$null
             if ($LASTEXITCODE -eq 0) { $reachable = $true }
-        } catch { Write-Debug ("ping failed: " + $_.Exception.Message) }
+        } catch { }
+        if (-not $reachable) {
+            foreach ($ip in $ips) {
+                try {
+                    $null = & curl.exe -sS --connect-timeout 3 --max-time 5 --resolve "api.github.com:443:$ip" -o NUL https://api.github.com/zen 2>$null
+                    if ($LASTEXITCODE -eq 0) { $reachable = $true; break }
+                } catch { }
+            }
+        }
         $pingText.Text = if ($reachable) { 'Ping: GitHub OK' } else { 'Ping: GitHub недоступен' }
         $pingText.Foreground = if ($reachable) { '#6FCF6F' } else { '#E06C6C' }
     }

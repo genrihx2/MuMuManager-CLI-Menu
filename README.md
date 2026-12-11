@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.77 (11.12.2026)
+
+- Feat: About window ping uses known-IP --resolve fallback like the updater.
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.77):** About window ping uses known-IP --resolve fallback like the updater. Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.76 (11.12.2026)
 
 - Feat: About window shows ping status and update source (GitHub/CDN).
@@ -903,6 +910,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.77 | 11.12.2026 | Feat: About window ping uses known-IP --resolve fallback. Pester 436 passed / 0 failed |
 | v10.4.76 | 11.12.2026 | Feat: About window shows ping status and update source (GitHub/CDN). Pester 436 passed / 0 failed |
 | v10.4.75 | 11.12.2026 | Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated". Pester 436 passed / 0 failed |
 | v10.4.74 | 11.12.2026 | Feat: bootstrap-update.cmd launcher ships in release ZIP and arrives via [U]; Fix: About window no longer hangs on "Проверяю обновления..." when GitHub unreachable. Pester 446 passed / 0 failed |
