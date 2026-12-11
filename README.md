@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.61 (11.12.2026)
+
+- Fix: окно настроек не падает при открытии — обращение к .Text до создания .
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.61):** settings window no longer crashes on open - $tb.Text was read before $tb was created. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.60 (11.12.2026)
 
 - Fix: bootstrap-update.ps1 работает при блокировке GitHub — версия определяется через CDN (jsDelivr) fallback.
@@ -789,6 +796,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.61 | 11.12.2026 | Fix: settings window no longer crashes on open - $tb.Text was read before $tb was created. Pester 446 passed / 0 failed |
 | v10.4.60 | 11.12.2026 | Fix: bootstrap-update.ps1 works when GitHub is blocked - version resolved via CDN (jsDelivr) fallback. Pester 446 passed / 0 failed |
 | v10.4.59 | 11.12.2026 | New: download source selector (GitHub/CDN) in settings; bootstrap-update reads UpdateSource from settings. Pester 446 passed / 0 failed |
 | v10.4.58 | 11.12.2026 | Fix: settings (language, MuMu path) persist to mumu-ui.settings.json and load on startup. Pester 446 passed / 0 failed |

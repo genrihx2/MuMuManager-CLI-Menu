@@ -111,7 +111,6 @@ function Show-AppSettingsWindow {
     $cb.Items.Add('Русский') | Out-Null
     $cb.Items.Add('English') | Out-Null
     $cb.SelectedIndex = if ($script:CurrentLang -eq 'en') { 1 } else { 0 }
-    $tb.Text = $script:Mgr
     $sp.Children.Add($cb) | Out-Null
     $lbl2 = New-Object System.Windows.Controls.TextBlock
     $lbl2.Text = 'Путь к MuMuManager.exe:'
