@@ -79,10 +79,20 @@ runs:
         New-Item -ItemType Directory -Path $env:PESTER_DIR -Force | Out-Null
         # -SkipModuleManifestValidate: probe first - PSResourceGet 1.x has
         # it, 2.x removed it (the pin's manifest validates fine either way).
-        if ((Get-Command Save-PSResource).Parameters.ContainsKey('SkipModuleManifestValidate')) {
-          Save-PSResource -Name Pester -Version $env:PESTER_VERSION -Path $env:PESTER_DIR -TrustRepository -SkipModuleManifestValidate
-        } else {
-          Save-PSResource -Name Pester -Version $env:PESTER_VERSION -Path $env:PESTER_DIR -TrustRepository
+        # The PSGallery call is wrapped in a retry loop: the gallery has
+        # returned transient 5xx (Bad Gateway) during runs, which fails the
+        # whole release gate even though the code under test is fine.
+        $saveArgs = @{ Name = 'Pester'; Version = $env:PESTER_VERSION; Path = $env:PESTER_DIR; TrustRepository = $true }
+        if ((Get-Command Save-PSResource).Parameters.ContainsKey('SkipModuleManifestValidate')) { $saveArgs['SkipModuleManifestValidate'] = $true }
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+          try {
+            Save-PSResource @saveArgs
+            break
+          } catch {
+            if ($attempt -ge 3) { throw }
+            Write-Host "Save-PSResource attempt $attempt failed: $($_.Exception.Message) - retrying in 10s" -ForegroundColor Yellow
+            Start-Sleep -Seconds 10
+          }
         }
         Write-Host "saved Pester $env:PESTER_VERSION -> $env:PESTER_DIR"
         Get-ChildItem -LiteralPath $env:PESTER_DIR | ForEach-Object { Write-Host "  $($_.Name)" }
