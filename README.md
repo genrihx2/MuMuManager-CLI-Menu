@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.67 (11.12.2026)
+
+- Fix: Download-File теперь пробует jsDelivr mirror при rate-limit/auth ошибке от GitHub API.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.67):** Download-File tries jsDelivr mirror on rate-limit/auth error body. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.66 (11.12.2026)
 
 - Fix: UI lag during APK unpack - pump dispatcher every 5 entries instead of 25.
@@ -832,6 +839,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.67 | 11.12.2026 | Fix: Download-File tries jsDelivr mirror on rate-limit/auth error body. Pester 446 passed / 0 failed |
 | v10.4.66 | 11.12.2026 | Fix: UI lag during APK unpack - pump dispatcher every 5 entries. Pester 446 passed / 0 failed |
 | v10.4.65 | 11.12.2026 | Fix: Certificate Manager shows NotSigned as informational (grey). Pester 446 passed / 0 failed |
 | v10.4.64 | 11.12.2026 | Fix: UI lag during APK install - reduced dispatcher pump sleep to 50ms. Pester 446 passed / 0 failed |

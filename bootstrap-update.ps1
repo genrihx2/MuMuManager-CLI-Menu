@@ -789,6 +789,19 @@ function Download-File {
                 }
                 if ($isJsonBody -and $body -match '"message"\s*:\s*"') {
                     $errMsg = if ($body -match '"message"\s*:\s*"([^"]+)"') { $Matches[1] } else { 'API error' }
+                    # Rate-limited / auth error body: try the jsDelivr mirror before failing.
+                    if ($Url -match '^https://api\.github\.com/repos/([^/]+)/contents/(.+)\?ref=([^&]+)$') {
+                        $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
+                        Write-Host "  api.github.com failed ($errMsg) - retrying via cdn.jsdelivr.net mirror..." -ForegroundColor DarkGray
+                        Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
+                        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
+                        & curl.exe @cdnArgs | Out-Null
+                        $cdnOk = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
+                        if ($cdnOk) {
+                            Move-Item -LiteralPath $tmpFile -Destination $Dest -Force
+                            return (Get-Item -LiteralPath $Dest).Length
+                        }
+                    }
                     Remove-Item -LiteralPath $tmpFile -Force
                     Write-Host "  Error: $errMsg" -ForegroundColor Red
                     return 0
