@@ -2531,6 +2531,7 @@ function Show-AboutWindow {
             $proc = $null
             try {
                 $proc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update') -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+            try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { Write-Debug ("priority set failed: " + $_.Exception.Message) }
             } catch {
                 Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
             }
@@ -2656,7 +2657,7 @@ function Show-AboutWindow {
                     if ($restart) {
                         # Give the text a moment to paint: without it the window
                         # disappeared before anyone could read the result.
-                        Start-Sleep -Milliseconds 1500
+                        Invoke-UiPump -Milliseconds 1500
                         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
                         Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
                         $dlg.Close()
