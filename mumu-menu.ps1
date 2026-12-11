@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.51'
+$scriptVer = '10.4.52'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -2024,7 +2024,7 @@ function Test-UpdateLockStale {
         # created from being broken before its owner is visible. A reused PID
         # is caught by the start time - the new owner started after the lock
         # was written.
-        if ($age -lt 0.5) { return $false }
+        if ($age -lt 0.25) { return $false }
         $line = ''
         try { $line = Get-Content -LiteralPath $LockPath -TotalCount 1 -ErrorAction Stop } catch { Write-Debug "Lock owner read failed: $($_.Exception.Message)" }
         if (-not ($line -match '^PID (\d+) started ')) { return $false }
@@ -2032,6 +2032,9 @@ function Test-UpdateLockStale {
         if ($ownerPid -eq $PID) { return $false }
         $owner = Get-Process -Id $ownerPid -ErrorAction SilentlyContinue
         if (-not $owner) { return $true }
+        # A reused PID usually belongs to an unrelated process (browser, editor).
+        # Only a PowerShell host can legitimately hold this lock.
+        if ($owner.ProcessName -notmatch 'powershell|pwsh') { return $true }
         try {
             if ($owner.StartTime -gt $item.LastWriteTime.AddSeconds(5)) { return $true }
         } catch { Write-Debug "Lock owner start time failed: $($_.Exception.Message)" }
