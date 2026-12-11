@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.73 | 2026-12-11 | Latest |
+| v10.4.74 | 2026-12-11 | Latest |
+| v10.4.73 | 2026-12-11 | — |
 | v10.4.72 | 2026-12-11 | — |
 | v10.4.71 | 2026-12-11 | — |
 | v10.4.70 | 2026-12-11 | — |
@@ -93,6 +94,12 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.74 (2026-12-11)
+
+- Feat: bootstrap-update.cmd launcher now ships in the release ZIP and is delivered by [U] updates (ExecutionPolicy Bypass wrapper for bootstrap-update.ps1, matching mumu-ui.cmd).
+- Fix: About window no longer hangs on "Проверяю обновления..." when GitHub is unreachable - headless updater honors the reachability probe and exits at once; 5-minute hard ceiling kills a stuck updater.
+- Tests: Pester — 446 passed / 0 failed; PSScriptAnalyzer — 0 findings.
 
 ## v10.4.73 (2026-12-11)
 

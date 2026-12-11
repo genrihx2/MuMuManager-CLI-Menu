@@ -234,6 +234,14 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.74 (11.12.2026)
+
+- Feat: launcher `bootstrap-update.cmd` теперь поставляется в релизном ZIP и доставляется через `[U]` (обёртка с Bypass, аналог `mumu-ui.cmd`).
+- Fix: окно «О программе» больше не зависает на «Проверяю обновления...» при недоступности GitHub — headless-апдейтер учитывает зонд доступности и выходит сразу; жёсткий лимит 5 минут убивает зависший процесс.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.74):** bootstrap-update.cmd launcher ships in the release ZIP and arrives via [U]; About window no longer hangs on "Проверяю обновления..." when GitHub is unreachable (probe + 5-min ceiling). Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.73 (11.12.2026)
 
 - Fix: Restart-MenuProcess больше не блокируется проверкой Test-MenuConsoleAttached — перезапуск после чистого обновления.
@@ -881,6 +889,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.74 | 11.12.2026 | Feat: bootstrap-update.cmd launcher ships in release ZIP and arrives via [U]; Fix: About window no longer hangs on "Проверяю обновления..." when GitHub unreachable. Pester 446 passed / 0 failed |
 | v10.4.73 | 11.12.2026 | Fix: Restart-MenuProcess no longer blocked by Test-MenuConsoleAttached gate. Pester 446 passed / 0 failed |
 | v10.4.72 | 11.12.2026 | Fix: mumu-menu.ps1 _DlFile adds --fail and CDN fallback regex now matches owner/repo. Pester 446 passed / 0 failed |
 | v10.4.71 | 11.12.2026 | Feat: offline update cache (restore from newest complete local backup when GitHub unreachable). Pester 446 passed / 0 failed |
