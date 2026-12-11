@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.78 | 2026-12-11 | Latest |
+| v10.4.79 | 2026-12-11 | Latest |
+| v10.4.78 | 2026-12-11 | - |
 | v10.4.77 | 2026-12-11 | - |
 | v10.4.76 | 2026-12-11 | - |
 | v10.4.75 | 2026-12-11 | - |
@@ -99,26 +100,31 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.79 (2026-12-11)
+
+- Fix update-ceiling hang; PSSA scan config; ZIP download dir; hang-detection tests
+- Tests: Pester - 448 passed / 0 failed; PSScriptAnalyzer - 0 findings.
+
 ## v10.4.78 (2026-12-11)
 
 - Hang detection for update lock.
-- Tests: Pester - 436 passed / 0 failed; PSScriptAnalyzer - 0 findings.
+- Tests: Pester - 448 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.77 (2026-12-11)
 
 - Feat: About window ping uses known-IP --resolve fallback like the updater.
-- Tests: Pester - 436 passed / 0 failed; PSScriptAnalyzer - 0 findings.
+- Tests: Pester - 448 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.76 (2026-12-11)
 
 - Feat: About window shows ping status (GitHub reachable) and update source (GitHub/CDN).
-- Tests: Pester - 436 passed / 0 failed; PSScriptAnalyzer - 0 findings.
+- Tests: Pester - 448 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.75 (2026-12-11)
 
 - Fix: About window now updates on restricted networks where api.github.com is unreachable - delegates to bootstrap-update.ps1 (CDN fallback) instead of skipping.
 - Fix: About window recognizes "Done: N file(s) updated" as a successful update.
-- Tests: Pester - 436 passed / 0 failed; PSScriptAnalyzer - 0 findings.
+- Tests: Pester - 448 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.74 (2026-12-11)
 

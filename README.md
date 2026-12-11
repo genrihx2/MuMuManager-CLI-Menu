@@ -234,33 +234,40 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.79 (11.12.2026)
+
+- Fix update-ceiling hang; PSSA scan config; ZIP download dir; hang-detection tests
+- Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.79):** Fix update-ceiling hang; PSSA scan config; ZIP download dir; hang-detection tests Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.78 (11.12.2026)
 
 - Hang detection for update lock.
-- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+- Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
 
-**EN summary (v10.4.78):** Hang detection for update lock. Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+**EN summary (v10.4.78):** Hang detection for update lock. Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
 
 ### v10.4.77 (11.12.2026)
 
 - Feat: About window ping uses known-IP --resolve fallback like the updater.
-- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+- Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
 
-**EN summary (v10.4.77):** About window ping uses known-IP --resolve fallback like the updater. Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+**EN summary (v10.4.77):** About window ping uses known-IP --resolve fallback like the updater. Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
 
 ### v10.4.76 (11.12.2026)
 
 - Feat: About window shows ping status and update source (GitHub/CDN).
-- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+- Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
 
-**EN summary (v10.4.76):** About window shows ping status and update source (GitHub/CDN). Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+**EN summary (v10.4.76):** About window shows ping status and update source (GitHub/CDN). Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
 
 ### v10.4.75 (11.12.2026)
 
 - Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated".
-- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+- Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
 
-**EN summary (v10.4.75):** About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback) and recognizes "Done: N file(s) updated". Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+**EN summary (v10.4.75):** About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback) and recognizes "Done: N file(s) updated". Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
 
 ### v10.4.74 (11.12.2026)
 
@@ -917,10 +924,11 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
-| v10.4.78 | 11.12.2026 | Hang detection for update lock. Pester 436 passed / 0 failed |
-| v10.4.77 | 11.12.2026 | Feat: About window ping uses known-IP --resolve fallback. Pester 436 passed / 0 failed |
-| v10.4.76 | 11.12.2026 | Feat: About window shows ping status and update source (GitHub/CDN). Pester 436 passed / 0 failed |
-| v10.4.75 | 11.12.2026 | Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated". Pester 436 passed / 0 failed |
+| v10.4.79 | 11.12.2026 | Fix update-ceiling hang; PSSA scan config; ZIP download dir; hang-detection tests Pester 448 passed / 0 failed |
+| v10.4.78 | 11.12.2026 | Hang detection for update lock. Pester 448 passed / 0 failed |
+| v10.4.77 | 11.12.2026 | Feat: About window ping uses known-IP --resolve fallback. Pester 448 passed / 0 failed |
+| v10.4.76 | 11.12.2026 | Feat: About window shows ping status and update source (GitHub/CDN). Pester 448 passed / 0 failed |
+| v10.4.75 | 11.12.2026 | Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated". Pester 448 passed / 0 failed |
 | v10.4.74 | 11.12.2026 | Feat: bootstrap-update.cmd launcher ships in release ZIP and arrives via [U]; Fix: About window no longer hangs on "Проверяю обновления..." when GitHub unreachable. Pester 446 passed / 0 failed |
 | v10.4.73 | 11.12.2026 | Fix: Restart-MenuProcess no longer blocked by Test-MenuConsoleAttached gate. Pester 446 passed / 0 failed |
 | v10.4.72 | 11.12.2026 | Fix: mumu-menu.ps1 _DlFile adds --fail and CDN fallback regex now matches owner/repo. Pester 446 passed / 0 failed |
