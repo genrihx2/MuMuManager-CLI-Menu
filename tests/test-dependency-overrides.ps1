@@ -326,7 +326,8 @@ if ($SelfTest) {
             $script:stFailures++
             return
         }
-        $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -PackagePath $p -LockPath $l -AuditJson $AuditFile 2>&1) | Out-String
+        $engine = if (Get-Command powershell -ErrorAction SilentlyContinue) { 'powershell' } else { 'pwsh' }
+        $out = (& $engine -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -PackagePath $p -LockPath $l -AuditJson $AuditFile 2>&1) | Out-String
         $failed = ($LASTEXITCODE -eq 1)
         $ok = if ($ExpectFail) {
             $failed -and (-not $MessageMustMatch -or $out -match $MessageMustMatch)
