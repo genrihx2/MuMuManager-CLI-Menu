@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.80 (11.12.2026)
+
+- Fix bootstrap IP cache; CI retry; UI responsiveness; ZIP download dir
+- Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.80):** Fix bootstrap IP cache; CI retry; UI responsiveness; ZIP download dir Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.79 (11.12.2026)
 
 - Fix update-ceiling hang; PSSA scan config; ZIP download dir; hang-detection tests
@@ -924,6 +931,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.80 | 11.12.2026 | Fix bootstrap IP cache; CI retry; UI responsiveness; ZIP download dir Pester 448 passed / 0 failed |
 | v10.4.79 | 11.12.2026 | Fix update-ceiling hang; PSSA scan config; ZIP download dir; hang-detection tests Pester 448 passed / 0 failed |
 | v10.4.78 | 11.12.2026 | Hang detection for update lock. Pester 448 passed / 0 failed |
 | v10.4.77 | 11.12.2026 | Feat: About window ping uses known-IP --resolve fallback. Pester 448 passed / 0 failed |
