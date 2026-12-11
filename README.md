@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.66 (11.12.2026)
+
+- Fix: UI lag during APK unpack - pump dispatcher every 5 entries instead of 25.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.66):** UI lag during APK unpack fixed - pump dispatcher every 5 entries. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.65 (11.12.2026)
 
 - Fix: Certificate Manager показывает NotSigned как информационное (серый) вместо предупреждения.
@@ -825,6 +832,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.66 | 11.12.2026 | Fix: UI lag during APK unpack - pump dispatcher every 5 entries. Pester 446 passed / 0 failed |
 | v10.4.65 | 11.12.2026 | Fix: Certificate Manager shows NotSigned as informational (grey). Pester 446 passed / 0 failed |
 | v10.4.64 | 11.12.2026 | Fix: UI lag during APK install - reduced dispatcher pump sleep to 50ms. Pester 446 passed / 0 failed |
 | v10.4.63 | 11.12.2026 | Feature: external UI layout via mumu-ui.xaml (editable, fallback on parse error). Pester 446 passed / 0 failed |

@@ -1348,7 +1348,7 @@ function Install-ApkmFile {
                 if ($targetDir -and -not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
                 [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
                 $done++
-                if (($done % 25) -eq 0) {
+                if (($done % 5) -eq 0) {
                     Set-Status ("Распаковываю {0}: {1} из {2}" -f $name, $done, $entryCount)
                     Invoke-UiPump -Milliseconds 0
                 }
