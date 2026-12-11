@@ -53,12 +53,23 @@ param(
     [switch]$NoVerify,
     [switch]$NoAuth,
     [switch]$Diagnose,
+    [string]$Source = "",
     [switch]$WhatIf
 )
 
 if (-not $TargetDir) { $TargetDir = $PWD.Path }
 
 $ErrorActionPreference = 'Stop'
+if (-not $Source) {
+    $settingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
+    if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
+        try {
+            $sj = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+            if ($sj.UpdateSource -eq 'cdn') { $Source = 'cdn' } else { $Source = 'github' }
+        } catch { $Source = 'github' }
+    } else { $Source = 'github' }
+}
+$script:PreferredSource = $Source
 
 # ── TLS ──────────────────────────────────────────────────────────────
 try {

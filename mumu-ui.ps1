@@ -55,6 +55,7 @@ $script:NsWpf = 'http' + '://schemas.microsoft.com/winfx/2006/xaml/presentation'
 $script:NsXaml = 'http' + '://schemas.microsoft.com/winfx/2006/xaml'
 $script:UiLogFile = Join-Path $PSScriptRoot 'mumu-ui.log'
 $script:SettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
+$script:UpdateSource = 'github'
 $script:CurrentLang = 'ru'
 $script:LangStrings = @{
   ru = @{ Title = 'MuMu Manager'; Close = 'Закрыть'; Apps = 'Приложения'; Launch = 'Запустить'; Stop = 'Остановить'; Clear = 'Очистить данные'; Uninstall = 'Удалить' }
@@ -83,12 +84,13 @@ function Load-UiSettings {
         $obj = $raw | ConvertFrom-Json
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
+        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn')) { $script:UpdateSource = $obj.UpdateSource }
     } catch { Write-Debug "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
-    param([string]$Language, [string]$MuMuPath)
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github')
     try {
-        $obj = @{ Language = $Language; MuMuPath = $MuMuPath }
+        $obj = @{ Language = $Language; MuMuPath = $MuMuPath; UpdateSource = $UpdateSource }
         $json = $obj | ConvertTo-Json -Compress
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-Debug "Save-UiSettings failed: $($_.Exception.Message)" }
@@ -118,13 +120,23 @@ function Show-AppSettingsWindow {
     $tb = New-Object System.Windows.Controls.TextBox
     $tb.Text = $script:Mgr
     $sp.Children.Add($tb) | Out-Null
+    $lbl3 = New-Object System.Windows.Controls.TextBlock
+    $lbl3.Text = 'Источник обновлений:'
+    $lbl3.Margin = '0,8,0,0'
+    $sp.Children.Add($lbl3) | Out-Null
+    $cbSrc = New-Object System.Windows.Controls.ComboBox
+    $cbSrc.Items.Add('GitHub') | Out-Null
+    $cbSrc.Items.Add('CDN (jsDelivr)') | Out-Null
+    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } else { 0 }
+    $sp.Children.Add($cbSrc) | Out-Null
     $btn = New-Object System.Windows.Controls.Button
     $btn.Content = 'Сохранить'
     $btn.Margin = '0,8,0,0'
     $btn.Add_Click({
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
         $script:Mgr = $tb.Text
-        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr
+        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } else { 'github' }
+        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource
         $w.Close()
     })
     $sp.Children.Add($btn) | Out-Null

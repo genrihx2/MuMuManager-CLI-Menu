@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.59 (11.12.2026)
+
+- New: выбор источника скачивания (GitHub/CDN) в настройках; bootstrap-update.ps1 читает UpdateSource из settings.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.59):** download source selector (GitHub/CDN) in settings; bootstrap-update reads UpdateSource from settings. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.58 (11.12.2026)
 
 - Fix: настройки (язык, путь к MuMu) сохраняются в mumu-ui.settings.json и загружаются при запуске.
@@ -775,6 +782,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.59 | 11.12.2026 | New: download source selector (GitHub/CDN) in settings; bootstrap-update reads UpdateSource from settings. Pester 446 passed / 0 failed |
 | v10.4.58 | 11.12.2026 | Fix: settings (language, MuMu path) persist to mumu-ui.settings.json and load on startup. Pester 446 passed / 0 failed |
 | v10.4.57 | 11.12.2026 | New: CDN fallback (jsDelivr) in Invoke-CurlWithApiFallback - for all curl calls, not only Download-File. Pester 446 passed / 0 failed |
 | v10.4.56 | 11.12.2026 | Fix: reduced timeouts and retries (max-time 15s, retry 2) - update no longer hangs at 0%. Pester 446 passed / 0 failed |
