@@ -150,7 +150,7 @@ function Invoke-CurlWithApiFallback {
         $tryArgs = @('--resolve', "api.github.com:443:$($script:GitHubApiWorkingIp)") + $CurlArgs
         $last = & curl.exe @tryArgs
         $lastCode = $LASTEXITCODE
-        if ($lastCode -eq 0) { $script:GitHubApiWorkingIp = $ip; return [pscustomobject]@{ Code = 0; Out = $last } }
+        if ($lastCode -eq 0) { return [pscustomobject]@{ Code = 0; Out = $last } }
         if ($transportCodes -notcontains $lastCode) { return [pscustomobject]@{ Code = $lastCode; Out = $last } }
         $script:GitHubApiWorkingIp = $null
     }
@@ -169,7 +169,7 @@ function Invoke-CurlWithApiFallback {
         $tryArgs = @('--resolve', "api.github.com:443:$ip") + $CurlArgs
         $last = & curl.exe @tryArgs
         $lastCode = $LASTEXITCODE
-        if ($lastCode -eq 0) { return [pscustomobject]@{ Code = 0; Out = $last } }
+        if ($lastCode -eq 0) { $script:GitHubApiWorkingIp = $ip; return [pscustomobject]@{ Code = 0; Out = $last } }
         if ($transportCodes -notcontains $lastCode) { return [pscustomobject]@{ Code = $lastCode; Out = $last } }
     }
     # Transport-only CDN fallback: if every known IP failed, try jsDelivr mirror
