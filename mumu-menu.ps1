@@ -3443,6 +3443,26 @@ function Update-FromGitHub {
                     Start-Sleep -Seconds $delay
                 }
             }
+            # Known-IP fallback: when DNS resolves api.github.com to a wrong
+            # address, retry the same download against the known GitHub IPs via
+            # --resolve (keeps SNI and the certificate check on api.github.com,
+            # so a wrong address can only fail, never impersonate).
+            if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $Url -match '^https://api\.github\.com/') {
+                foreach ($ip in $script:GitHubApiIps) {
+                    Remove-Item $Out -Force -ErrorAction SilentlyContinue
+                    $ipArgs = @('-s', '--fail', '--retry', '1', '--retry-delay', '1', '--connect-timeout', '5', '--max-time', '12',
+                                '-H', 'Accept: application/vnd.github.v3.raw', '-o', $Out,
+                                '--resolve', "api.github.com:443:$ip", $Url)
+                    if ($GitHubToken -and $GitHubToken.Length -gt 0 -and -not $NoAuth) {
+                        $ipArgs = @('-s', '--fail', '--retry', '1', '--retry-delay', '1', '--connect-timeout', '5', '--max-time', '12',
+                                    '-H', 'Accept: application/vnd.github.v3.raw', '-H', "Authorization: token $GitHubToken", '-o', $Out,
+                                    '--resolve', "api.github.com:443:$ip", $Url)
+                    }
+                    & curl.exe @ipArgs 2>$null
+                    if ($LASTEXITCODE -eq 0 -and (Test-Path $Out) -and (Get-Item $Out -ErrorAction SilentlyContinue).Length -gt 0) { break }
+                    Remove-Item $Out -Force -ErrorAction SilentlyContinue
+                }
+            }
             # CDN fallback: one attempt through cdn.jsdelivr.net (same pinned commit
             # SHA, byte-identical bodies verified live at v1.22.15). Transport only -
             # the post-download SHA-256 gate (issue #20) still validates every byte.
