@@ -192,6 +192,20 @@ if (Test-CurlCapability) {
     $script:CurlRetryArgs += '--retry-all-errors'
 }
 
+# Probe the token once: an expired/revoked token makes GitHub answer 403 on
+# every request, and the per-file retry would only mask it after the first
+# failed download. Disabling it up front keeps the run anonymous and lets the
+# CDN mirror take over without 403 noise. (Deferred until here because the
+# curl retry args are finalized above.)
+if ($token) {
+    $probeArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', '-H', ("Authorization: token $token"), 'https://api.github.com/rate_limit')
+    $probe = Invoke-CurlWithApiFallback -CurlArgs $probeArgs -Url 'https://api.github.com/rate_limit'
+    if ($probe.Code -ne 0) {
+        Write-Host "  Saved token rejected (HTTP $($probe.Code)) - disabled for this run; re-save via mumu-menu [K]." -ForegroundColor DarkGray
+        $script:token = $null
+    }
+}
+
 # ── Update journal (shared with the menu [U] updater) ────────────────
 # Tab-separated UTF-8, one event per line:
 #   timestamp<TAB>actor<TAB>event<TAB>from<TAB>to<TAB>detail
