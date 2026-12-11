@@ -177,7 +177,7 @@ function Invoke-CurlWithApiFallback {
     # for contents-API URLs (same pinned commit, anonymous, no token).
     if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)\?ref=([^&]+)$') {
         $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
-        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3.raw', $cdnUrl)
+        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', $cdnUrl)
         $cdnOut = & curl.exe @cdnArgs
         $cdnCode = $LASTEXITCODE
         if ($cdnCode -eq 0) { return [pscustomobject]@{ Code = 0; Out = $cdnOut } }
@@ -817,7 +817,7 @@ function Download-File {
             if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)\?ref=([^&]+)$') {
                 $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
                 Write-Host "  api.github.com failed - retrying via cdn.jsdelivr.net mirror..." -ForegroundColor DarkGray
-                $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
+                $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-o', $tmpFile, $cdnUrl)
                 & curl.exe @cdnArgs | Out-Null
                 $haveBody = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
             }
@@ -855,7 +855,7 @@ function Download-File {
                         $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
                         Write-Host "  api.github.com failed ($errMsg) - retrying via cdn.jsdelivr.net mirror..." -ForegroundColor DarkGray
                         Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
-                        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
+                        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-o', $tmpFile, $cdnUrl)
                         & curl.exe @cdnArgs | Out-Null
                         $cdnOk = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
                         if ($cdnOk) {
