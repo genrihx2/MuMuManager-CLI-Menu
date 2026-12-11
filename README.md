@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.69 (11.12.2026)
+
+- Fix: застрявший lock обновления больше не держится переиспользованным PID PowerShell (проверка CommandLine).
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.69):** stale update lock no longer kept alive by reused PowerShell PID (command-line check). Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.68 (11.12.2026)
 
 - Fix: CDN fallback regex теперь матчит имена репо со слэшем (owner/repo) — раньше никогда не срабатывал.
@@ -846,6 +853,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.69 | 11.12.2026 | Fix: stale update lock no longer kept alive by reused PowerShell PID. Pester 446 passed / 0 failed |
 | v10.4.68 | 11.12.2026 | Fix: CDN fallback regex now matches repo names with slash (owner/repo). Pester 446 passed / 0 failed |
 | v10.4.67 | 11.12.2026 | Fix: Download-File tries jsDelivr mirror on rate-limit/auth error body. Pester 446 passed / 0 failed |
 | v10.4.66 | 11.12.2026 | Fix: UI lag during APK unpack - pump dispatcher every 5 entries. Pester 446 passed / 0 failed |

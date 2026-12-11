@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.68'
+$scriptVer = '10.4.69'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -2038,6 +2038,13 @@ function Test-UpdateLockStale {
         try {
             if ($owner.StartTime -gt $item.LastWriteTime.AddSeconds(5)) { return $true }
         } catch { Write-Debug "Lock owner start time failed: $($_.Exception.Message)" }
+        # PID reuse guard: the live process must actually be running an updater.
+        # A reused PID belonging to an unrelated PowerShell session (UI, menu)
+        # would otherwise keep a stale lock alive forever.
+        try {
+            $cmdLine = (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $ownerPid" -ErrorAction Stop).CommandLine
+            if ($cmdLine -and ($cmdLine -notmatch 'bootstrap-update|mumu-menu')) { return $true }
+        } catch { Write-Debug "Lock owner command line check failed: $($_.Exception.Message)" }
         return $false
     } catch {
         # Unreadable lock - treat as fresh rather than break someone's live update.
