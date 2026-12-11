@@ -2425,13 +2425,13 @@ function Show-AboutWindow {
         try {
             $null = & curl.exe -sS --connect-timeout 3 --max-time 5 -o NUL https://api.github.com/zen 2>$null
             if ($LASTEXITCODE -eq 0) { $reachable = $true }
-        } catch { }
+        } catch { $null = $_ }
         if (-not $reachable) {
             foreach ($ip in $ips) {
                 try {
                     $null = & curl.exe -sS --connect-timeout 3 --max-time 5 --resolve "api.github.com:443:$ip" -o NUL https://api.github.com/zen 2>$null
                     if ($LASTEXITCODE -eq 0) { $reachable = $true; break }
-                } catch { }
+                } catch { $null = $_ }
             }
         }
         $pingText.Text = if ($reachable) { 'Ping: GitHub OK' } else { 'Ping: GitHub недоступен' }

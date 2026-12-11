@@ -1228,6 +1228,49 @@ Describe 'Update lock (issue #24)' {
         Test-Path -LiteralPath $dead | Should -BeFalse
     }
 
+    It 'detects a live but CPU-stalled holder as stale (hang detection)' {
+        $dir = Join-Path $TestDrive "lockhang_$(Get-Random)"
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        $lock = Join-Path $dir '.update-lock'
+        $fakePid = 424242
+        Set-Content -LiteralPath $lock -Value "PID $fakePid started 2026-09-15 12:00:00"
+        (Get-Item -LiteralPath $lock).LastWriteTime = (Get-Date).AddMinutes(-3)
+        $script:UpdateLockStaleMinutes = 10
+        $script:UpdateLockHangMinutes = 2
+        function global:Get-Process { param($Id, $ErrorAction) [pscustomobject]@{ Id = $Id; ProcessName = 'powershell'; StartTime = (Get-Date).AddMinutes(-10); TotalProcessorTime = [TimeSpan]::FromSeconds(5) } }
+        function global:Get-CimInstance { param($ClassName, $Filter) [pscustomobject]@{ CommandLine = 'powershell -File bootstrap-update.ps1' } }
+        function global:Start-Sleep { param($Milliseconds) }
+        try {
+            Test-UpdateLockStale -LockPath $lock | Should -BeTrue
+        } finally {
+            Remove-Item function:Get-Process -ErrorAction SilentlyContinue
+            Remove-Item function:Get-CimInstance -ErrorAction SilentlyContinue
+            Remove-Item function:Start-Sleep -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'does not flag a live holder that keeps making CPU progress' {
+        $dir = Join-Path $TestDrive "locklive_$(Get-Random)"
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        $lock = Join-Path $dir '.update-lock'
+        $fakePid = 424243
+        Set-Content -LiteralPath $lock -Value "PID $fakePid started 2026-09-15 12:00:00"
+        (Get-Item -LiteralPath $lock).LastWriteTime = (Get-Date).AddMinutes(-3)
+        $script:UpdateLockStaleMinutes = 10
+        $script:UpdateLockHangMinutes = 2
+        $script:cpuCall = 0
+        function global:Get-Process { param($Id, $ErrorAction) $script:cpuCall++; $cpu = if ($script:cpuCall -eq 1) { [TimeSpan]::FromSeconds(5) } else { [TimeSpan]::FromSeconds(6) }; [pscustomobject]@{ Id = $Id; ProcessName = 'powershell'; StartTime = (Get-Date).AddMinutes(-10); TotalProcessorTime = $cpu } }
+        function global:Get-CimInstance { param($ClassName, $Filter) [pscustomobject]@{ CommandLine = 'powershell -File bootstrap-update.ps1' } }
+        function global:Start-Sleep { param($Milliseconds) }
+        try {
+            Test-UpdateLockStale -LockPath $lock | Should -BeFalse
+        } finally {
+            Remove-Item function:Get-Process -ErrorAction SilentlyContinue
+            Remove-Item function:Get-CimInstance -ErrorAction SilentlyContinue
+            Remove-Item function:Start-Sleep -ErrorAction SilentlyContinue
+        }
+    }
+
     It 'breaks a stale lock and acquires afterwards' {
         $dir = Join-Path $TestDrive "lock4_$(Get-Random)"
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
