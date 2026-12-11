@@ -234,6 +234,14 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.62 (11.12.2026)
+
+- Fix: UI hang on startup - ViewRefresh job now has a 15s timeout and ShowDialog errors are logged and shown.
+- Fix: catch block no longer calls Get-Instances synchronously (could block UI).
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.62):** UI hang on startup fixed - ViewRefresh job timeout 15s, ShowDialog errors logged. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.61 (11.12.2026)
 
 - Fix: окно настроек не падает при открытии — обращение к .Text до создания .
@@ -796,6 +804,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.62 | 11.12.2026 | Fix: UI hang on startup - ViewRefresh job timeout 15s, ShowDialog errors logged. Pester 446 passed / 0 failed |
 | v10.4.61 | 11.12.2026 | Fix: settings window no longer crashes on open - $tb.Text was read before $tb was created. Pester 446 passed / 0 failed |
 | v10.4.60 | 11.12.2026 | Fix: bootstrap-update.ps1 works when GitHub is blocked - version resolved via CDN (jsDelivr) fallback. Pester 446 passed / 0 failed |
 | v10.4.59 | 11.12.2026 | New: download source selector (GitHub/CDN) in settings; bootstrap-update reads UpdateSource from settings. Pester 446 passed / 0 failed |

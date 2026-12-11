@@ -888,9 +888,10 @@ function Start-ViewRefresh {
             $fps  = (& $Manager setting -v all -k max_frame_rate 2>$null | Out-String)
             [pscustomobject]@{ Info = $info; Fps = $fps }
         } -ArgumentList $mgr
+    $script:ViewRefreshStarted = Get-Date
     } catch {
         Add-DeviceLog ("Refresh job failed to start: " + $_.Exception.Message)
-        Apply-InstanceRows -Rows (Get-Instances)
+        Apply-InstanceRows -Rows @()
         return
     }
     if (-not $script:ViewRefreshTimer) {
@@ -901,7 +902,16 @@ function Start-ViewRefresh {
             # first tick (job still Running) kills the refresh and the list
             # stays empty forever and every button looks dead.
             if (-not $script:ViewRefreshJob) { if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }; return }
-            if ($script:ViewRefreshJob.State -eq 'Running') { return }
+            if ($script:ViewRefreshJob.State -eq 'Running') {
+                if ($script:ViewRefreshStarted -and ((Get-Date) - $script:ViewRefreshStarted).TotalSeconds -gt 15) {
+                    try { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue } catch { Write-Debug ("job stop failed: " + $_.Exception.Message) }
+                    $script:ViewRefreshJob = $null
+                    if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }
+                    Apply-InstanceRows -Rows @()
+                    Add-DeviceLog 'Обновление списка устройств: таймаут 15 с, список пуст'
+                }
+                return
+            }
             try {
                 $res = Receive-Job -Job $script:ViewRefreshJob -ErrorAction Stop
                 if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
@@ -3028,4 +3038,9 @@ $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog ("
                      try { $ui.AppsUninstallButton.Content = L 'Uninstall' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
                      try { $ui.AppsTab.Header = L 'Apps' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
-[void]$window.ShowDialog()
+try {
+    [void]$window.ShowDialog()
+} catch {
+    try { Write-UiLog -Level 'ERROR' -Message ("ShowDialog failed: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) } catch { Write-Debug ("UiLog write failed: " + $_.Exception.Message) }
+    try { [System.Windows.MessageBox]::Show("Ошибка запуска UI: " + $_.Exception.Message, 'MuMu Manager', 'OK', 'Error') | Out-Null } catch { Write-Debug ("MessageBox show failed: " + $_.Exception.Message) }
+}
