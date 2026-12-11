@@ -1304,6 +1304,28 @@ if ($fail -eq 0 -and $ok -gt 0) {
 } elseif ($fail -gt 0) {
     Write-UpdateJournal -EventType 'update-fail' -From $localTag -To $remoteTag -Detail "$ok ok, $fail failed"
     Write-Host "Done: $ok ok, $fail failed" -ForegroundColor Yellow
+    # Network failures (403 rate limit / unreachable) are not a reason to
+    # leave the install half-updated: fall back to the newest complete local
+    # backup when one exists, so a throttled run degrades gracefully.
+    $offlineBackup = Get-LatestOfflineBackup -TargetDir $TargetDir -Files $files
+    if ($offlineBackup) {
+        Write-Host "  Network failed (403/rate limit or unreachable). Restoring from local backup: $offlineBackup" -ForegroundColor Yellow
+        $restored = 0
+        foreach ($f in $files) {
+            try {
+                Copy-Item -LiteralPath (Join-Path $offlineBackup $f) -Destination (Join-Path $TargetDir $f) -Force
+                $restored++
+            } catch { Write-Debug "offline restore failed for ${f}: $($_.Exception.Message)" }
+        }
+        if ($restored -eq $files.Count) {
+            Write-UpdateJournal -EventType 'update-offline-restore' -From $localTag -To $remoteTag -Detail "restored $restored file(s) from $offlineBackup"
+            Write-Host "  Restored $restored file(s) from local backup." -ForegroundColor Green
+        } else {
+            Write-Host "  Partial restore: $restored of $($files.Count) file(s)." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "  No complete local backup available. Re-run when the network is available, or use -NoAuth to skip the token." -ForegroundColor Yellow
+    }
     if ($backedUp) {
         Write-Host "Backup saved: $backupDir" -ForegroundColor DarkGray
         Write-Host "To restore: copy files from backup back to $TargetDir" -ForegroundColor DarkGray
