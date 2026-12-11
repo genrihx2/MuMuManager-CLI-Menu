@@ -4296,7 +4296,7 @@ Describe 'Restart-MenuProcess ([U] self-restart)' {
         $script:startCalls | Should -Be 1
     }
 
-    It 'does nothing without a console and leaves the staged .new untouched' {
+    It 'restarts even when no console is reported (launchers may report redirected stdin)' {
         $dir = Join-Path $TestDrive 'restart-piped'
         $null = New-Item -ItemType Directory -Path $dir -Force
         $menu = Join-Path $dir 'mumu-menu.ps1'
@@ -4314,11 +4314,14 @@ Describe 'Restart-MenuProcess ([U] self-restart)' {
             $script:started = [pscustomobject]@{ FilePath = $FilePath; WorkingDirectory = $WorkingDirectory; ArgumentList = $ArgumentList }
         }
 
-        (Restart-MenuProcess -ScriptPath $menu) | Should -BeFalse
-        $script:startCalls | Should -Be 0
-        $script:started | Should -BeNullOrEmpty -Because 'a piped run must not spawn a window'
-        (Test-Path -LiteralPath ($menu + '.new')) | Should -BeTrue
-        (Get-Content -LiteralPath $menu -Raw).Trim() | Should -Be '# old'
+        # v10.4.73: Restart-MenuProcess no longer gates on Test-MenuConsoleAttached,
+        # so a launcher that reports redirected stdin still gets a relaunch.
+        $ok = Restart-MenuProcess -ScriptPath $menu
+        $ok | Should -BeTrue
+        $script:startCalls | Should -Be 1
+        $script:started | Should -Not -BeNullOrEmpty
+        (Test-Path -LiteralPath ($menu + '.new')) | Should -BeFalse -Because 'the staging copy must not be re-applied by the child'
+        (Get-Content -LiteralPath $menu -Raw).Trim() | Should -Be '# new' -Because 'the child parses the file on disk'
     }
 }
 
