@@ -82,8 +82,8 @@ try {
 $repo       = 'genrihx2/MuMuManager-CLI-Menu'
 $apiBase    = "https://api.github.com/repos/$repo"
 $files      = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
-$maxRetries = 2
-$retryDelay = 1   # seconds between retries
+$maxRetries = 3
+$retryDelay = 2   # seconds between retries
 
 # Retry flags for curl calls that build cmd strings. curl's own --retry
 # ignores TLS handshake failures (exit 35) - the flaky-network class behind
@@ -176,7 +176,7 @@ function Invoke-CurlWithApiFallback {
     # for contents-API URLs (same pinned commit, anonymous, no token).
     if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)\?ref=([^&]+)$') {
         $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
-        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3.raw', $cdnUrl)
+        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3.raw', $cdnUrl)
         $cdnOut = & curl.exe @cdnArgs
         $cdnCode = $LASTEXITCODE
         if ($cdnCode -eq 0) { return [pscustomobject]@{ Code = 0; Out = $cdnOut } }
@@ -198,7 +198,7 @@ if (Test-CurlCapability) {
 # CDN mirror take over without 403 noise. (Deferred until here because the
 # curl retry args are finalized above.)
 if ($token) {
-    $probeArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', '-H', ("Authorization: token $token"), 'https://api.github.com/rate_limit')
+    $probeArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3+json', '-H', ("Authorization: token $token"), 'https://api.github.com/rate_limit')
     $probe = Invoke-CurlWithApiFallback -CurlArgs $probeArgs -Url 'https://api.github.com/rate_limit'
     if ($probe.Code -ne 0) {
         Write-Host "  Saved token rejected (HTTP $($probe.Code)) - disabled for this run; re-save via mumu-menu [K]." -ForegroundColor DarkGray
@@ -722,7 +722,7 @@ Write-Host ''
 function Invoke-CurlGet {
     param([string]$Url)
     for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
-        $curlArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json')
+        $curlArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3+json')
         if ($token) { $curlArgs += @('-H', "Authorization: token $token") }
         $curlArgs += $Url
         $r = Invoke-CurlWithApiFallback -CurlArgs $curlArgs -Url $Url
@@ -738,7 +738,7 @@ function Invoke-CurlGet {
                 # round-trip (v1.22.43 field report: one line per request).
                 $script:token = $null
                 Write-Host "  Saved token disabled for this run - re-save via mumu-menu [K] (DPAPI) or use -NoAuth." -ForegroundColor DarkGray
-                $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', $Url)
+                $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3+json', $Url)
                 $r2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthArgs -Url $Url
                 $result2 = $r2.Out
                 if ($r2.Code -eq 0 -and $result2) {
@@ -755,7 +755,7 @@ function Invoke-CurlGet {
         # 404/5xx fails anonymously too, so a valid token is never blamed.
         if ($token -and $r.Code -eq 22) {
             Write-Host "  HTTP error with token attached (curl exit 22) - retrying without auth..." -ForegroundColor Yellow
-            $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', $Url)
+            $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3+json', $Url)
             $r2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthArgs -Url $Url
             $result2 = $r2.Out
             if ($r2.Code -eq 0 -and $result2) {
@@ -783,7 +783,7 @@ function Download-File {
         # tests/test-bootstrap-update.ps1) get no flags, so the hardening
         # leaves the offline harness untouched.
         $protoArgs = if ($Url -match '^https://') { @('--proto', '=https', '--proto-redir', '=https') } else { @() }
-        $dlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile)
+        $dlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile)
         if ($token) { $dlArgs += @('-H', "Authorization: token $token") }
         $dlArgs += $Url
         $dl = Invoke-CurlWithApiFallback -CurlArgs $dlArgs -Url $Url
@@ -794,7 +794,7 @@ function Download-File {
             # decides whether the token is the problem; the CDN mirror below
             # stays as the transport-level fallback.
             if ($token) {
-                $noAuthDl = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $Url)
+                $noAuthDl = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $Url)
                 $dl2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthDl -Url $Url
                 $haveBody = ($dl2.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
                 if ($haveBody) {
@@ -816,7 +816,7 @@ function Download-File {
             if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)\?ref=([^&]+)$') {
                 $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
                 Write-Host "  api.github.com failed - retrying via cdn.jsdelivr.net mirror..." -ForegroundColor DarkGray
-                $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
+                $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
                 & curl.exe @cdnArgs | Out-Null
                 $haveBody = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
             }
@@ -854,7 +854,7 @@ function Download-File {
                         $cdnUrl = "https://cdn.jsdelivr.net/gh/$($Matches[1])@$($Matches[3])/$($Matches[2])"
                         Write-Host "  api.github.com failed ($errMsg) - retrying via cdn.jsdelivr.net mirror..." -ForegroundColor DarkGray
                         Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
-                        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
+                        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $cdnUrl)
                         & curl.exe @cdnArgs | Out-Null
                         $cdnOk = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
                         if ($cdnOk) {
@@ -915,7 +915,7 @@ function Invoke-CurlGetRaw {
     try {
         # Same HTTPS pin as Download-File: this call also writes a file.
         $protoArgs = if ($Url -match '^https://') { @('--proto', '=https', '--proto-redir', '=https') } else { @() }
-        $curlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-H', 'Accept: application/vnd.github.raw', '-o', $tmpFile)
+        $curlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-H', 'Accept: application/vnd.github.raw', '-o', $tmpFile)
         if ($token) { $curlArgs += @('-H', "Authorization: token $token") }
         $curlArgs += $Url
         $r = Invoke-CurlWithApiFallback -CurlArgs $curlArgs -Url $Url
@@ -1014,7 +1014,7 @@ if (-not $remoteTag) {
     try {
         $cdnVerUrl = 'https://cdn.jsdelivr.net/gh/genrihx2/MuMuManager-CLI-Menu@main/.version'
         $cdnTmp = Join-Path $env:TEMP 'mumu-cdn-version.txt'
-        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-o', $cdnTmp, $cdnVerUrl)
+        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '30', '-o', $cdnTmp, $cdnVerUrl)
         & curl.exe @cdnArgs | Out-Null
         if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $cdnTmp)) {
             $cdnVer = (Get-Content -LiteralPath $cdnTmp -Raw).Trim()
