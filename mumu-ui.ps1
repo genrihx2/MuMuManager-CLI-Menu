@@ -885,8 +885,15 @@ function Invoke-Adb {
         return [pscustomobject]@{ Ok = $false; Text = ("adb timeout after ${TimeoutSec}s"); Timeout = $true }
     }
     $text = ''
+    for ($_ri = 0; $_ri -lt 20; $_ri++) {
+        try {
+            if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
+            break
+        } catch {
+            if ($_ri -lt 19) { Start-Sleep -Milliseconds 50 } else { throw }
+        }
+    }
     try {
-        if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
         if (Test-Path -LiteralPath $errLog) {
             $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
             if ($e) { $text = ($text + "`r`n" + $e).Trim() }
@@ -927,6 +934,8 @@ $script:AppsIndex = ''
 # One install at a time: the install functions pump the dispatcher, so a second
 # click can arrive while the first install still runs.
 $script:InstallBusy = $false
+$script:AppsListUpdating = $false
+$script:AppsSelectedPackage = ''
 $script:AppsLoadProc = $null
 $script:AppsLoadTimer = $null
 $script:AppsLoadLog = $null
@@ -936,7 +945,9 @@ function Update-AppsView {
     $filter = ([string]$ui.AppsFilterBox.Text).Trim()
     $items = @($script:AppsAll)
     if ($filter) { $items = @($items | Where-Object { $_ -like "*$filter*" }) }
+    $prevSel = $ui.AppsList.SelectedItem
     $ui.AppsList.ItemsSource = $items
+    if ($prevSel -and @($items) -contains $prevSel) { $ui.AppsList.SelectedItem = $prevSel }
     if ($script:AppsAll.Count -gt 0) { $ui.AppsCountText.Text = "$($items.Count) из $($script:AppsAll.Count)" }
     else { $ui.AppsCountText.Text = '' }
 }
@@ -954,6 +965,9 @@ function Stop-AppsLoad {
 }
 
 function Update-AppsList {
+    if ($script:AppsListUpdating) { return }
+    $script:AppsListUpdating = $true
+    try {
     $sel = $ui.InstanceList.SelectedItem
     if (-not $sel) {
         Stop-AppsLoad
@@ -964,6 +978,7 @@ function Update-AppsList {
         return
     }
     $i = [string]$sel.Index
+    if ($script:AppsIndex -ne $i) { $script:AppsSelectedPackage = '' }
     $script:AppsIndex = $i
     $ui.AppsHeader.Text = "Приложения: $($sel.Name) (инстанс $i)"
     if (-not (Test-InstanceRunning -Index $i)) {
@@ -1055,6 +1070,7 @@ function Update-AppsList {
     $script:AppsLoadTick = $appsTick
     $script:AppsLoadTimer = $timer
     $timer.Start()
+    } finally { $script:AppsListUpdating = $false }
 }
 
 function Get-AppsTarget {
@@ -1074,7 +1090,8 @@ function Get-AppsTarget {
 }
 
 function Get-SelectedPackage {
-    $pkg = [string]$ui.AppsList.SelectedItem
+    $pkg = ''
+    if ($script:AppsSelectedPackage) { $pkg = $script:AppsSelectedPackage } else { $pkg = [string]$ui.AppsList.SelectedItem }
     if (-not $pkg) {
         [void][System.Windows.MessageBox]::Show('Сначала выберите пакет в списке.', 'Приложения',
             [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
@@ -2805,6 +2822,7 @@ $ui.MainTabs.Add_SelectionChanged({
 
 # --- apps actions ----------------------------------------------------------
 $ui.AppsRefreshButton.Add_Click({ Update-AppsList })
+$ui.AppsList.Add_SelectionChanged({ if ($ui.AppsList.SelectedItem) { $script:AppsSelectedPackage = [string]$ui.AppsList.SelectedItem } })
 $ui.AppsFilterBox.Add_TextChanged({ Update-AppsView })
 $ui.AppsSystemCheck.Add_Click({ Update-AppsList })
 

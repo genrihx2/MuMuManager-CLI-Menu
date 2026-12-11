@@ -234,6 +234,14 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.51 (11.12.2026)
+
+- Fixed: кнопки приложений (запуск/остановка/очистка/удаление) больше не теряют выбранный пакет при обновлении списка — список сохраняет выделение, а выбранный пакет запоминается, поэтому кнопки действуют по выделенной строке, а не показывают «Сначала выберите пакет».
+- Fixed: `Invoke-Adb` больше не падает, если лог-файл менеджера ещё занят завершающимся процессом (повтор до 1 с).
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.51):** app buttons (launch/stop/clear/uninstall) no longer lose the selected package when the package list refreshes - the list keeps its selection across refreshes and the chosen package is remembered, so the buttons act on the highlighted row instead of showing «Сначала выберите пакет». `Invoke-Adb` no longer crashes when the manager's log file is still locked by the exiting process (retry up to 1 s). Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.50 (11.12.2026)
 
 - Fixed: окно перестало застывать во время установки APK. Раньше установка шла в потоке окна и ждала конца через `Wait-Job` до 180 с: на XAPK в 715 МБ окно не рисовалось и не принимало клики, а кнопка оставалась нажатой. Теперь установка идёт в фоновой задаче, а окно тем временем перерисовывается (`Invoke-UiPump`), в статусе тикают секунды: `Устанавливаю ... (5 apk) в инстанс 2... 12 с`.
@@ -718,6 +726,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.51 | 11.12.2026 | Fixed: app buttons (launch/stop/clear/uninstall) no longer lose the selected package when the package list refreshes - the list now keeps its selection across refreshes and the chosen package is remembered, so the buttons act on the highlighted row instead of showing «Сначала выберите пакет». Fixed: `Invoke-Adb` no longer crashes when the manager's log file is still locked by the exiting process (retry up to 1 s). Pester 446 passed / 0 failed |
 | v10.4.50 | 11.12.2026 | Fixed: the window froze during an APK install - the install ran on the UI thread and waited with `Wait-Job` up to 180 s, so a 715 MB XAPK left the window unpainted with the button stuck; it now runs in a background job with `Invoke-UiPump` and ticking seconds, extraction refreshes every 25 entries and blocks writes outside the temp folder. Fixed: `INSTALL_FAILED_NO_MATCHING_ABIS` now says the APK has no libraries for this emulator - take an arm64-v8a or x86_64 build (low space, signatures, old Android, broken APK and missing ADB too). Fixed: the About window always names the outcome and ends the log with `Итог: ...`, writes it to `mumu-ui.log`, and waits 1.5 s before a restart closes it. Fixed: `Remove-InstallZoneMark` drops the Mark-of-the-Web so a ZIP copy no longer shows «Неизвестный издатель». Pester 446 passed / 0 failed |
 | v10.4.49 | 11.12.2026 | New: the About window shows update progress - a bar, elapsed seconds, `Downloading: 3 of 13 - 15%` once files start, and the last updater log lines under it; the log box stays after the run and the bar hides. Fixed: `bootstrap-update.ps1` failed with `curl: (35) schannel: failed to receive handshake` when `api.github.com` resolved to a foreign address - `Invoke-CurlWithApiFallback` retries transport failures (6, 7, 28, 35, 52, 55, 56) on the known GitHub addresses with `--resolve` and never retries a real HTTP answer. Fixed: a lock left by a dead updater breaks at once (dead PID or a reused one, 30 s floor) and the window says "Другое обновление уже идёт". Tests: the async UI test uses a file gate instead of a 300 ms sleep; Pester 446 passed / 0 failed |
 | v10.4.48 | 11.12.2026 | Fixed: API calls no longer hang when DNS answers with a foreign address - `api.github.com` resolved to `217.60.179.6` here and the TLS handshake never finished, so `[K]` reported "GitHub did not respond (network problem)" for a valid token; an empty response is now retried against the known GitHub addresses with `--resolve` (the certificate check stays on `api.github.com`), and the startup probe skips the direct attempt when the plain name is known bad. The `[K]` screen names the token kind from its prefix (`gho_` OAuth, `ghp_` classic, `github_pat_` fine-grained) and no longer prints an empty `Scope`; `Set-TokenFileAcl` uses `icacls` first because `Set-Acl` fails with "SeSecurityPrivilege" on some hosts. Pester 445 passed / 0 failed |
