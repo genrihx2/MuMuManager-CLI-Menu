@@ -50,10 +50,6 @@ foreach ($file in $files) {
         throw
     }
 }
-# Drop diagnostics from gitignored/local-only trees (.cloud-attachments,
-# node_modules, .tools) so a stray temp script can never become a code-
-# scanning alert or fail this check.
-$diagnostics = @($diagnostics | Where-Object { $_.ScriptPath -notmatch $skip })
 Write-Host "findings: $($diagnostics.Count)"
 foreach ($d in $diagnostics) {
     Write-Host ("  {0}  {1}:{2}  {3}" -f $d.RuleName, $d.ScriptName, $d.Line, $d.Message)
