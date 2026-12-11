@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.71 (11.12.2026)
+
+- Feat: offline update cache — при недоступности GitHub восстанавливает файлы из новейшего полного локального backup.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.71):** offline update cache (restore from newest complete local backup when GitHub unreachable). Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.70 (11.12.2026)
 
 - Fix: Test-UpdateLockStale в bootstrap-update.ps1 теперь проверяет PID/процесс (паритет с mumu-menu.ps1) — застрявшие lock от упавших апдейтеров ломаются сразу.
@@ -860,6 +867,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.71 | 11.12.2026 | Feat: offline update cache (restore from newest complete local backup when GitHub unreachable). Pester 446 passed / 0 failed |
 | v10.4.70 | 11.12.2026 | Fix: bootstrap-update.ps1 Test-UpdateLockStale now checks PID/process (parity with mumu-menu.ps1). Pester 446 passed / 0 failed |
 | v10.4.69 | 11.12.2026 | Fix: stale update lock no longer kept alive by reused PowerShell PID. Pester 446 passed / 0 failed |
 | v10.4.68 | 11.12.2026 | Fix: CDN fallback regex now matches repo names with slash (owner/repo). Pester 446 passed / 0 failed |

@@ -290,6 +290,23 @@ function Test-UpdateLockStale {
     }
 }
 
+function Get-LatestOfflineBackup {
+    # Find the newest backup directory that contains every file in $Files.
+    # Returns the full path or $null when none is complete.
+    param([string]$TargetDir, [string[]]$Files)
+    $backupRoot = Join-Path $TargetDir 'backup'
+    if (-not (Test-Path -LiteralPath $backupRoot -PathType Container)) { return $null }
+    $dirs = Get-ChildItem -LiteralPath $backupRoot -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending
+    foreach ($d in $dirs) {
+        $allPresent = $true
+        foreach ($f in $Files) {
+            if (-not (Test-Path -LiteralPath (Join-Path $d.FullName $f) -PathType Leaf)) { $allPresent = $false; break }
+        }
+        if ($allPresent) { return $d.FullName }
+    }
+    return $null
+}
+
 function Get-UpdateLockMessage {
     param([string]$LockPath)
     $owner = ''
@@ -996,8 +1013,6 @@ if (-not $remoteTag) {
             Write-Host '  The token quota (5000/hour) is exhausted or the token is invalid - re-save via [K].' -ForegroundColor Yellow
         }
     }
-    Write-Host "  Could not check releases. Run with -Force to download anyway." -ForegroundColor Yellow
-    if (-not $Force) { exit 1 }
 }
 
 # The version marker alone is not proof the install is complete: a release can
@@ -1027,6 +1042,12 @@ if ($WhatIf) {
     Write-Host ''
     Write-Host '=== Dry-run: update plan (nothing was downloaded or changed) ===' -ForegroundColor Cyan
     if (-not $remoteTag) {
+        $offlineBackup = Get-LatestOfflineBackup -TargetDir $TargetDir -Files $files
+        if ($offlineBackup) {
+            Write-Host "  Offline cache available: $offlineBackup" -ForegroundColor Yellow
+            Write-Host '  A real run would restore files from this backup.' -ForegroundColor DarkGray
+            exit 0
+        }
         Write-Host '  Remote version unknown - the plan cannot be built.' -ForegroundColor Yellow
         Write-Host '  A real run would say: Could not check releases. Run with -Force to download anyway.' -ForegroundColor DarkGray
         exit 1
@@ -1068,6 +1089,28 @@ if ($WhatIf) {
 # files via [U], so both paths honor the same lock.
 if (-not (New-UpdateLock -Dir $TargetDir)) { exit 1 }
 try {
+# ── Offline cache fallback (GitHub unreachable) ──────────────────────
+# Runs only in a real (non-WhatIf) invocation when GitHub is unreachable.
+if (-not $remoteTag -and -not $WhatIf) {
+    $offlineBackup = Get-LatestOfflineBackup -TargetDir $TargetDir -Files $files
+    if ($offlineBackup) {
+        Write-Host "  GitHub unreachable - using offline cache: $offlineBackup" -ForegroundColor Yellow
+        foreach ($f in $files) {
+            $src = Join-Path $offlineBackup $f
+            $dest = Join-Path $TargetDir $f
+            if ($f -eq 'bootstrap-update.ps1') { $dest = "$dest.new" }
+            Copy-Item -LiteralPath $src -Destination $dest -Force
+        }
+        $backupVerFile = Join-Path $offlineBackup '.version'
+        if (Test-Path -LiteralPath $backupVerFile) {
+            Copy-Item -LiteralPath $backupVerFile -Destination (Join-Path $TargetDir '.version') -Force
+        }
+        Write-Host "  Restored from offline cache." -ForegroundColor Green
+        exit 0
+    }
+    Write-Host "  Could not check releases. Run with -Force to download anyway." -ForegroundColor Yellow
+    if (-not $Force) { exit 1 }
+}
 
 if ($remoteTag) {
     Write-Host "  Local:  $localTag" -ForegroundColor DarkGray
