@@ -937,6 +937,17 @@ if ($releaseJson) {
 }
 
 if (-not $remoteTag) {
+    # CDN fallback: fetch .version from jsDelivr when GitHub API is unreachable.
+    try {
+        $cdnVerUrl = 'https://cdn.jsdelivr.net/gh/genrihx2/MuMuManager-CLI-Menu@main/.version'
+        $cdnTmp = Join-Path $env:TEMP 'mumu-cdn-version.txt'
+        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '10', '--max-time', '15', '-o', $cdnTmp, $cdnVerUrl)
+        & curl.exe @cdnArgs | Out-Null
+        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $cdnTmp)) {
+            $cdnVer = (Get-Content -LiteralPath $cdnTmp -Raw).Trim()
+            if ($cdnVer -match '^v[0-9]+\.[0-9]+\.[0-9]+') { $remoteTag = $cdnVer }
+        }
+    } catch { Write-Debug ("CDN version fetch failed: " + $_.Exception.Message) }
     # Say WHY the check failed when the reason is knowable. A rate-limit
     # response arrives as a JSON body with a 'message' - without a token
     # the unauthenticated quota is only 60 requests/hour per IP, and the

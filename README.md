@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.60 (11.12.2026)
+
+- Fix: bootstrap-update.ps1 работает при блокировке GitHub — версия определяется через CDN (jsDelivr) fallback.
+- Tests: Pester — **446 passed / 0 failed**; PSScriptAnalyzer — 0 замечаний.
+
+**EN summary (v10.4.60):** bootstrap-update.ps1 works when GitHub is blocked - version resolved via CDN (jsDelivr) fallback. Pester 446 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.59 (11.12.2026)
 
 - New: выбор источника скачивания (GitHub/CDN) в настройках; bootstrap-update.ps1 читает UpdateSource из settings.
@@ -782,6 +789,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.60 | 11.12.2026 | Fix: bootstrap-update.ps1 works when GitHub is blocked - version resolved via CDN (jsDelivr) fallback. Pester 446 passed / 0 failed |
 | v10.4.59 | 11.12.2026 | New: download source selector (GitHub/CDN) in settings; bootstrap-update reads UpdateSource from settings. Pester 446 passed / 0 failed |
 | v10.4.58 | 11.12.2026 | Fix: settings (language, MuMu path) persist to mumu-ui.settings.json and load on startup. Pester 446 passed / 0 failed |
 | v10.4.57 | 11.12.2026 | New: CDN fallback (jsDelivr) in Invoke-CurlWithApiFallback - for all curl calls, not only Download-File. Pester 446 passed / 0 failed |
