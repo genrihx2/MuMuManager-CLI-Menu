@@ -2569,6 +2569,9 @@ function Show-AboutWindow {
                     $uiBefore = $dlg.Tag.UiBefore
                     $uiPath = $dlg.Tag.UiPath
                     if ($proc -and -not $proc.HasExited) {
+                        # Elapsed seconds first: the hard ceiling below needs them.
+                        $elapsed = 0
+                        if ($dlg.Tag.Started) { $elapsed = [int]((Get-Date) - $dlg.Tag.Started).TotalSeconds }
                         # Hard ceiling so a stuck updater can never hold the window
                         # forever: kill it after 5 minutes and let the next tick
                         # report the outcome instead of spinning on "Проверяю...".
@@ -2579,8 +2582,6 @@ function Show-AboutWindow {
                         }
                         # Show that the run is alive: elapsed seconds, then the
                         # updater's own (i/total) download counter as a percent.
-                        $elapsed = 0
-                        if ($dlg.Tag.Started) { $elapsed = [int]((Get-Date) - $dlg.Tag.Started).TotalSeconds }
                         $done = 0; $total = 0
                         $tailLines = @()
                         try {
