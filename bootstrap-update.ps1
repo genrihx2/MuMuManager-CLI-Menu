@@ -258,6 +258,7 @@ function Apply-PendingUpdater {
 # process and is broken. Always released in finally, including Ctrl+C.
 # (Same implementation as mumu-menu.ps1; both scripts run standalone.)
 $script:UpdateLockStaleMinutes = 10
+$script:UpdateLockHangMinutes = 2
 
 function Test-UpdateLockStale {
     param([string]$LockPath)
@@ -279,6 +280,16 @@ function Test-UpdateLockStale {
         try {
             if ($owner.StartTime -gt $item.LastWriteTime.AddSeconds(5)) { return $true }
         } catch { Write-Debug "Lock owner start time failed: $($_.Exception.Message)" }
+        $hangLimit = if ($script:UpdateLockHangMinutes) { [int]$script:UpdateLockHangMinutes } else { 2 }
+        if ($age -gt $hangLimit) {
+            try {
+                $cpu1 = $owner.TotalProcessorTime
+                Start-Sleep -Milliseconds 300
+                $owner2 = Get-Process -Id $ownerPid -ErrorAction Stop
+                $cpu2 = $owner2.TotalProcessorTime
+                if ($cpu1 -eq $cpu2) { return $true }
+            } catch { Write-Debug "Lock owner hang check failed: $($_.Exception.Message)" }
+        }
         try {
             $cmdLine = (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $ownerPid" -ErrorAction Stop).CommandLine
             if ($cmdLine -and ($cmdLine -notmatch 'bootstrap-update|mumu-menu')) { return $true }
@@ -1151,6 +1162,8 @@ if ($remoteTag -and -not $NoVerify) {
 }
 
 foreach ($f in $files) {
+    # Heartbeat: keep the lock fresh while a healthy update runs.
+    try { $lp = Join-Path $TargetDir '.update-lock'; if (Test-Path -LiteralPath $lp) { (Get-Item -LiteralPath $lp).LastWriteTime = Get-Date } } catch { Write-Debug "Lock heartbeat failed: $($_.Exception.Message)" }
     $dest = Join-Path $TargetDir $f
     # The updater itself goes to .new: never overwrite the running script.
     if ($f -eq 'bootstrap-update.ps1') { $dest = "$dest.new" }

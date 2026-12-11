@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.77'
+$scriptVer = '10.4.78'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -2006,6 +2006,9 @@ function Write-UpdateJournal {
 # A lock older than 10 minutes is treated as the leftover of a crashed
 # process and is broken. Always released in finally, including Ctrl+C.
 $script:UpdateLockStaleMinutes = 10
+# Hang detection: a live process that stops making CPU progress for this many
+# minutes is treated as stuck (broken) even before the 10-minute stale limit.
+$script:UpdateLockHangMinutes = 2
 
 function Test-UpdateLockStale {
     # Pure-ish decision helper: is this lock file older than the stale limit?
@@ -2038,6 +2041,20 @@ function Test-UpdateLockStale {
         try {
             if ($owner.StartTime -gt $item.LastWriteTime.AddSeconds(5)) { return $true }
         } catch { Write-Debug "Lock owner start time failed: $($_.Exception.Message)" }
+        # Hang detection: a live updater that has made no CPU progress for the
+        # configured hang window is treated as stuck and broken, even before
+        # the 10-minute stale limit. Sampling is short (300 ms) and only runs
+        # for a live foreign process, so healthy updates are not delayed.
+        $hangLimit = if ($script:UpdateLockHangMinutes) { [int]$script:UpdateLockHangMinutes } else { 2 }
+        if ($age -gt $hangLimit) {
+            try {
+                $cpu1 = $owner.TotalProcessorTime
+                Start-Sleep -Milliseconds 300
+                $owner2 = Get-Process -Id $ownerPid -ErrorAction Stop
+                $cpu2 = $owner2.TotalProcessorTime
+                if ($cpu1 -eq $cpu2) { return $true }
+            } catch { Write-Debug "Lock owner hang check failed: $($_.Exception.Message)" }
+        }
         # PID reuse guard: the live process must actually be running an updater.
         # A reused PID belonging to an unrelated PowerShell session (UI, menu)
         # would otherwise keep a stale lock alive forever.
@@ -3526,6 +3543,9 @@ function Update-FromGitHub {
         $fileNo = 0
         $fileTotal = @($files).Count
         foreach ($f in $files) {
+            # Heartbeat: keep the lock fresh while a healthy update runs, so a
+            # long download is not mistaken for a hung updater.
+            try { $lp = Join-Path $ScriptDir '.update-lock'; if (Test-Path -LiteralPath $lp) { (Get-Item -LiteralPath $lp).LastWriteTime = Get-Date } } catch { Write-Debug "Lock heartbeat failed: $($_.Exception.Message)" }
             $fileNo++
             $dest = Join-Path $ScriptDir $f
             $rawUrl = "https://api.github.com/repos/$GitHubRepo/contents/$SkillPath/$f`?ref=$pinnedRef"

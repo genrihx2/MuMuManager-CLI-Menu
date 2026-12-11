@@ -234,6 +234,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.78 (11.12.2026)
+
+- Hang detection for update lock.
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.78):** Hang detection for update lock. Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.77 (11.12.2026)
 
 - Feat: About window ping uses known-IP --resolve fallback like the updater.
@@ -910,6 +917,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.78 | 11.12.2026 | Hang detection for update lock. Pester 436 passed / 0 failed |
 | v10.4.77 | 11.12.2026 | Feat: About window ping uses known-IP --resolve fallback. Pester 436 passed / 0 failed |
 | v10.4.76 | 11.12.2026 | Feat: About window shows ping status and update source (GitHub/CDN). Pester 436 passed / 0 failed |
 | v10.4.75 | 11.12.2026 | Fix: About window now updates on restricted networks (delegates to bootstrap-update.ps1 CDN fallback); recognizes "Done: N file(s) updated". Pester 436 passed / 0 failed |
