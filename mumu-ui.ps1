@@ -84,7 +84,7 @@ function Load-UiSettings {
         $obj = $raw | ConvertFrom-Json
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
-        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn')) { $script:UpdateSource = $obj.UpdateSource }
+        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot')) { $script:UpdateSource = $obj.UpdateSource }
     } catch { Write-Debug "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
@@ -126,7 +126,8 @@ function Show-AppSettingsWindow {
     $cbSrc = New-Object System.Windows.Controls.ComboBox
     $cbSrc.Items.Add('GitHub') | Out-Null
     $cbSrc.Items.Add('CDN (jsDelivr)') | Out-Null
-    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } else { 0 }
+    $cbSrc.Items.Add('depot.dev') | Out-Null
+    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } else { 0 }
     $sp.Children.Add($cbSrc) | Out-Null
     $btn = New-Object System.Windows.Controls.Button
     $btn.Content = 'Сохранить'
@@ -134,7 +135,7 @@ function Show-AppSettingsWindow {
     $btn.Add_Click({
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
         $script:Mgr = $tb.Text
-        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } else { 'github' }
+        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } else { 'github' }
         Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource
         $w.Close()
     })
@@ -2439,7 +2440,7 @@ function Show-AboutWindow {
     }
     $showSource = {
         if (-not $sourceText) { return }
-        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } else { 'GitHub' }
+        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } elseif ($script:UpdateSource -eq 'depot') { 'depot.dev' } else { 'GitHub' }
         $sourceText.Text = "Источник обновлений: $src"
     }
     & $showVer

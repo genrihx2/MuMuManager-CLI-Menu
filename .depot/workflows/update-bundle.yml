@@ -1,0 +1,74 @@
+# Builds the file set that bootstrap-update.ps1 installs when the update
+# source is Depot, and stores it as a CI artifact of this run.
+#
+# The ZIP carries every file the updater ships plus .version and a
+# SHA-256 manifest, so the client can keep its hash-verified install
+# path without calling api.github.com at all.
+#
+# Keep $files in bootstrap-update.ps1 and FILES below in sync: a file
+# that is missing here is missing from a Depot update.
+
+name: Update bundle
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'mumu-menu.ps1'
+      - 'mumu-menu.cjs'
+      - 'SKILL.md'
+      - 'README.md'
+      - 'bootstrap-update.ps1'
+      - 'bootstrap-update.cmd'
+      - 'Watch-MumuConnections.ps1'
+      - 'Test-MumuTunnelAB.ps1'
+      - 'Diag-MumuNx.ps1'
+      - 'mmor-run.ps1'
+      - 'mumu-f11-probe.ps1'
+      - 'mumu-ui.ps1'
+      - 'mumu-ui.cmd'
+      - '.version'
+      - '.depot/workflows/update-bundle.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Update bundle
+    runs-on: depot-ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Pack files and write the SHA-256 manifest
+        run: |
+          set -euo pipefail
+          FILES="mumu-menu.ps1 mumu-menu.cjs SKILL.md README.md bootstrap-update.ps1 bootstrap-update.cmd Watch-MumuConnections.ps1 Test-MumuTunnelAB.ps1 Diag-MumuNx.ps1 mmor-run.ps1 mumu-f11-probe.ps1 mumu-ui.ps1 mumu-ui.cmd .version"
+          rm -rf bundle && mkdir -p bundle
+          for f in $FILES; do
+            if [ ! -f "$f" ]; then
+              echo "missing file: $f" >&2
+              exit 1
+            fi
+            cp "$f" bundle/
+          done
+          ( cd bundle && sha256sum $FILES > update-bundle.sha256 )
+          echo "--- manifest ---"
+          cat bundle/update-bundle.sha256
+          echo "--- packed files ---"
+          ls -l bundle
+
+      - name: Upload the bundle
+        # The artifact is a ZIP of bundle/, so its root holds the shipped
+        # files plus update-bundle.sha256 - exactly what bootstrap-update.ps1
+        # expects after Expand-Archive.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: update-bundle
+          path: bundle
+          # upload-artifact skips dotfiles by default, and .version is one.
+          include-hidden-files: true
+          retention-days: 30

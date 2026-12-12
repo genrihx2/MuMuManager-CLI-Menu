@@ -745,10 +745,14 @@ try {
         # instead of hitting the live API. The block must know the remote
         # version (plan says what WILL be installed) and must run before
         # the lock, backup and download loop - the first mutation points.
-        $idxWhatIf = $bRaw.IndexOf('if ($WhatIf) {')
+        # The Depot source has its own dry-run plan earlier in the file (it
+        # never calls api.github.com, so it cannot sit after the version
+        # check). Anchor every index on the GitHub path, i.e. after the
+        # releases/latest read.
         $idxRemote = $bRaw.IndexOf('releases/latest')
-        $idxLock   = $bRaw.IndexOf('New-UpdateLock -Dir $TargetDir')
-        $idxLoop   = $bRaw.IndexOf('foreach ($f in $files)')
+        $idxWhatIf = $bRaw.IndexOf('if ($WhatIf) {', [Math]::Max(0, $idxRemote))
+        $idxLock   = $bRaw.IndexOf('New-UpdateLock -Dir $TargetDir', [Math]::Max(0, $idxWhatIf))
+        $idxLoop   = $bRaw.IndexOf('foreach ($f in $files)', [Math]::Max(0, $idxWhatIf))
         Assert-True -Name 'bootstrap wires the -WhatIf switch and the dry-run block' -Condition (($bRaw -match '\[switch\]\$WhatIf') -and ($idxWhatIf -gt 0)) -Detail 'dry-run wiring not found'
         Assert-True -Name 'dry-run block sits after the remote version check (plan knows the target version)' -Condition ($idxWhatIf -gt $idxRemote) -Detail "whatif=$idxWhatIf remote=$idxRemote"
         Assert-True -Name 'dry-run block runs before the lock and the download loop (zero mutations)' -Condition (($idxWhatIf -lt $idxLock) -and ($idxWhatIf -lt $idxLoop)) -Detail "whatif=$idxWhatIf lock=$idxLock loop=$idxLoop"

@@ -66,7 +66,9 @@ if (-not $Source) {
     if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
         try {
             $sj = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
-            if ($sj.UpdateSource -eq 'cdn') { $Source = 'cdn' } else { $Source = 'github' }
+            if ($sj.UpdateSource -eq 'cdn') { $Source = 'cdn' }
+            elseif ($sj.UpdateSource -eq 'depot') { $Source = 'depot' }
+            else { $Source = 'github' }
         } catch { $Source = 'github' }
     } else { $Source = 'github' }
 }
@@ -989,6 +991,207 @@ function Get-ExpectedHashes {
         }
     }
     return $result
+}
+
+# ── Depot source ─────────────────────────────────────────────────────
+# The "depot.dev" option in the settings window installs from the CI
+# artifact that .depot/workflows/update-bundle.yml builds on every push to
+# main. The artifact is a ZIP of every shipped file plus
+# update-bundle.sha256, so the install stays hash-verified without calling
+# api.github.com. It needs the Depot CLI and an org token (.depot-tokens
+# store or DEPOT_TOKEN). Anything missing falls back to the GitHub path -
+# never to an unverified install.
+function Find-DepotExe {
+    $cmd = Get-Command -Name 'depot' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd -and $cmd.Source) { return $cmd.Source }
+    $candidates = @((Join-Path $env:LOCALAPPDATA 'Depot\depot.exe'), (Join-Path $env:ProgramFiles 'Depot\depot.exe'), 'C:\Tools\Depot\depot.exe')
+    if ($env:DEPOT_EXE) { $candidates = @($env:DEPOT_EXE) + $candidates }
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { return $c }
+    }
+    return ''
+}
+
+function Get-DepotTokenForUpdate {
+    if ($env:DEPOT_TOKEN) { return $env:DEPOT_TOKEN }
+    $mod = Join-Path $PSScriptRoot 'depot-token.ps1'
+    if (Test-Path -LiteralPath $mod -PathType Leaf) {
+        try {
+            . $mod
+            $t = Get-DepotToken -Type 'org-token'
+            if ($t) { return $t }
+        } catch { Write-Debug "Depot token store read failed: $($_.Exception.Message)" }
+    }
+    return ''
+}
+
+function Get-FileSha256 {
+    param([string]$Path)
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+# Returns @{ Dir = <extracted bundle>; Version = <.version> } or $null.
+# Every file is checked against update-bundle.sha256 byte for byte (the
+# manifest is written by sha256sum in CI), so a truncated or swapped
+# artifact is rejected before anything on disk is touched.
+function Get-DepotUpdateBundle {
+    param([string[]]$Files, [string]$DepotRepo)
+    $depotExe = Find-DepotExe
+    if (-not $depotExe) {
+        Write-Host '  Depot CLI not found - install it from https://github.com/depot/cli/releases or set DEPOT_EXE.' -ForegroundColor Yellow
+        return $null
+    }
+    $depotToken = Get-DepotTokenForUpdate
+    if (-not $depotToken) {
+        Write-Host '  No Depot token - run ". .\depot-token.ps1", save an org token, or set DEPOT_TOKEN.' -ForegroundColor Yellow
+        return $null
+    }
+    $oldToken = $env:DEPOT_TOKEN
+    $env:DEPOT_TOKEN = $depotToken
+    try {
+        Write-Host '  Looking for the update bundle in Depot CI...' -ForegroundColor DarkGray
+        $runsRaw = & $depotExe ci run list --repo $DepotRepo --status finished -n 15 --output json
+        if ($LASTEXITCODE -ne 0 -or -not $runsRaw) { Write-Host '  Depot run list failed.' -ForegroundColor Yellow; return $null }
+        # Native output arrives as one string per line. Join it back before
+        # ConvertFrom-Json: piping an array into it yields a single object and
+        # every run_id hides inside that object (seen as "14 args" errors).
+        $runsText = [string]::Join("`n", [string[]]$runsRaw)
+        $runsParsed = $runsText | ConvertFrom-Json
+        $runs = @($runsParsed)
+        foreach ($run in $runs) {
+            if (-not $run.run_id -or $run.run_id -isnot [string]) { continue }
+            # main only: a pull-request run builds the bundle from PR content.
+            if ($run.ref -ne 'refs/heads/main') { continue }
+            $artRaw = & $depotExe ci artifacts list $run.run_id --output json
+            if ($LASTEXITCODE -ne 0 -or -not $artRaw) { continue }
+            $artText = [string]::Join("`n", [string[]]$artRaw)
+            $artParsed = $artText | ConvertFrom-Json
+            $arts = @($artParsed.artifacts)
+            $art = $arts | Where-Object { $_.name -eq 'update-bundle' } | Select-Object -First 1
+            if (-not $art) { continue }
+
+            $workDir = Join-Path $env:TEMP ('mumu-depot-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+            New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+            $zip = Join-Path $workDir 'update-bundle.zip'
+            & $depotExe ci artifacts download $art.artifact_id --output-file $zip | Out-Null
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $zip -PathType Leaf)) {
+                Write-Host '  Depot artifact download failed.' -ForegroundColor Yellow
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                return $null
+            }
+            Expand-Archive -LiteralPath $zip -DestinationPath $workDir -Force
+
+            $manifest = Join-Path $workDir 'update-bundle.sha256'
+            if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+                Write-Host '  Depot bundle has no manifest - rejected.' -ForegroundColor Red
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                return $null
+            }
+            $expected = @{}
+            foreach ($line in (Get-Content -LiteralPath $manifest)) {
+                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$matches[2].Trim()] = $matches[1].ToLowerInvariant() }
+            }
+            $bad = @()
+            foreach ($f in @($Files) + @('.version')) {
+                $p = Join-Path $workDir $f
+                if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { $bad += "$f missing"; continue }
+                if (-not $expected.ContainsKey($f)) { $bad += "$f not in manifest"; continue }
+                if ((Get-FileSha256 -Path $p) -ne $expected[$f]) { $bad += "$f hash mismatch" }
+            }
+            if ($bad.Count -gt 0) {
+                Write-Host ('  Depot bundle rejected: ' + ($bad -join ', ')) -ForegroundColor Red
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                return $null
+            }
+            $ver = (Get-Content -LiteralPath (Join-Path $workDir '.version') -Raw).Trim()
+            return @{ Dir = $workDir; Version = $ver }
+        }
+        Write-Host '  No update bundle artifact in the last 15 Depot push runs.' -ForegroundColor Yellow
+        return $null
+    } catch {
+        Write-Host "  Depot bundle fetch failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        return $null
+    } finally {
+        $env:DEPOT_TOKEN = $oldToken
+    }
+}
+
+if ($PreferredSource -eq 'depot') {
+    $versionPath = Join-Path $TargetDir '.version'
+    $localVerEarly = ''
+    if (Test-Path -LiteralPath $versionPath -PathType Leaf) {
+        try { $localVerEarly = (Get-Content -LiteralPath $versionPath -Raw).Trim() } catch { Write-Debug "Version file read failed: $($_.Exception.Message)" }
+    }
+    $depotBundle = $null
+    if ($NoVerify) {
+        Write-Host '  -NoVerify does not apply to the Depot source (the manifest is the only check) - using GitHub.' -ForegroundColor Yellow
+    } else {
+        $depotBundle = Get-DepotUpdateBundle -Files $files -DepotRepo $repo
+    }
+    if (-not $depotBundle) {
+        Write-Host '  Depot source unavailable - using GitHub instead.' -ForegroundColor Yellow
+    } else {
+        $depotTag = $depotBundle.Version
+        $depotMissing = @($files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $TargetDir $_) -PathType Leaf) })
+        if ($WhatIf) {
+            Write-Host ''
+            Write-Host '=== Dry-run: Depot update plan (nothing was downloaded or changed) ===' -ForegroundColor Cyan
+            Write-Host "  Action:    $localVerEarly -> $depotTag" -ForegroundColor White
+            Write-Host "  Target:    $TargetDir"
+            Write-Host "  Files:     $($files -join ', ')"
+            Write-Host '  Source:    Depot CI artifact update-bundle, every file checked against update-bundle.sha256' -ForegroundColor DarkGray
+            Write-Host "  .version:  would be set to $depotTag" -ForegroundColor DarkGray
+            Write-Host ''
+            Write-Host 'Run without -WhatIf to apply.' -ForegroundColor Green
+            Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            exit 0
+        }
+        if ($depotTag -eq $localVerEarly -and -not $Force -and $depotMissing.Count -eq 0) {
+            Write-Host "  Up to date ($localVerEarly) - nothing to download." -ForegroundColor Green
+            Write-Host '  Use -Force to re-download anyway.' -ForegroundColor DarkGray
+            Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            exit 0
+        }
+        if (-not (New-UpdateLock -Dir $TargetDir)) { exit 1 }
+        try {
+            $depotBackupDir = Join-Path $TargetDir ("backup\" + (Get-Date -Format 'yyyyMMdd_HHmmss'))
+            $depotBackedUp = $false
+            foreach ($f in $files) {
+                $cur = Join-Path $TargetDir $f
+                if (-not (Test-Path -LiteralPath $cur -PathType Leaf)) { continue }
+                if (-not $depotBackedUp) {
+                    New-Item -Path $depotBackupDir -ItemType Directory -Force | Out-Null
+                    Write-Host "  Backup: $depotBackupDir" -ForegroundColor DarkGray
+                    $depotBackedUp = $true
+                }
+                Copy-Item -LiteralPath $cur -Destination (Join-Path $depotBackupDir $f) -Force
+            }
+            Write-Host "  Local:  $localVerEarly" -ForegroundColor DarkGray
+            Write-Host "  Depot:  $depotTag" -ForegroundColor Green
+            $depotOk = 0
+            foreach ($f in $files) {
+                $dest = Join-Path $TargetDir $f
+                if ($f -eq 'bootstrap-update.ps1') { $dest = "$dest.new" }
+                Copy-Item -LiteralPath (Join-Path $depotBundle.Dir $f) -Destination $dest -Force
+                Write-Host "  $f" -ForegroundColor Yellow -NoNewline
+                Write-Host '  OK  (hash OK)' -ForegroundColor Green
+                $depotOk++
+            }
+            [System.IO.File]::WriteAllText($versionPath, $depotTag, (New-Object System.Text.UTF8Encoding($false)))
+            Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $depotTag -Detail "$depotOk file(s) from the Depot CI bundle"
+            if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $depotTag) {
+                Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $depotTag." -ForegroundColor Green
+            } elseif (Test-Path -LiteralPath (Join-Path $TargetDir 'bootstrap-update.ps1.new')) {
+                Write-Host '  Updater .new saved (file busy) - the menu will apply it at startup.' -ForegroundColor Yellow
+            }
+            Write-Host "Done: $depotOk file(s) updated to $depotTag (source: Depot CI)" -ForegroundColor Green
+            Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
+        } finally {
+            Remove-UpdateLock -Dir $TargetDir
+            Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        exit 0
+    }
 }
 
 # ── Fast version check ──────────────────────────────────────────────
