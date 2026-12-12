@@ -21,7 +21,8 @@ relnotes.md             # Release notes (top section must match .version / $scri
 SECURITY.md             # Security policy, threat model, endpoint table, Sigma FP analysis
 RELEASE-RUNBOOK.md      # Release pipeline runbook + Release guard + CDN sync docs
 ISSUE-DRAFT.md          # Historical roadmap / issue draft
-.version                # Version marker synced by CI (BOM-less, e.g. v1.22.29)
+.version                # Install marker, not the reported version: the menu reads it and
+                        # aligns it to $scriptVer (BOM-less, e.g. v1.22.29)
 tests/
   mumu-menu.Tests.ps1   # Pester suite (150+ tests; the repo-file-dependent test is tagged RepoFiles)
   run-pester.ps1        # Test runner
@@ -211,7 +212,9 @@ popd
   self-heal, and manual dispatch — the update transport itself is SHA-pinned and immune
 
 ## Versioning
-- Version is stored in `$scriptVer` in `mumu-menu.ps1`; `.version` is synced by CI (keep both + relnotes top section equal)
+- The version is stored in `$scriptVer` in `mumu-menu.ps1`. The menu header prints it: this is the version of the code that is running.
+- `.version` is the install marker. The menu reads it to know which version is installed, and writes it back when it differs from `$scriptVer`. The marker is not the version to report; use the header value.
+- CI syncs `.version` from `$scriptVer`; keep both and the relnotes top section equal
 - To create a release: bump `$scriptVer` + `.version` + `package.json` (+ the `package-lock.json` root version) + changelog entries, commit, push
 - Tags follow `vX.Y.Z`; installations verify themselves against the tag via `[F]`
 

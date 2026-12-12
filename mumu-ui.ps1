@@ -2530,8 +2530,21 @@ function Show-AboutWindow {
             # window was marked "Не отвечает" before the update even began.
             $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
             $proc = $null
+            # The chosen source must be the source that runs: the menu updater
+            # reads 'cdn' from the settings itself, and depot.dev lives in
+            # bootstrap-update.ps1 (CI artifact + Depot CLI), so that source
+            # runs the bootstrap instead of the menu updater.
+            $updater = $menu
+            $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update')
+            if ($script:UpdateSource -eq 'depot') {
+                $bootstrap = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
+                if (Test-Path -LiteralPath $bootstrap -PathType Leaf) {
+                    $updater = $bootstrap
+                    $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $bootstrap, '-Source', 'depot', '-Force')
+                }
+            }
             try {
-                $proc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update') -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+                $proc = Start-Process -FilePath $exe -ArgumentList $updaterArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
             try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { Write-Debug ("priority set failed: " + $_.Exception.Message) }
             } catch {
                 Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8

@@ -17,7 +17,7 @@
 #   T2. Feeds Download-File a deterministic GitHub-style JSON metadata body
 #       (via a local file:// URL, so no network flakiness) - must be rejected.
 #   T3. Feeds it a "Bad credentials" JSON body with a token configured -
-#       must be rejected after the without-auth retry.
+#       must be rejected (downloads run anonymously, so the body is an error).
 #   T3b. Real 401 fallback (v10.2.0 field report): --fail suppresses the
 #       HTTP-error body, so the T3 body check cannot see a real 401 -
 #       Invoke-CurlGet must detect the rejected token via its no-auth
@@ -794,10 +794,13 @@ try {
     # The shadowing bug: a function-local "$token = $null" left the script
     # variable untouched, so every next request re-attached the rejected
     # token and repeated the attach-reject-retry round-trip per file.
-    # Assert both fallbacks write $script:token and no bare assignment
-    # remains anywhere in the script.
+    # Invoke-CurlGet (API calls) still clears a rejected token at script
+    # scope; Download-File no longer touches the token at all - a download
+    # runs anonymously, so it has no rejection path.
     Assert-True -Name 'Invoke-CurlGet fallback writes $script:token' -Condition ($bRaw -match '(?s)function Invoke-CurlGet.*?\$script:token\s*=\s*\$null') -Detail 'script-scope clear missing in Invoke-CurlGet'
-    Assert-True -Name 'Download-File fallback writes $script:token' -Condition ($bRaw -match '(?s)function Download-File.*?\$script:token\s*=\s*\$null') -Detail 'script-scope clear missing in Download-File'
+    $dlBody = if ($bRaw -match '(?s)function Download-File(.*?)function Get-ContentHash') { $Matches[1] } else { '' }
+    # Anonymous is the primary request; the token is a rescue after it fails.
+    Assert-True -Name 'Download-File keeps the token out of the primary request' -Condition ($dlBody -and $dlBody.IndexOf('Authorization: token') -gt $dlBody.IndexOf("-o', `$tmpFile)")) -Detail 'token attached before the anonymous attempt'
     Assert-True -Name 'no bare \$token = $null in code (shadowing regression)' -Condition (((($bRaw -split "\r?\n") | Where-Object { $_ -notmatch '^\s*#' -and $_ -notmatch '^\$token\s*=\s*\$null\s*$' }) -join "`n") -notmatch '(?<!script:)\$token\s*=\s*\$null') -Detail 'a function-local assignment still shadows the script variable (comments and top-level init excluded)'
     Assert-True -Name 'fallback explains how to restore the token' -Condition ($bRaw -match 're-save via mumu-menu \[K\] \(DPAPI\) or use -NoAuth') -Detail 'restore hint missing'
 

@@ -121,7 +121,7 @@ function Test-CurlCapability {
 # and the bootstrap gave up. The fallback keeps the URL, SNI and the
 # certificate check on api.github.com, so a wrong address can only fail the
 # handshake - it can never impersonate GitHub. Mirrors mumu-menu.ps1.
-if (-not $script:GitHubApiIps) { $script:GitHubApiIps = @('140.82.121.6', '140.82.114.6', '140.82.112.6', '140.82.113.6') }
+$script:GitHubApiIps = @('140.82.121.6', '140.82.114.6', '140.82.112.6', '140.82.113.6')
 # $true = the plain name answered on this run, $false = it did not, $null = not tried yet.
 $script:GitHubApiDirectOk = $null
 
@@ -136,7 +136,7 @@ function Invoke-CurlWithApiFallback {
     # stops with 'option : blank argument where content is expected'.
     param([object[]]$CurlArgs, [string]$Url)
     $CurlArgs = @($CurlArgs | Where-Object { $null -ne $_ })
-    if (-not $script:GitHubApiIps) { $script:GitHubApiIps = @('140.82.121.6', '140.82.114.6', '140.82.112.6', '140.82.113.6') }
+    $script:GitHubApiIps = @('140.82.121.6', '140.82.114.6', '140.82.112.6', '140.82.113.6')
     if (-not (Test-Path variable:script:GitHubApiWorkingIp)) { $script:GitHubApiWorkingIp = $null }
     $hostName = ''
     try { $hostName = ([Uri]$Url).Host } catch { Write-Debug "curl URL parse failed: $($_.Exception.Message)" }
@@ -696,8 +696,10 @@ if (-not (Test-Path -LiteralPath $TargetDir -PathType Container)) {
 }
 
 # ── GitHub token (DPAPI-encrypted) ──────────────────────────────────
-# With -NoAuth the token stays unread: jsDelivr serves public repos
-# anonymously, so a token-free run is always possible.
+# The token is used only for API calls (release JSON, checks). File
+# downloads always run anonymously - public content needs no auth, so a
+# rejected or expired token cannot break an update. With -NoAuth the
+# token stays unread at all.
 $token = $null
 $tokenFile = Join-Path $TargetDir '.github-token.dpapi'
 if ($NoAuth) {
@@ -786,27 +788,14 @@ function Download-File {
         # tests/test-bootstrap-update.ps1) get no flags, so the hardening
         # leaves the offline harness untouched.
         $protoArgs = if ($Url -match '^https://') { @('--proto', '=https', '--proto-redir', '=https') } else { @() }
+        # Public content: a download never carries the token. The GitHub token
+        # stays on the API calls (release JSON, rate-limit probe), so a
+        # rejected token cannot break an update.
         $dlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile)
-        if ($token) { $dlArgs += @('-H', "Authorization: token $token") }
         $dlArgs += $Url
         $dl = Invoke-CurlWithApiFallback -CurlArgs $dlArgs -Url $Url
         $haveBody = ($dl.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
         if (-not $haveBody) {
-            # Same class as Invoke-CurlGet: with a token attached, an HTTP
-            # 401 (--fail, no body) lands here. One blind retry WITHOUT auth
-            # decides whether the token is the problem; the CDN mirror below
-            # stays as the transport-level fallback.
-            if ($token) {
-                $noAuthDl = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, $Url)
-                $dl2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthDl -Url $Url
-                $haveBody = ($dl2.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
-                if ($haveBody) {
-                    $script:token = $null
-                    Write-Host "  Saved token rejected - disabled for this run; re-save via mumu-menu [K] (DPAPI) or use -NoAuth." -ForegroundColor DarkGray
-                } elseif (Test-Path -LiteralPath $tmpFile) {
-                    Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
-                }
-            }
             # Transport-only CDN fallback: one retry through the
             # cdn.jsdelivr.net mirror of the SAME pinned commit - a stale
             # GitHub edge cannot serve the wrong blob by construction, and
@@ -823,6 +812,16 @@ function Download-File {
                 & curl.exe @cdnArgs | Out-Null
                 $haveBody = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
             }
+            # Last resort: the saved token. Anonymous stays the default, so a
+            # rejected token cannot break an update; a valid one still rescues
+            # an IP whose 60/hour anon quota is exhausted.
+            if (-not $haveBody -and $token) {
+                Write-Host '  anonymous download failed - retrying with the saved token...' -ForegroundColor DarkGray
+                $tokenDl = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, '-H', ("Authorization: token $token"), $Url)
+                $dl3 = Invoke-CurlWithApiFallback -CurlArgs $tokenDl -Url $Url
+                $haveBody = ($dl3.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
+                if (-not $haveBody -and (Test-Path -LiteralPath $tmpFile)) { Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue }
+            }
             if (-not $haveBody -and $attempt -lt $maxRetries) {
                 Write-Host "  Attempt $attempt failed - retrying in ${retryDelay}s..." -ForegroundColor Yellow
                 Start-Sleep -Seconds $retryDelay
@@ -838,16 +837,9 @@ function Download-File {
                 $body = [System.IO.File]::ReadAllText($tmpFile)
                 $isJsonBody = $body.TrimStart().StartsWith('{')
                 if ($isJsonBody -and $body -match '"message"\s*:\s*"Bad credentials"') {
+                    # Anonymous downloads cannot legitimately see this body; a
+                    # private repo is the only way, and this tool's repo is public.
                     Remove-Item -LiteralPath $tmpFile -Force
-                    if ($token) {
-                        Write-Host "  Token rejected — retrying without auth..." -ForegroundColor Yellow
-                        # SCRIPT scope: the old function-local "$token = $null"
-                        # only shadowed the variable and never disabled the
-                        # token - every next file repeated the message.
-                        $script:token = $null
-                        Write-Host "  Saved token disabled for this run - re-save via mumu-menu [K] (DPAPI) or use -NoAuth." -ForegroundColor DarkGray
-                        continue
-                    }
                     return 0
                 }
                 if ($isJsonBody -and $body -match '"message"\s*:\s*"') {

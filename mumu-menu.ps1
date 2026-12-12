@@ -2561,25 +2561,16 @@ function Repair-Installation {
                 # curl error line into a terminating error (bootstrap field
                 # report, v10.2.0) - plain text on both engines instead.
                 $dlBase = @('-sS', '--fail', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmp)
-                if ($GitHubToken) { & curl.exe @($dlBase + @('-H', "Authorization: token $GitHubToken", $url)) }
-                else { & curl.exe @($dlBase + @($url)) }
+                # Public content: a download never carries the token.
+                & curl.exe @($dlBase + @($url))
                 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tmp) -or (Get-Item -LiteralPath $tmp -ErrorAction SilentlyContinue).Length -eq 0) {
                     Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-                    if ($GitHubToken) {
-                        # Same session-wide disable as the [U] updater: a
-                        # rejected token must not poison every repair fetch.
-                        Write-Host '    Token rejected — retrying without auth...' -ForegroundColor Yellow
-                        $script:GitHubToken = ''
-                        Write-Host '    Saved token disabled for this session - re-save via menu [K].' -ForegroundColor DarkGray
-                    }
-                    & curl.exe @($dlBase + @($url))
                 }
                 # Known-IP fallback for a poisoned DNS answer: retry against the
                 # known GitHub IPs via --resolve (SNI and cert check stay on
                 # api.github.com, so a wrong address can only fail).
                 if (-not (Test-Path -LiteralPath $tmp) -or (Get-Item -LiteralPath $tmp -ErrorAction SilentlyContinue).Length -eq 0) {
                     $ipArgs = @('-sS', '--fail', '--retry', '1', '--retry-delay', '1', '--connect-timeout', '5', '--max-time', '12', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmp)
-                    if ($GitHubToken) { $ipArgs += @('-H', "Authorization: token $GitHubToken") }
                     foreach ($ip in $script:GitHubApiIps) {
                         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
                         & curl.exe @($ipArgs + @('--resolve', "api.github.com:443:$ip", $url))
@@ -2968,6 +2959,19 @@ function Update-FromGitHub {
     # release commit - the token never touches a third-party CDN because
     # the mirror needs no auth at all.
     param([switch]$Passive, [switch]$Plan, [switch]$NoAuth)
+
+    # Update source from the settings window (mumu-ui.ps1 writes it). 'cdn'
+    # starts every file download at the cdn.jsdelivr.net mirror, which works
+    # on networks where api.github.com is blocked or truncated. The menu own
+    # sync-version workflow keeps the setting in mumu-ui.settings.json.
+    $script:UpdateSourceSetting = 'github'
+    $uiSettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
+    if (Test-Path -LiteralPath $uiSettingsFile -PathType Leaf) {
+        try {
+            $uiSettings = Get-Content -LiteralPath $uiSettingsFile -Raw | ConvertFrom-Json
+            if ($uiSettings.UpdateSource -eq 'cdn') { $script:UpdateSourceSetting = 'cdn' }
+        } catch { Write-Debug "Update source setting read failed: $($_.Exception.Message)" }
+    }
 
     if (-not $Passive) {
         Write-Host ''
@@ -3447,26 +3451,38 @@ function Update-FromGitHub {
         # journal and the summary can name what broke and why.
         $failedFiles = @()
         $downloadedOk = New-Object 'System.Collections.Generic.HashSet[string]'
-        # Helper: download a file via curl with token fallback, rate-limit retry and
-        # a cdn.jsdelivr.net transport fallback. With -NoAuth the token is never
-        # sent anywhere: the mirror serves public repos anonymously, so the
-        # download can move to the CDN instead of authenticating to it.
+        # Helper: download a file via curl with rate-limit retry and a
+        # cdn.jsdelivr.net transport fallback. Content downloads are public,
+        # so they always run ANONYMOUS: the saved token is never attached, and
+        # an expired or rejected token cannot break an update. The token stays
+        # on the API calls that need it (release JSON, version checks).
         function _DlFile([string]$Url, [string]$Out) {
-            # Exponential backoff retry: try with token, then without, then CDN fallback
+            # Exponential backoff retry, then the CDN fallback
             $maxRetries = 3
             $baseDelay = 2
+            # Mirror URL and order. The source setting 'cdn', or an
+            # api.github.com that already failed on this run, starts the file
+            # at cdn.jsdelivr.net. On such a network every api attempt burns a
+            # full timeout, and a 13-file update looks hung.
+            $mirrorUrl = ''
+            if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)$') {
+                $mRepo = $Matches[1]
+                $mPath = $Matches[2]
+                $mRef = ''
+                if ($mPath -match '^(.+)\?ref=([^&]+)$') { $mPath = $Matches[1]; $mRef = $Matches[2] }
+                if ($mRef) {
+                    $mPath = $mPath -replace '(^|/)\./', '$1'
+                    $mirrorUrl = "https://cdn.jsdelivr.net/gh/$mRepo@$mRef/$mPath"
+                }
+            }
+            $mirrorFirst = [bool]($mirrorUrl -and (($script:UpdateSourceSetting -eq 'cdn') -or ($script:GitHubApiDirectOk -eq $false)))
             for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
                 $baseArgs = @('-s', '--fail', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '30',
                               '-H', 'Accept: application/vnd.github.v3.raw', '-o', $Out)
                 if (-not $NoAuth) { $baseArgs += '-L' }
 
-                if ($GitHubToken -and $GitHubToken.Length -gt 0 -and -not $NoAuth) {
-                    $allArgs = $baseArgs + @('-H', "Authorization: token $GitHubToken", $Url)
-                    & curl.exe @allArgs 2>$null
-                } else {
-                    $noAuthArgs = $baseArgs + @($Url)
-                    & curl.exe @noAuthArgs 2>$null
-                }
+                $tryUrl = if ($mirrorFirst) { $mirrorUrl } else { $Url }
+                & curl.exe @($baseArgs + @($tryUrl)) 2>$null
 
                 # Check if download succeeded
                 if ($LASTEXITCODE -eq 0 -and (Test-Path $Out) -and (Get-Item $Out -ErrorAction SilentlyContinue).Length -gt 0) {
@@ -3475,17 +3491,6 @@ function Update-FromGitHub {
 
                 # Clean up failed download
                 Remove-Item $Out -Force -ErrorAction SilentlyContinue
-
-                # Rate limit detected - try without token on next attempt
-                if ($attempt -eq 1 -and $GitHubToken -and $GitHubToken.Length -gt 0 -and -not $NoAuth) {
-                    Write-Host "    Rate limit or auth failure - retrying without token..." -ForegroundColor Yellow
-                    $noAuthArgs = $baseArgs + @($Url)
-                    & curl.exe @noAuthArgs 2>$null
-                    if ($LASTEXITCODE -eq 0 -and (Test-Path $Out) -and (Get-Item $Out -ErrorAction SilentlyContinue).Length -gt 0) {
-                        break
-                    }
-                    Remove-Item $Out -Force -ErrorAction SilentlyContinue
-                }
 
                 # Exponential backoff before next attempt
                 if ($attempt -lt $maxRetries) {
@@ -3498,17 +3503,12 @@ function Update-FromGitHub {
             # address, retry the same download against the known GitHub IPs via
             # --resolve (keeps SNI and the certificate check on api.github.com,
             # so a wrong address can only fail, never impersonate).
-            if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $Url -match '^https://api\.github\.com/') {
+            if (-not $mirrorFirst -and (-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $Url -match '^https://api\.github\.com/') {
                 foreach ($ip in $script:GitHubApiIps) {
                     Remove-Item $Out -Force -ErrorAction SilentlyContinue
                     $ipArgs = @('-s', '--fail', '--retry', '1', '--retry-delay', '1', '--connect-timeout', '5', '--max-time', '12',
                                 '-H', 'Accept: application/vnd.github.v3.raw', '-o', $Out,
                                 '--resolve', "api.github.com:443:$ip", $Url)
-                    if ($GitHubToken -and $GitHubToken.Length -gt 0 -and -not $NoAuth) {
-                        $ipArgs = @('-s', '--fail', '--retry', '1', '--retry-delay', '1', '--connect-timeout', '5', '--max-time', '12',
-                                    '-H', 'Accept: application/vnd.github.v3.raw', '-H', "Authorization: token $GitHubToken", '-o', $Out,
-                                    '--resolve', "api.github.com:443:$ip", $Url)
-                    }
                     & curl.exe @ipArgs 2>$null
                     if ($LASTEXITCODE -eq 0 -and (Test-Path $Out) -and (Get-Item $Out -ErrorAction SilentlyContinue).Length -gt 0) { break }
                     Remove-Item $Out -Force -ErrorAction SilentlyContinue
@@ -3520,7 +3520,7 @@ function Update-FromGitHub {
             # The mirror is public; no auth header is ever attached. -L is not set
             # here: jsDelivr serves directly and we must not follow redirects to
             # raw.githubusercontent.com (project-invariant, v1.13.3).
-            if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)$') {
+            if (-not $mirrorFirst -and (-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)$') {
                 $ghRepo = $Matches[1]
                 $pathPart = $Matches[2]
                 $refPart = ''
@@ -3535,6 +3535,21 @@ function Update-FromGitHub {
                 Write-Host '    api.github.com failed - retrying via cdn.jsdelivr.net mirror...' -ForegroundColor DarkGray
                 $cdnArgs = $baseArgs + @($cdnUrl)
                 & curl.exe @cdnArgs 2>$null
+            }
+            # jsDelivr answers 403 for some extensions (.cmd among them): one
+            # raw.githubusercontent.com attempt with the same pinned ref.
+            # Transport only - the SHA-256 gate below still checks every byte.
+            if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $mirrorUrl) {
+                $rawMirrorUrl = "https://raw.githubusercontent.com/$mRepo/$mRef/$mPath"
+                Write-Host '    mirror refused this file - retrying via raw.githubusercontent.com...' -ForegroundColor DarkGray
+                & curl.exe @($baseArgs + @($rawMirrorUrl)) 2>$null
+            }
+            # Last resort: the saved token. Anonymous stays the default, so a
+            # rejected token can no longer break an update; a valid one still
+            # rescues an IP whose 60/hour anon quota is exhausted.
+            if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $GitHubToken -and -not $NoAuth) {
+                Write-Host '    anonymous download failed - retrying with the saved token...' -ForegroundColor DarkGray
+                & curl.exe @($baseArgs + @('-H', "Authorization: token $GitHubToken", $Url)) 2>$null
             }
         }
 
@@ -3560,34 +3575,11 @@ function Update-FromGitHub {
                 Remove-Item $tmpDl -Force -ErrorAction SilentlyContinue
                 if (-not $bytes -or $bytes.Length -eq 0) { throw 'empty download' }
                 $text = [System.Text.Encoding]::UTF8.GetString($bytes)
-                # Bad credentials fallback — retry without token
-                if ($GitHubToken -and $text -match '"message"\s*:\s*"Bad credentials"') {
-                    Write-Host '    Token rejected — retrying without auth...' -ForegroundColor Yellow
-                    # Same session-wide disable as Invoke-GitHubGet: the
-                    # retry below (and every later fetch) runs anonymously
-                    # instead of repeating the reject-retry round-trip per
-                    # file. Script scope, not a function-local shadow.
-                    $script:GitHubToken = ''
-                    Write-Host '    Saved token disabled for this session - re-save via menu [K].' -ForegroundColor DarkGray
-                    $tmpDl2 = Join-Path $env:TEMP ('mumu_dl_' + [Guid]::NewGuid().ToString('N') + '.tmp')
-                    _DlFile $rawUrl $tmpDl2
-                    if (Test-Path $tmpDl2) {
-                        $bytes = [System.IO.File]::ReadAllBytes($tmpDl2)
-                        Remove-Item $tmpDl2 -Force -ErrorAction SilentlyContinue
-                        if ($bytes -and $bytes.Length -gt 0) {
-                            $text = [System.Text.Encoding]::UTF8.GetString($bytes)
-                        }
-                    }
-                }
-                # Rate limit detection — suggest adding/updating token
-                if ($text -match 'rate limit exceeded') {
-                    if (-not $GitHubToken) {
-                        Write-Host '    GitHub API rate limit (60/hr without token).' -ForegroundColor Yellow
-                        Write-Host '    Add a token: [K] Update GitHub token (stored DPAPI-encrypted).' -ForegroundColor Yellow
-                    } else {
-                        Write-Host '    Rate limit exceeded even with token — token may be invalid.' -ForegroundColor Yellow
-                        Write-Host '    Re-save: [K] Update GitHub token.' -ForegroundColor Yellow
-                    }
+                # Rate limit detection — the CDN mirror covers the next file.
+                # A raw script can contain the words 'rate limit exceeded' in
+                # its own code: only a JSON body is a real API answer.
+                if ($text.TrimStart().StartsWith('{') -and $text -match 'rate limit exceeded') {
+                    Write-Host '    GitHub API rate limit (60/hr anonymous) - the next file goes to the CDN mirror.' -ForegroundColor Yellow
                 }
                 # Validate response is raw content, not JSON metadata.
                 # Checks apply only when the body starts with '{': raw files may
@@ -9152,7 +9144,6 @@ function Download-Repository {
                 $fDest = Join-Path $targetDir $f
                 Write-Host "  $f" -ForegroundColor Yellow -NoNewline
                 $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
-                if ($GitHubToken) { $dlArgs += @('-H', "Authorization: token $GitHubToken") }
                 & curl.exe @dlArgs 2>$null | Out-Null
                 if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $fDest) -and (Get-Item -LiteralPath $fDest).Length -gt 0) {
                     # Validate: detect JSON metadata instead of raw content
@@ -9195,7 +9186,6 @@ function Download-Repository {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $errFile = Join-Path ([IO.Path]::GetTempPath()) ("mumu-dl-" + [Guid]::NewGuid().ToString('N') + '.err')
         $zipArgs = @('-#', '--fail', '--connect-timeout', '30', '--max-time', '300', '--retry', '3', '--retry-delay', '3', '-L', '-o', $zipPath, $zipUrl)
-        if ($GitHubToken) { $zipArgs += @('-H', "Authorization: token $GitHubToken") }
         & curl.exe @zipArgs 2>$errFile
         $curlExit = $LASTEXITCODE
         $sw.Stop()
@@ -9271,7 +9261,6 @@ function Download-Repository {
                 $fDest = Join-Path $targetDir $f
                 Write-Host "  $f" -ForegroundColor Yellow -NoNewline
                 $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
-                if ($GitHubToken) { $dlArgs += @('-H', "Authorization: token $GitHubToken") }
                 & curl.exe @dlArgs 2>$null | Out-Null
                 if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $fDest) -and (Get-Item -LiteralPath $fDest).Length -gt 0) {
                     # Validate: detect JSON metadata instead of raw content
@@ -9313,7 +9302,6 @@ function Download-Repository {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $errFile = Join-Path ([IO.Path]::GetTempPath()) ("mumu-dl-" + [Guid]::NewGuid().ToString('N') + '.err')
         $zipArgs = @('-#', '--fail', '--connect-timeout', '30', '--max-time', '300', '--retry', '3', '--retry-delay', '3', '-L', '-o', $zipPath, $zipUrl)
-        if ($GitHubToken) { $zipArgs += @('-H', "Authorization: token $GitHubToken") }
         & curl.exe @zipArgs 2>$errFile
         $curlExit = $LASTEXITCODE
         $sw.Stop()
@@ -9510,8 +9498,7 @@ function Download-Repository {
                     $fDest = Join-Path $ScriptDir $f
                     Write-Host "  $f" -ForegroundColor Yellow -NoNewline
                     $dlArgs = @('-sS', '--fail', '--retry', '2', '--connect-timeout', '30', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $fDest, $fUrl)
-                    if ($GitHubToken) { $dlArgs += @('-H', "Authorization: token $GitHubToken") }
-                    & curl.exe @dlArgs 2>$null | Out-Null
+                        & curl.exe @dlArgs 2>$null | Out-Null
                     if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $fDest) -and (Get-Item -LiteralPath $fDest).Length -gt 0) {
                         $fContent = Get-Content -LiteralPath $fDest -Raw -ErrorAction SilentlyContinue
                         if ($fContent -and $fContent.TrimStart().StartsWith('{') -and $fContent -match '"name"|"_links"|"encoding"') {
@@ -9562,8 +9549,7 @@ function Download-Repository {
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
 
             $zipArgs = @('-#', '--fail', '--connect-timeout', '30', '--max-time', '300', '--retry', '3', '--retry-delay', '3', '-L', '-o', $tmp, $zipUrl)
-            if ($GitHubToken) { $zipArgs += @('-H', "Authorization: token $GitHubToken") }
-            & curl.exe @zipArgs 2>$null
+                & curl.exe @zipArgs 2>$null
             $sw.Stop()
 
             if (-not (Test-Path -LiteralPath $tmp)) {
@@ -9734,7 +9720,7 @@ function Download-Repository {
         Write-Host "Downloading $fileName from $ref..." -ForegroundColor Cyan
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $dlArgs = @('-sL', '--connect-timeout', '30', '--max-time', '120', '-o', (Join-Path $targetDir $fileName))
-        if ($GitHubToken) { $dlArgs += @('-H', "Authorization: token $GitHubToken") }
+        
         $dlArgs += @('-H', 'Accept: application/vnd.github.v3.raw', $downloadUrl)
         & curl.exe @dlArgs 2>$null | Out-Null
         $sw.Stop()

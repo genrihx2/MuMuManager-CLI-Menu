@@ -542,13 +542,13 @@ Describe 'Saved-token rejection wiring (v1.22.43 regression guard)' {
         $code | Should -Not -Match '(?<!script:)\$token\s*=\s*\$null'
     }
 
-    It 'the menu disables the rejected token in all four fetch paths and says how to restore it' {
+    It 'the menu disables the rejected token in both API paths and says how to restore it' {
         $src = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\mumu-menu.ps1'))
-        # Invoke-GitHubGet fallback + [U]/[UP] download fallback + Invoke-GitHubApiGet guard
-        # + Repair-Installation's no-auth retry (v10.2.0 auto-repair).
-        ([regex]::Matches($src, [regex]::Escape('$script:GitHubToken = '''''))).Count | Should -Be 4
-        ([regex]::Matches($src, [regex]::Escape('Token rejected — retrying without auth'))).Count | Should -Be 4
-        ([regex]::Matches($src, [regex]::Escape('re-save via menu [K]'))).Count | Should -Be 4
+        # Invoke-GitHubApiGet guard + Invoke-GitHubGet fallback. Downloads no
+        # longer carry a token at all, so they have no rejection path.
+        ([regex]::Matches($src, [regex]::Escape('$script:GitHubToken = '''''))).Count | Should -Be 2
+        ([regex]::Matches($src, [regex]::Escape('Token rejected — retrying without auth'))).Count | Should -Be 2
+        ([regex]::Matches($src, [regex]::Escape('re-save via menu [K]'))).Count | Should -Be 2
     }
 }
 
@@ -685,12 +685,18 @@ Describe 'Update-FromGitHub: jsDelivr CDN fallback (transport-only, hash-gated)'
         $t | Should -Match 'api\.github\.com failed - retrying via cdn\.jsdelivr\.net mirror'
     }
 
-    It '-NoAuth keeps the GitHub token away from every mirror request' {
+    It 'downloads run anonymously first: the token is only a rescue attempt' {
         $t = $script:ufg
-        # The primary attempt is skipped entirely in NoAuth mode.
-        $t | Should -Match '\$GitHubToken.*-not \$NoAuth'
-        # The NoAuth comment states the guarantee explicitly.
-        $t | Should -Match 'token never touches a third-party CDN'
+        # Public content needs no auth: the primary request carries no header,
+        # so a rejected token cannot break an update. A saved token is tried
+        # only after the anonymous attempt and the mirrors failed.
+        $t | Should -Not -Match 'retrying without token'
+        $anonAt = $t.IndexOf('& curl.exe @($baseArgs + @($tryUrl))')
+        $anonAt = if ($anonAt -ge 0) { $anonAt } else { $t.IndexOf('& curl.exe @($baseArgs + @($Url))') }
+        $tokenAt = $t.IndexOf('Authorization: token')
+        $anonAt | Should -BeGreaterThan 0
+        $tokenAt | Should -BeGreaterThan $anonAt
+        $t | Should -Match 'anonymous download failed - retrying with the saved token'
     }
 
     It 'the [UP] plan and [V] hint describe the mirror honestly' {
