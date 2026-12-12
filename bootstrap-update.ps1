@@ -993,6 +993,46 @@ function Get-ExpectedHashes {
     return $result
 }
 
+# ── Shared install steps (used by both update sources) ───────────────
+# The GitHub path and the Depot path end the same way: back up what is
+# there, then place every new file. Keeping both steps here stops the two
+# sources from drifting apart.
+function Get-UpdateDestination {
+    param([string]$Name, [string]$TargetDir)
+    $dest = Join-Path $TargetDir $Name
+    # The updater itself goes to .new: never overwrite the running script.
+    if ($Name -eq 'bootstrap-update.ps1') { $dest = "$dest.new" }
+    return $dest
+}
+
+function Install-UpdateFile {
+    param([string]$Source, [string]$Name, [string]$TargetDir)
+    $dest = Get-UpdateDestination -Name $Name -TargetDir $TargetDir
+    Copy-Item -LiteralPath $Source -Destination $dest -Force
+    return $dest
+}
+
+# Copies the current files into backup\<timestamp> before anything is
+# replaced. Returns the backup path, or $null when nothing existed yet
+# (a fresh install has nothing to back up).
+function Backup-UpdateFiles {
+    param([string[]]$UpdateFiles, [string]$TargetDir)
+    $dir = Join-Path $TargetDir ("backup\" + (Get-Date -Format 'yyyyMMdd_HHmmss'))
+    $copied = $false
+    foreach ($f in $UpdateFiles) {
+        $src = Join-Path $TargetDir $f
+        if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { continue }
+        if (-not $copied) {
+            New-Item -Path $dir -ItemType Directory -Force | Out-Null
+            Write-Host "  Backup: $dir" -ForegroundColor DarkGray
+            $copied = $true
+        }
+        Copy-Item -LiteralPath $src -Destination (Join-Path $dir $f) -Force
+    }
+    if ($copied) { Write-Host ''; return $dir }
+    return $null
+}
+
 # ── Depot source ─────────────────────────────────────────────────────
 # The "depot.dev" option in the settings window installs from the CI
 # artifact that .depot/workflows/update-bundle.yml builds on every push to
@@ -1154,25 +1194,12 @@ if ($PreferredSource -eq 'depot') {
         }
         if (-not (New-UpdateLock -Dir $TargetDir)) { exit 1 }
         try {
-            $depotBackupDir = Join-Path $TargetDir ("backup\" + (Get-Date -Format 'yyyyMMdd_HHmmss'))
-            $depotBackedUp = $false
-            foreach ($f in $files) {
-                $cur = Join-Path $TargetDir $f
-                if (-not (Test-Path -LiteralPath $cur -PathType Leaf)) { continue }
-                if (-not $depotBackedUp) {
-                    New-Item -Path $depotBackupDir -ItemType Directory -Force | Out-Null
-                    Write-Host "  Backup: $depotBackupDir" -ForegroundColor DarkGray
-                    $depotBackedUp = $true
-                }
-                Copy-Item -LiteralPath $cur -Destination (Join-Path $depotBackupDir $f) -Force
-            }
+            $null = Backup-UpdateFiles -UpdateFiles $files -TargetDir $TargetDir
             Write-Host "  Local:  $localVerEarly" -ForegroundColor DarkGray
             Write-Host "  Depot:  $depotTag" -ForegroundColor Green
             $depotOk = 0
             foreach ($f in $files) {
-                $dest = Join-Path $TargetDir $f
-                if ($f -eq 'bootstrap-update.ps1') { $dest = "$dest.new" }
-                Copy-Item -LiteralPath (Join-Path $depotBundle.Dir $f) -Destination $dest -Force
+                $null = Install-UpdateFile -Source (Join-Path $depotBundle.Dir $f) -Name $f -TargetDir $TargetDir
                 Write-Host "  $f" -ForegroundColor Yellow -NoNewline
                 Write-Host '  OK  (hash OK)' -ForegroundColor Green
                 $depotOk++
@@ -1328,10 +1355,7 @@ if (-not $remoteTag -and -not $WhatIf) {
     if ($offlineBackup) {
         Write-Host "  GitHub unreachable - using offline cache: $offlineBackup" -ForegroundColor Yellow
         foreach ($f in $files) {
-            $src = Join-Path $offlineBackup $f
-            $dest = Join-Path $TargetDir $f
-            if ($f -eq 'bootstrap-update.ps1') { $dest = "$dest.new" }
-            Copy-Item -LiteralPath $src -Destination $dest -Force
+            $null = Install-UpdateFile -Source (Join-Path $offlineBackup $f) -Name $f -TargetDir $TargetDir
         }
         $backupVerFile = Join-Path $offlineBackup '.version'
         if (Test-Path -LiteralPath $backupVerFile) {
@@ -1355,20 +1379,8 @@ if ($remoteTag) {
 }
 
 # ── Backup ───────────────────────────────────────────────────────────
-$backupDir = Join-Path $TargetDir "backup\$(Get-Date -Format 'yyyyMMdd_HHmmss')"
-$backedUp = $false
-foreach ($f in $files) {
-    $src = Join-Path $TargetDir $f
-    if (Test-Path -LiteralPath $src -PathType Leaf) {
-        if (-not $backedUp) {
-            New-Item -Path $backupDir -ItemType Directory -Force | Out-Null
-            Write-Host "  Backup: $backupDir" -ForegroundColor DarkGray
-            $backedUp = $true
-        }
-        Copy-Item -LiteralPath $src -Destination (Join-Path $backupDir $f) -Force
-    }
-}
-if ($backedUp) { Write-Host '' }
+$backupDir = Backup-UpdateFiles -UpdateFiles $files -TargetDir $TargetDir
+$backedUp = [bool]$backupDir
 
 # ── Download files ───────────────────────────────────────────────────
 $ok   = 0
@@ -1415,9 +1427,7 @@ if (-not (Test-GitSha $tag)) {
 foreach ($f in $files) {
     # Heartbeat: keep the lock fresh while a healthy update runs.
     try { $lp = Join-Path $TargetDir '.update-lock'; if (Test-Path -LiteralPath $lp) { (Get-Item -LiteralPath $lp).LastWriteTime = Get-Date } } catch { Write-Debug "Lock heartbeat failed: $($_.Exception.Message)" }
-        $dest = Join-Path $TargetDir $f
-    # The updater itself goes to .new: never overwrite the running script.
-    if ($f -eq 'bootstrap-update.ps1') { $dest = "$dest.new" }
+        $dest = Get-UpdateDestination -Name $f -TargetDir $TargetDir
 
     $url = "https://api.github.com/repos/$repo/contents/$f`?ref=$tag"
 
