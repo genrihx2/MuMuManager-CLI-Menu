@@ -317,6 +317,25 @@ Describe 'Test-ReleaseZip (ZIP self-test)' {
         }
     }
 
+    It 'release file set matches release-files.txt (installed-smoke regression, commit cdcd7d3)' {
+        # release.yml builds the ZIP from release-files.txt, but Test-ReleaseZip
+        # verifies against the hard-coded 14-file list in bootstrap-update.ps1
+        # and mumu-menu.ps1. When cdcd7d3 added gitflic-token.ps1 to
+        # release-files.txt only, installed-smoke failed with 3 failures:
+        # 'file set: MISMATCH (unexpected: gitflic-token.ps1)'.
+        $repoRoot = Split-Path -Parent $PSScriptRoot
+        $declared = @(Get-Content -LiteralPath (Join-Path $repoRoot 'release-files.txt') -Encoding UTF8 |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ -and -not $_.StartsWith('#') } | Sort-Object)
+        foreach ($src in @('bootstrap-update.ps1', 'mumu-menu.ps1')) {
+            $text = [System.IO.File]::ReadAllText((Join-Path $repoRoot $src), [System.Text.Encoding]::UTF8)
+            $m = [regex]::Match($text, "\`$expectedFiles\s*=\s*@\(([^)]+)\)")
+            $m.Success | Should -BeTrue -Because "$src must declare `$expectedFiles"
+            $expected = @([regex]::Matches($m.Groups[1].Value, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
+            $expected | Should -Be $declared -Because "$src file set must match release-files.txt exactly"
+        }
+    }
+
     It 'passes a correct release ZIP (all three checks)' {
         $zip = Join-Path $script:zDir 'good-v1.20.0.zip'
         New-ZipFixture -Path $zip
