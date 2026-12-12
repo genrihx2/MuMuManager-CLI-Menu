@@ -4113,7 +4113,9 @@ try {
         } else {
             Write-Host "MuMu $InstalledVersion OK" -ForegroundColor DarkGray
         }
-        Show-MumuExeVersions
+        # EXE version details are NOT dumped at startup (they looked like a
+        # 'Version info' screen appearing before any key press). They remain
+        # available on demand via menu option [V] (Show-VersionInfo).
     }
 } catch {
     if (-not $Action) { Write-Host 'Could not check MuMu version' -ForegroundColor Yellow }
