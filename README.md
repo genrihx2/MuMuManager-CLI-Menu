@@ -261,6 +261,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.91 (12.12.2026)
+
+- В меню [DM] (Set-DeviceModel) добавлен первый пресет **Default (MuMu)** — `MuMu / MuMu (DCO-AL00)`. Он отменяет подменённую модель (Samsung/Pixel и др.) без MuMuManager CLI и возвращает заводскую идентичность эмулятора. Пустые значения модель не сбрасывают (проверено вживую: оставляют пустые build props), поэтому пресет ставит именно заводские значения. Это официальный шаг MuMu для баннера «устройство не сертифицировано» в Google Play (см. экран [PC]).
+- Pester 483 passed / 0 failed (repo layout); deployed layout (pwsh) 461 passed / 0 failed; PSScriptAnalyzer clean.
+
+**EN summary (v10.4.91):** [DM] gains a Default (MuMu) preset (MuMu/MuMu, DCO-AL00) that undoes a spoofed retail model from the menu without the CLI — the official MuMu step for the Play certification banner. Pester 483 passed / 0 failed.
+
 ### v10.4.90 (12.12.2026)
 
 - Менеджеры токенов Depot ([DT]) и Archil ([AT]) встроены в `mumu-menu.ps1` — companion-файлы `depot-token.ps1` / `archil-token.ps1` больше не нужны и удалены из репозитория. Меню в однофайловой копии стартует без `WARNING: ... not found ...`. DPAPI-хранилища (`.depot-tokens/tokens.dpapi`, `.archil-tokens/tokens.dpapi`) не изменились, сохранённые токены переносятся.
@@ -1042,6 +1049,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.91 | 12.12.2026 | [DM] Default (MuMu) preset undoes a spoofed model from the menu; Pester 483 passed / 0 failed |
 | v10.4.90 | 12.12.2026 | Built-in Depot/Archil token managers ([DT]/[AT] without companion files); Pester 482 passed / 0 failed |
 | v10.4.89 | 12.12.2026 | Fix deployed-layout leg (RepoFiles tag on release-files guard); ships full v10.4.88 change set; Pester 472 passed / 0 failed |
 | v10.4.88 | 12.12.2026 | Built-in GitFlic token manager in mumu-menu.ps1 ([GF], no companion file); named [DT]/[AT] load failures; GitFlic clone in README; Pester 472 passed / 0 failed |

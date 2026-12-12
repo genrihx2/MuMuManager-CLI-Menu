@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.90'
+$scriptVer = '10.4.91'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -14092,7 +14092,12 @@ function Set-DeviceModel {
         Write-Warning "Current model read failed: $($_.Exception.Message)"
     }
 
+    # Default (MuMu) first: undoes any spoofed retail model and restores the
+    # factory identity (verified live: brand/model MuMu, code DCO-AL00; empty
+    # values do NOT reset - they leave blank build props). Pick it to undo a
+    # Samsung/Pixel spoof without the MuMuManager CLI.
     $presets = @(
+        @{ Brand = 'MuMu';    Model = 'MuMu';                Code = 'DCO-AL00' },
         @{ Brand = 'Samsung'; Model = 'Galaxy S23 Ultra';  Code = 'SM-S918B' },
         @{ Brand = 'Samsung'; Model = 'Galaxy A54';        Code = 'SM-A546E' },
         @{ Brand = 'Google';  Model = 'Pixel 8 Pro';       Code = 'G1MNW' },
@@ -14109,7 +14114,8 @@ function Set-DeviceModel {
 
     Write-Host 'Device presets:' -ForegroundColor Cyan
     for ($i = 0; $i -lt $presets.Count; $i++) {
-        Write-Host ("  [{0,2}] {1} {2} ({3})" -f ($i + 1), $presets[$i].Brand, $presets[$i].Model, $presets[$i].Code) -ForegroundColor White
+        $suffix = if ($i -eq 0) { '  <- Default (MuMu): undo spoof / Play certification fix' } else { '' }
+        Write-Host ("  [{0,2}] {1} {2} ({3}){4}" -f ($i + 1), $presets[$i].Brand, $presets[$i].Model, $presets[$i].Code, $suffix) -ForegroundColor White
     }
     Write-Host '  [ C] Custom brand / model' -ForegroundColor White
     Write-Host '  [ 0] Cancel' -ForegroundColor Yellow
@@ -14140,7 +14146,9 @@ function Set-DeviceModel {
         return
     }
 
+    $isDefaultDevice = ($brand -eq 'MuMu' -and $model -eq 'MuMu' -and $code -eq 'DCO-AL00')
     $display = if ($model -like "$brand*") { $model } else { "$brand $model" }
+    if ($isDefaultDevice) { $display = 'Default (MuMu)' }
 
     Write-Host ''
     Write-Host "Setting device to $display ($code)..." -ForegroundColor Cyan
@@ -14158,6 +14166,11 @@ function Set-DeviceModel {
             Write-Warning "Live device name update failed: $($_.Exception.Message)"
         }
         Write-Host 'Restart the emulator to fully apply build properties.' -ForegroundColor Yellow
+        if ($isDefaultDevice) {
+            Write-Host 'Default (MuMu) restored. For the Play certification banner:' -ForegroundColor DarkGray
+            Write-Host '  restart fully, reinstall the Google suite with the Google' -ForegroundColor DarkGray
+            Write-Host '  Installer, sign in again. See menu [PC].' -ForegroundColor DarkGray
+        }
     } catch {
         Write-Host "Failed: $($_.Exception.Message)" -ForegroundColor Red
     }

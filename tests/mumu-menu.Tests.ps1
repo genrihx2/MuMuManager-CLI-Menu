@@ -6510,9 +6510,22 @@ Describe 'Set-MacAddress / spoofing behavioral (mocked MuMuManager)' {
         $setCall[6] | Should -Be '__null__'
     }
 
-    It 'Set-DeviceModel preset builds the expected setting command' {
+    It 'Set-DeviceModel Default (MuMu) preset [1] undoes a spoofed model' {
         $script:promptAnswers.Enqueue('0')
         $script:promptAnswers.Enqueue('1')
+        Set-DeviceModel | Out-Null
+        $setCall = @($script:managerCalls | Where-Object {
+            $_[0] -eq 'setting' -and ($_ -contains '-val') -and ($_ -contains 'phone_brand')
+        }) | Select-Object -First 1
+        $setCall | Should -Not -BeNullOrEmpty
+        ($setCall -join ' ') | Should -Match 'phone_brand -val MuMu'
+        ($setCall -join ' ') | Should -Match 'phone_model -val MuMu'
+        ($setCall -join ' ') | Should -Match 'phone_miit -val DCO-AL00'
+    }
+
+    It 'Set-DeviceModel preset builds the expected setting command' {
+        $script:promptAnswers.Enqueue('0')
+        $script:promptAnswers.Enqueue('2')
         Set-DeviceModel | Out-Null
         $setCall = @($script:managerCalls | Where-Object {
             $_[0] -eq 'setting' -and ($_ -contains '-val') -and ($_ -contains 'phone_brand')

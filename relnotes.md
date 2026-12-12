@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.90 | 2026-12-12 | Latest |
+| v10.4.91 | 2026-12-12 | Latest |
+| v10.4.90 | 2026-12-12 | — |
 | v10.4.89 | 2026-12-12 | — |
 | v10.4.88 | 2026-12-12 | — |
 | v10.4.87 | 2026-12-12 | — |
@@ -110,6 +111,11 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.91 (2026-12-12)
+
+- [DM] device model menu now lists a Default (MuMu) preset first (MuMu / MuMu, code DCO-AL00). Selecting it undoes a spoofed retail model (Samsung/Pixel/etc.) from the menu, with no MuMuManager CLI needed, and restores the factory emulator identity. Empty values do not reset the model (verified live: they leave blank build properties), so the preset writes the exact factory values. This is the official MuMu step for the Google Play "device is not certified" banner (see the [PC] screen).
+- Tests: Pester - 483 passed / 0 failed (repo layout), deployed layout (pwsh) 461 passed / 0 failed; PSScriptAnalyzer clean.
 
 ## v10.4.90 (2026-12-12)
 
