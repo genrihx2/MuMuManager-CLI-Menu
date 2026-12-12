@@ -2588,11 +2588,8 @@ function Show-AboutWindow {
             $chain = @(Get-UpdateFallbackChain -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap)
             $dlg.Tag.Chain = $chain
             $dlg.Tag.ChainIndex = 0
-            # Run only the first step of the chain. Get-UpdateFallbackChain is
-            # kept (and tested) to document the intended order; on failure the
-            # dialog's 'Повторить' button re-runs the whole flow, optionally
-            # with a different source chosen in settings. No wrapper script is
-            # generated, so there is nothing to clean up afterwards.
+            # Run the first step; on failure the tick handler continues
+            # with the next source (depot -> cdn -> github).
             $step = $chain[0]
             Write-Host ("--- trying {0} ---" -f $step.Source)
             $updater = $exe
@@ -2693,7 +2690,6 @@ function Show-AboutWindow {
                             $dlg.Tag.Proc = $null
                             $dlg.Tag.Log = $null
                             $dlg.Tag.ErrLog = $null
-                            $dlg.Tag.Timer = $null
                             $dlg.Tag.Running = $false
                         }
                         if ($link) { $link.IsEnabled = $true }
@@ -2701,13 +2697,37 @@ function Show-AboutWindow {
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
                     $code = $proc.ExitCode
                     $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing|Done: \d+ file')
+                    # A bootstrap GitFlic/Depot run that fell back inside
+                    # itself can exit 0 without installing (version line
+                    # only). Treat "no install line" as failure too, so the
+                    # chain continues (gitflic -> cdn -> github) instead of
+                    # reporting a false success.
+                    $upToDate = ($out -match 'Up to date')
+                    if (-not $applied -and -not $upToDate -and $dlg.Tag.Chain -and $dlg.Tag.ChainIndex -lt ($dlg.Tag.Chain.Count - 1)) {
+                        $dlg.Tag.ChainIndex++
+                        $next = $dlg.Tag.Chain[$dlg.Tag.ChainIndex]
+                        Write-Host ("--- trying {0} ---" -f $next.Source)
+                        try {
+                            $nextExe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+                            $nextProc = Start-Process -FilePath $nextExe -ArgumentList $next.Args -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+                            if ($nextProc) {
+                                $dlg.Tag.Proc = $nextProc
+                                $dlg.Tag.Log = $log
+                                $dlg.Tag.ErrLog = $errLog
+                                $dlg.Tag.Running = $true
+                                $dlg.Tag.Timer.Start()
+                                return
+                            }
+                        } catch { Write-Debug ("chain fallback failed: " + $_.Exception.Message) }
+                    }
+                    if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
                     & $showVer
                     $uiAfter = if ($uiPath -and (Test-Path -LiteralPath $uiPath)) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
                     # One verdict for every outcome: the window must never end
                     # silently. A run that installed files used to close the
                     # dialog right away, so the message never painted and the
                     # window just vanished.
-                    $restart = $applied -and ($uiAfter -ne $uiBefore)
+                    $restart = $applied -and (($uiAfter -ne $uiBefore) -or ($out -match 'source: gitflic\.ru|source: Depot CI'))
                     $verdict = if ($restart) { 'Обновление установлено, перезапускаю...' }
                                elseif ($applied) { 'Обновление установлено' }
                                elseif ($dlg.Tag.TimedOut) { 'Превышено время ожидания' }

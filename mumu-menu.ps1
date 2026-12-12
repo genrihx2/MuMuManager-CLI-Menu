@@ -947,6 +947,35 @@ function Set-DepotEphemeralToken {
 }
 
 # ---- interactive menu (opt-in; run as:  & { Show-DepotTokenMenu } ) ----
+function Invoke-DepotBootstrapFromMenuSession {
+    # Runs bootstrap-update.ps1 -Source depot for this update only. A [E]
+    # session org-token is placed in DEPOT_TOKEN only for this call (env
+    # vars live in memory; nothing is written to disk) and the previous
+    # value is restored afterwards. A pull-token cannot read Depot CI
+    # artifacts, so it stays out of DEPOT_TOKEN.
+    $bs = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
+    if (-not (Test-Path -LiteralPath $bs -PathType Leaf)) {
+        Write-Host '  bootstrap-update.ps1 not found next to mumu-menu.ps1 - Depot update skipped.' -ForegroundColor Yellow
+        return $false
+    }
+    $oldToken = $env:DEPOT_TOKEN
+    $usedSession = $false
+    try {
+        if ($script:DepotSessionToken -and $script:DepotSessionTokenType -ne 'pull-token') {
+            $env:DEPOT_TOKEN = $script:DepotSessionToken
+            $usedSession = $true
+            Write-Host '  Depot session token ([E]) will be used for this update only (not saved).' -ForegroundColor DarkCyan
+        }
+        & $bs -Source depot -Force
+        return ($LASTEXITCODE -eq 0)
+    } catch {
+        Write-Host ("  Depot update failed: " + $_.Exception.Message + " - continuing with the next source.") -ForegroundColor Yellow
+        return $false
+    } finally {
+        if ($usedSession) { $env:DEPOT_TOKEN = $oldToken }
+    }
+}
+
 function Show-DepotTokenMenu {
     <#
     .SYNOPSIS
@@ -4188,6 +4217,11 @@ function Update-FromGitHub {
     # on networks where api.github.com is blocked or truncated. The menu own
     # sync-version workflow keeps the setting in mumu-ui.settings.json.
     $script:UpdateSourceSetting = Get-UpdateSourceSetting
+    if (-not $Passive -and -not $Plan -and $script:UpdateSourceSetting -eq 'depot') {
+        $depotFromSession = Invoke-DepotBootstrapFromMenuSession
+        if ($depotFromSession) { return }
+        Write-Host '  Depot source failed - continuing with the next update source.' -ForegroundColor Yellow
+    }
 
     if (-not $Passive) {
         Write-Host ''
@@ -13630,7 +13664,11 @@ function Show-VersionInfo {
     $latest = $null
     for ($vAttempt = 1; $vAttempt -le 2 -and -not $latest; $vAttempt++) {
         try {
-            $latest = (Get-WebText -Uri $api -TimeoutSec 10) | ConvertFrom-Json
+            # api.github.com goes through Invoke-GitHubGet (pinned-address
+            # --resolve fallback): a plain HttpClient fetch follows the
+            # tunnel-rewritten DNS answer and reported 'cannot check' while
+            # the updater reached the API fine on the same machine.
+            $latest = (Invoke-GitHubGet -Url $api -TimeoutSec 15) | ConvertFrom-Json
         } catch {
             if ($vAttempt -lt 2) { Start-Sleep -Seconds 2 }
         }
