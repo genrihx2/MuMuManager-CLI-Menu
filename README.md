@@ -39,6 +39,7 @@
 
 > Хранилище токена — `.github-token.dpapi`, зашифрованный DPAPI-блоб (CurrentUser). Это не простая строка и не portable-файл: ручная попытка расшифровки в стороннем PowerShell может вообще не выполниться, если среда не загружает `System.Security.Cryptography.ProtectedData`, а сам блоб не читается после перемещения между машинами/пользователями. В таких случаях восстановление — через меню `[K]`, а не редактированием или ручным дешифрованием файла.
 - 🛡️ Менеджер depot-токена (DPAPI-шифрование) — `depot-token.ps1`: токены depot.dev (`org-token`, `project-token`, `pull-token`) хранятся зашифрованными через DPAPI (CurrentUser) в `.depot-tokens/`. Подключение и меню: `. .\depot-token.ps1`, затем `Show-DepotTokenMenu`. Прочитать токен в память: `$env:DEPOT_TOKEN = Get-DepotToken -Type org-token`.
+- ⚙️ Depot CI — `.depot/workflows/`: быстрые Linux-проверки (`lint.yml` — actionlint + shellcheck, `repo-hygiene.yml` — orphan-files) идут на Depot, а Windows-задачи и релизы остаются в GitHub Actions. Обновить копии: `depot ci migrate workflows --yes --overwrite`; прогнать локально: `depot ci run --workflow .depot/workflows/lint.yml`.
 - 📊 Информация о версиях
 - ⚡ Автообновление из GitHub
 - 🗄️ Загрузка репозитория (git clone, ZIP, отдельный файл)
