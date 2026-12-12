@@ -43,11 +43,13 @@ runs:
         $exe = if ($env:TESTS_SHELL -eq 'powershell') {
           if (Get-Command powershell.exe -ErrorAction SilentlyContinue) { 'powershell.exe' }
           elseif (Get-Command powershell -CommandType Application -ErrorAction SilentlyContinue) { 'powershell' }
-          else { 'pwsh' }
+          elseif (Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue) { 'pwsh' }
+          else { 'pwsh.exe' }
         } else {
           if (Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue) { 'pwsh' }
           elseif (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' }
-          else { 'powershell.exe' }
+          elseif (Get-Command powershell.exe -ErrorAction SilentlyContinue) { 'powershell.exe' }
+          else { 'powershell' }
         }
         $dir = Join-Path ([IO.Path]::GetTempPath()) "pester-$env:PESTER_VERSION"
         "SHELL_EXE=$exe"                                                 >> $env:GITHUB_ENV
@@ -139,6 +141,7 @@ runs:
         if ($env:PESTER_VERSION -eq 'preinstalled') { throw 'deployed layout requires a pinned Pester version' }
         $pwsh = if (Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue) { 'pwsh' }
                 elseif (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' }
-                else { 'powershell.exe' }
+                elseif (Get-Command powershell.exe -ErrorAction SilentlyContinue) { 'powershell.exe' }
+                else { 'powershell' }
         & $pwsh -NoProfile -ExecutionPolicy Bypass -File tests/test-deployed-layout.ps1 -ModuleDir "$env:PESTER_DIR"
         exit $LASTEXITCODE
