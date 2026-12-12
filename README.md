@@ -1144,6 +1144,7 @@ mumu-menu.cmd
   [BA] Backup instance data
   [RE] Restore from backup
   [K] Update GitHub token
+  [DT] Depot token manager (DPAPI)
   [VK] Set VirusTotal API key
   [CRT] Create/sign certificate
   [Z] Security audit (disabled)
