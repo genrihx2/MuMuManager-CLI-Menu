@@ -194,6 +194,11 @@ $archilTokenPath = Join-Path $ScriptDir 'archil-token.ps1'
 if (Test-Path -LiteralPath $archilTokenPath -PathType Leaf) {
     try { . $archilTokenPath } catch { Write-Debug "archil-token.ps1 load failed: $($_.Exception.Message)" }
 }
+# GitFlic token manager (DPAPI) - same pattern, menu entry [GF].
+$gitflicTokenPath = Join-Path $ScriptDir 'gitflic-token.ps1'
+if (Test-Path -LiteralPath $gitflicTokenPath -PathType Leaf) {
+    try { . $gitflicTokenPath } catch { Write-Debug "gitflic-token.ps1 load failed: $($_.Exception.Message)" }
+}
 $script:MenuLogFile = Join-Path $ScriptDir 'mumu-menu.log'
 function Write-MenuLog {
     param([string]$Level = 'INFO', [string]$Message)
@@ -5878,6 +5883,7 @@ function Show-Menu {
                 '[K] GitHub token manager'
                 '[DT] Depot token manager (DPAPI)'
                 '[AT] Archil token manager (DPAPI)'
+                '[GF] GitFlic token manager (DPAPI)'
                 '[VK] Set VirusTotal API key'
                 '[CRT] Create/sign certificate'
                 '[Z] Security audit (disabled)'
@@ -15251,6 +15257,7 @@ do {
         'k' { Update-Token }
         'dt' { Show-DepotTokenMenu }
         'at' { Show-ArchilTokenMenu }
+        'gf' { Show-GitFlicTokenMenu }
         'vk' { Set-VTApiKeyMenu }
         'z' { Test-Security }
         'tc' { Test-EmulatorConnection }

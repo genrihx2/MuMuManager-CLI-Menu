@@ -127,6 +127,7 @@ other operation over to `mumu-menu.ps1`, which stays the reference implementatio
 ### Keys / certificates
 - `[K]` Update GitHub token (DPAPI-encrypted, or `[E]` ephemeral session-only)
 - `depot-token.ps1` Depot (depot.dev) token manager, DPAPI-encrypted (org/project/pull tokens)
+- `gitflic-token.ps1` GitFlic (gitflic.ru) token manager, DPAPI-encrypted (api-token); menu `[GF]`
 - `[VK]` Set VirusTotal API key — `[CRT]` Create/sign certificate (auto re-sign after updates)
 
 ### Tests

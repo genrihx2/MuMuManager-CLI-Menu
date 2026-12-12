@@ -20,6 +20,9 @@ node_modules/
 # Depot (depot.dev) token store (DPAPI-encrypted)
 .depot-tokens/
 
+# GitFlic (gitflic.ru) token store (DPAPI-encrypted)
+.gitflic-tokens/
+
 # Screenshots (large files)
 screenshots/*.png
 

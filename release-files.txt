@@ -23,3 +23,4 @@ mmor-run.ps1
 mumu-f11-probe.ps1
 mumu-ui.ps1
 mumu-ui.cmd
+gitflic-token.ps1
