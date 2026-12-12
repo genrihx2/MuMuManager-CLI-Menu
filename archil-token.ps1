@@ -14,8 +14,11 @@
       the SDK normally keeps the one-time token in memory
   Do NOT use this module from browser/client code. Keep it server-side.
 #>
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
+# Tighten the session only when run directly, not when dot-sourced.
+if ($MyInvocation.InvocationName -ne '.') {
+    Set-StrictMode -Version Latest
+    $ErrorActionPreference = 'Stop'
+}
 
 # ---- paths (next to the script, like .github-token) ----
 function Get-ModuleDir { Split-Path -LiteralPath $PSScriptRoot -Parent }

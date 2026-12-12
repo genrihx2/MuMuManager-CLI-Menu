@@ -189,6 +189,11 @@ $depotTokenPath = Join-Path $ScriptDir 'depot-token.ps1'
 if (Test-Path -LiteralPath $depotTokenPath -PathType Leaf) {
     try { . $depotTokenPath } catch { Write-Debug "depot-token.ps1 load failed: $($_.Exception.Message)" }
 }
+# Archil token manager (DPAPI) - same pattern.
+$archilTokenPath = Join-Path $ScriptDir 'archil-token.ps1'
+if (Test-Path -LiteralPath $archilTokenPath -PathType Leaf) {
+    try { . $archilTokenPath } catch { Write-Debug "archil-token.ps1 load failed: $($_.Exception.Message)" }
+}
 $script:MenuLogFile = Join-Path $ScriptDir 'mumu-menu.log'
 function Write-MenuLog {
     param([string]$Level = 'INFO', [string]$Message)
@@ -5870,8 +5875,9 @@ function Show-Menu {
                 '[E] Export emulator data'
                 '[BA] Backup instance data'
                 '[RE] Restore from backup'
-                '[K] Update GitHub token'
+                '[K] GitHub token manager'
                 '[DT] Depot token manager (DPAPI)'
+                '[AT] Archil token manager (DPAPI)'
                 '[VK] Set VirusTotal API key'
                 '[CRT] Create/sign certificate'
                 '[Z] Security audit (disabled)'
@@ -15233,6 +15239,7 @@ do {
         'e' { Export-Emulator }
         'k' { Update-Token }
         'dt' { Show-DepotTokenMenu }
+        'at' { Show-ArchilTokenMenu }
         'vk' { Set-VTApiKeyMenu }
         'z' { Test-Security }
         'tc' { Test-EmulatorConnection }
