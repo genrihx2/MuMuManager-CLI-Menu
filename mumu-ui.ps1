@@ -1759,9 +1759,12 @@ function Save-SettingValue {
         if ($back -match '"([^"]+)"\s*:\s*"(.*)"') { $now = $Matches[2] }
         elseif ($back -match '^\s*"?([^"\s]+)"?\s*$') { $now = $Matches[1] }
     } catch { Write-Debug "read back failed: $($_.Exception.Message)" }
-    $ok = ("$now" -eq "$Value")
+    $notWritable = ($out -match 'key not writable') -or ($out -match '"errcode"\s*:\s*-101')
+    $ok = ("$now" -eq "$Value") -and -not $notWritable
     Add-DeviceLog ("setting {0} {1} = {2} -> {3}{4}" -f $script:SettingsIndex, $Key, $Value, $now, $(if ($out) { " | $out" } else { '' }))
-    if ($ok) {
+    if ($notWritable) {
+        Set-SettingsStatus ("Это свойство недоступно для записи в MuMu Manager (требуется другой режим/права). Значение оставлено как есть." ) '#FFB347'
+    } elseif ($ok) {
         Set-SettingsStatus ("Сохранено: {0} = {1}" -f $Key, $Value) '#5BE39B'
     } else {
         $shown = if ("$now" -eq '') { 'пусто' } else { "'$now'" }
