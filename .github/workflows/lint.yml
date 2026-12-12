@@ -3,16 +3,24 @@ name: Lint workflows (actionlint + shellcheck)
 # Static checks for all GitHub Actions workflows:
 #   - actionlint: workflow syntax, expression and context errors
 #   - shellcheck: every `run:` bash block (via actionlint's built-in integration)
-# Runs on every change to .github/workflows/**.
+# Lints BOTH workflow trees: .github/workflows (GitHub) and .depot/workflows
+# (Depot CI). Linting the Depot tree here is deliberate - actionlint then
+# rejects a runner label that Depot does not define and a local action path
+# that does not exist, the two mistakes that broke a past Depot migration.
+# Runs on every change to either tree or to the actionlint config.
 
 on:
   push:
     branches: [ main ]
     paths:
       - '.github/workflows/**'
+      - '.depot/workflows/**'
+      - '.github/actionlint.yaml'
   pull_request:
     paths:
       - '.github/workflows/**'
+      - '.depot/workflows/**'
+      - '.github/actionlint.yaml'
   workflow_dispatch:
 
 permissions:
@@ -57,4 +65,8 @@ jobs:
         run: |
           set -euo pipefail
           ./actionlint -color
-          echo "actionlint: OK (workflow syntax + shellcheck on run blocks)"
+          echo "actionlint: .github/workflows OK"
+          # Explicit paths: without arguments actionlint walks .github/workflows
+          # only, so a broken .depot workflow would reach Depot unlinted.
+          ./actionlint -color .depot/workflows/*.yml
+          echo "actionlint: .depot/workflows OK (workflow syntax + shellcheck on run blocks)"

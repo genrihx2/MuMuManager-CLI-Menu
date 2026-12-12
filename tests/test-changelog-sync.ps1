@@ -229,6 +229,17 @@ if ($SelfTest) {
     }
     $script:stProbe   = $rowVersions[0]
     $script:stProbeRe = [regex]::Escape($script:stProbe)
+    # Every scenario re-runs this script as a child process. Use the engine
+    # that is running now: a bare `powershell` does not exist on pwsh-only
+    # hosts (a Depot runner failed with "'powershell' is not recognized").
+    function Invoke-SameEngine {
+        param([string[]]$Arguments)
+        $engineExe = (Get-Process -Id $PID).Path
+        $engineArgs = @('-NoProfile')
+        if ($PSVersionTable.PSEdition -ne 'Core') { $engineArgs += @('-ExecutionPolicy', 'Bypass') }
+        $engineArgs += @('-File', $PSCommandPath) + $Arguments
+        & $engineExe @engineArgs 2>&1
+    }
     $stTmp = Join-Path ([System.IO.Path]::GetTempPath()) ("chg-sync-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $stTmp -Force | Out-Null
     try {
@@ -238,7 +249,7 @@ if ($SelfTest) {
             $copy = Join-Path $stTmp ("README-" + $Name + ".md")
             Copy-Item -LiteralPath $ReadmePath -Destination $copy -Force
             & $Mutate $copy
-            $null = & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -ReadmePath $copy 2>&1
+            $null = Invoke-SameEngine -Arguments @('-ReadmePath', $copy)
             if ($LASTEXITCODE -eq 1) {
                 Write-Host "  [PASS] fails on: $Name" -ForegroundColor Green
             } else {
@@ -275,7 +286,7 @@ if ($SelfTest) {
         # 5. sanity: unmutated copy must pass
         $copyClean = Join-Path $stTmp 'README-clean.md'
         Copy-Item -LiteralPath $ReadmePath -Destination $copyClean -Force
-        $null = & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -ReadmePath $copyClean 2>&1
+        $null = Invoke-SameEngine -Arguments @('-ReadmePath', $copyClean)
         if ($LASTEXITCODE -eq 0) {
             Write-Host '  [PASS] clean copy passes' -ForegroundColor Green
         } else {
@@ -319,7 +330,7 @@ if ($SelfTest) {
             Copy-Item -LiteralPath $Fix.Package  -Destination $p2 -Force
             Copy-Item -LiteralPath $Fix.Lock     -Destination $l2 -Force
             & $Mutate @{ Relnotes = $r2; Version = $v2; Menu = $m2; Package = $p2; Lock = $l2 }
-            $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -ReadmePath $d2 -RelnotesPath $r2 -VersionPath $v2 -MenuPath $m2 -PackagePath $p2 -LockPath $l2 2>&1) | Out-String
+            $out = (Invoke-SameEngine -Arguments @('-ReadmePath', $d2, '-RelnotesPath', $r2, '-VersionPath', $v2, '-MenuPath', $m2, '-PackagePath', $p2, '-LockPath', $l2)) | Out-String
             $failed = ($LASTEXITCODE -eq 1)
             $ok = if ($ExpectFail) { $failed -and (-not $MessageMustMatch -or $out -match $MessageMustMatch) } else { -not $failed }
             if ($ok) {
@@ -392,7 +403,7 @@ if ($SelfTest) {
             Copy-Item -LiteralPath $RelnotesPath -Destination $rc -Force
             Copy-Item -LiteralPath $ReadmePath   -Destination $dc -Force
             & $Mutate @{ Relnotes = $rc; Readme = $dc }
-            $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -ReadmePath $dc -RelnotesPath $rc -VersionPath $VersionPath -MenuPath $MenuPath -PackagePath $PackagePath -LockPath $LockPath 2>&1) | Out-String
+            $out = (Invoke-SameEngine -Arguments @('-ReadmePath', $dc, '-RelnotesPath', $rc, '-VersionPath', $VersionPath, '-MenuPath', $MenuPath, '-PackagePath', $PackagePath, '-LockPath', $LockPath)) | Out-String
             $failed = ($LASTEXITCODE -eq 1)
             $ok = if ($ExpectFail) { $failed -and (-not $MessageMustMatch -or $out -match $MessageMustMatch) } else { -not $failed }
             if ($ok) {
