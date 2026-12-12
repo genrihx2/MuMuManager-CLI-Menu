@@ -38,12 +38,14 @@ Describe 'mumu-ui.ps1 update source handling' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        $fn = $ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-UpdateCommand'
-        }, $true) | Select-Object -First 1
-        if (-not $fn) { throw "Get-UpdateCommand function not found" }
-        . ([scriptblock]::Create($fn.Extent.Text))
+        foreach ($fname in @('Get-UpdateCommand', 'Get-UpdateFallbackChain')) {
+            $fn = $ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
+            }, $true) | Select-Object -First 1
+            if (-not $fn) { throw "$fname function not found" }
+            . ([scriptblock]::Create($fn.Extent.Text))
+        }
 
         $saveFn = $ast.FindAll({
             param($node)
@@ -99,5 +101,32 @@ Describe 'mumu-ui.ps1 update source handling' {
         $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
         $obj.UpdateSource | Should -Be 'depot'
         $obj.Language | Should -Be 'ru'
+    }
+
+    It 'fallback chain for github source has only github' {
+        $chain = @(Get-UpdateFallbackChain -UpdateSource 'github' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
+        $chain.Count | Should -Be 1
+        $chain[0].Source | Should -Be 'github'
+    }
+
+    It 'fallback chain for cdn source tries cdn then github' {
+        $chain = @(Get-UpdateFallbackChain -UpdateSource 'cdn' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
+        $chain.Count | Should -Be 2
+        $chain[0].Source | Should -Be 'cdn'
+        $chain[1].Source | Should -Be 'github'
+    }
+
+    It 'fallback chain for depot source tries depot then cdn then github' {
+        $chain = @(Get-UpdateFallbackChain -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
+        $chain.Count | Should -Be 3
+        $chain[0].Source | Should -Be 'depot'
+        $chain[1].Source | Should -Be 'cdn'
+        $chain[2].Source | Should -Be 'github'
+    }
+
+    It 'fallback chain for depot without bootstrap starts at cdn' {
+        $missing = Join-Path $script:tempRoot 'no-bootstrap.ps1'
+        $chain = @(Get-UpdateFallbackChain -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $missing)
+        $chain[0].Source | Should -Be 'cdn'
     }
 }

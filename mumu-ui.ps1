@@ -108,6 +108,30 @@ function Get-UpdateCommand {
     }
     return [pscustomobject]@{ Updater = $updater; Args = $updaterArgs }
 }
+function Get-UpdateFallbackChain {
+    # Ordered list of updater commands to try for the chosen source. A failed
+    # step falls through to the next one: depot -> cdn -> github.
+    param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath)
+    $chain = @()
+    if ($UpdateSource -eq 'depot' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $chain += [pscustomobject]@{ Source = 'depot'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force') }
+    }
+    $chain += [pscustomobject]@{ Source = 'cdn'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'cdn') }
+    $chain += [pscustomobject]@{ Source = 'github'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'github') }
+    # De-duplicate consecutive identical updater+args (e.g. github source).
+    $dedup = @()
+    foreach ($step in $chain) {
+        if ($dedup.Count -gt 0) {
+            $prev = $dedup[-1]
+            if ($prev.Updater -eq $step.Updater -and ($prev.Args -join '|') -eq ($step.Args -join '|')) { continue }
+        }
+        $dedup += $step
+    }
+    # For a plain github source, only the github step is needed.
+    if ($UpdateSource -eq 'github') { return @($dedup | Where-Object { $_.Source -eq 'github' }) }
+    if ($UpdateSource -eq 'cdn') { return @($dedup | Where-Object { $_.Source -in @('cdn','github') }) }
+    return @($dedup)
+}
 function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
     $w.Title = 'Настройки'
@@ -2548,9 +2572,28 @@ function Show-AboutWindow {
             # bootstrap-update.ps1 (CI artifact + Depot CLI), so that source
             # runs the bootstrap instead of the menu updater.
             $bootstrap = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
-            $cmd = Get-UpdateCommand -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap
-            $updater = $cmd.Updater
-            $updaterArgs = $cmd.Args
+            $chain = @(Get-UpdateFallbackChain -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap)
+            if ($chain.Count -eq 0) { $chain = @(Get-UpdateCommand -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap | ForEach-Object { [pscustomobject]@{ Source = $script:UpdateSource; Updater = $_.Updater; Args = $_.Args } }) }
+            $dlg.Tag.Chain = $chain
+            $dlg.Tag.ChainIndex = 0
+            # Build a wrapper that tries each step in order and stops on the
+            # first success, so the UI keeps polling a single process.
+            $wrapperPath = Join-Path ([IO.Path]::GetTempPath()) ("mumu-update-wrapper-" + [Guid]::NewGuid().ToString('N') + '.ps1')
+            $lines = @()
+            $lines += 'param()
+$ErrorActionPreference = "Continue"'
+            foreach ($step in $chain) {
+                $lines += ("Write-Host '--- trying {0} ---'" -f $step.Source)
+                $updaterLit = "'" + $step.Updater.Replace("'", "''") + "'"
+                $argsLit = "@(" + (($step.Args | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ', ') + ")"
+                $lines += "`$p = Start-Process -FilePath '$exe' -ArgumentList $argsLit -Wait -PassThru -NoNewWindow"
+                $lines += 'if ($p.ExitCode -eq 0) { exit 0 }'
+            }
+            $lines += 'exit 1'
+            [System.IO.File]::WriteAllLines($wrapperPath, $lines, (New-Object System.Text.UTF8Encoding($false)))
+            $dlg.Tag.Wrapper = $wrapperPath
+            $updater = $exe
+            $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $wrapperPath)
             try {
                 $proc = Start-Process -FilePath $exe -ArgumentList $updaterArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
             try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { Write-Debug ("priority set failed: " + $_.Exception.Message) }
@@ -2643,10 +2686,12 @@ function Show-AboutWindow {
                     } finally {
                         Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                         Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
+                        if ($dlg.Tag -and $dlg.Tag.Wrapper) { Remove-Item -LiteralPath $dlg.Tag.Wrapper -Force -ErrorAction SilentlyContinue }
                         if ($dlg.Tag) {
                             $dlg.Tag.Proc = $null
                             $dlg.Tag.Log = $null
                             $dlg.Tag.ErrLog = $null
+                            $dlg.Tag.Wrapper = $null
                             $dlg.Tag.Timer = $null
                             $dlg.Tag.Running = $false
                         }
