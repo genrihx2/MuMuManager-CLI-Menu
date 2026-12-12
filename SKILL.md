@@ -127,6 +127,8 @@ other operation over to `mumu-menu.ps1`, which stays the reference implementatio
 ### Keys / certificates
 - `[K]` Update GitHub token (DPAPI-encrypted, or `[E]` ephemeral session-only)
 - GitFlic (gitflic.ru) token manager built into `mumu-menu.ps1` (`Show-GitFlicTokenMenu`), DPAPI-encrypted (api-token); menu `[GF]`, no companion file
+- Depot token manager built into `mumu-menu.ps1` (`Show-DepotTokenMenu`), DPAPI-encrypted (.depot-tokens/tokens.dpapi, org/project/pull-token); menu `[DT]`, no companion file
+- Archil token manager built into `mumu-menu.ps1` (`Show-ArchilTokenMenu`), DPAPI-encrypted (.archil-tokens/tokens.dpapi, api-key/mount-token); menu `[AT]`, no companion file
 - Источник обновлений (настройки mumu-ui.ps1, поле UpdateSource): github / cdn / depot / gitflic. bootstrap-update.ps1 -Source gitflic клонирует https://gitflic.ru/project/kinfe331/mumumanager-cli-menu (master), проверяет полноту, .version против $scriptVer и update-bundle.sha256 при наличии; откат на GitHub. Порядок фолбэка: gitflic -> cdn -> github (деплой-окно mumu-ui.ps1, Get-UpdateFallbackChain).
 - GitFlic (gitflic.ru) token manager built into `mumu-menu.ps1` (`Show-GitFlicTokenMenu`), DPAPI-encrypted (api-token); menu `[GF]`
 - `[VK]` Set VirusTotal API key — `[CRT]` Create/sign certificate (auto re-sign after updates)

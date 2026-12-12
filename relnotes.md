@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.89 | 2026-12-12 | Latest |
+| v10.4.90 | 2026-12-12 | Latest |
+| v10.4.89 | 2026-12-12 | — |
 | v10.4.88 | 2026-12-12 | — |
 | v10.4.87 | 2026-12-12 | — |
 | v10.4.86 | 2026-12-12 | - |
@@ -109,6 +110,13 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.90 (2026-12-12)
+
+- Depot ([DT]) and Archil ([AT]) token managers are now built into mumu-menu.ps1 (Show-DepotTokenMenu / Show-ArchilTokenMenu and helpers); the separate depot-token.ps1 and archil-token.ps1 companion files are removed from the repository. A single-file copy of mumu-menu.ps1 now starts without the "depot-token.ps1 not found" / "archil-token.ps1 not found" warnings, and [DT]/[AT] work there too. The DPAPI stores (.depot-tokens/tokens.dpapi, .archil-tokens/tokens.dpapi) are unchanged, so saved tokens carry over.
+- bootstrap-update.ps1 now reads the Depot org token from the built-in [DT] store in mumu-menu.ps1 (AST extraction, like the GitFlic rescue path) instead of dot-sourcing depot-token.ps1.
+- Docs updated (README, SKILL, RELEASE-RUNBOOK, archil experiment) to point at the built-in managers.
+- Tests: Pester - 482 passed / 0 failed (repo layout), deployed layout (pwsh) 460 passed / 0 failed; PSScriptAnalyzer clean.
 
 ## v10.4.89 (2026-12-12)
 

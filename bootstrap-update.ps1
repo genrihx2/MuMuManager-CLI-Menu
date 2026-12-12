@@ -1065,15 +1065,25 @@ function Find-DepotExe {
 }
 
 function Get-DepotTokenForUpdate {
+    # Env first (CI / one-off runs), then the built-in [DT] DPAPI store in
+    # mumu-menu.ps1. The store functions are extracted by AST (never dot-source
+    # the whole menu - it would start the interactive loop).
     if ($env:DEPOT_TOKEN) { return $env:DEPOT_TOKEN }
-    $mod = Join-Path $PSScriptRoot 'depot-token.ps1'
-    if (Test-Path -LiteralPath $mod -PathType Leaf) {
-        try {
-            . $mod
-            $t = Get-DepotToken -Type 'org-token'
-            if ($t) { return $t }
-        } catch { Write-Debug "Depot token store read failed: $($_.Exception.Message)" }
-    }
+    $menuFile = Join-Path $PSScriptRoot 'mumu-menu.ps1'
+    if (-not (Test-Path -LiteralPath $menuFile -PathType Leaf)) { return '' }
+    try {
+        $tokens = $null; $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($menuFile, [ref]$tokens, [ref]$errs)
+        $names = @('Get-DepotTokenStorePath', 'ConvertTo-DepotBytes', 'ConvertFrom-DepotBytes', 'Protect-DepotBytes', 'Unprotect-DepotBytes', 'Save-DepotTokenStore', 'Load-DepotTokenStore', 'Get-DepotToken')
+        foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            if ($names -contains $fn.Name) { . ([ScriptBlock]::Create($fn.Extent.Text)) }
+        }
+        foreach ($assign in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+            if ($assign.Left.Extent.Text -match 'DepotTokenMetadata') { & ([ScriptBlock]::Create($assign.Extent.Text)) }
+        }
+        $t = Get-DepotToken -Type 'org-token' -ErrorAction SilentlyContinue
+        if ($t) { return $t }
+    } catch { Write-Debug "Depot token store read failed: $($_.Exception.Message)" }
     return ''
 }
 
@@ -1095,7 +1105,7 @@ function Get-DepotUpdateBundle {
     }
     $depotToken = Get-DepotTokenForUpdate
     if (-not $depotToken) {
-        Write-Host '  No Depot token - run ". .\depot-token.ps1", save an org token, or set DEPOT_TOKEN.' -ForegroundColor Yellow
+        Write-Host '  No Depot token - save one with [DT] in the menu, or set DEPOT_TOKEN.' -ForegroundColor Yellow
         return $null
     }
     $oldToken = $env:DEPOT_TOKEN

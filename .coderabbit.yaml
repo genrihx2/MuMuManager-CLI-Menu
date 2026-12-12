@@ -35,10 +35,9 @@ reviews:
         Focus on the self-update path: downloads from tagged GitHub Releases of
         this repository only, SHA-256 verification, backup/restore semantics,
         and PowerShell 5.1 compatibility.
-    - path: 'archil-token.ps1'
+    - path: 'mumu-menu.ps1'
       instructions: |
-        Focus on DPAPI token storage correctness: no plaintext secrets on disk,
-        correct store/rotate/remove behavior.
+        Built-in Depot/Archil/GitFlic token managers live here too (formerly depot-token.ps1 / archil-token.ps1 companions). Focus on DPAPI token storage correctness: no plaintext secrets on disk, correct store/rotate/remove behavior.
 
   auto_review:
     enabled: true

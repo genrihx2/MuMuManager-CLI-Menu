@@ -9,7 +9,7 @@ This is an experiment, not part of the main MuMu release. It lives in this repo 
 
 - `../archil-storage.mjs` — server-side Archil disk storage module (disk SDK from `disk@1.8.0`).
 - `../check-archil-persistence.mjs` — runnable persistence check (`npm run check:archil`).
-- `../archil-token.ps1` — Archil token manager with DPAPI (CurrentUser).
+- `../mumu-menu.ps1` — Archil token manager (`Show-ArchilTokenMenu`, DPAPI CurrentUser) is built into the menu; no companion file.
 - `package.json` — this experiment’s package manifest.
 - `release-notes.cjs` — regenerates `release-notes.json` from the manifest + tree/git state.
 - `release-notes.json` — machine-readable release/bundle notes (generated; not committed).
@@ -25,8 +25,7 @@ npm run check:archil     # persistence check (needs ARCHIL_API_KEY)
 Token manager (PowerShell):
 
 ```powershell
-. .\archil-token.ps1
-& { Show-ArchilTokenMenu }
+# built into mumu-menu.ps1: press [AT] in the main menu
 ```
 
 ## Release notes

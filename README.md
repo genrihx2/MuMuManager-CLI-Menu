@@ -38,7 +38,7 @@
 - 🛡️ Менеджер GitHub-токена (DPAPI-шифрование)
 
 > Хранилище токена — `.github-token.dpapi`, зашифрованный DPAPI-блоб (CurrentUser). Это не простая строка и не portable-файл: ручная попытка расшифровки в стороннем PowerShell может вообще не выполниться, если среда не загружает `System.Security.Cryptography.ProtectedData`, а сам блоб не читается после перемещения между машинами/пользователями. В таких случаях восстановление — через меню `[K]`, а не редактированием или ручным дешифрованием файла.
-- 🛡️ Менеджер depot-токена (DPAPI-шифрование) — `depot-token.ps1`: токены depot.dev (`org-token`, `project-token`, `pull-token`) хранятся зашифрованными через DPAPI (CurrentUser) в `.depot-tokens/`. Подключение и меню: `. .\depot-token.ps1`, затем `Show-DepotTokenMenu`. Прочитать токен в память: `$env:DEPOT_TOKEN = Get-DepotToken -Type org-token`.
+- 🛡️ Менеджер depot-токена (DPAPI-шифрование) — встроен в `mumu-menu.ps1` (`Show-DepotTokenMenu`, клавиша меню `[DT]`, без companion-файлов): токены depot.dev (`org-token`, `project-token`, `pull-token`) хранятся зашифрованными через DPAPI (CurrentUser) в `.depot-tokens/`. Прочитать токен в память из меню: `$env:DEPOT_TOKEN = Get-DepotToken -Type org-token`.
 - 🛡️ Менеджер GitFlic-токена (DPAPI-шифрование) — встроенная функция `Show-GitFlicTokenMenu` в `mumu-menu.ps1`: личный API-токен gitflic.ru хранится зашифрованным через DPAPI (CurrentUser) в `.gitflic-tokens/`. Пункт меню `[GF]` работает и без отдельного файла рядом. Прочитать токен в память: `$token = Get-GitFlicToken -Type api-token` (функция тоже встроена).
 - ⚙️ Depot CI — `.depot/workflows/`: быстрые Linux-проверки (`lint.yml` — actionlint + shellcheck, `repo-hygiene.yml` — orphan-files) идут на Depot, а Windows-задачи и релизы остаются в GitHub Actions. Обновить копии: `depot ci migrate workflows --yes --overwrite`; прогнать локально: `depot ci run --workflow .depot/workflows/lint.yml`. `update-bundle.yml` собирает ZIP со всеми файлами обновления и `update-bundle.sha256`, поэтому в настройках появился третий источник обновлений — **depot.dev**: `bootstrap-update.ps1 -Source depot` скачивает этот артефакт через Depot CLI и проверяет каждый файл по SHA-256 (нужны Depot CLI и org-token, иначе тихий откат на GitHub). Четвёртый источник — **gitflic.ru** (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu): `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и проверяет клон перед установкой — все файлы на месте, `.version` корректен и совпадает с `$scriptVer` в `mumu-menu.ps1`, а если в репозитории лежит `update-bundle.sha256`, каждый файл сверяется с ним байт-в-байт; анонимный клон идёт первым, сохранённый GitFlic-токен ([GF]) — только спасательная попытка, неполный репозиторий откатывается на GitHub.
 - 📊 Информация о версиях
@@ -92,7 +92,7 @@ cd .\mumumanager-cli-menu                     # папка ниже регист
 .\mumu-menu.ps1
 ```
 
-Клавиши меню `[DT]` и `[AT]` работают, только если рядом с `mumu-menu.ps1` лежат их companion-файлы (`depot-token.ps1`, `archil-token.ps1`): берите меню полным клоном или полным ZIP, а не одним файлом `mumu-menu.ps1`. Клавиша `[GF]` (GitFlic token manager) встроена прямо в `mumu-menu.ps1` и работает даже в однофайловой копии. Если companion-файла нет или он не загрузился, меню при старте печатает `WARNING: ... not found ...`, а клавиша — подсказку с именем отсутствующего файла, вместо ошибки «... не распознается как имя ...».
+Клавиши меню `[DT]` (менеджер токенов Depot), `[AT]` (менеджер токенов Archil) и `[GF]` (GitFlic token manager) встроены прямо в `mumu-menu.ps1` и работают даже в однофайловой копии — companion-файлы не нужны.
 
 `git clone` без второго аргумента создаёт папку с именем репозитория, поэтому в папке, куда вы клонировали, скрипта нет: `cd C:\test` и затем `.\mumu-menu.ps1` дадут «не является внутренней или внешней командой». Либо перейдите в созданную подпапку (как выше), либо задайте имя сразу: `git clone https://github.com/genrihx2/MuMuManager-CLI-Menu.git C:\test\MuMuMenu`, затем `cd C:\test\MuMuMenu`.
 
@@ -260,6 +260,14 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.90 (12.12.2026)
+
+- Менеджеры токенов Depot ([DT]) и Archil ([AT]) встроены в `mumu-menu.ps1` — companion-файлы `depot-token.ps1` / `archil-token.ps1` больше не нужны и удалены из репозитория. Меню в однофайловой копии стартует без `WARNING: ... not found ...`. DPAPI-хранилища (`.depot-tokens/tokens.dpapi`, `.archil-tokens/tokens.dpapi`) не изменились, сохранённые токены переносятся.
+- `bootstrap-update.ps1`: Depot-токен для обновления читается из встроенного [DT]-хранилища в `mumu-menu.ps1` (AST-извлечение, как у GitFlic), а не из companion-файла.
+- Pester 482 passed / 0 failed (repo layout); deployed layout (pwsh) 460 passed / 0 failed; PSScriptAnalyzer clean.
+
+**EN summary (v10.4.90):** Depot ([DT]) and Archil ([AT]) token managers are built into `mumu-menu.ps1`; companion files removed, single-file copy starts without warnings. DPAPI stores unchanged. Pester 482 passed / 0 failed.
 
 ### v10.4.89 (12.12.2026)
 
@@ -1034,6 +1042,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.90 | 12.12.2026 | Built-in Depot/Archil token managers ([DT]/[AT] without companion files); Pester 482 passed / 0 failed |
 | v10.4.89 | 12.12.2026 | Fix deployed-layout leg (RepoFiles tag on release-files guard); ships full v10.4.88 change set; Pester 472 passed / 0 failed |
 | v10.4.88 | 12.12.2026 | Built-in GitFlic token manager in mumu-menu.ps1 ([GF], no companion file); named [DT]/[AT] load failures; GitFlic clone in README; Pester 472 passed / 0 failed |
 | v10.4.87 | 12.12.2026 | gitflic.ru update source (git clone, gated, GitHub fallback); sync-gitflic workflow; Pester 471 passed / 0 failed |
@@ -1271,6 +1280,6 @@ Help flow:
 
 - [MuMuManager-CLI](https://github.com/MuMuManager-CLI)
 
-Depot token manager: `depot-token.ps1` (DPAPI, CurrentUser) — stores Depot org/project/pull tokens without plaintext on disk.
+Depot token manager: built-in `Show-DepotTokenMenu` in `mumu-menu.ps1` (DPAPI, CurrentUser) — stores Depot org/project/pull tokens without plaintext on disk. Menu entry `[DT]`, no companion file needed.
 
 GitFlic token manager: built-in `Show-GitFlicTokenMenu` in `mumu-menu.ps1` (DPAPI, CurrentUser) — stores a GitFlic personal API token without plaintext on disk. Menu entry `[GF]`; no companion file needed.

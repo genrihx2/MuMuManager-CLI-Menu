@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.89'
+$scriptVer = '10.4.90'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -183,40 +183,10 @@ if ($ScriptDir -match '^file:///') {
     $ScriptDir = [System.Uri]::new($ScriptDir).LocalPath
 }
 $ScriptDir = $ScriptDir.TrimEnd('\', '/')
-# Depot token manager (DPAPI) - optional companion script. Dot-source it so
-# its helpers (Show-DepotTokenMenu) are available as a menu entry [DT].
-# A failed load is shown on the console AND kept in $script:TokenLoadFailures:
-# Write-Debug alone hides it, and the later 'Show-...Menu is not recognized'
-# error does not say which file is missing or why it failed.
+# Token managers are built into this script: [DT] Depot, [AT] Archil,
+# [GF] GitFlic (see their sections below). No companion files are needed,
+# so a single-file copy of mumu-menu.ps1 keeps working menu keys.
 $script:TokenLoadFailures = @()
-# Loaded flags: Get-Command alone is not reliable - it finds a leftover
-# function definition from an earlier run in the same session. A flag set only
-# when THIS load succeeds is reliable per session.
-$script:DepotTokenLoaded = $false
-$script:ArchilTokenLoaded = $false
-function Test-TokenCompanionLoaded {
-    # True only when the companion file exists AND this session loaded it.
-    param([Parameter(Mandatory = $true)][string]$Kind, [Parameter(Mandatory = $true)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
-    switch ($Kind) {
-        'depot' { return [bool]$script:DepotTokenLoaded }
-        'archil' { return [bool]$script:ArchilTokenLoaded }
-        default { return $false }
-    }
-}
-$depotTokenPath = Join-Path $ScriptDir 'depot-token.ps1'
-if (-not (Test-Path -LiteralPath $depotTokenPath -PathType Leaf)) {
-    $script:TokenLoadFailures += "depot-token.ps1 not found next to mumu-menu.ps1 (menu items [DT] need it); copy the full repository folder, not only mumu-menu.ps1."
-} else {
-    try { . $depotTokenPath; $script:DepotTokenLoaded = $true } catch { $script:TokenLoadFailures += "depot-token.ps1 failed to load: $($_.Exception.Message)" }
-}
-# Archil token manager (DPAPI) - same pattern.
-$archilTokenPath = Join-Path $ScriptDir 'archil-token.ps1'
-if (-not (Test-Path -LiteralPath $archilTokenPath -PathType Leaf)) {
-    $script:TokenLoadFailures += "archil-token.ps1 not found next to mumu-menu.ps1 (menu items [AT] need it); copy the full repository folder, not only mumu-menu.ps1."
-} else {
-    try { . $archilTokenPath; $script:ArchilTokenLoaded = $true } catch { $script:TokenLoadFailures += "archil-token.ps1 failed to load: $($_.Exception.Message)" }
-}
 # GitFlic token manager: built-in function below (menu entry [GF]).
 # No companion file is needed, so [GF] works in a single-file copy too.
 $script:MenuLogFile = Join-Path $ScriptDir 'mumu-menu.log'
@@ -642,6 +612,693 @@ function Set-TokenFileAcl {
     } catch {
         Write-Warning "Could not restrict permissions on $Path : $($_.Exception.Message)"
     }
+}
+
+
+# =========================================================================
+# Depot token manager - built-in (menu entry [DT], DPAPI CurrentUser)
+# Tokens live encrypted in .depot-tokens\tokens.dpapi next to this script
+# (same store path/format as the former depot-token.ps1 companion).
+# Plaintext is never written to disk and never printed.
+# =========================================================================
+function Get-DepotTokenStorePath {
+    $baseDir = $ScriptDir
+    if ([string]::IsNullOrEmpty($baseDir)) { $baseDir = $PSScriptRoot }
+    if ([string]::IsNullOrEmpty($baseDir)) { $baseDir = (Get-Location).Path }
+    return [System.IO.Path]::Combine($baseDir, '.depot-tokens', 'tokens.dpapi')
+}
+$script:DepotTokenMetadata = @{
+    'org-token' = @{ Label = 'Depot organization token'; Hint = 'Organization Settings > API Tokens. This is the value DEPOT_TOKEN holds.' }
+    'project-token' = @{ Label = 'Depot project token'; Hint = 'Project-scoped token for container builds / registry pushes.' }
+    'pull-token' = @{ Label = 'Depot pull token'; Hint = 'Read-only registry pull token.' }
+}
+
+function ConvertTo-DepotBytes {
+    param([string]$Text, [System.Text.Encoding]$Encoding = [System.Text.Encoding]::UTF8)
+    return $Encoding.GetBytes($Text)
+}
+
+function ConvertFrom-DepotBytes {
+    param([byte[]]$Data, [System.Text.Encoding]$Encoding = [System.Text.Encoding]::UTF8)
+    return $Encoding.GetString($Data)
+}
+
+function Protect-DepotBytes {
+    param([byte[]]$Data)
+    $null = [Reflection.Assembly]::LoadWithPartialName('System.Security')
+    # Signature is Protect(Byte[] userData, Byte[] optionalEntropy,
+    # DataProtectionScope scope). There is no string-description overload on this
+    # CLR, so pass $null entropy.
+    return [System.Security.Cryptography.ProtectedData]::Protect(
+        $Data,
+        $null,
+        [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+}
+
+function Unprotect-DepotBytes {
+    param([byte[]]$Data)
+    $null = [Reflection.Assembly]::LoadWithPartialName('System.Security')
+    try {
+        return [System.Security.Cryptography.ProtectedData]::Unprotect(
+            $Data,
+            $null,
+            [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    } catch {
+        throw "Cannot decrypt the Depot token store. This is a CurrentUser DPAPI blob "
+            + "and is not portable between machines/users. Re-create the token with "
+            + "[O]/[P]/[L] from the menu instead of trying to read this file by hand."
+    }
+}
+
+# ---- token store (one DPAPI blob per token type) ----
+
+# Metadata token map (type -> { label, hint }). Only the label is stored inside
+# the protected blob; the hint is display-only and never persisted.
+
+function Save-DepotTokenStore {
+    param(
+        [hashtable]$TokensByKey,
+        [string]$Path = (Get-DepotTokenStorePath)
+    )
+    # rebuild a stable, sortable JSON blob from the metadata + encrypted payloads
+    $out = @{}
+    foreach ($k in $TokensByKey.Keys | Sort-Object) {
+        $out[$k] = @{
+            Label  = $script:DepotTokenMetadata[$k].Label
+            Cipher = [System.Convert]::ToBase64String($TokensByKey[$k].Cipher)
+        }
+    }
+    $json = ConvertTo-Json -InputObject $out -Depth 6 -Compress
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+    $protected = Protect-DepotBytes -Data $bytes
+    $dir = [System.IO.Path]::GetDirectoryName($Path)
+    if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    [System.IO.File]::WriteAllBytes($Path, $protected)
+}
+
+function Load-DepotTokenStore {
+    param([string]$Path = (Get-DepotTokenStorePath))
+    if (-not (Test-Path $Path)) {
+        return @{}
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    $plain = Unprotect-DepotBytes -Data $bytes
+    $json = [System.Text.Encoding]::UTF8.GetString($plain)
+    $decoded = ConvertFrom-Json -InputObject $json
+    $out = @{}
+    foreach ($k in $decoded.PSObject.Properties.Name) {
+        $meta = $script:DepotTokenMetadata[$k]
+        if ($null -eq $meta) { continue }
+        $out[$k] = @{
+            Label  = $meta.Label
+            Cipher = [System.Convert]::FromBase64String($decoded.($k).Cipher)
+        }
+    }
+    return $out
+}
+
+# ---- public commands ----
+
+function Store-DepotToken {
+    <#
+    .SYNOPSIS
+        Store a Depot token (org/project/pull) encrypted under DPAPI.
+    .DESCRIPTION
+        Prompts for the token value once. The plaintext is encrypted immediately
+        and only the DPAPI blob is written to disk.
+    .EXAMPLE
+        Store-DepotToken -Type org-token
+        Store-DepotToken -Type project-token -Force
+    #>
+    param(
+        [ValidateSet('org-token', 'project-token', 'pull-token')]
+        [Parameter(Position = 0, Mandatory = $true)]
+        [string]$Type,
+
+        [switch]$Force
+    )
+
+    $existing = (Load-DepotTokenStore)[$Type]
+    if ($null -ne $existing -and -not $Force) {
+        Write-Host "A $($script:DepotTokenMetadata[$Type].Label) is already stored."
+        Write-Host "Run with -Force to overwrite it."
+        return
+    }
+
+    Write-Host "Storing $($script:DepotTokenMetadata[$Type].Label)."
+    Write-Host "  Hint: $($script:DepotTokenMetadata[$Type].Hint)"
+    $label = $script:DepotTokenMetadata[$Type].Label
+
+    # Read value once; plaintext exists only in memory for this duration.
+    $value = Read-Host "Paste the $label (it will be encrypted immediately)"
+
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        Write-Host "Empty input. Nothing stored."
+        return
+    }
+
+    $bytes = ConvertTo-DepotBytes -Text $value
+    $cipher = Protect-DepotBytes -Data $bytes
+
+    $store = Load-DepotTokenStore
+    $store[$Type] = @{
+        Label  = $script:DepotTokenMetadata[$Type].Label
+        Cipher = $cipher
+    }
+    Save-DepotTokenStore -TokensByKey $store
+
+    # Never print the value or the ciphertext.
+    Write-Host "Stored $($script:DepotTokenMetadata[$Type].Label) encrypted under DPAPI (CurrentUser)."
+}
+
+function Get-DepotToken {
+    <#
+    .SYNOPSIS
+        Decrypt and return the stored Depot token (plaintext in memory only).
+    .DESCRIPTION
+        Returns the plaintext token to the caller. Never write it back to disk
+        and never print it by default.
+    .EXAMPLE
+        $env:DEPOT_TOKEN = Get-DepotToken -Type org-token
+    #>
+    param(
+        [ValidateSet('org-token', 'project-token', 'pull-token')]
+        [Parameter(Mandatory = $true)]
+        [string]$Type
+    )
+
+    $store = Load-DepotTokenStore
+    $entry = $store[$Type]
+    if ($null -eq $entry) {
+        Write-Warning "No stored $($script:DepotTokenMetadata[$Type].Label)."
+        return $null
+    }
+    try {
+        $bytes = Unprotect-DepotBytes -Data $entry.Cipher
+        return ConvertFrom-DepotBytes -Data $bytes
+    } catch {
+        Write-Error "Decryption failed for the stored $($script:DepotTokenMetadata[$Type].Label): $_"
+        return $null
+    }
+}
+
+function Test-DepotToken {
+    <#
+    .SYNOPSIS
+        Return $true if a given Depot token type is stored (encrypted) on disk.
+    .EXAMPLE
+        if (Test-DepotToken -Type org-token) { ... }
+    #>
+    param(
+        [ValidateSet('org-token', 'project-token', 'pull-token')]
+        [Parameter(Mandatory = $true)]
+        [string]$Type
+    )
+    $null -ne (Load-DepotTokenStore)[$Type]
+}
+
+function Remove-DepotToken {
+    <#
+    .SYNOPSIS
+        Remove a stored Depot token (the DPAPI blob is deleted).
+    .EXAMPLE
+        Remove-DepotToken -Type org-token
+    #>
+    param(
+        [ValidateSet('org-token', 'project-token', 'pull-token')]
+        [Parameter(Position = 0, Mandatory = $true)]
+        [string]$Type
+    )
+    $store = Load-DepotTokenStore
+    if ($null -eq $store -or $null -eq $store[$Type]) {
+        Write-Host "No stored $($script:DepotTokenMetadata[$Type].Label) to remove."
+        return
+    }
+    $store.Remove($Type)
+    $remaining = if ($null -ne $store) { $store.Count } else { 0 }
+    if ($remaining -gt 0) {
+        Save-DepotTokenStore -TokensByKey $store
+    } else {
+        # clean store file when nothing remains
+        if (Test-Path (Get-DepotTokenStorePath)) { Remove-Item -LiteralPath (Get-DepotTokenStorePath) -Force }
+        $dir = [System.IO.Path]::GetDirectoryName((Get-DepotTokenStorePath))
+        $children = if ($dir -and (Test-Path $dir)) { Get-ChildItem $dir -ErrorAction SilentlyContinue } else { $null }
+        if ($null -ne $children -and $children.Count -eq 0) {
+            Remove-Item -LiteralPath $dir -Force
+        }
+    }
+    Write-Host "Removed $($script:DepotTokenMetadata[$Type].Label) from the encrypted store."
+}
+
+function Show-DepotTokens {
+    <#
+    .SYNOPSIS
+        List which Depot token types are stored, without revealing any value.
+    #>
+    $store = Load-DepotTokenStore
+    if ($store.Count -eq 0) {
+        Write-Host "No Depot tokens stored."
+        return
+    }
+    foreach ($k in $store.Keys | Sort-Object) {
+        Write-Host "  [$k] $($store[$k].Label) (encrypted)"
+    }
+}
+
+# ---- public API ----
+# Export-ModuleMember is only meaningful inside a real module. When the file is
+# dot-sourced as a script (the common interactive/test usage here), functions are
+# already in scope and this call would throw - so run it as a no-op best effort.
+
+# ---- interactive menu (opt-in; run as:  & { Show-DepotTokenMenu } ) ----
+function Show-DepotTokenMenu {
+    <#
+    .SYNOPSIS
+        Interactive menu for storing / reading / removing / showing Depot tokens (DPAPI).
+    .DESCRIPTION
+        Console menu, repo-style: letter shortcuts, [0] Exit.
+        Never prints a token value; reading a token returns the plaintext to the
+        caller (so the caller can feed it to the Depot CLI as DEPOT_TOKEN).
+        Run via:  & { Show-DepotTokenMenu }
+    .EXAMPLE
+        & { Show-DepotTokenMenu }
+    #>
+    Write-Host ""
+    Write-Host "======================================" -ForegroundColor Cyan
+    Write-Host "    Depot Token Manager (DPAPI)" -ForegroundColor Cyan
+    Write-Host "======================================" -ForegroundColor Cyan
+    Write-Host ""
+    Write-Host "Stored tokens are encrypted under DPAPI (CurrentUser)."
+    Write-Host "Plaintext lives in memory only, briefly, when read."
+    Write-Host ""
+    $store = Load-DepotTokenStore
+    if ($store.Count -eq 0) {
+        Write-Host "No tokens stored."
+    } else {
+        foreach ($k in $store.Keys | Sort-Object) {
+            Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)"
+        }
+    }
+    Write-Host ""
+    Write-Host "  [O] Store  organization token (the value DEPOT_TOKEN holds)"
+    Write-Host "  [P] Store  project token"
+    Write-Host "  [L] Store  pull token"
+    Write-Host "  [R] Read   organization token (returns plaintext to caller)"
+    Write-Host "  [T] Test   token (is an organization token stored?)"
+    Write-Host "  [D] Delete organization token"
+    Write-Host "  [S] Show   tokens (show what is stored, no values)"
+    Write-Host "  [0] Exit"
+    Write-Host ""
+    $choice = (Read-Host "Choice").Trim().ToLowerInvariant()
+    switch ($choice) {
+        { $_ -eq 'o' -or $_ -eq 'org' } {
+            Store-DepotToken -Type org-token
+        }
+        { $_ -eq 'p' -or $_ -eq 'project' } {
+            Store-DepotToken -Type project-token
+        }
+        { $_ -eq 'l' -or $_ -eq 'pull' } {
+            Store-DepotToken -Type pull-token
+        }
+        { $_ -eq 'r' -or $_ -eq 'read' } {
+            $k = Get-DepotToken -Type org-token
+            if ($k) {
+                Write-Host ""
+                Write-Host "Organization token read into memory (do not paste it anywhere else)."
+                # The plaintext now lives in $k only; do NOT write it out.
+                # To use it:  $env:DEPOT_TOKEN = Get-DepotToken -Type org-token
+            }
+        }
+        { $_ -eq 't' -or $_ -eq 'test' } {
+            if (Test-DepotToken -Type org-token) {
+                Write-Host "An organization token is stored (encrypted)."
+            } else {
+                Write-Host "No organization token stored."
+            }
+        }
+        { $_ -eq 'd' -or $_ -eq 'delete' -or $_ -eq 'rm' } {
+            Remove-DepotToken -Type org-token
+        }
+        { $_ -eq 's' -or $_ -eq 'show' -or $_ -eq 'list' } {
+            Show-DepotTokens
+        }
+        { $_ -eq '0' -or $_ -eq 'exit' -or $_ -eq 'q' -or $_ -eq 'quit' } {
+            Write-Host "Bye."
+            return
+        }
+        default {
+            Write-Host "Unknown choice '$choice'."
+        }
+    }
+    Write-Host ""
+    $again = (Read-Host "Another operation? (y/n) [0] Exit, Enter = again").Trim().ToLowerInvariant()
+    if ($again -eq '0') { return }
+    Show-DepotTokenMenu
+}
+
+
+# =========================================================================
+# Archil token manager - built-in (menu entry [AT], DPAPI CurrentUser)
+# Tokens live encrypted in .archil-tokens\tokens.dpapi next to this script
+# (same store path/format as the former archil-token.ps1 companion).
+# Plaintext is never written to disk and never printed.
+# =========================================================================
+$TokenDirX = [System.IO.Path]::Combine($ScriptDir, '.archil-tokens')
+function Get-ArchilTokenStorePath {
+    $baseDir = $ScriptDir
+    if ([string]::IsNullOrEmpty($baseDir)) { $baseDir = $PSScriptRoot }
+    if ([string]::IsNullOrEmpty($baseDir)) { $baseDir = (Get-Location).Path }
+    return [System.IO.Path]::Combine($baseDir, '.archil-tokens', 'tokens.dpapi')
+}
+$script:ArchilTokenMetadata = @{
+    'api-key' = @{ Label = 'Archil API key'; Hint = 'Starts with "key-". From https://console.archil.com/api-keys.' }
+    'mount-token' = @{ Label = 'Archil mount token'; Hint = 'Often starts with "adt_". One-time mount token from SDK. Not the API key.' }
+}
+
+function ConvertTo-ArchilBytes {
+    param([string]$Text, [System.Text.Encoding]$Encoding = [System.Text.Encoding]::UTF8)
+    return $Encoding.GetBytes($Text)
+}
+
+function ConvertFrom-ArchilBytes {
+    param([byte[]]$Data, [System.Text.Encoding]$Encoding = [System.Text.Encoding]::UTF8)
+    return $Encoding.GetString($Data)
+}
+
+function Protect-ArchilBytes {
+    param([byte[]]$Data, [string]$Description = '')
+    $null = [Reflection.Assembly]::LoadWithPartialName('System.Security')
+    # Signature is Protect(Byte[] userData, Byte[] optionalEntropy,
+    # DataProtectionScope scope). There is no string-description overload on this
+    # CLR, so pass $null entropy; description is stored as store metadata only.
+    return [System.Security.Cryptography.ProtectedData]::Protect(
+        $Data,
+        $null,
+        [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+}
+
+function Unprotect-ArchilBytes {
+    param([byte[]]$Data)
+    $null = [Reflection.Assembly]::LoadWithPartialName('System.Security')
+    try {
+        return [System.Security.Cryptography.ProtectedData]::Unprotect(
+            $Data,
+            $null,
+            [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    } catch {
+        throw "Cannot decrypt the Archil token store. This is a CurrentUser DPAPI blob "
+            + "and is not portable between machines/users. Re-create the token with "
+            + "[S]tore from the menu instead of trying to read this file by hand."
+    }
+}
+
+# ---- token store (one DPAPI blob per token, one per type) ----
+
+# Metadata token map (type -> { label, hint }). Stored as JSON inside the
+# plaintext bytes before DPAPI protects them, so the store stays human-friendly
+# enough to inspect structure without ever leaking plaintext.
+
+function Save-ArchilTokenStore {
+    param([hashtable]$TokensByKey, [string]$Path = (Get-ArchilTokenStorePath))
+    # rebuild a stable, sortable JSON blob from the metadata + encrypted payloads
+    $out = @{}
+    foreach ($k in $TokensByKey.Keys | Sort-Object) {
+        $out[$k] = @{
+            Label  = $script:ArchilTokenMetadata[$k].Label
+            Cipher = [System.Convert]::ToBase64String($TokensByKey[$k].Cipher)
+        }
+    }
+    $json = ConvertTo-Json -InputObject $out -Depth 6 -Compress
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+    $protected = Protect-ArchilBytes -Data $bytes
+    $dir = [System.IO.Path]::GetDirectoryName($Path)
+    if ($dir) {
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    } else {
+        # Fallback: derive directory by removing the final path component.
+        $idx = $Path.LastIndexOf('\')
+        if ($idx -gt 0) { $dir = $Path.Substring(0, $idx) }
+        if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    }
+    [System.IO.File]::WriteAllBytes($Path, $protected)
+}
+
+function Load-ArchilTokenStore {
+    param([string]$Path = (Get-ArchilTokenStorePath))
+    if (-not (Test-Path $Path)) {
+        return @{}
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    $plain = Unprotect-ArchilBytes -Data $bytes
+    $json = [System.Text.Encoding]::UTF8.GetString($plain)
+    $decoded = ConvertFrom-Json -InputObject $json
+    $out = @{}
+    foreach ($k in $decoded.PSObject.Properties.Name) {
+        $meta = $script:ArchilTokenMetadata[$k]
+        if ($null -eq $meta) { continue }
+        $out[$k] = @{
+            Label  = $meta.Label
+            Cipher = [System.Convert]::FromBase64String($decoded.($k).Cipher)
+        }
+    }
+    return $out
+}
+
+# ---- public commands ----
+
+function Store-ArchilToken {
+    <#
+    .SYNOPSIS
+        Store an Archil token (api-key or mount-token) encrypted under DPAPI.
+    .DESCRIPTION
+        Prompts for the token value once (console masking disabled for copy-paste;
+        you can paste directly). The plaintext is encrypted immediately and only
+        the DPAPI blob is written to disk.
+    .EXAMPLE
+        Store-ArchilToken -Type api-key
+        Store-ArchilToken -Type mount-token -Force
+    #>
+    param(
+        [ValidateSet('api-key', 'mount-token')]
+        [Parameter(Position = 0, Mandatory = $true)]
+        [string]$Type,
+
+        [switch]$Force
+    )
+
+    $existing = (Load-ArchilTokenStore)[$Type]
+    if ($null -ne $existing -and -not $Force) {
+        Write-Host "A $($script:ArchilTokenMetadata[$Type].Label) is already stored."
+        Write-Host "Run with -Force to overwrite it."
+        return
+    }
+
+    Write-Host "Storing $($script:ArchilTokenMetadata[$Type].Label)."
+    Write-Host "  Hint: $($script:ArchilTokenMetadata[$Type].Hint)"
+    $label = $script:ArchilTokenMetadata[$Type].Label
+
+    # Read value once; plain text exists only in memory for this duration.
+    $value = Read-Host "Paste the $label (it will be encrypted immediately)"
+
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        Write-Host "Empty input. Nothing stored."
+        return
+    }
+
+    $bytes = ConvertTo-ArchilBytes -Text $value
+    $cipher = Protect-ArchilBytes -Data $bytes -Description "Archil $Type token (CurrentUser)"
+
+    $store = Load-ArchilTokenStore
+    $store[$Type] = @{
+        Label  = $script:ArchilTokenMetadata[$Type].Label
+        Cipher = $cipher
+    }
+    Save-ArchilTokenStore -TokensByKey $store
+
+    # Never print the value or the ciphertext.
+    Write-Host "Stored $($script:ArchilTokenMetadata[$Type].Label) encrypted under DPAPI (CurrentUser)."
+}
+
+function Get-ArchilToken {
+    <#
+    .SYNOPSIS
+        Decrypt and return the stored Archil token (plaintext in memory only).
+    .DESCRIPTION
+        Returns the plaintext token to the caller. This is the ONLY place it leaves
+        the DPAPI blob, and it lives only in memory while the caller holds it.
+        Never write the plaintext back to disk, never print it by default.
+    .EXAMPLE
+        $apiKey = Get-ArchilToken -Type api-key
+        if ($apiKey) { ... } else { "No API key stored." }
+    #>
+    param(
+        [ValidateSet('api-key', 'mount-token')]
+        [Parameter(Mandatory = $true)]
+        [string]$Type
+    )
+
+    $store = Load-ArchilTokenStore
+    $entry = $store[$Type]
+    if ($null -eq $entry) {
+        Write-Warning "No stored $($script:ArchilTokenMetadata[$Type].Label)."
+        return $null
+    }
+    try {
+        $bytes = Unprotect-ArchilBytes -Data $entry.Cipher
+        return ConvertFrom-ArchilBytes -Data $bytes
+    } catch {
+        Write-Error "Decryption failed for the stored $($script:ArchilTokenMetadata[$Type].Label): $_"
+        return $null
+    }
+}
+
+function Test-ArchilToken {
+    <#
+    .SYNOPSIS
+        Return $true if a given token type is stored (encrypted) on disk.
+    .EXAMPLE
+        if (Test-ArchilToken -Type api-key) { ... }
+    #>
+    param(
+        [ValidateSet('api-key', 'mount-token')]
+        [Parameter(Mandatory = $true)]
+        [string]$Type
+    )
+    $null -ne (Load-ArchilTokenStore)[$Type]
+}
+
+function Remove-ArchilToken {
+    <#
+    .SYNOPSIS
+        Remove a stored Archil token (the DPAPI blob is deleted).
+    .EXAMPLE
+        Remove-ArchilToken -Type api-key
+    #>
+    param(
+        [ValidateSet('api-key', 'mount-token')]
+        [Parameter(Position = 0, Mandatory = $true)]
+        [string]$Type
+    )
+    $store = Load-ArchilTokenStore
+    if ($null -eq $store -or $null -eq $store[$Type]) {
+        Write-Host "No stored $($script:ArchilTokenMetadata[$Type].Label) to remove."
+        return
+    }
+    $store.Remove($Type)
+    $remaining = if ($null -ne $store) { $store.Count } else { 0 }
+    if ($remaining -gt 0) {
+        Save-ArchilTokenStore -TokensByKey $store
+    } else {
+        # clean store file when nothing remains
+        if (Test-Path (Get-ArchilTokenStorePath)) { Remove-Item -LiteralPath (Get-ArchilTokenStorePath) -Force }
+        $children = if (Test-Path $TokenDirX) { Get-ChildItem $TokenDirX -ErrorAction SilentlyContinue } else { $null }
+        if ($null -ne $children -and $children.Count -eq 0) {
+            Remove-Item -LiteralPath $TokenDirX -Force
+        }
+    }
+    Write-Host "Removed $($script:ArchilTokenMetadata[$Type].Label) from the encrypted store."
+}
+
+function Show-ArchilTokens {
+    <#
+    .SYNOPSIS
+        List which token types are stored, without revealing any value.
+    #>
+    $store = Load-ArchilTokenStore
+    if ($store.Count -eq 0) {
+        Write-Host "No Archil tokens stored."
+        return
+    }
+    foreach ($k in $store.Keys | Sort-Object) {
+        Write-Host "  [$( $k )] $($store[$k].Label) (encrypted)"
+    }
+}
+
+# ---- public API ----
+# Export-ModuleMember is only meaningful inside a real module. When the file is
+# dot-sourced as a script (the common interactive/test usage here), functions are
+# already in scope and this call would throw — so run it as a no-op best effort.
+
+# ---- interactive menu (opt-in; run as:  & { Show-ArchilTokenMenu } ) ----
+function Show-ArchilTokenMenu {
+    <#
+    .SYNOPSIS
+        Interactive menu for storing / reading / removing / showing Archil tokens (DPAPI).
+    .DESCRIPTION
+        Console menu, repo-style: numbered options + letter shortcuts, [0] Exit.
+        Never prints a token value; reading a token returns the plaintext to the
+        caller (so the caller can feed it to archil-storage.mjs / check:archil).
+        Run via:  & { Show-ArchilTokenMenu }
+    .EXAMPLE
+        & { Show-ArchilTokenMenu }
+    #>
+    Write-Host ""
+    Write-Host "======================================" -ForegroundColor Cyan
+    Write-Host "    Archil Token Manager (DPAPI)" -ForegroundColor Cyan
+    Write-Host "======================================" -ForegroundColor Cyan
+    Write-Host ""
+    Write-Host "Stored tokens are encrypted under DPAPI (CurrentUser)."
+    Write-Host "Plaintext lives in memory only, briefly, when read."
+    Write-Host ""
+    $store = Load-ArchilTokenStore
+    if ($store.Count -eq 0) {
+        Write-Host "No tokens stored."
+    } else {
+        foreach ($k in $store.Keys | Sort-Object) {
+            Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)"
+        }
+    }
+    Write-Host ""
+    Write-Host "  [S]tore  API key   (key- from console.archil.com/api-keys)"
+    Write-Host "  [M]ount  token     (adt_ … one-time mount token, optional)"
+    Write-Host "  [R]ead   API key   (returns plaintext to caller)"
+    Write-Host "  [T]est   token     (is an API key stored?)"
+    Write-Host "  [D]elete API key"
+    Write-Host "  [L]ist   tokens    (show what is stored, no values)"
+    Write-Host "  [0] Exit"
+    Write-Host ""
+    $choice = (Read-Host "Choice").Trim().ToLowerInvariant()
+    switch ($choice) {
+        { $_ -eq 's' -or $_ -eq 'store' -or $_ -eq 'api' } {
+            Store-ArchilToken -Type api-key
+        }
+        { $_ -eq 'm' -or $_ -eq 'mount' -or $_ -eq 'adt' } {
+            Store-ArchilToken -Type mount-token
+        }
+        { $_ -eq 'r' -or $_ -eq 'read' } {
+            $k = Get-ArchilToken -Type api-key
+            if ($k) {
+                Write-Host ""
+                Write-Host "API key read into memory (do not paste it anywhere else)."
+                # The plaintext now lives in $k only; do NOT write it out.
+                # To use it, call Get-ArchilToken from your own script and pass it on.
+            }
+        }
+        { $_ -eq 't' -or $_ -eq 'test' } {
+            if (Test-ArchilToken -Type api-key) {
+                Write-Host "An API key is stored (encrypted)."
+            } else {
+                Write-Host "No API key stored."
+            }
+        }
+        { $_ -eq 'd' -or $_ -eq 'delete' -or $_ -eq 'rm' } {
+            Remove-ArchilToken -Type api-key
+        }
+        { $_ -eq 'l' -or $_ -eq 'list' -or $_ -eq 'show' } {
+            Show-ArchilTokens
+        }
+        { $_ -eq '0' -or $_ -eq 'exit' -or $_ -eq 'q' -or $_ -eq 'quit' } {
+            Write-Host "Bye."
+            return
+        }
+        default {
+            Write-Host "Unknown choice '$choice'."
+        }
+    }
+    Write-Host ""
+    $again = (Read-Host "Another operation? (y/n) [0] Exit, Enter = again").Trim().ToLowerInvariant()
+    if ($again -eq '0') { return }
+    Show-ArchilTokenMenu
 }
 
 # =========================================================================
@@ -6007,15 +6664,6 @@ function Show-Menu {
     # wipe is best-effort. Without this the very first screen tripped the
     # menu trap with "Invalid argument" before any option could be picked.
     try { Clear-Host } catch { Write-Debug "Clear-Host unavailable: $($_.Exception.Message)" }
-    # Companion load failures (depot/archil/gitflic token managers): print
-    # them AFTER the clear, otherwise the first screen wipe erases them at
-    # startup and the user only meets the unnamed 'not recognized' error.
-    if ($script:TokenLoadFailures -and $script:TokenLoadFailures.Count -gt 0) {
-        foreach ($loadFailure in $script:TokenLoadFailures) {
-            Write-Host "WARNING: $loadFailure" -ForegroundColor Yellow
-        }
-        Write-Host ""
-    }
 
     # The single screen the menu has always been: same keys, same order, same
     # wording. Only the presentation changed - a framed header carrying the
@@ -15621,14 +16269,8 @@ do {
         't' { Start-App }
         'e' { Export-Emulator }
         'k' { Update-Token }
-        'dt' {
-            if (Test-TokenCompanionLoaded -Kind 'depot' -Path $depotTokenPath) { Show-DepotTokenMenu }
-            else { Write-Host "depot-token.ps1 is not loaded, so [DT] cannot open. Fix: keep depot-token.ps1 in the same folder as mumu-menu.ps1 (full clone or full ZIP), then restart the menu." -ForegroundColor Yellow }
-        }
-        'at' {
-            if (Test-TokenCompanionLoaded -Kind 'archil' -Path $archilTokenPath) { Show-ArchilTokenMenu }
-            else { Write-Host "archil-token.ps1 is not loaded, so [AT] cannot open. Fix: keep archil-token.ps1 in the same folder as mumu-menu.ps1 (full clone or full ZIP), then restart the menu." -ForegroundColor Yellow }
-        }
+        'dt' { Show-DepotTokenMenu }
+        'at' { Show-ArchilTokenMenu }
         'gf' { Show-GitFlicTokenMenu }
         'vk' { Set-VTApiKeyMenu }
         'z' { Test-Security }

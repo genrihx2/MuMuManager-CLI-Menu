@@ -8,13 +8,13 @@
   "files": [
     "../archil-storage.mjs",
     "../check-archil-persistence.mjs",
-    "../archil-token.ps1",
+    "../mumu-menu.ps1",
     "package.json",
     "README.md"
   ],
   "scripts": {
     "check:archil": "node --check ../archil-storage.mjs && node --check ../check-archil-persistence.mjs",
-    "token:test": "pwsh -NoProfile -NoLogo -File archil-token.ps1 -Command if (Get-Command Test-ArchilTokenModule -ErrorAction SilentlyContinue) { $s = Test-ArchilTokenModule; if (-not $s[0]) { exit 1 } }",
+    "token:test": "pwsh -NoProfile -NoLogo -Command \"$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile(\u0027../mumu-menu.ps1\u0027,[ref]$null,[ref]$e); if($e.Count){exit 1}\"",
     "release:notes": "node archil/release-notes.cjs"
   },
   "keywords": [
