@@ -4127,7 +4127,18 @@ try {
         }
         # EXE version details are shown only after the key press above; keep
         # the full dump available via [V].
-        if ($script:RunStartupChecks) { Show-MumuExeVersions }
+        if ($script:RunStartupChecks) {
+            Show-MumuExeVersions
+            # Keep the output on screen until the user is ready; otherwise
+            # the main menu's Clear-Host wipes it immediately.
+            Write-Host ''
+            Write-Host 'Press any key to continue to the menu...' -ForegroundColor DarkGray
+            $stdinRedirected = $false
+            try { $stdinRedirected = [Console]::IsInputRedirected } catch { $stdinRedirected = $true }
+            if (-not $stdinRedirected) {
+                try { $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch { }
+            }
+        }
         # 'Version info' screen appearing before any key press). They remain
         # available on demand via menu option [V] (Show-VersionInfo).
     }
