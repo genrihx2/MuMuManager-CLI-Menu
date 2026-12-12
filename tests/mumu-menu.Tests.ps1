@@ -317,7 +317,9 @@ Describe 'Test-ReleaseZip (ZIP self-test)' {
         }
     }
 
-    It 'release file set matches release-files.txt (installed-smoke regression, commit cdcd7d3)' {
+    # Tagged RepoFiles: release-files.txt is a repo-only file; the deployed
+    # fixture never carries it, so this guard test is excluded there.
+    It 'release file set matches release-files.txt (installed-smoke regression, commit cdcd7d3)' -Tag 'RepoFiles' {
         # release.yml builds the ZIP from release-files.txt, but Test-ReleaseZip
         # verifies against the hard-coded 14-file list in bootstrap-update.ps1
         # and mumu-menu.ps1. When cdcd7d3 added gitflic-token.ps1 to
