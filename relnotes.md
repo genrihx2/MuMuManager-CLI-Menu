@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.87 | 2026-12-12 | Latest |
+| v10.4.88 | 2026-12-12 | Latest |
+| v10.4.87 | 2026-12-12 | — |
 | v10.4.86 | 2026-12-12 | - |
 | v10.4.85 | 2026-12-12 | - |
 | v10.4.84 | 2026-12-12 | Latest |
@@ -107,6 +108,14 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.88 (2026-12-12)
+
+- GitFlic token manager is now built into mumu-menu.ps1 (Show-GitFlicTokenMenu and helpers); menu key [GF] works without a companion file, and the old gitflic-token.ps1 is removed from the release file set. The DPAPI store (.gitflic-tokens/tokens.dpapi) is unchanged, so saved tokens carry over.
+- [DT]/[AT] companion load failures are named on the first menu screen and on key press instead of surfacing as a bare "not recognized" error.
+- bootstrap-update.ps1 reads the saved GitFlic deploy token from the built-in store in mumu-menu.ps1 (AST extraction); the rescue clone path is unchanged.
+- README: GitFlic mirror clone added to the quick-start and reinstall steps.
+- Tests: Pester - 472 passed / 0 failed (new release-file-set guard); PSScriptAnalyzer - 0 findings.
 
 ## v10.4.87 (2026-12-12)
 

@@ -261,6 +261,16 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.88 (12.12.2026)
+
+- GitFlic token manager moved into `mumu-menu.ps1` as built-in functions (`Show-GitFlicTokenMenu`); menu key `[GF]` no longer needs the separate `gitflic-token.ps1` companion file and works in a single-file copy. The DPAPI store (`.gitflic-tokens/tokens.dpapi`) format is unchanged.
+- Companion load failures for `[DT]`/`[AT]` are now named on the first menu screen and on key press, instead of the cryptic "not recognized" error.
+- `bootstrap-update.ps1` reads the saved GitFlic deploy token from the built-in store (AST-extracted from `mumu-menu.ps1`); rescue clone unchanged.
+- README quick-start and reinstall steps now also show the GitFlic mirror clone (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu, branch `master`).
+- Pester 472 passed / 0 failed (new guard test: release file set vs `release-files.txt`); PSScriptAnalyzer 0 findings.
+
+**EN summary (v10.4.88):** Built-in GitFlic token manager in the menu ([GF] without a companion file); named load failures for [DT]/[AT]; guard test against release-file-set drift that broke installed-smoke #375 at cdcd7d3. Pester 472 passed / 0 failed.
+
 ### v10.4.87 (12.12.2026)
 
 - New update source **gitflic.ru**: `bootstrap-update.ps1 -Source gitflic` clones https://gitflic.ru/project/kinfe331/mumumanager-cli-menu (branch master) and gates the clone (all shipped files present, `.version` well-formed and matching `$scriptVer`, `update-bundle.sha256` verified when present); an incomplete GitFlic repository falls back to GitHub. Anonymous clone first, saved GitFlic token ([GF]) only as rescue. Fallback chain: gitflic -> cdn -> github.
@@ -1016,6 +1026,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.88 | 12.12.2026 | Built-in GitFlic token manager in mumu-menu.ps1 ([GF], no companion file); named [DT]/[AT] load failures; GitFlic clone in README; Pester 472 passed / 0 failed |
 | v10.4.87 | 12.12.2026 | gitflic.ru update source (git clone, gated, GitHub fallback); sync-gitflic workflow; Pester 471 passed / 0 failed |
 | v10.4.86 | 12.12.2026 | Token managers (GitHub/Depot/Archil) in menu [K]/[DT]/[AT]; quiet startup; gated Version info behind key press; Pester 464 passed / 0 failed |
 | v10.4.85 | 12.12.2026 | Simplify About-window update flow; token only as rescue; selected source applied; depot-token wired Pester 461 passed / 0 failed |
