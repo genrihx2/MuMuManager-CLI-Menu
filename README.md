@@ -1157,6 +1157,7 @@ mumu-menu.cmd
   [K] GitHub token manager
   [DT] Depot token manager (DPAPI)
   [AT] Archil token manager (DPAPI)
+  [GF] GitFlic token manager (DPAPI)
   [VK] Set VirusTotal API key
   [CRT] Create/sign certificate
   [Z] Security audit (disabled)
