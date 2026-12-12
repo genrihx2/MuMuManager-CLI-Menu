@@ -3837,16 +3837,10 @@ if ($Update) {
 # Read-only update check at startup; installs only via menu option [U].
 # Skipped for -Action runs: a batch caller asked for one operation, not for a
 # network round-trip and banner noise mixed into its output.
-if (-not $Action) {
-    # Probe first: without a reachable API the full check sits in curl retries
-    # for minutes and the menu does not load (field report). One short probe
-    # decides, and the skip is one line instead of a stuck console.
-    if ($script:GitHubApiQuick) {
-        try { Update-FromGitHub -Passive } catch { Write-Debug "Startup update check failed: $($_.Exception.Message)" }
-    } else {
-        Write-Host 'Update check skipped: api.github.com is unreachable.' -ForegroundColor DarkGray
-    }
-}
+# Passive update check is deferred: it no longer runs or prints at startup,
+# so the menu opens without update/version lines. On-demand checks remain
+# available via menu option [U] (update) and [V] (version info).
+# (The block is intentionally left empty; keep -Action handling above.)
 
 # Auto-detected versions of the player/updater EXEs (never manual input).
 # The install location is DISCOVERED, not assumed: MuMuManager's own
@@ -4111,7 +4105,7 @@ try {
             Write-Host ''
             Start-Sleep -Seconds 3
         } else {
-            Write-Host "MuMu $InstalledVersion OK" -ForegroundColor DarkGray
+            # Silent on the happy path: no version line at startup.
         }
         # EXE version details are NOT dumped at startup (they looked like a
         # 'Version info' screen appearing before any key press). They remain
