@@ -8883,9 +8883,12 @@ function Set-EphemeralToken {
 
 function Update-Token {
     Write-Host ''
-    Write-Host 'GitHub Token Manager' -ForegroundColor Cyan
+    Write-Host '======================================' -ForegroundColor Cyan
+    Write-Host '    GitHub Token Manager (DPAPI)' -ForegroundColor Cyan
+    Write-Host '======================================' -ForegroundColor Cyan
     Write-Host ''
 
+    while ($true) {
     $stored = $false
     $tokenPath = $null
     if (Test-Path -LiteralPath $DpapiTokenFile -PathType Leaf) {
@@ -8943,6 +8946,7 @@ function Update-Token {
         Write-Host '  [1] Update token' -ForegroundColor Yellow
         Write-Host '  [2] Test token' -ForegroundColor Yellow
         Write-Host '  [3] Remove token (public repo)' -ForegroundColor Yellow
+        Write-Host '  [S] Show stored token' -ForegroundColor Yellow
         Write-Host '  [E] Use token for this session only (not saved)' -ForegroundColor DarkCyan
         Write-Host '  [0] Cancel' -ForegroundColor Yellow
         $choice = Read-Host 'Select option'
@@ -8951,20 +8955,24 @@ function Update-Token {
             Remove-Item -LiteralPath $DpapiTokenFile -Force -ErrorAction SilentlyContinue
             Remove-Item -LiteralPath $TokenFile -Force -ErrorAction SilentlyContinue
             Write-Host 'Token removed! Auto-update works without token for public repos.' -ForegroundColor Green
-            return
+            continue
         } elseif ($choice -eq '2') {
             if ($user -and $user.login) {
                 Write-Host "Token is valid for user: $($user.login)" -ForegroundColor Green
             } else {
                 Write-Host 'Token is invalid or expired!' -ForegroundColor Red
             }
-            return
+            continue
         } elseif ($choice -eq 'e' -or $choice -eq 'E') {
             Set-EphemeralToken
+            continue
+        } elseif ($choice -eq 's' -or $choice -eq 'S') {
+            continue
+        } elseif ($choice -eq '0') {
             return
         } elseif ($choice -ne '1') {
             Write-Host 'Cancelled.' -ForegroundColor Yellow
-            return
+            continue
         }
     } else {
         Write-Host 'No token configured.' -ForegroundColor Yellow
@@ -8974,10 +8982,12 @@ function Update-Token {
         $choice = Read-Host 'Select option'
         if ($choice -eq 'e' -or $choice -eq 'E') {
             Set-EphemeralToken
+            continue
+        } elseif ($choice -eq '0') {
             return
         } elseif ($choice -ne '1') {
             Write-Host 'Cancelled.' -ForegroundColor Yellow
-            return
+            continue
         }
     }
 
@@ -9022,6 +9032,7 @@ function Update-Token {
     } else {
         Write-Host 'Cancelled (empty input).' -ForegroundColor Yellow
     }
+    }  # end while
 }
 
 function Download-Repository {
@@ -13258,7 +13269,7 @@ function Set-DeviceModel {
         $code  = Read-Host 'Model code (e.g. SM-A546E)'
         if (-not $brand -or -not $model) {
             Write-Host 'Cancelled.' -ForegroundColor Yellow
-            return
+            continue
         }
         if (-not $code) { $code = $model }
     } elseif ($choice -match '^\d+$' -and [int]$choice -ge 1 -and [int]$choice -le $presets.Count) {

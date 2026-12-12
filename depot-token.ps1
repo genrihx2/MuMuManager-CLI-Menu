@@ -318,9 +318,9 @@ function Show-DepotTokenMenu {
         & { Show-DepotTokenMenu }
     #>
     Write-Host ""
-    Write-Host "======================================"
-    Write-Host "    Depot Token Manager (DPAPI)"
-    Write-Host "======================================"
+    Write-Host "======================================" -ForegroundColor Cyan
+    Write-Host "    Depot Token Manager (DPAPI)" -ForegroundColor Cyan
+    Write-Host "======================================" -ForegroundColor Cyan
     Write-Host ""
     Write-Host "Stored tokens are encrypted under DPAPI (CurrentUser)."
     Write-Host "Plaintext lives in memory only, briefly, when read."

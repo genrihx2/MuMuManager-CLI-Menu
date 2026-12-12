@@ -310,9 +310,9 @@ function Show-ArchilTokenMenu {
         & { Show-ArchilTokenMenu }
     #>
     Write-Host ""
-    Write-Host "======================================"
-    Write-Host "    Archil Token Manager (DPAPI)"
-    Write-Host "======================================"
+    Write-Host "======================================" -ForegroundColor Cyan
+    Write-Host "    Archil Token Manager (DPAPI)" -ForegroundColor Cyan
+    Write-Host "======================================" -ForegroundColor Cyan
     Write-Host ""
     Write-Host "Stored tokens are encrypted under DPAPI (CurrentUser)."
     Write-Host "Plaintext lives in memory only, briefly, when read."
