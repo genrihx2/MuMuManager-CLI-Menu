@@ -2576,7 +2576,6 @@ function Show-AboutWindow {
             # runs the bootstrap instead of the menu updater.
             $bootstrap = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
             $chain = @(Get-UpdateFallbackChain -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap)
-            if ($chain.Count -eq 0) { $chain = @(Get-UpdateCommand -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap | ForEach-Object { [pscustomobject]@{ Source = $script:UpdateSource; Updater = $_.Updater; Args = $_.Args } }) }
             $dlg.Tag.Chain = $chain
             $dlg.Tag.ChainIndex = 0
             # Run only the first step of the chain. Get-UpdateFallbackChain is
