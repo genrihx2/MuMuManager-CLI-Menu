@@ -39,10 +39,17 @@ if ($MyInvocation.InvocationName -ne '.') {
 }
 
 # ---- paths (next to the script, like archil-token.ps1) ----
-function Get-ModuleDir { Split-Path -LiteralPath $PSScriptRoot -Parent }
-try { $ScriptDir = Get-ModuleDir } catch { $ScriptDir = $PWD.Path }
-$TokenDir = $ScriptDir + [System.IO.Path]::DirectorySeparatorChar + '.depot-tokens'
-$StoreFile = $TokenDir + [System.IO.Path]::DirectorySeparatorChar + 'tokens.dpapi'
+# Use $PSScriptRoot (this file's own directory). Do NOT use
+# Split-Path -LiteralPath -Parent: that call fails here with
+# AmbiguousParameterSet, and falling back to the current directory made the
+# store depend on where the user ran the command, so a token saved from one
+# folder was "not found" from another. $PSScriptRoot is empty only when the
+# text is piped/eval'd with no file, where the current directory is the only
+# sane fallback.
+$ScriptDir = $PSScriptRoot
+if ([string]::IsNullOrEmpty($ScriptDir)) { $ScriptDir = (Get-Location).Path }
+$TokenDir = [System.IO.Path]::Combine($ScriptDir, '.depot-tokens')
+$StoreFile = [System.IO.Path]::Combine($TokenDir, 'tokens.dpapi')
 
 # ---- DPAPI helpers (CurrentUser scope; follows the repo's existing choice) ----
 $null = [Reflection.Assembly]::LoadWithPartialName('System.Security')
