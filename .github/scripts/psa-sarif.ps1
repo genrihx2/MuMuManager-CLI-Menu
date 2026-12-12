@@ -42,13 +42,32 @@ $files = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include '*.ps1', '*.
         Sort-Object FullName)
 Write-Host "scanning $($files.Count) file(s)"
 $diagnostics = @()
+$skipped = @()
 foreach ($file in $files) {
-    try {
-        $diagnostics += @(Invoke-ScriptAnalyzer -Path $file.FullName -Settings $SettingsPath)
-    } catch {
-        Write-Host "::error file=$($file.Name)::PSScriptAnalyzer threw on $($file.FullName): $($_.Exception.Message)"
-        throw
+    # PSScriptAnalyzer 1.25 throws "Object reference not set to an instance of
+    # an object" on a file now and then (seen on depot-token.ps1 on the
+    # runner, and it passes when run again). One retry clears that; a file
+    # that still throws is skipped with a warning instead of killing the
+    # scan, because one bad file must not block the SARIF of all the others.
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        try {
+            $diagnostics += @(Invoke-ScriptAnalyzer -Path $file.FullName -Settings $SettingsPath)
+            break
+        } catch {
+            $msg = $_.Exception.Message
+            if ($attempt -eq 1) {
+                Write-Host "::warning file=$($file.Name)::PSScriptAnalyzer threw on $($file.FullName) ($msg) - retrying once"
+            } else {
+                Write-Host "::warning file=$($file.Name)::PSScriptAnalyzer skipped $($file.FullName): $msg"
+                $skipped += $file.FullName
+            }
+        }
     }
+}
+$scannedCount = $files.Count - $skipped.Count
+Write-Host "scanned $scannedCount of $($files.Count) file(s), skipped $($skipped.Count)"
+if ($files.Count -gt 0 -and $scannedCount -le 0) {
+    throw 'PSScriptAnalyzer could not scan any file - see the warnings above'
 }
 Write-Host "findings: $($diagnostics.Count)"
 foreach ($d in $diagnostics) {

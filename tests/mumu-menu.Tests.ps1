@@ -4599,6 +4599,14 @@ Describe 'PSScriptAnalyzer settings (PowerShell 5.1 compatibility gate)' {
         $scanner = Get-Content -Raw -LiteralPath (Join-Path $root '.github/scripts/psa-sarif.ps1')
         ($scanner -match 'PSScriptAnalyzerSettings\.psd1') | Should -BeTrue
         ($scanner -match 'Invoke-ScriptAnalyzer[^\n]*-Settings') | Should -BeTrue
+
+        # PSScriptAnalyzer 1.25 throws a NullReferenceException on a file now
+        # and then. The scan must retry once, then skip that one file and
+        # still publish the SARIF of the rest - dying on one file used to make
+        # the whole job report "the scan did not run".
+        ($scanner -match 'retrying once') | Should -BeTrue
+        ($scanner -match 'PSScriptAnalyzer skipped') | Should -BeTrue
+        ($scanner -match 'could not scan any file') | Should -BeTrue
     }
 }
 
