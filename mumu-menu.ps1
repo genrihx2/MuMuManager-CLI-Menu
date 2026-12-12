@@ -3841,10 +3841,12 @@ if ($Update) {
 # menu opens cleanly. Press any key to run them; on-demand checks remain
 # available via [U] and [V].
 if (-not $Action) {
-    Write-Host ''
-    Write-Host 'Press any key to run the startup update check and Version info (or skip) ...' -ForegroundColor DarkGray
     $stdinRedirected = $false
     try { $stdinRedirected = [Console]::IsInputRedirected } catch { $stdinRedirected = $true }
+    if (-not $stdinRedirected) {
+        Write-Host ''
+        Write-Host 'Press any key to run the startup update check and Version info (or skip) ...' -ForegroundColor DarkGray
+    }
     $script:RunStartupChecks = $false
     if (-not $stdinRedirected) {
         try { $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown'); $script:RunStartupChecks = $true } catch { $script:RunStartupChecks = $false }
