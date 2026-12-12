@@ -27,8 +27,16 @@
   Windows only: DPAPI CurrentUser is part of Windows. The store does not
   move between machines or users.
 #>
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
+# Tighten the session only when this file is RUN directly, not when it is
+# dot-sourced. Dot-sourcing runs in the caller's scope, so an unconditional
+# Set-StrictMode / $ErrorActionPreference would change the whole interactive
+# session and make unrelated commands fail ("ничего не работает" after a
+# plain  . .\depot-token.ps1 ). $MyInvocation.InvocationName is '.' when the
+# file is dot-sourced.
+if ($MyInvocation.InvocationName -ne '.') {
+    Set-StrictMode -Version Latest
+    $ErrorActionPreference = 'Stop'
+}
 
 # ---- paths (next to the script, like archil-token.ps1) ----
 function Get-ModuleDir { Split-Path -LiteralPath $PSScriptRoot -Parent }
