@@ -1223,6 +1223,7 @@ mumu-menu.cmd
   [SIM] Change SIM operator / country (MCC/MNC)
   [SIM+] View / clear auto-apply SIM config
   [SC] SIM check (all properties)
+  [PC] Play certification check (Google Play sign-in blocked?)
   [AI] Set Android ID
   [MAC] Set MAC address
   [DI] Random device IDs
