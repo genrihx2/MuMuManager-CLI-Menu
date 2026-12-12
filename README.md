@@ -38,7 +38,7 @@
 - 🛡️ Менеджер GitHub-токена (DPAPI-шифрование)
 
 > Хранилище токена — `.github-token.dpapi`, зашифрованный DPAPI-блоб (CurrentUser). Это не простая строка и не portable-файл: ручная попытка расшифровки в стороннем PowerShell может вообще не выполниться, если среда не загружает `System.Security.Cryptography.ProtectedData`, а сам блоб не читается после перемещения между машинами/пользователями. В таких случаях восстановление — через меню `[K]`, а не редактированием или ручным дешифрованием файла.
-- 🔑 Менеджер токенов Depot (`depot-token.ps1`): токены depot.dev (`org-token`, `project-token`, `pull-token`) хранятся зашифрованными через DPAPI (CurrentUser) в `.depot-tokens/`. Подключение и меню: `. .\depot-token.ps1`, затем `Show-DepotTokenMenu`. Прочитать токен в память: `$env:DEPOT_TOKEN = Get-DepotToken -Type org-token`.
+- 🛡️ Менеджер depot-токена (DPAPI-шифрование) — `depot-token.ps1`: токены depot.dev (`org-token`, `project-token`, `pull-token`) хранятся зашифрованными через DPAPI (CurrentUser) в `.depot-tokens/`. Подключение и меню: `. .\depot-token.ps1`, затем `Show-DepotTokenMenu`. Прочитать токен в память: `$env:DEPOT_TOKEN = Get-DepotToken -Type org-token`.
 - 📊 Информация о версиях
 - ⚡ Автообновление из GitHub
 - 🗄️ Загрузка репозитория (git clone, ZIP, отдельный файл)
