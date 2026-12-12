@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.88 | 2026-12-12 | Latest |
+| v10.4.89 | 2026-12-12 | Latest |
+| v10.4.88 | 2026-12-12 | — |
 | v10.4.87 | 2026-12-12 | — |
 | v10.4.86 | 2026-12-12 | - |
 | v10.4.85 | 2026-12-12 | - |
@@ -108,6 +109,12 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.89 (2026-12-12)
+
+- Fix the deployed-layout CI leg: tag the release-file-set guard test RepoFiles (it reads release-files.txt, which a deployed install never carries). Repo legs keep full coverage.
+- Ships the full v10.4.88 change set: GitFlic token manager built into mumu-menu.ps1 ([GF] without a companion file), named [DT]/[AT] load failures, GitFlic mirror clone in README, release-file-set guard test. (Tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets.)
+- Tests: Pester - 472 passed / 0 failed (repo layout), 450 passed / 0 failed (deployed layout); PSScriptAnalyzer clean.
 
 ## v10.4.88 (2026-12-12)
 

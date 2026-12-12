@@ -261,6 +261,14 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.89 (12.12.2026)
+
+- Fix the deployed-layout CI leg: the release-file-set guard test reads `release-files.txt`, a repo-only file an install never carries, so it is now tagged `RepoFiles` and excluded from the deployed fixture run. Repo legs keep full coverage.
+- Contains the full v10.4.88 change set (tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets): built-in GitFlic token manager in `mumu-menu.ps1` ([GF] needs no companion file), named [DT]/[AT] load failures, GitFlic clone variant in README, release-file-set guard test.
+- Pester 472 passed / 0 failed (repo layout); deployed layout 450 passed / 0 failed; PSScriptAnalyzer clean.
+
+**EN summary (v10.4.89):** Tag the release-files guard test RepoFiles so the deployed-layout leg passes; ships the full v10.4.88 change set. Pester 472 passed / 0 failed.
+
 ### v10.4.88 (12.12.2026)
 
 - GitFlic token manager moved into `mumu-menu.ps1` as built-in functions (`Show-GitFlicTokenMenu`); menu key `[GF]` no longer needs the separate `gitflic-token.ps1` companion file and works in a single-file copy. The DPAPI store (`.gitflic-tokens/tokens.dpapi`) format is unchanged.
@@ -1026,6 +1034,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.89 | 12.12.2026 | Fix deployed-layout leg (RepoFiles tag on release-files guard); ships full v10.4.88 change set; Pester 472 passed / 0 failed |
 | v10.4.88 | 12.12.2026 | Built-in GitFlic token manager in mumu-menu.ps1 ([GF], no companion file); named [DT]/[AT] load failures; GitFlic clone in README; Pester 472 passed / 0 failed |
 | v10.4.87 | 12.12.2026 | gitflic.ru update source (git clone, gated, GitHub fallback); sync-gitflic workflow; Pester 471 passed / 0 failed |
 | v10.4.86 | 12.12.2026 | Token managers (GitHub/Depot/Archil) in menu [K]/[DT]/[AT]; quiet startup; gated Version info behind key press; Pester 464 passed / 0 failed |
