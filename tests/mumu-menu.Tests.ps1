@@ -2929,8 +2929,10 @@ Describe 'curl argument-array audit (v1.22.4): no string-built cmd /c curl remai
         # count only code: strip comment lines before matching
         $code = (($src -split "`r?`n") | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
         ([regex]::Matches($code, [regex]::Escape('cmd /c'))).Count | Should -Be 0
-        # every curl launch goes through splatted arrays
-        ([regex]::Matches($code, [regex]::Escape('& curl.exe @'))).Count | Should -BeGreaterThan 0
+        # every curl launch goes through splatted arrays (curl.exe on Windows,
+        # or the portable $script:CurlExe resolver on Linux/Depot runners)
+        $arrayLaunches = ([regex]::Matches($code, [regex]::Escape('& curl.exe @'))).Count + ([regex]::Matches($code, [regex]::Escape('& $script:CurlExe @'))).Count
+        $arrayLaunches | Should -BeGreaterThan 0
         # no direct curl call with inline string interpolation of retry options
         ([regex]::Matches($code, [regex]::Escape('-sS$script:CurlRetryStr'))).Count | Should -Be 0
     }
