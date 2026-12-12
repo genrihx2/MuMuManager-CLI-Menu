@@ -261,6 +261,14 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.94 (12.12.2026)
+
+- Цепочка обновления теперь проходит все источники при сбое: окно «Check for updates» идёт по полной цепи (depot/gitflic -> cdn -> github) и не останавливается на первой ошибке; запуск bootstrap без строки установки считается неудачей, поэтому при недоступности источника загрузка идёт из следующего. Сессионный токен Depot [E] (org/project) кладётся в `DEPOT_TOKEN` только на время запуска bootstrap (только память, прежнее значение восстанавливается после; pull-token в `DEPOT_TOKEN` не попадает). Окно перезапускает UI и после установки с gitflic/Depot, а не только после изменения файла меню.
+- Экран [V] исправлен: версия Remote проверяется через `Invoke-GitHubGet` (fallback на закреплённые IP через `--resolve`) вместо обычного web-запроса, поэтому вместо «cannot check» читается «up to date» на этом хосте с tunnel DNS; строка токена GitHub читает сохранённый DPAPI-токен напрямую (сессионную переменную сетевой слой очищает после отклонённого токена, из-за чего [V] писал «not configured», хотя [K] показывал сохранённый токен); строка ADB находит вложенный `adb.exe` рядом с MuMuManager (`nx_main`, затем `shell`, затем PATH) вместо голого поиска из PATH, который всегда давал «not found».
+- Pester 484 passed / 0 failed (repo layout); PSScriptAnalyzer clean; changelog-sync OK.
+
+**EN summary (v10.4.94):** Update chain falls through on failure (depot/gitflic -> cdn -> github); a Depot [E] session token reaches the bootstrap update (memory only, pull-token excluded). [V] reads the Remote version via the pinned-address fallback, shows the stored GitHub token directly, and finds the bundled ADB next to MuMuManager. Pester 484 passed / 0 failed.
+
 ### v10.4.93 (12.12.2026)
 
 - Guard `scripts/fix-github-hosts.ps1` С‚РµРїРµСЂСЊ СЂРµР·РѕР»РІРёС‚ РѕР±Р° fake-IP Р°РґСЂРµСЃР° Copilot РІР¶РёРІСѓСЋ РёР· tunnel DNS (8.8.8.8 / 1.1.1.1) РІРјРµСЃС‚Рѕ Р·Р°С…Р°СЂРґРєРѕР¶РµРЅРЅРѕРіРѕ `198.18.4.96`; РґРѕРІРµСЂСЏРµС‚СЃСЏ С‚РѕР»СЊРєРѕ РґРёР°РїР°Р·РѕРЅСѓ `198.18.0.0/15`, СЃС‚Р°СЂС‹Р№ fake-IP РїРѕРјРµС‡Р°РµС‚СЃСЏ `[STALE]`. Fixture-С‚РµСЃС‚ СЂР°СЃС€РёСЂРµРЅ РґРѕ 7 РєРµР№СЃРѕРІ (СЂРµР°Р»Р»РѕРєР°С†РёСЏ, РѕС‚РєР°Р· РЅР° СЂРµР°Р»СЊРЅРѕРј Р°РґСЂРµСЃРµ).
@@ -1064,6 +1072,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.94 | 12.12.2026 | Update chain falls through on failure (depot/gitflic -> cdn -> github); Depot [E] session token reaches bootstrap update; [V] Remote/token/ADB fixed; Pester 484 passed / 0 failed |
 | v10.4.93 | 12.12.2026 | Hosts guard resolves Copilot fake-IPs live (tunnel DNS, 198.18.0.0/15 only); github-hosts CI job runs both fixture tests on both engines and gates releases; Pester 484 passed / 0 failed |
 | v10.4.92 | 12.12.2026 | [PC] screen names [DM] preset [1] Default (MuMu) as the undo step; read-only |
 | v10.4.91 | 12.12.2026 | [DM] Default (MuMu) preset undoes a spoofed model from the menu; Pester 483 passed / 0 failed |

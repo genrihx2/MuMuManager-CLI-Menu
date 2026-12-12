@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.93 | 2026-12-12 | Latest |
+| v10.4.94 | 2026-12-12 | Latest |
+| v10.4.93 | 2026-12-12 | — |
 | v10.4.92 | 2026-12-12 | — |
 | v10.4.91 | 2026-12-12 | — |
 | v10.4.90 | 2026-12-12 | — |
@@ -113,6 +114,12 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.94 (2026-12-12)
+
+- Update chain now falls through on failure: the About window walks the full source chain (depot/gitflic -> cdn -> github) instead of stopping at the first error, and a bootstrap run without an install line counts as failure, so a source outage downloads from the next source. A Depot [E] session token (org/project) is placed in DEPOT_TOKEN only for the bootstrap run (memory only, previous value restored after; a pull-token stays out). The window restarts the UI after a gitflic/Depot install too, not only after a menu-file change.
+- Screen [V] Version info fixed: the Remote version check goes through Invoke-GitHubGet (pinned-address --resolve fallback) instead of a plain web fetch, so it reads 'up to date' instead of 'cannot check' on this tunnel-DNS host; the GitHub-token line reads the stored DPAPI token directly (the session variable is emptied by the network layer after a rejected token, which made [V] claim 'not configured' while [K] showed a stored token); the ADB line finds the bundled adb.exe next to MuMuManager (nx_main, then shell, then PATH) instead of a bare PATH lookup that always read 'not found'.
+- Tests: Pester - 484 passed / 0 failed (repo layout); PSScriptAnalyzer clean; changelog-sync OK.
 
 ## v10.4.93 (2026-12-12)
 
