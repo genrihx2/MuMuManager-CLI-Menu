@@ -236,6 +236,16 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.84 (12.12.2026)
+
+- Add depot.dev as a third update source: download the CI artifact and check every file against `update-bundle.sha256`.
+- Add the DPAPI-encrypted Depot token manager (`depot-token.ps1`).
+- Share backup and install steps between the GitHub, CDN and Depot sources.
+- Retry a failed file in the SARIF scan instead of failing the whole scan.
+- Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.84):** Add depot.dev update source with a DPAPI token manager and shared backup/install steps; retry the SARIF scan per file. Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.83 (11.12.2026)
 
 - Fall back to local backup on 403/network failure in bootstrap-update
@@ -954,6 +964,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.84 | 12.12.2026 | depot.dev update source; DPAPI Depot token manager; shared backup/install; SARIF retry Pester 448 passed / 0 failed |
 | v10.4.83 | 11.12.2026 | Fall back to local backup on 403/network failure in bootstrap-update Pester 448 passed / 0 failed |
 | v10.4.82 | 11.12.2026 | Increase bootstrap download timeout and retries for slow networks Pester 448 passed / 0 failed |
 | v10.4.81 | 11.12.2026 | Probe and disable rejected GitHub token in bootstrap-update (403) Pester 448 passed / 0 failed |
