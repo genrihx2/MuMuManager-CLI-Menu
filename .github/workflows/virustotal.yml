@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   virustotal:
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-latest
     # Budget: worst case ~20 min poll per file x 3 files + overhead.
     timeout-minutes: 90
     steps:
