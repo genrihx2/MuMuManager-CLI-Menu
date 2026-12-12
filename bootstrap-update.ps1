@@ -1201,16 +1201,25 @@ function Find-GitExe {
 
 function Get-GitFlicTokenForUpdate {
     # Deploy-token rescue credential (see the GitFlic source note above).
-    # Env first (CI / one-off runs), then the [GF] DPAPI store.
+    # Env first (CI / one-off runs), then the built-in [GF] DPAPI store in
+    # mumu-menu.ps1. The store functions are extracted by AST (never dot-source
+    # the whole menu - it would start the interactive loop).
     if ($env:GITFLIC_DEPLOY_TOKEN) { return $env:GITFLIC_DEPLOY_TOKEN }
-    $mod = Join-Path $PSScriptRoot 'gitflic-token.ps1'
-    if (Test-Path -LiteralPath $mod -PathType Leaf) {
-        try {
-            . $mod
-            $t = Get-GitFlicToken -Type 'deploy-token' -ErrorAction SilentlyContinue
-            if ($t) { return $t }
-        } catch { Write-Debug "GitFlic token store read failed: $($_.Exception.Message)" }
-    }
+    $menuFile = Join-Path $PSScriptRoot 'mumu-menu.ps1'
+    if (-not (Test-Path -LiteralPath $menuFile -PathType Leaf)) { return '' }
+    try {
+        $tokens = $null; $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($menuFile, [ref]$tokens, [ref]$errs)
+        $names = @('Get-GitFlicTokenStorePath', 'Protect-GitFlicBytes', 'Unprotect-GitFlicBytes', 'Save-GitFlicTokenStore', 'Load-GitFlicTokenStore', 'Get-GitFlicToken')
+        foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            if ($names -contains $fn.Name) { & ([ScriptBlock]::Create($fn.Extent.Text)) }
+        }
+        foreach ($assign in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+            if ($assign.Left.Extent.Text -match 'GitFlicTokenMetadata') { & ([ScriptBlock]::Create($assign.Extent.Text)) }
+        }
+        $t = Get-GitFlicToken -Type 'deploy-token' -ErrorAction SilentlyContinue
+        if ($t) { return $t }
+    } catch { Write-Debug "GitFlic token store read failed: $($_.Exception.Message)" }
     return ''
 }
 

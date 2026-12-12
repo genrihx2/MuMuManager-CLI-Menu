@@ -194,7 +194,6 @@ $script:TokenLoadFailures = @()
 # when THIS load succeeds is reliable per session.
 $script:DepotTokenLoaded = $false
 $script:ArchilTokenLoaded = $false
-$script:GitFlicTokenLoaded = $false
 function Test-TokenCompanionLoaded {
     # True only when the companion file exists AND this session loaded it.
     param([Parameter(Mandatory = $true)][string]$Kind, [Parameter(Mandatory = $true)][string]$Path)
@@ -202,7 +201,6 @@ function Test-TokenCompanionLoaded {
     switch ($Kind) {
         'depot' { return [bool]$script:DepotTokenLoaded }
         'archil' { return [bool]$script:ArchilTokenLoaded }
-        'gitflic' { return [bool]$script:GitFlicTokenLoaded }
         default { return $false }
     }
 }
@@ -219,13 +217,8 @@ if (-not (Test-Path -LiteralPath $archilTokenPath -PathType Leaf)) {
 } else {
     try { . $archilTokenPath; $script:ArchilTokenLoaded = $true } catch { $script:TokenLoadFailures += "archil-token.ps1 failed to load: $($_.Exception.Message)" }
 }
-# GitFlic token manager (DPAPI) - same pattern, menu entry [GF].
-$gitflicTokenPath = Join-Path $ScriptDir 'gitflic-token.ps1'
-if (-not (Test-Path -LiteralPath $gitflicTokenPath -PathType Leaf)) {
-    $script:TokenLoadFailures += "gitflic-token.ps1 not found next to mumu-menu.ps1 (menu items [GF] need it); copy the full repository folder, not only mumu-menu.ps1."
-} else {
-    try { . $gitflicTokenPath; $script:GitFlicTokenLoaded = $true } catch { $script:TokenLoadFailures += "gitflic-token.ps1 failed to load: $($_.Exception.Message)" }
-}
+# GitFlic token manager: built-in function below (menu entry [GF]).
+# No companion file is needed, so [GF] works in a single-file copy too.
 $script:MenuLogFile = Join-Path $ScriptDir 'mumu-menu.log'
 function Write-MenuLog {
     param([string]$Level = 'INFO', [string]$Message)
@@ -648,6 +641,180 @@ function Set-TokenFileAcl {
         Set-Acl -LiteralPath $Path -AclObject $acl -ErrorAction Stop
     } catch {
         Write-Warning "Could not restrict permissions on $Path : $($_.Exception.Message)"
+    }
+}
+
+# =========================================================================
+# GitFlic token manager - built-in (menu entry [GF], DPAPI CurrentUser)
+# Tokens live encrypted in .gitflic-tokens\tokens.dpapi next to this script.
+# Plaintext is never written to disk and never printed. No companion file
+# is needed for [GF] to work.
+# =========================================================================
+$script:GitFlicTokenMetadata = @{
+    'api-token' = @{
+        Label = 'GitFlic API token'
+        Hint  = 'Personal access token from your GitFlic profile settings on gitflic.ru. REST API only - HTTPS git push needs a deploy-token or an SSH key.'
+    }
+    'deploy-token' = @{
+        Label = 'GitFlic deploy token'
+        Hint  = 'Project deploy token (project settings -> Deploy Tokens) with REPOSITORY_WRITE scope. Username for git = alias of the token creator.'
+    }
+}
+
+function Get-GitFlicTokenStorePath {
+    $baseDir = $ScriptDir
+    if ([string]::IsNullOrEmpty($baseDir)) { $baseDir = $PSScriptRoot }
+    if ([string]::IsNullOrEmpty($baseDir)) { $baseDir = (Get-Location).Path }
+    return [System.IO.Path]::Combine($baseDir, '.gitflic-tokens', 'tokens.dpapi')
+}
+
+function Protect-GitFlicBytes {
+    param([byte[]]$Data)
+    $null = [Reflection.Assembly]::LoadWithPartialName('System.Security')
+    return [System.Security.Cryptography.ProtectedData]::Protect($Data, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+}
+
+function Unprotect-GitFlicBytes {
+    param([byte[]]$Data)
+    try {
+        return [System.Security.Cryptography.ProtectedData]::Unprotect($Data, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    } catch {
+        throw "Cannot decrypt the GitFlic token store. This is a CurrentUser DPAPI blob and is not portable between machines/users. Re-create the token with [S] from the [GF] menu instead of trying to read this file by hand."
+    }
+}
+
+function Save-GitFlicTokenStore {
+    param([hashtable]$TokensByKey, [string]$Path = (Get-GitFlicTokenStorePath))
+    $out = @{}
+    foreach ($k in $TokensByKey.Keys | Sort-Object) {
+        $out[$k] = @{ Label = $script:GitFlicTokenMetadata[$k].Label; Cipher = [System.Convert]::ToBase64String($TokensByKey[$k].Cipher) }
+    }
+    $json = ConvertTo-Json -InputObject $out -Depth 6 -Compress
+    $protected = Protect-GitFlicBytes -Data ([System.Text.Encoding]::UTF8.GetBytes($json))
+    $dir = [System.IO.Path]::GetDirectoryName($Path)
+    if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    [System.IO.File]::WriteAllBytes($Path, $protected)
+}
+
+function Load-GitFlicTokenStore {
+    param([string]$Path = (Get-GitFlicTokenStorePath))
+    if (-not (Test-Path $Path)) { return @{} }
+    $plain = Unprotect-GitFlicBytes -Data ([System.IO.File]::ReadAllBytes($Path))
+    $decoded = ([System.Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json)
+    $out = @{}
+    foreach ($k in $decoded.PSObject.Properties.Name) {
+        $meta = $script:GitFlicTokenMetadata[$k]
+        if ($null -eq $meta) { continue }
+        $out[$k] = @{ Label = $meta.Label; Cipher = [System.Convert]::FromBase64String($decoded.($k).Cipher) }
+    }
+    return $out
+}
+
+function Store-GitFlicToken {
+    param(
+        [ValidateSet('api-token', 'deploy-token')]
+        [Parameter(Position = 0, Mandatory = $true)][string]$Type,
+        [switch]$Force
+    )
+    $existing = (Load-GitFlicTokenStore)[$Type]
+    if ($null -ne $existing -and -not $Force) {
+        Write-Host "A $($script:GitFlicTokenMetadata[$Type].Label) is already stored."
+        Write-Host "Remove it first with [D], then store again."
+        return
+    }
+    Write-Host "Storing $($script:GitFlicTokenMetadata[$Type].Label)."
+    Write-Host "  Hint: $($script:GitFlicTokenMetadata[$Type].Hint)"
+    $label = $script:GitFlicTokenMetadata[$Type].Label
+    $value = Read-Host "Paste the $label (it will be encrypted immediately)"
+    if ([string]::IsNullOrWhiteSpace($value)) { Write-Host "Empty input. Nothing stored."; return }
+    $cipher = Protect-GitFlicBytes -Data ([System.Text.Encoding]::UTF8.GetBytes($value))
+    $store = Load-GitFlicTokenStore
+    $store[$Type] = @{ Label = $label; Cipher = $cipher }
+    Save-GitFlicTokenStore -TokensByKey $store
+    Write-Host "Stored $label encrypted under DPAPI (CurrentUser)."
+}
+
+function Get-GitFlicToken {
+    param(
+        [ValidateSet('api-token', 'deploy-token')]
+        [Parameter(Mandatory = $true)][string]$Type
+    )
+    $entry = (Load-GitFlicTokenStore)[$Type]
+    if ($null -eq $entry) { Write-Warning "No stored $($script:GitFlicTokenMetadata[$Type].Label)."; return $null }
+    try { return [System.Text.Encoding]::UTF8.GetString((Unprotect-GitFlicBytes -Data $entry.Cipher)) }
+    catch { Write-Error "Decryption failed for the stored $($script:GitFlicTokenMetadata[$Type].Label): $_"; return $null }
+}
+
+function Test-GitFlicToken {
+    param(
+        [ValidateSet('api-token', 'deploy-token')]
+        [Parameter(Mandatory = $true)][string]$Type
+    )
+    $null -ne (Load-GitFlicTokenStore)[$Type]
+}
+
+function Remove-GitFlicToken {
+    param(
+        [ValidateSet('api-token', 'deploy-token')]
+        [Parameter(Position = 0, Mandatory = $true)][string]$Type
+    )
+    $storePath = Get-GitFlicTokenStorePath
+    $store = Load-GitFlicTokenStore
+    if ($null -eq $store -or $null -eq $store[$Type]) { Write-Host "No stored $($script:GitFlicTokenMetadata[$Type].Label) to remove."; return }
+    $store.Remove($Type)
+    if ($store.Count -gt 0) { Save-GitFlicTokenStore -TokensByKey $store }
+    else {
+        if (Test-Path $storePath) { Remove-Item -LiteralPath $storePath -Force }
+        $dir = [System.IO.Path]::GetDirectoryName($storePath)
+        if ($dir -and (Test-Path $dir) -and -not (Get-ChildItem $dir -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $dir -Force }
+    }
+    Write-Host "Removed $($script:GitFlicTokenMetadata[$Type].Label) from the encrypted store."
+}
+
+function Show-GitFlicTokens {
+    $store = Load-GitFlicTokenStore
+    if ($store.Count -eq 0) { Write-Host "No GitFlic tokens stored."; return }
+    foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
+}
+
+function Show-GitFlicTokenMenu {
+    while ($true) {
+        Write-Host ""
+        Write-Host "======================================" -ForegroundColor Cyan
+        Write-Host "    GitFlic Token Manager (DPAPI)" -ForegroundColor Cyan
+        Write-Host "======================================" -ForegroundColor Cyan
+        Write-Host ""
+        Write-Host "Stored tokens are encrypted under DPAPI (CurrentUser)."
+        Write-Host "Plaintext lives in memory only, briefly, when read."
+        Write-Host ""
+        $store = Load-GitFlicTokenStore
+        if ($store.Count -eq 0) { Write-Host "No tokens stored." }
+        else { foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" } }
+        Write-Host ""
+        Write-Host "  [S] Store  API token (personal access token from gitflic.ru)"
+        Write-Host "  [P] Store  deploy token (project deploy token, REPOSITORY_WRITE)"
+        Write-Host "  [R] Read   API token (returns plaintext to caller)"
+        Write-Host "  [T] Test   token (is an API token stored?)"
+        Write-Host "  [D] Delete API token"
+        Write-Host "  [L] List   tokens (show what is stored, no values)"
+        Write-Host "  [0] Exit"
+        Write-Host ""
+        $choice = (Read-Host "Choice").Trim().ToLowerInvariant()
+        switch ($choice) {
+            { $_ -eq 's' -or $_ -eq 'store' } { Store-GitFlicToken -Type api-token }
+            { $_ -eq 'p' -or $_ -eq 'deploy' -or $_ -eq 'deploy-token' } { Store-GitFlicToken -Type deploy-token -Force }
+            { $_ -eq 'r' -or $_ -eq 'read' } {
+                $k = Get-GitFlicToken -Type api-token
+                if ($k) { Write-Host ""; Write-Host "API token read into memory (do not paste it anywhere else)." }
+            }
+            { $_ -eq 't' -or $_ -eq 'test' } {
+                if (Test-GitFlicToken -Type api-token) { Write-Host "An API token is stored (encrypted)." } else { Write-Host "No API token stored." }
+            }
+            { $_ -eq 'd' -or $_ -eq 'delete' -or $_ -eq 'rm' } { Remove-GitFlicToken -Type api-token }
+            { $_ -eq 'l' -or $_ -eq 'list' -or $_ -eq 'show' } { Show-GitFlicTokens }
+            { $_ -eq '0' -or $_ -eq 'exit' -or $_ -eq 'q' -or $_ -eq 'quit' } { Write-Host "Bye."; return }
+            default { Write-Host "Unknown choice '$choice'." }
+        }
     }
 }
 
@@ -15299,10 +15466,7 @@ do {
             if (Test-TokenCompanionLoaded -Kind 'archil' -Path $archilTokenPath) { Show-ArchilTokenMenu }
             else { Write-Host "archil-token.ps1 is not loaded, so [AT] cannot open. Fix: keep archil-token.ps1 in the same folder as mumu-menu.ps1 (full clone or full ZIP), then restart the menu." -ForegroundColor Yellow }
         }
-        'gf' {
-            if (Test-TokenCompanionLoaded -Kind 'gitflic' -Path $gitflicTokenPath) { Show-GitFlicTokenMenu }
-            else { Write-Host "gitflic-token.ps1 is not loaded, so [GF] cannot open. Fix: keep gitflic-token.ps1 in the same folder as mumu-menu.ps1 (full clone or full ZIP), then restart the menu." -ForegroundColor Yellow }
-        }
+        'gf' { Show-GitFlicTokenMenu }
         'vk' { Set-VTApiKeyMenu }
         'z' { Test-Security }
         'tc' { Test-EmulatorConnection }
