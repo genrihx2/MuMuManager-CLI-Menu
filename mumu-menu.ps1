@@ -185,19 +185,46 @@ if ($ScriptDir -match '^file:///') {
 $ScriptDir = $ScriptDir.TrimEnd('\', '/')
 # Depot token manager (DPAPI) - optional companion script. Dot-source it so
 # its helpers (Show-DepotTokenMenu) are available as a menu entry [DT].
+# A failed load is shown on the console AND kept in $script:TokenLoadFailures:
+# Write-Debug alone hides it, and the later 'Show-...Menu is not recognized'
+# error does not say which file is missing or why it failed.
+$script:TokenLoadFailures = @()
+# Loaded flags: Get-Command alone is not reliable - it finds a leftover
+# function definition from an earlier run in the same session. A flag set only
+# when THIS load succeeds is reliable per session.
+$script:DepotTokenLoaded = $false
+$script:ArchilTokenLoaded = $false
+$script:GitFlicTokenLoaded = $false
+function Test-TokenCompanionLoaded {
+    # True only when the companion file exists AND this session loaded it.
+    param([Parameter(Mandatory = $true)][string]$Kind, [Parameter(Mandatory = $true)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    switch ($Kind) {
+        'depot' { return [bool]$script:DepotTokenLoaded }
+        'archil' { return [bool]$script:ArchilTokenLoaded }
+        'gitflic' { return [bool]$script:GitFlicTokenLoaded }
+        default { return $false }
+    }
+}
 $depotTokenPath = Join-Path $ScriptDir 'depot-token.ps1'
-if (Test-Path -LiteralPath $depotTokenPath -PathType Leaf) {
-    try { . $depotTokenPath } catch { Write-Debug "depot-token.ps1 load failed: $($_.Exception.Message)" }
+if (-not (Test-Path -LiteralPath $depotTokenPath -PathType Leaf)) {
+    $script:TokenLoadFailures += "depot-token.ps1 not found next to mumu-menu.ps1 (menu items [DT] need it); copy the full repository folder, not only mumu-menu.ps1."
+} else {
+    try { . $depotTokenPath; $script:DepotTokenLoaded = $true } catch { $script:TokenLoadFailures += "depot-token.ps1 failed to load: $($_.Exception.Message)" }
 }
 # Archil token manager (DPAPI) - same pattern.
 $archilTokenPath = Join-Path $ScriptDir 'archil-token.ps1'
-if (Test-Path -LiteralPath $archilTokenPath -PathType Leaf) {
-    try { . $archilTokenPath } catch { Write-Debug "archil-token.ps1 load failed: $($_.Exception.Message)" }
+if (-not (Test-Path -LiteralPath $archilTokenPath -PathType Leaf)) {
+    $script:TokenLoadFailures += "archil-token.ps1 not found next to mumu-menu.ps1 (menu items [AT] need it); copy the full repository folder, not only mumu-menu.ps1."
+} else {
+    try { . $archilTokenPath; $script:ArchilTokenLoaded = $true } catch { $script:TokenLoadFailures += "archil-token.ps1 failed to load: $($_.Exception.Message)" }
 }
 # GitFlic token manager (DPAPI) - same pattern, menu entry [GF].
 $gitflicTokenPath = Join-Path $ScriptDir 'gitflic-token.ps1'
-if (Test-Path -LiteralPath $gitflicTokenPath -PathType Leaf) {
-    try { . $gitflicTokenPath } catch { Write-Debug "gitflic-token.ps1 load failed: $($_.Exception.Message)" }
+if (-not (Test-Path -LiteralPath $gitflicTokenPath -PathType Leaf)) {
+    $script:TokenLoadFailures += "gitflic-token.ps1 not found next to mumu-menu.ps1 (menu items [GF] need it); copy the full repository folder, not only mumu-menu.ps1."
+} else {
+    try { . $gitflicTokenPath; $script:GitFlicTokenLoaded = $true } catch { $script:TokenLoadFailures += "gitflic-token.ps1 failed to load: $($_.Exception.Message)" }
 }
 $script:MenuLogFile = Join-Path $ScriptDir 'mumu-menu.log'
 function Write-MenuLog {
@@ -5813,6 +5840,15 @@ function Show-Menu {
     # wipe is best-effort. Without this the very first screen tripped the
     # menu trap with "Invalid argument" before any option could be picked.
     try { Clear-Host } catch { Write-Debug "Clear-Host unavailable: $($_.Exception.Message)" }
+    # Companion load failures (depot/archil/gitflic token managers): print
+    # them AFTER the clear, otherwise the first screen wipe erases them at
+    # startup and the user only meets the unnamed 'not recognized' error.
+    if ($script:TokenLoadFailures -and $script:TokenLoadFailures.Count -gt 0) {
+        foreach ($loadFailure in $script:TokenLoadFailures) {
+            Write-Host "WARNING: $loadFailure" -ForegroundColor Yellow
+        }
+        Write-Host ""
+    }
 
     # The single screen the menu has always been: same keys, same order, same
     # wording. Only the presentation changed - a framed header carrying the
@@ -15255,9 +15291,18 @@ do {
         't' { Start-App }
         'e' { Export-Emulator }
         'k' { Update-Token }
-        'dt' { Show-DepotTokenMenu }
-        'at' { Show-ArchilTokenMenu }
-        'gf' { Show-GitFlicTokenMenu }
+        'dt' {
+            if (Test-TokenCompanionLoaded -Kind 'depot' -Path $depotTokenPath) { Show-DepotTokenMenu }
+            else { Write-Host "depot-token.ps1 is not loaded, so [DT] cannot open. Fix: keep depot-token.ps1 in the same folder as mumu-menu.ps1 (full clone or full ZIP), then restart the menu." -ForegroundColor Yellow }
+        }
+        'at' {
+            if (Test-TokenCompanionLoaded -Kind 'archil' -Path $archilTokenPath) { Show-ArchilTokenMenu }
+            else { Write-Host "archil-token.ps1 is not loaded, so [AT] cannot open. Fix: keep archil-token.ps1 in the same folder as mumu-menu.ps1 (full clone or full ZIP), then restart the menu." -ForegroundColor Yellow }
+        }
+        'gf' {
+            if (Test-TokenCompanionLoaded -Kind 'gitflic' -Path $gitflicTokenPath) { Show-GitFlicTokenMenu }
+            else { Write-Host "gitflic-token.ps1 is not loaded, so [GF] cannot open. Fix: keep gitflic-token.ps1 in the same folder as mumu-menu.ps1 (full clone or full ZIP), then restart the menu." -ForegroundColor Yellow }
+        }
         'vk' { Set-VTApiKeyMenu }
         'z' { Test-Security }
         'tc' { Test-EmulatorConnection }

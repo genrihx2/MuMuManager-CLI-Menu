@@ -83,6 +83,17 @@ cd .\MuMuManager-CLI-Menu                     # скрипт лежит здес
 .\mumu-menu.ps1
 ```
 
+Тот же репозиторий зеркалируется на GitFlic (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu, ветка `master`); клон оттуда не требует токена:
+
+```powershell
+cd C:\test
+git clone https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git
+cd .\mumumanager-cli-menu                     # папка ниже регистра: gitflic.ru хранит имя в нижнем регистре
+.\mumu-menu.ps1
+```
+
+Клавиши меню `[DT]`/`[AT]`/`[GF]` работают, только если рядом с `mumu-menu.ps1` лежат их companion-файлы (`depot-token.ps1`, `archil-token.ps1`, `gitflic-token.ps1`): берите меню полным клоном или полным ZIP, а не одним файлом `mumu-menu.ps1`. Если companion-файла нет или он не загрузился, меню при старте печатает `WARNING: ... not found ...`, а клавиша — подсказку с именем отсутствующего файла, вместо ошибки «... не распознается как имя ...».
+
 `git clone` без второго аргумента создаёт папку с именем репозитория, поэтому в папке, куда вы клонировали, скрипта нет: `cd C:\test` и затем `.\mumu-menu.ps1` дадут «не является внутренней или внешней командой». Либо перейдите в созданную подпапку (как выше), либо задайте имя сразу: `git clone https://github.com/genrihx2/MuMuManager-CLI-Menu.git C:\test\MuMuMenu`, затем `cd C:\test\MuMuMenu`.
 
 Два движка, один репозиторий. PowerShell-меню (`mumu-menu.ps1`) остаётся эталонным и работает ровно как раньше; JavaScript-движок (`mumu-menu.cjs`) добавляет нативную альтернативу для тех, у кого есть Node.js 18+ — ноль зависимостей, `npm install` не нужен, запуск из любой папки:
@@ -118,6 +129,13 @@ irm https://raw.githubusercontent.com/genrihx2/MuMuManager-CLI-Menu/main/mumu-me
    ```powershell
    cd C:\test
    git clone https://github.com/genrihx2/MuMuManager-CLI-Menu.git   # появится C:\test\MuMuManager-CLI-Menu
+   ```
+
+   Зеркало на GitFlic (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu) — тот же набор файлов:
+
+   ```powershell
+   cd C:\test
+   git clone https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git   # появится C:\test\mumumanager-cli-menu (нижний регистр)
    ```
 
    либо скачайте ZIP последнего релиза (`MuMuManager-CLI-Menu-v<версия>.zip`) со страницы Releases (https://github.com/genrihx2/MuMuManager-CLI-Menu/releases) и распакуйте содержимое архива прямо в `C:\test`. Git нужен только для клона: если его нет — установите с https://git-scm.com/install/windows; для ZIP он не требуется.
