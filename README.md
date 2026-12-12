@@ -261,6 +261,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.92 (12.12.2026)
+
+- Экран [PC] (проверка сертификации Play) теперь прямо называет способ отмены подменённой модели из меню: открыть [DM] и выбрать пресет **[1] Default (MuMu)** — он пишет `MuMu/MuMu/DCO-AL00`, MuMuManager CLI не нужен. Раньше там было только «меню [DM] ставит те же свойства». Экран остался read-only: только текст, никаких записей.
+- Pester 484 passed / 0 failed (repo layout); deployed layout (pwsh) 462 passed / 0 failed (9 RepoFiles excluded); PSScriptAnalyzer clean; changelog-sync OK (100 строк/секций).
+
+**EN summary (v10.4.92):** The [PC] Play certification screen now names [DM] preset [1] Default (MuMu) (MuMu/MuMu/DCO-AL00) as the way to undo a spoofed model from the menu. Screen stays read-only. Pester 484 passed / 0 failed.
+
 ### v10.4.91 (12.12.2026)
 
 - В меню [DM] (Set-DeviceModel) добавлен первый пресет **Default (MuMu)** — `MuMu / MuMu (DCO-AL00)`. Он отменяет подменённую модель (Samsung/Pixel и др.) без MuMuManager CLI и возвращает заводскую идентичность эмулятора. Пустые значения модель не сбрасывают (проверено вживую: оставляют пустые build props), поэтому пресет ставит именно заводские значения. Это официальный шаг MuMu для баннера «устройство не сертифицировано» в Google Play (см. экран [PC]).
@@ -1049,6 +1056,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.92 | 12.12.2026 | [PC] screen names [DM] preset [1] Default (MuMu) as the undo step; read-only |
 | v10.4.91 | 12.12.2026 | [DM] Default (MuMu) preset undoes a spoofed model from the menu; Pester 483 passed / 0 failed |
 | v10.4.90 | 12.12.2026 | Built-in Depot/Archil token managers ([DT]/[AT] without companion files); Pester 482 passed / 0 failed |
 | v10.4.89 | 12.12.2026 | Fix deployed-layout leg (RepoFiles tag on release-files guard); ships full v10.4.88 change set; Pester 472 passed / 0 failed |

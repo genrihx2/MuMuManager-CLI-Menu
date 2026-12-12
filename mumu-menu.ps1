@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.91'
+$scriptVer = '10.4.92'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -14300,8 +14300,9 @@ function Show-PlayCertificationCheck {
         Write-Host '      Settings Center > Properties set the device model to' -ForegroundColor White
         Write-Host '      DEFAULT (avoid Redmi/Huawei/Honor spoofs), save, restart' -ForegroundColor White
         Write-Host '      the instance, then reinstall the Google suite with the' -ForegroundColor White
-        Write-Host '      Google Installer and sign in again. Menu [DM] sets the' -ForegroundColor White
-        Write-Host '      same properties if you want to change the model back.' -ForegroundColor White
+        Write-Host '      Google Installer and sign in again. To undo the spoof' -ForegroundColor White
+        Write-Host '      from this menu, open [DM] and pick preset [1] Default' -ForegroundColor White
+        Write-Host '      (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed.' -ForegroundColor White
     }
     if ($info.TestKeys) {
         $problems++

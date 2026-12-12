@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.91 | 2026-12-12 | Latest |
+| v10.4.92 | 2026-12-12 | Latest |
+| v10.4.91 | 2026-12-12 | — |
 | v10.4.90 | 2026-12-12 | — |
 | v10.4.89 | 2026-12-12 | — |
 | v10.4.88 | 2026-12-12 | — |
@@ -111,6 +112,11 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.92 (2026-12-12)
+
+- [PC] Play certification screen now names the undo step exactly: open [DM] and pick preset [1] Default (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed. Previously it only said menu [DM] sets the same properties. Text-only change; the screen stays read-only (no settings writes).
+- Tests: Pester - 484 passed / 0 failed (repo layout), deployed layout (pwsh) 462 passed / 0 failed; PSScriptAnalyzer clean; changelog-sync OK.
 
 ## v10.4.91 (2026-12-12)
 

@@ -6174,6 +6174,14 @@ Describe 'Play certification check (Get-PlayCertificationInfo)' {
         (Get-PlayCertificationInfo -Props $props -Packages $script:certPkgs -GuestDate $script:certToday).TestKeys | Should -BeTrue
     }
 
+    It 'the [PC] screen names the [DM] Default (MuMu) preset [1]' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Show-PlayCertificationCheck' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match '\[DM\].*preset \[1\] Default'
+        $f.Extent.Text | Should -Match 'MuMu/MuMu/DCO-AL00'
+        $f.Extent.Text | Should -Not -Match 'sets the\s*$'
+    }
+
     It 'the [PC] screen is read-only (no settings writes, no pm clear)' {
         $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Show-PlayCertificationCheck' }, $true) | Select-Object -First 1
         $f | Should -Not -BeNullOrEmpty
