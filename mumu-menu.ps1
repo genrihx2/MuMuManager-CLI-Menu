@@ -13749,10 +13749,21 @@ function Show-VersionInfo {
     # GitHub repo
     Write-KeyValue -Key 'Repo' -Value $GitHubRepo -KeyWidth 12 -Width $width -ValueColor DarkGray
 
-    # Token status
-    if ($GitHubToken) {
-        $masked = $GitHubToken.Substring(0, [Math]::Min(4, $GitHubToken.Length)) + '***'
-        Write-KeyValue -Key 'GitHub token' -Value "$masked (valid)" -KeyWidth 12 -Width $width -ValueColor Green
+    # Token status: read the stored token directly. The session variable
+    # can be emptied by the network layer (a rejected token disables itself
+    # for the session), which made this line claim 'not configured' while
+    # [K] showed a stored token on the same machine.
+    $vToken = $null
+    if (Test-Path -LiteralPath $DpapiTokenFile -PathType Leaf) {
+        try {
+            $vEnc = (Get-Content -LiteralPath $DpapiTokenFile -Raw -Encoding UTF8).Trim()
+            $vToken = ConvertFrom-SecureToken (ConvertTo-SecureString $vEnc)
+        } catch { $vToken = $null }
+    }
+    if (-not $vToken -and $script:GitHubToken) { $vToken = $script:GitHubToken }
+    if ($vToken) {
+        $vMasked = $vToken.Substring(0, [Math]::Min(4, $vToken.Length)) + '***'
+        Write-KeyValue -Key 'GitHub token' -Value "$vMasked (stored)" -KeyWidth 12 -Width $width -ValueColor Green
     } else {
         Write-KeyValue -Key 'GitHub token' -Value 'not configured (add one with [K])' -KeyWidth 12 -Width $width -ValueColor Yellow
     }
@@ -13770,11 +13781,24 @@ function Show-VersionInfo {
         Write-KeyValue -Key 'Instances' -Value 'cannot check' -KeyWidth 12 -Width $width -ValueColor Yellow
     }
 
-    # ADB server
+    # ADB server: same lookup as the diagnostics screen - adb.exe is not on
+    # PATH on a stock MuMu install, it lives next to the manager
+    # (nx_maindb.exe, then shelldb.exe), so a bare 'adb.exe' call here
+    # always read 'not found'.
     try {
-        $adb = & adb.exe devices 2>$null
-        $adbCount = ($adb | Select-String 'device$').Count
-        Write-Host "ADB devices: $adbCount" -ForegroundColor Cyan
+        $vAdb = Join-Path (Split-Path $MumuPath -Parent) 'adb.exe'
+        if (-not (Test-Path -LiteralPath $vAdb -PathType Leaf)) { $vAdb = Join-Path (Split-Path $MumuPath -Parent) 'shelldb.exe' }
+        if (-not (Test-Path -LiteralPath $vAdb -PathType Leaf)) {
+            $vSys = Get-Command adb.exe -ErrorAction SilentlyContinue
+            $vAdb = if ($vSys) { $vSys.Source } else { '' }
+        }
+        if ($vAdb) {
+            $adb = & $vAdb devices 2>$null
+            $adbCount = ($adb | Select-String 'device$').Count
+            Write-Host "ADB devices: $adbCount" -ForegroundColor Cyan
+        } else {
+            Write-Host 'ADB: not found' -ForegroundColor DarkGray
+        }
     } catch {
         Write-Host 'ADB: not found' -ForegroundColor DarkGray
     }
