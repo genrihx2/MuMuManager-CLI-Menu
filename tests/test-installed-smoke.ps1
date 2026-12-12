@@ -128,9 +128,19 @@ Write-Host ('=== Installed-copy smoke: {0} ===' -f $TargetDir) -ForegroundColor 
 
 # The engine that runs the child bootstrap/zip verification: the same edition
 # this script runs on, so a 5.1 run stays a 5.1 run.
-$engineExe = Join-Path $PSHOME 'powershell.exe'
-if ($PSVersionTable.PSEdition -ne 'Desktop') { $engineExe = Join-Path $PSHOME 'pwsh.exe' }
-if (-not (Test-Path -LiteralPath $engineExe -PathType Leaf)) { $engineExe = 'powershell.exe' }
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    $engineExe = Join-Path $PSHOME 'powershell.exe'
+    if (-not (Test-Path -LiteralPath $engineExe -PathType Leaf)) { $engineExe = 'powershell.exe' }
+} else {
+    $engineExe = Join-Path $PSHOME 'pwsh.exe'
+    if (-not (Test-Path -LiteralPath $engineExe -PathType Leaf)) {
+        $cmd = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue
+        if ($cmd) { $engineExe = 'pwsh' } else { $engineExe = 'pwsh.exe' }
+    }
+}
+if (-not (Test-Path -LiteralPath $engineExe -PathType Leaf) -and -not (Get-Command $engineExe -ErrorAction SilentlyContinue)) {
+    throw "PowerShell engine not found for installed-copy smoke: $engineExe"
+}
 
 # ── S1: the three version sources agree ─────────────────────────────
 Write-Host 'S1: version sources agree (scriptVer / .version / README heading)' -ForegroundColor Cyan

@@ -73,6 +73,15 @@ if (-not $Source) {
     } else { $Source = 'github' }
 }
 $script:PreferredSource = $Source
+# Resolve the curl executable once: Windows ships curl.exe (Schannel), Linux
+# runners (Depot CI) only have `curl`. Production stays on curl.exe because
+# Schannel handles the SSL-revocation probe; the test harness runs on file://
+# URLs where the transport does not matter.
+if (-not (Test-Path variable:script:CurlExe)) {
+    $script:CurlExe = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' }
+                      elseif (Get-Command curl -CommandType Application -ErrorAction SilentlyContinue) { 'curl' }
+                      else { 'curl.exe' }
+}
 
 # ── TLS ──────────────────────────────────────────────────────────────
 try {
@@ -135,13 +144,18 @@ function Invoke-CurlWithApiFallback {
     # must drop out of the splat. A typed array turns it into '' and curl then
     # stops with 'option : blank argument where content is expected'.
     param([object[]]$CurlArgs, [string]$Url)
+    if (-not $script:CurlExe) {
+        $script:CurlExe = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' }
+                          elseif (Get-Command curl -CommandType Application -ErrorAction SilentlyContinue) { 'curl' }
+                          else { 'curl.exe' }
+    }
     $CurlArgs = @($CurlArgs | Where-Object { $null -ne $_ })
     $script:GitHubApiIps = @('140.82.121.6', '140.82.114.6', '140.82.112.6', '140.82.113.6')
     if (-not (Test-Path variable:script:GitHubApiWorkingIp)) { $script:GitHubApiWorkingIp = $null }
     $hostName = ''
     try { $hostName = ([Uri]$Url).Host } catch { Write-Debug "curl URL parse failed: $($_.Exception.Message)" }
     if ($hostName -ne 'api.github.com') {
-        $plain = & curl.exe @CurlArgs
+        $plain = & $script:CurlExe @CurlArgs
         return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $plain }
     }
     $transportCodes = @(6, 7, 28, 35, 52, 55, 56)
@@ -151,14 +165,14 @@ function Invoke-CurlWithApiFallback {
     if ($script:GitHubApiWorkingIp) {
         if ($outPath) { Remove-Item -LiteralPath $outPath -Force -ErrorAction SilentlyContinue }
         $tryArgs = @('--resolve', "api.github.com:443:$($script:GitHubApiWorkingIp)") + $CurlArgs
-        $last = & curl.exe @tryArgs
+        $last = & $script:CurlExe @tryArgs
         $lastCode = $LASTEXITCODE
         if ($lastCode -eq 0) { return [pscustomobject]@{ Code = 0; Out = $last } }
         if ($transportCodes -notcontains $lastCode) { return [pscustomobject]@{ Code = $lastCode; Out = $last } }
         $script:GitHubApiWorkingIp = $null
     }
     if ($script:GitHubApiDirectOk -ne $false) {
-        $plain = & curl.exe @CurlArgs
+        $plain = & $script:CurlExe @CurlArgs
         $code = $LASTEXITCODE
         if ($code -eq 0) { $script:GitHubApiDirectOk = $true; return [pscustomobject]@{ Code = 0; Out = $plain } }
         if ($transportCodes -notcontains $code) { $script:GitHubApiDirectOk = $true; return [pscustomobject]@{ Code = $code; Out = $plain } }
@@ -170,7 +184,7 @@ function Invoke-CurlWithApiFallback {
     foreach ($ip in $script:GitHubApiIps) {
         if ($outPath) { Remove-Item -LiteralPath $outPath -Force -ErrorAction SilentlyContinue }
         $tryArgs = @('--resolve', "api.github.com:443:$ip") + $CurlArgs
-        $last = & curl.exe @tryArgs
+        $last = & $script:CurlExe @tryArgs
         $lastCode = $LASTEXITCODE
         if ($lastCode -eq 0) { $script:GitHubApiWorkingIp = $ip; return [pscustomobject]@{ Code = 0; Out = $last } }
         if ($transportCodes -notcontains $lastCode) { return [pscustomobject]@{ Code = $lastCode; Out = $last } }
@@ -180,7 +194,7 @@ function Invoke-CurlWithApiFallback {
     if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)\?ref=([^&]+)$') {
         $cdnUrl = "https://raw.githubusercontent.com/$($Matches[1])/$($Matches[3])/$($Matches[2])"
         $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', $cdnUrl)
-        $cdnOut = & curl.exe @cdnArgs
+        $cdnOut = & $script:CurlExe @cdnArgs
         $cdnCode = $LASTEXITCODE
         if ($cdnCode -eq 0) { return [pscustomobject]@{ Code = 0; Out = $cdnOut } }
         if ($transportCodes -notcontains $cdnCode) { return [pscustomobject]@{ Code = $cdnCode; Out = $cdnOut } }
@@ -780,6 +794,11 @@ function Invoke-CurlGet {
 # ── Helper: Download file with curl and auth fallback ───────────────
 function Download-File {
     param([string]$Url, [string]$Dest)
+    if (-not $script:CurlExe) {
+        $script:CurlExe = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' }
+                          elseif (Get-Command curl -CommandType Application -ErrorAction SilentlyContinue) { 'curl' }
+                          else { 'curl.exe' }
+    }
     for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
         $tmpFile = $Dest + '.tmp'
         # HTTPS only: --proto pins the first request, --proto-redir every hop
@@ -809,7 +828,7 @@ function Download-File {
                 $cdnUrl = "https://raw.githubusercontent.com/$($Matches[1])/$($Matches[3])/$($Matches[2])"
                 Write-Host "  api.github.com failed - retrying via raw.githubusercontent.com mirror..." -ForegroundColor DarkGray
                 $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-o', $tmpFile, $cdnUrl)
-                & curl.exe @cdnArgs | Out-Null
+                & $script:CurlExe @cdnArgs | Out-Null
                 $haveBody = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
             }
             # Last resort: the saved token. Anonymous stays the default, so a
@@ -850,7 +869,7 @@ function Download-File {
                         Write-Host "  api.github.com failed ($errMsg) - retrying via cdn.jsdelivr.net mirror..." -ForegroundColor DarkGray
                         Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
                         $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-o', $tmpFile, $cdnUrl)
-                        & curl.exe @cdnArgs | Out-Null
+                        & $script:CurlExe @cdnArgs | Out-Null
                         $cdnOk = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
                         if ($cdnOk) {
                             Move-Item -LiteralPath $tmpFile -Destination $Dest -Force
@@ -1241,7 +1260,7 @@ if (-not $remoteTag) {
         $cdnVerUrl = 'https://cdn.jsdelivr.net/gh/genrihx2/MuMuManager-CLI-Menu@main/.version'
         $cdnTmp = Join-Path $env:TEMP 'mumu-cdn-version.txt'
         $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-o', $cdnTmp, $cdnVerUrl)
-        & curl.exe @cdnArgs | Out-Null
+        & $script:CurlExe @cdnArgs | Out-Null
         if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $cdnTmp)) {
             $cdnVer = (Get-Content -LiteralPath $cdnTmp -Raw).Trim()
             if ($cdnVer -match '^v[0-9]+\.[0-9]+\.[0-9]+') { $remoteTag = $cdnVer }

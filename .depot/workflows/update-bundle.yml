@@ -45,6 +45,7 @@ jobs:
 
       - name: Pack files and write the SHA-256 manifest
         run: |
+          # shellcheck disable=SC2086
           set -euo pipefail
           # Bash array, not a space-separated string: `sha256sum $FILES` relies
           # on word splitting, which shellcheck rejects (SC2086).
