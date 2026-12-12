@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -25,4 +28,3 @@ jobs:
           git remote add depot "https://x-token@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu" 2>/dev/null || true
           git remote set-url depot "https://x-token:${DEPOT_TOKEN}@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu"
           git push depot main
-EOF
