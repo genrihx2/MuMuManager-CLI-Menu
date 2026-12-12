@@ -242,6 +242,16 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.85 (12.12.2026)
+
+- Simplify About-window update flow: no generated wrapper; first chain step only; retry via dialog button.
+- Token removed from anonymous downloads; token is a rescue attempt only.
+- Selected update source (GitHub/CDN/depot.dev) now applied; fallback order depot -> cdn -> github.
+- depot-token.ps1 wired into docs (repo-hygiene).
+- Tests: Pester - **461 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.85):** Simplify About-window update flow (no wrapper, retry button); token only as rescue; selected update source applied; depot-token wired. Pester 461 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.84 (12.12.2026)
 
 - Add depot.dev as a third update source: download the CI artifact and check every file against `update-bundle.sha256`.
@@ -970,6 +980,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.85 | 12.12.2026 | Simplify About-window update flow; token only as rescue; selected source applied; depot-token wired Pester 461 passed / 0 failed |
 | v10.4.84 | 12.12.2026 | depot.dev update source; DPAPI Depot token manager; shared backup/install; SARIF retry Pester 448 passed / 0 failed |
 | v10.4.83 | 11.12.2026 | Fall back to local backup on 403/network failure in bootstrap-update Pester 448 passed / 0 failed |
 | v10.4.82 | 11.12.2026 | Increase bootstrap download timeout and retries for slow networks Pester 448 passed / 0 failed |

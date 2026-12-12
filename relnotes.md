@@ -105,6 +105,14 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.85 (2026-12-12)
+
+- Simplify the About-window update flow: drop the generated wrapper script, run the first chain step only, keep Get-UpdateFallbackChain and tests; retry via the dialog button
+- Remove the token from anonymous downloads; token is a rescue attempt only
+- Make the selected update source (GitHub/CDN/depot.dev) actually apply; add depot -> cdn -> github fallback order
+- Wire depot-token.ps1 into docs so repo-hygiene passes
+- Tests: Pester - 461 passed / 0 failed; PSScriptAnalyzer - 0 findings.
+
 ## v10.4.84 (2026-12-12)
 
 - Add depot.dev as a third update source: a CI artifact checked against update-bundle.sha256
