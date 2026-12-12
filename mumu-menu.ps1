@@ -3837,10 +3837,26 @@ if ($Update) {
 # Read-only update check at startup; installs only via menu option [U].
 # Skipped for -Action runs: a batch caller asked for one operation, not for a
 # network round-trip and banner noise mixed into its output.
-# Passive update check is deferred: it no longer runs or prints at startup,
-# so the menu opens without update/version lines. On-demand checks remain
-# available via menu option [U] (update) and [V] (version info).
-# (The block is intentionally left empty; keep -Action handling above.)
+# Passive update check + Version info are gated behind a key press so the
+# menu opens cleanly. Press any key to run them; on-demand checks remain
+# available via [U] and [V].
+if (-not $Action) {
+    Write-Host ''
+    Write-Host 'Press any key to run the startup update check and Version info (or skip) ...' -ForegroundColor DarkGray
+    $stdinRedirected = $false
+    try { $stdinRedirected = [Console]::IsInputRedirected } catch { $stdinRedirected = $true }
+    $script:RunStartupChecks = $false
+    if (-not $stdinRedirected) {
+        try { $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown'); $script:RunStartupChecks = $true } catch { $script:RunStartupChecks = $false }
+    }
+            if ($script:RunStartupChecks) {
+            if ($script:GitHubApiQuick) {
+            try { Update-FromGitHub -Passive } catch { Write-Debug "Startup update check failed: $($_.Exception.Message)" }
+        } else {
+            Write-Host 'Update check skipped: api.github.com is unreachable.' -ForegroundColor DarkGray
+        }
+    }
+}
 
 # Auto-detected versions of the player/updater EXEs (never manual input).
 # The install location is DISCOVERED, not assumed: MuMuManager's own
@@ -4107,7 +4123,9 @@ try {
         } else {
             # Silent on the happy path: no version line at startup.
         }
-        # EXE version details are NOT dumped at startup (they looked like a
+        # EXE version details are shown only after the key press above; keep
+        # the full dump available via [V].
+        if ($script:RunStartupChecks) { Show-MumuExeVersions }
         # 'Version info' screen appearing before any key press). They remain
         # available on demand via menu option [V] (Show-VersionInfo).
     }
