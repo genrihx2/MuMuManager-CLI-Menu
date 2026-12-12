@@ -1,0 +1,27 @@
+name: Sync main to GitFlic
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Push main to gitflic.ru
+        env:
+          GITFLIC_TOKEN: ${{ secrets.GITFLIC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITFLIC_TOKEN}" ]; then
+            echo "GITFLIC_TOKEN secret is not set; skipping sync."
+            exit 0
+          fi
+          git remote add gitflic "https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git" 2>/dev/null || true
+          git remote set-url gitflic "https://oauth2:${GITFLIC_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
+          git push gitflic main:master

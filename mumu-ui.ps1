@@ -84,7 +84,7 @@ function Load-UiSettings {
         $obj = $raw | ConvertFrom-Json
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
-        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot')) { $script:UpdateSource = $obj.UpdateSource }
+        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot' -or $obj.UpdateSource -eq 'gitflic')) { $script:UpdateSource = $obj.UpdateSource }
     } catch { Write-Debug "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
@@ -96,9 +96,10 @@ function Save-UiSettings {
     } catch { Write-Debug "Save-UiSettings failed: $($_.Exception.Message)" }
 }
 function Get-UpdateCommand {
-    # Picks the updater to launch for the chosen update source. 'depot' runs
-    # bootstrap-update.ps1 (CI artifact + Depot CLI); everything else runs
-    # mumu-menu.ps1, which reads 'cdn' from the settings itself.
+    # Picks the updater to launch for the chosen update source. 'depot' and
+    # 'gitflic' run bootstrap-update.ps1 (Depot CI artifact / gitflic.ru
+    # clone); everything else runs mumu-menu.ps1, which reads 'cdn' from
+    # the settings itself.
     param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath)
     $updater = $MenuPath
     $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update')
@@ -106,15 +107,23 @@ function Get-UpdateCommand {
         $updater = $BootstrapPath
         $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force')
     }
+    if ($UpdateSource -eq 'gitflic' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $updater = $BootstrapPath
+        $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitflic', '-Force')
+    }
     return [pscustomobject]@{ Updater = $updater; Args = $updaterArgs }
 }
 function Get-UpdateFallbackChain {
     # Ordered list of updater commands to try for the chosen source. A failed
-    # step falls through to the next one: depot -> cdn -> github.
+    # step falls through to the next one: depot -> cdn -> github, or
+    # gitflic -> cdn -> github when gitflic.ru is the chosen source.
     param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath)
     $chain = @()
     if ($UpdateSource -eq 'depot' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
         $chain += [pscustomobject]@{ Source = 'depot'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force') }
+    }
+    if ($UpdateSource -eq 'gitflic' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $chain += [pscustomobject]@{ Source = 'gitflic'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitflic', '-Force') }
     }
     $chain += [pscustomobject]@{ Source = 'cdn'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'cdn') }
     $chain += [pscustomobject]@{ Source = 'github'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'github') }
@@ -164,7 +173,8 @@ function Show-AppSettingsWindow {
     $cbSrc.Items.Add('GitHub') | Out-Null
     $cbSrc.Items.Add('CDN (jsDelivr)') | Out-Null
     $cbSrc.Items.Add('depot.dev') | Out-Null
-    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } else { 0 }
+    $cbSrc.Items.Add('gitflic.ru') | Out-Null
+    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } elseif ($script:UpdateSource -eq 'gitflic') { 3 } else { 0 }
     $sp.Children.Add($cbSrc) | Out-Null
     $btn = New-Object System.Windows.Controls.Button
     $btn.Content = 'Сохранить'
@@ -172,7 +182,7 @@ function Show-AppSettingsWindow {
     $btn.Add_Click({
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
         $script:Mgr = $tb.Text
-        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } else { 'github' }
+        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitflic' } else { 'github' }
         Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource
         $w.Close()
     })
@@ -2480,7 +2490,7 @@ function Show-AboutWindow {
     }
     $showSource = {
         if (-not $sourceText) { return }
-        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } elseif ($script:UpdateSource -eq 'depot') { 'depot.dev' } else { 'GitHub' }
+        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } elseif ($script:UpdateSource -eq 'depot') { 'depot.dev' } elseif ($script:UpdateSource -eq 'gitflic') { 'gitflic.ru' } else { 'GitHub' }
         $sourceText.Text = "Источник обновлений: $src"
     }
     & $showVer

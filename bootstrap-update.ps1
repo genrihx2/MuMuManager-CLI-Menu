@@ -68,6 +68,7 @@ if (-not $Source) {
             $sj = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
             if ($sj.UpdateSource -eq 'cdn') { $Source = 'cdn' }
             elseif ($sj.UpdateSource -eq 'depot') { $Source = 'depot' }
+            elseif ($sj.UpdateSource -eq 'gitflic') { $Source = 'gitflic' }
             else { $Source = 'github' }
         } catch { $Source = 'github' }
     } else { $Source = 'github' }
@@ -1167,6 +1168,120 @@ function Get-DepotUpdateBundle {
     }
 }
 
+# ── GitFlic source ───────────────────────────────────────────────────
+# The "gitflic.ru" option in the settings window installs from
+# https://gitflic.ru/project/kinfe331/mumumanager-cli-menu by cloning it
+# (branch master). GitFlic serves no anonymous raw-file HTTP (every path
+# redirects to the login page), but an anonymous git clone works, so the
+# clone IS the download. The clone is gated before anything is installed:
+# every shipped file must be present, .version must be well-formed and
+# match mumu-menu.ps1's own $scriptVer, and when the synced repository
+# carries update-bundle.sha256 every file must also match it byte for
+# byte (same manifest format as the Depot bundle). Without a manifest the
+# integrity proof is TLS to gitflic.ru plus git's own object hashing
+# during checkout. Anonymous clone first; the saved GitFlic token ([GF]
+# store or GITFLIC_TOKEN) is only a rescue attempt. Anything missing
+# falls back to the GitHub path - never to an unverified install.
+function Find-GitExe {
+    $cmd = Get-Command -Name 'git' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd -and $cmd.Source) { return $cmd.Source }
+    $candidates = @((Join-Path $env:ProgramFiles 'Git\cmd\git.exe'), (Join-Path ${env:ProgramFiles(x86)} 'Git\cmd\git.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\Git\cmd\git.exe'), 'C:\Tools\Git\cmd\git.exe')
+    if ($env:GIT_EXE) { $candidates = @($env:GIT_EXE) + $candidates }
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { return $c }
+    }
+    return ''
+}
+
+function Get-GitFlicTokenForUpdate {
+    if ($env:GITFLIC_TOKEN) { return $env:GITFLIC_TOKEN }
+    $mod = Join-Path $PSScriptRoot 'gitflic-token.ps1'
+    if (Test-Path -LiteralPath $mod -PathType Leaf) {
+        try {
+            . $mod
+            $t = Get-GitFlicToken -Type 'api-token'
+            if ($t) { return $t }
+        } catch { Write-Debug "GitFlic token store read failed: $($_.Exception.Message)" }
+    }
+    return ''
+}
+
+# Returns @{ Dir = <cloned repo>; Version = <.version> } or $null.
+function Get-GitFlicUpdateBundle {
+    param([string[]]$Files)
+    $gitExe = Find-GitExe
+    if (-not $gitExe) {
+        Write-Host '  git CLI not found - install Git for Windows or put git.exe on PATH (or set GIT_EXE).' -ForegroundColor Yellow
+        return $null
+    }
+    $gitUrl = 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git'
+    $workDir = Join-Path $env:TEMP ('mumu-gitflic-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    try {
+        Write-Host '  Cloning the GitFlic repository (gitflic.ru) ...' -ForegroundColor DarkGray
+        $null = & $gitExe clone --depth 1 --branch master --quiet -- $gitUrl $workDir
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf)) {
+            # Rescue attempt ONLY: anonymous stays the default, so a missing
+            # or rejected token can never break the update.
+            $gfToken = Get-GitFlicTokenForUpdate
+            if ($gfToken) {
+                Write-Host '  Anonymous clone failed - retrying with the saved GitFlic token...' -ForegroundColor DarkGray
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                $tokenUrl = 'https://oauth2:' + $gfToken + '@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git'
+                $null = & $gitExe clone --depth 1 --branch master --quiet -- $tokenUrl $workDir
+            }
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf)) {
+                Write-Host '  GitFlic clone failed or the repository has no .version yet - rejected.' -ForegroundColor Yellow
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                return $null
+            }
+        }
+        $missing = @($Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $workDir $_) -PathType Leaf) })
+        if ($missing.Count -gt 0) {
+            Write-Host ('  GitFlic bundle incomplete (missing: ' + ($missing -join ', ') + ') - the GitFlic repository is not synced yet; rejected.') -ForegroundColor Yellow
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $ver = (Get-Content -LiteralPath (Join-Path $workDir '.version') -Raw).Trim()
+        if ($ver -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            Write-Host "  GitFlic .version is malformed ('$ver') - rejected." -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $menuText = [System.IO.File]::ReadAllText((Join-Path $workDir 'mumu-menu.ps1'))
+        $cloneVer = ''
+        foreach ($line in ($menuText -split "`n" | Select-Object -First 320)) {
+            if ($line -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $cloneVer = $Matches[1]; break }
+        }
+        if (-not $cloneVer -or (('v' + $cloneVer) -ne $ver)) {
+            Write-Host "  GitFlic content version ($cloneVer) does not match its .version marker ($ver) - rejected." -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $manifest = Join-Path $workDir 'update-bundle.sha256'
+        if (Test-Path -LiteralPath $manifest -PathType Leaf) {
+            $expected = @{}
+            foreach ($line in (Get-Content -LiteralPath $manifest)) {
+                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$matches[2].Trim()] = $matches[1].ToLowerInvariant() }
+            }
+            $bad = @()
+            foreach ($f in @($Files) + @('.version')) {
+                if (-not $expected.ContainsKey($f)) { $bad += "$f not in manifest"; continue }
+                if ((Get-FileSha256 -Path (Join-Path $workDir $f)) -ne $expected[$f]) { $bad += "$f hash mismatch" }
+            }
+            if ($bad.Count -gt 0) {
+                Write-Host ('  GitFlic bundle rejected: ' + ($bad -join ', ')) -ForegroundColor Red
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                return $null
+            }
+        }
+        return @{ Dir = $workDir; Version = $ver }
+    } catch {
+        Write-Host "  GitFlic bundle fetch failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+        return $null
+    }
+}
+
 if ($PreferredSource -eq 'depot') {
     $versionPath = Join-Path $TargetDir '.version'
     $localVerEarly = ''
@@ -1227,6 +1342,71 @@ if ($PreferredSource -eq 'depot') {
         } finally {
             Remove-UpdateLock -Dir $TargetDir
             Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        exit 0
+    }
+}
+
+if ($PreferredSource -eq 'gitflic') {
+    $versionPath = Join-Path $TargetDir '.version'
+    $localVerEarly = ''
+    if (Test-Path -LiteralPath $versionPath -PathType Leaf) {
+        try { $localVerEarly = (Get-Content -LiteralPath $versionPath -Raw).Trim() } catch { Write-Debug "Version file read failed: $($_.Exception.Message)" }
+    }
+    $gitflicBundle = $null
+    if ($NoVerify) {
+        Write-Host '  -NoVerify does not apply to the GitFlic source (clone integrity + version consistency is the check) - using GitHub.' -ForegroundColor Yellow
+    } else {
+        $gitflicBundle = Get-GitFlicUpdateBundle -Files $files
+    }
+    if (-not $gitflicBundle) {
+        Write-Host '  GitFlic source unavailable - using GitHub instead.' -ForegroundColor Yellow
+    } else {
+        $gitflicTag = $gitflicBundle.Version
+        $gitflicMissing = @($files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $TargetDir $_) -PathType Leaf) })
+        if ($WhatIf) {
+            Write-Host ''
+            Write-Host '=== Dry-run: GitFlic update plan (nothing was downloaded or changed) ===' -ForegroundColor Cyan
+            Write-Host "  Action:    $localVerEarly -> $gitflicTag" -ForegroundColor White
+            Write-Host "  Target:    $TargetDir"
+            Write-Host "  Files:     $($files -join ', ')"
+            Write-Host '  Source:    git clone of https://gitflic.ru/project/kinfe331/mumumanager-cli-menu (branch master), completeness + version consistency checked' -ForegroundColor DarkGray
+            Write-Host "  .version:  would be set to $gitflicTag" -ForegroundColor DarkGray
+            Write-Host ''
+            Write-Host 'Run without -WhatIf to apply.' -ForegroundColor Green
+            Remove-Item -LiteralPath $gitflicBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            exit 0
+        }
+        if ($gitflicTag -eq $localVerEarly -and -not $Force -and $gitflicMissing.Count -eq 0) {
+            Write-Host "  Up to date ($localVerEarly) - nothing to download." -ForegroundColor Green
+            Write-Host '  Use -Force to re-download anyway.' -ForegroundColor DarkGray
+            Remove-Item -LiteralPath $gitflicBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            exit 0
+        }
+        if (-not (New-UpdateLock -Dir $TargetDir)) { exit 1 }
+        try {
+            $null = Backup-UpdateFiles -UpdateFiles $files -TargetDir $TargetDir
+            Write-Host "  Local:   $localVerEarly" -ForegroundColor DarkGray
+            Write-Host "  GitFlic: $gitflicTag" -ForegroundColor Green
+            $gitflicOk = 0
+            foreach ($f in $files) {
+                $null = Install-UpdateFile -Source (Join-Path $gitflicBundle.Dir $f) -Name $f -TargetDir $TargetDir
+                Write-Host "  $f" -ForegroundColor Yellow -NoNewline
+                Write-Host '  OK  (clone verified)' -ForegroundColor Green
+                $gitflicOk++
+            }
+            [System.IO.File]::WriteAllText($versionPath, $gitflicTag, (New-Object System.Text.UTF8Encoding($false)))
+            Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $gitflicTag -Detail "$gitflicOk file(s) from the GitFlic repository (git clone)"
+            if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $gitflicTag) {
+                Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $gitflicTag." -ForegroundColor Green
+            } elseif (Test-Path -LiteralPath (Join-Path $TargetDir 'bootstrap-update.ps1.new')) {
+                Write-Host '  Updater .new saved (file busy) - the menu will apply it at startup.' -ForegroundColor Yellow
+            }
+            Write-Host "Done: $gitflicOk file(s) updated to $gitflicTag (source: gitflic.ru)" -ForegroundColor Green
+            Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
+        } finally {
+            Remove-UpdateLock -Dir $TargetDir
+            Remove-Item -LiteralPath $gitflicBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
         }
         exit 0
     }

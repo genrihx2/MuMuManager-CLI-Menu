@@ -93,6 +93,19 @@ Describe 'mumu-ui.ps1 update source handling' {
         $cmd.Updater | Should -Be $script:menuPath
     }
 
+    It 'gitflic source runs bootstrap-update.ps1 -Source gitflic -Force' {
+        $cmd = Get-UpdateCommand -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath
+        $cmd.Updater | Should -Be $script:bootstrapPath
+        ($cmd.Args -join ' ') | Should -Match '-Source\s+gitflic'
+        ($cmd.Args -join ' ') | Should -Match '-Force'
+    }
+
+    It 'gitflic source falls back to menu when bootstrap is missing' {
+        $missing = Join-Path $script:tempRoot 'no-bootstrap.ps1'
+        $cmd = Get-UpdateCommand -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $missing
+        $cmd.Updater | Should -Be $script:menuPath
+    }
+
     It 'Save-UiSettings persists UpdateSource' {
         $settingsFile = Join-Path $script:tempRoot 'mumu-ui.settings.json'
         # Save-UiSettings reads $script:SettingsFile.
@@ -127,6 +140,21 @@ Describe 'mumu-ui.ps1 update source handling' {
     It 'fallback chain for depot without bootstrap starts at cdn' {
         $missing = Join-Path $script:tempRoot 'no-bootstrap.ps1'
         $chain = @(Get-UpdateFallbackChain -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $missing)
+        $chain[0].Source | Should -Be 'cdn'
+    }
+
+    It 'fallback chain for gitflic source tries gitflic then cdn then github' {
+        $chain = @(Get-UpdateFallbackChain -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
+        $chain.Count | Should -Be 3
+        $chain[0].Source | Should -Be 'gitflic'
+        $chain[1].Source | Should -Be 'cdn'
+        $chain[2].Source | Should -Be 'github'
+    }
+
+    It 'fallback chain for gitflic without bootstrap starts at cdn' {
+        $missing = Join-Path $script:tempRoot 'no-bootstrap.ps1'
+        $chain = @(Get-UpdateFallbackChain -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $missing)
+        $chain.Count | Should -Be 2
         $chain[0].Source | Should -Be 'cdn'
     }
 }

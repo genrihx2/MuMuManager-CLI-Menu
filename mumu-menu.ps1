@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.86'
+$scriptVer = '10.4.87'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -2965,7 +2965,7 @@ function Restart-MenuProcess {
 
 function Get-UpdateSourceSetting {
     # Reads the update source chosen in the settings window (mumu-ui.ps1).
-    # Returns 'github', 'cdn' or 'depot'; defaults to 'github' when the
+    # Returns 'github', 'cdn', 'depot' or 'gitflic'; defaults to 'github' when
     # settings file is missing, unreadable or carries an unknown value, so a
     # corrupt settings file can never silently switch the source.
     param([string]$SettingsPath)
@@ -2977,7 +2977,7 @@ function Get-UpdateSourceSetting {
         try {
             $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
             $src = [string]$uiSettings.UpdateSource
-            if ($src -eq 'cdn' -or $src -eq 'depot' -or $src -eq 'github') { $result = $src }
+            if ($src -eq 'cdn' -or $src -eq 'depot' -or $src -eq 'gitflic' -or $src -eq 'github') { $result = $src }
         } catch { Write-Debug "Update source setting read failed: $($_.Exception.Message)" }
     }
     return $result

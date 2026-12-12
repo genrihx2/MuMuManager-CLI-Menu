@@ -40,7 +40,7 @@
 > Хранилище токена — `.github-token.dpapi`, зашифрованный DPAPI-блоб (CurrentUser). Это не простая строка и не portable-файл: ручная попытка расшифровки в стороннем PowerShell может вообще не выполниться, если среда не загружает `System.Security.Cryptography.ProtectedData`, а сам блоб не читается после перемещения между машинами/пользователями. В таких случаях восстановление — через меню `[K]`, а не редактированием или ручным дешифрованием файла.
 - 🛡️ Менеджер depot-токена (DPAPI-шифрование) — `depot-token.ps1`: токены depot.dev (`org-token`, `project-token`, `pull-token`) хранятся зашифрованными через DPAPI (CurrentUser) в `.depot-tokens/`. Подключение и меню: `. .\depot-token.ps1`, затем `Show-DepotTokenMenu`. Прочитать токен в память: `$env:DEPOT_TOKEN = Get-DepotToken -Type org-token`.
 - 🛡️ Менеджер GitFlic-токена (DPAPI-шифрование) — `gitflic-token.ps1`: личный API-токен gitflic.ru хранится зашифрованным через DPAPI (CurrentUser) в `.gitflic-tokens/`. Пункт меню `[GF]`. Прочитать токен в память: `$token = Get-GitFlicToken -Type api-token`.
-- ⚙️ Depot CI — `.depot/workflows/`: быстрые Linux-проверки (`lint.yml` — actionlint + shellcheck, `repo-hygiene.yml` — orphan-files) идут на Depot, а Windows-задачи и релизы остаются в GitHub Actions. Обновить копии: `depot ci migrate workflows --yes --overwrite`; прогнать локально: `depot ci run --workflow .depot/workflows/lint.yml`. `update-bundle.yml` собирает ZIP со всеми файлами обновления и `update-bundle.sha256`, поэтому в настройках появился третий источник обновлений — **depot.dev**: `bootstrap-update.ps1 -Source depot` скачивает этот артефакт через Depot CLI и проверяет каждый файл по SHA-256 (нужны Depot CLI и org-token, иначе тихий откат на GitHub).
+- ⚙️ Depot CI — `.depot/workflows/`: быстрые Linux-проверки (`lint.yml` — actionlint + shellcheck, `repo-hygiene.yml` — orphan-files) идут на Depot, а Windows-задачи и релизы остаются в GitHub Actions. Обновить копии: `depot ci migrate workflows --yes --overwrite`; прогнать локально: `depot ci run --workflow .depot/workflows/lint.yml`. `update-bundle.yml` собирает ZIP со всеми файлами обновления и `update-bundle.sha256`, поэтому в настройках появился третий источник обновлений — **depot.dev**: `bootstrap-update.ps1 -Source depot` скачивает этот артефакт через Depot CLI и проверяет каждый файл по SHA-256 (нужны Depot CLI и org-token, иначе тихий откат на GitHub). Четвёртый источник — **gitflic.ru** (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu): `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и проверяет клон перед установкой — все файлы на месте, `.version` корректен и совпадает с `$scriptVer` в `mumu-menu.ps1`, а если в репозитории лежит `update-bundle.sha256`, каждый файл сверяется с ним байт-в-байт; анонимный клон идёт первым, сохранённый GitFlic-токен ([GF]) — только спасательная попытка, неполный репозиторий откатывается на GitHub.
 - 📊 Информация о версиях
 - ⚡ Автообновление из GitHub
 - 🗄️ Загрузка репозитория (git clone, ZIP, отдельный файл)
@@ -242,6 +242,14 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.87 (12.12.2026)
+
+- New update source **gitflic.ru**: `bootstrap-update.ps1 -Source gitflic` clones https://gitflic.ru/project/kinfe331/mumumanager-cli-menu (branch master) and gates the clone (all shipped files present, `.version` well-formed and matching `$scriptVer`, `update-bundle.sha256` verified when present); an incomplete GitFlic repository falls back to GitHub. Anonymous clone first, saved GitFlic token ([GF]) only as rescue. Fallback chain: gitflic -> cdn -> github.
+- The GitFlic mirror stays in sync via the `sync-gitflic.yml` workflow (push main -> master, needs the `GITFLIC_TOKEN` secret).
+- PSScriptAnalyzer: 0 findings; Pester 471 passed / 0 failed.
+
+**EN summary (v10.4.87):** Add gitflic.ru as a fourth update source (git-clone download with the same completeness/hash gates, GitHub fallback) plus a ship-to-GitFlic sync workflow. PSScriptAnalyzer clean; Pester 471 passed / 0 failed.
 
 ### v10.4.86 (12.12.2026)
 
@@ -990,6 +998,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.87 | 12.12.2026 | gitflic.ru update source (git clone, gated, GitHub fallback); sync-gitflic workflow; Pester 471 passed / 0 failed |
 | v10.4.86 | 12.12.2026 | Token managers (GitHub/Depot/Archil) in menu [K]/[DT]/[AT]; quiet startup; gated Version info behind key press; Pester 464 passed / 0 failed |
 | v10.4.85 | 12.12.2026 | Simplify About-window update flow; token only as rescue; selected source applied; depot-token wired Pester 461 passed / 0 failed |
 | v10.4.84 | 12.12.2026 | depot.dev update source; DPAPI Depot token manager; shared backup/install; SARIF retry Pester 448 passed / 0 failed |

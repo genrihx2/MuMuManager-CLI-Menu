@@ -12,6 +12,9 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
+| v10.4.87 | 2026-12-12 | Latest |
+| v10.4.86 | 2026-12-12 | - |
+| v10.4.85 | 2026-12-12 | - |
 | v10.4.84 | 2026-12-12 | Latest |
 | v10.4.83 | 2026-12-11 | - |
 | v10.4.82 | 2026-12-11 | - |
@@ -104,6 +107,13 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.87 (2026-12-12)
+
+- New update source: gitflic.ru (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu). bootstrap-update.ps1 -Source gitflic clones the repository (branch master) and gates the clone - every shipped file present, .version well-formed and matching mumu-menu.ps1's $scriptVer, and update-bundle.sha256 verified byte for byte when the synced repo carries the manifest; an incomplete GitFlic repo falls back to GitHub instead of installing anything unverified. Anonymous clone first; the saved GitFlic token ([GF] store / GITFLIC_TOKEN) is only a rescue attempt.
+- Settings window gains a fourth source item "gitflic.ru"; the fallback chain for it is gitflic -> cdn -> github, and mumu-menu.ps1 reads 'gitflic' from mumu-ui.settings.json (downloads stay behind bootstrap, the menu never fetches from gitflic.ru directly).
+- New GitHub Action sync-gitflic.yml: every push to main also pushes to gitflic.ru (main -> master) when the GITFLIC_TOKEN secret is set, keeping the GitFlic mirror in step with GitHub.
+- Tests: Pester - 471 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.86 (2026-12-12)
 

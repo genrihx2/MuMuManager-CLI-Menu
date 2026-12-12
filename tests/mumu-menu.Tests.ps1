@@ -6493,6 +6493,12 @@ Describe 'UpdateSource handling (mumu-menu.ps1)' {
         Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'depot'
         Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
     }
+    It 'reads gitflic from settings' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "us-gitflic-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateSource":"gitflic"}' -Encoding UTF8
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'gitflic'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
     It 'falls back to github on unknown or corrupt value' {
         $p = Join-Path ([IO.Path]::GetTempPath()) "us-bad-$([guid]::NewGuid()).json"
         Set-Content -LiteralPath $p -Value '{"UpdateSource":"bogus"}' -Encoding UTF8
@@ -6512,5 +6518,8 @@ Describe 'UpdateSource handling (mumu-menu.ps1)' {
     }
     It 'Test-MirrorFirst is false when no mirror url' {
         Test-MirrorFirst -UpdateSourceSetting 'cdn' -MirrorUrl '' -GitHubApiDirectOk $true | Should -BeFalse
+    }
+    It 'Test-MirrorFirst is false for gitflic source when api is ok (gitflic runs via bootstrap clone)' {
+        Test-MirrorFirst -UpdateSourceSetting 'gitflic' -MirrorUrl 'https://cdn.example/x' -GitHubApiDirectOk $true | Should -BeFalse
     }
 }
