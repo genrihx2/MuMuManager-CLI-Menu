@@ -1,0 +1,28 @@
+name: Sync main to Depot
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Push main to depot
+        env:
+          DEPOT_TOKEN: ${{ secrets.DEPOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPOT_TOKEN}" ]; then
+            echo "DEPOT_TOKEN secret is not set; skipping sync."
+            exit 0
+          fi
+          git remote add depot "https://x-token@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu" 2>/dev/null || true
+          git remote set-url depot "https://x-token:${DEPOT_TOKEN}@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu"
+          git push depot main
+EOF
