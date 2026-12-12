@@ -246,7 +246,7 @@ mumu-menu.cmd
 ### v10.4.87 (12.12.2026)
 
 - New update source **gitflic.ru**: `bootstrap-update.ps1 -Source gitflic` clones https://gitflic.ru/project/kinfe331/mumumanager-cli-menu (branch master) and gates the clone (all shipped files present, `.version` well-formed and matching `$scriptVer`, `update-bundle.sha256` verified when present); an incomplete GitFlic repository falls back to GitHub. Anonymous clone first, saved GitFlic token ([GF]) only as rescue. Fallback chain: gitflic -> cdn -> github.
-- The GitFlic mirror stays in sync via the `sync-gitflic.yml` workflow (push main -> master, needs the `GITFLIC_TOKEN` secret).
+- The GitFlic mirror stays in sync via the `sync-gitflic.yml` workflow (push main -> master; needs the `GITFLIC_SSH_KEY` secret, or `GITFLIC_DEPLOY_TOKEN` + `GITFLIC_TOKEN_USER` — see "GitFlic mirror sync" in RELEASE-RUNBOOK.md). GitFlic rejects personal API tokens for HTTPS git push.
 - PSScriptAnalyzer: 0 findings; Pester 471 passed / 0 failed.
 
 **EN summary (v10.4.87):** Add gitflic.ru as a fourth update source (git-clone download with the same completeness/hash gates, GitHub fallback) plus a ship-to-GitFlic sync workflow. PSScriptAnalyzer clean; Pester 471 passed / 0 failed.

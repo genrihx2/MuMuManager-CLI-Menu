@@ -76,6 +76,80 @@ UI.
 - Publishing steps that require auth, CI dispatch, or remote git operations are not run
   automatically here; they are described so a human or another automation can execute them.
 
+## GitFlic mirror sync (CI secret setup)
+
+The GitHub workflow `.github/workflows/sync-gitflic.yml` pushes `main` to the
+GitFlic repository as branch `master` on every push to `main`. GitFlic rejects
+personal API tokens for HTTPS git push (verified live: all three URL forms
+failed), so CI needs one of two credentials. The SSH key is the preferred one.
+Until a secret is set, the workflow runs and skips the push gracefully.
+
+### Option A — SSH key secret `GITFLIC_SSH_KEY` (preferred)
+
+One-time setup. Do not reuse the key that lives on this machine
+(`~/.ssh/id_ed25519_gitflic`); create a separate CI-only key pair so it can be
+revoked without touching the local setup.
+
+1. Create the CI key pair with no passphrase:
+   ```powershell
+   ssh-keygen -t ed25519 -C "github-actions-sync-gitflic" -f "$env:TEMP\id_ed25519_gitflic_ci" -N ""
+   ```
+2. Add the **public** key to GitFlic:
+   - Open https://gitflic.ru/settings/keys (the SSH keys page — not the GPG page).
+   - Paste the contents of `$env:TEMP\id_ed25519_gitflic_ci.pub` into the **Key** field.
+   - Name it, for example `github-actions-sync-gitflic`, and save.
+   - Confirm the fingerprint shown by GitFlic matches the local one:
+     ```powershell
+     ssh-keygen -lf "$env:TEMP\id_ed25519_gitflic_ci.pub"
+     ```
+3. Add the **private** key as a GitHub Actions secret:
+   - Open the repository on GitHub → **Settings → Secrets and variables → Actions**.
+   - Click **New repository secret**.
+   - Name: `GITFLIC_SSH_KEY`
+   - Value: the full text of `$env:TEMP\id_ed25519_gitflic_ci` (the private key,
+     including the `-----BEGIN OPENSSH PRIVATE KEY-----` first line and the
+     `-----END OPENSSH PRIVATE KEY-----` last line). Paste it exactly; do not
+     strip line breaks.
+   - Save.
+4. Delete the local temp copies when done:
+   ```powershell
+   Remove-Item "$env:TEMP\id_ed25519_gitflic_ci", "$env:TEMP\id_ed25519_gitflic_ci.pub" -Force
+   ```
+   The secret now lives only in GitHub Actions. Never commit the private key,
+   and never print it in chat or logs.
+5. Trigger a test run: push any commit to `main`, or open the **Sync main to
+   GitFlic** workflow in the Actions tab and check the run. A green run that
+   pushed `main -> master` proves the secret works.
+
+When `GITFLIC_SSH_KEY` is set, the workflow writes it to `~/.ssh/id_ed25519`,
+pins the host key with `ssh-keyscan`, and pushes over
+`git@gitflic.ru:kinfe331/mumumanager-cli-menu.git`.
+
+### Option B — deploy token secrets (fallback)
+
+Use this only if SSH cannot be added.
+
+1. In the GitFlic project settings, open **Deploy Tokens**, create a token, and
+   set its scope to `REPOSITORY_WRITE`. Copy the value once; GitFlic shows it
+   only at creation.
+2. In the GitHub repository, go to **Settings → Secrets and variables → Actions**
+   and add:
+   - `GITFLIC_DEPLOY_TOKEN` — the deploy token value.
+   - `GITFLIC_TOKEN_USER` — the alias of the GitFlic user who created the token
+     (the workflow defaults to `kinfe331` when this secret is absent).
+3. The workflow then pushes over HTTPS in the documented form
+   `https://<alias>:<deploy token>@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git`.
+
+### Rotation and revocation
+
+- To rotate the SSH key: create a new CI key pair, add its public key in
+  GitFlic, replace the `GITFLIC_SSH_KEY` secret value, delete the old key on
+  the GitFlic SSH keys page, then run step 5 of Option A again.
+- To turn CI sync off: delete the `GITFLIC_SSH_KEY` secret (and the deploy
+  token secrets). The workflow then skips the push and stays green.
+- Local pushes keep working without any of this: they use the machine key
+  `~/.ssh/id_ed25519_gitflic` directly.
+
 ## Generated artifact notes
 
 - `release-notes.json` is regenerated, not hand-edited.
