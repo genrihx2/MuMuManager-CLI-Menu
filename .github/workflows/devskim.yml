@@ -13,6 +13,10 @@ on:
   schedule:
     - cron: '33 11 * * 6'
 
+# Top-level default: least privilege; the lint job narrows its own scope below.
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: DevSkim
