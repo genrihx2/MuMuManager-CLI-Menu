@@ -6111,6 +6111,7 @@ function Show-Menu {
                 '[SIM] Change SIM operator / country (MCC/MNC)'
                 '[SIM+] View / clear auto-apply SIM config'
                 '[SC] SIM check (all properties)'
+                '[PC] Play certification check (Google Play sign-in blocked?)'
                 '[AI] Set Android ID'
                 '[MAC] Set MAC address'
                 '[DI] Random device IDs'
@@ -13514,6 +13515,168 @@ function Set-DeviceModel {
     }
 }
 
+# --- Play Protect certification check --------------------------------------
+# Explains the "device is not certified" / "Проблема с сертификацией
+# устройства не устранена" banner in Google Play: reads the running
+# instance's build identity and Google package state over ADB and prints
+# the fix steps. Read-only; prints no account names or identifiers.
+# (Markers keep the test honest: this function must stay read-only.)
+
+function Get-PlayCertificationInfo {
+    # Pure parser for the check output (props dump + package list + the
+    # calendar date inside the guest). Split out so the heuristics are
+    # unit-testable without a running instance.
+    param(
+        [AllowEmptyString()][string]$Props = '',
+        [AllowEmptyString()][string]$Packages = '',
+        [AllowEmptyString()][string]$GuestDate = ''
+    )
+    $get = {
+        param([string]$p)
+        if ($Props -match ("\[" + [regex]::Escape($p) + "\]:\s*\[(.*?)\]")) { return $Matches[1] }
+        return ''
+    }
+    $brand = & $get 'ro.product.brand'
+    $model = & $get 'ro.product.model'
+    $fingerprint = & $get 'ro.build.fingerprint'
+    $buildId = & $get 'ro.build.id'
+    $buildType = & $get 'ro.build.type'
+    $tags = & $get 'ro.build.tags'
+    $securityPatch = & $get 'ro.build.version.security_patch'
+    $release = & $get 'ro.build.version.release'
+
+    $gms = ($Packages -match 'package:com\.google\.android\.gsf' -and $Packages -match 'package:com\.google\.android\.gms' -and $Packages -match 'package:com\.android\.vending')
+    # A spoofed brand/model wrapped around the emulator's own build image:
+    # the fingerprint still names the MuMu image, not a retail Samsung/
+    # Google/REDMI build, so Play Protect cannot match it to a certified
+    # device. (V417IR is the MuMu Android 15 image id.)
+    $mumuImage = ($buildId -match '^V\d' -or $fingerprint -match '/V\d')
+    $spoofedModel = ($mumuImage -and ($brand -match '^(?i:samsung|google|xiaomi|redmi|huawei|honor|oneplus|oppo|vivo|asus)$'))
+    $dateBad = $false
+    if ($GuestDate -match '^(\d{4})-(\d{2})-(\d{2})') {
+        $guest = $null
+        try { $guest = [datetime]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3]) } catch { $guest = $null }
+        if ($guest) {
+            $gap = [Math]::Abs(($guest - (Get-Date)).TotalDays)
+            $dateBad = ($gap -gt 2)
+        }
+    }
+    return [pscustomobject]@{
+        Brand          = $brand
+        Model          = $model
+        Fingerprint    = $fingerprint
+        BuildId        = $buildId
+        BuildType      = $buildType
+        Tags           = $tags
+        SecurityPatch  = $securityPatch
+        Release        = $release
+        GooglePackages = [bool]$gms
+        MumuImage      = [bool]$mumuImage
+        SpoofedModel   = [bool]$spoofedModel
+        TestKeys       = ($tags -match 'test-keys')
+        DateBad        = [bool]$dateBad
+    }
+}
+
+function Show-PlayCertificationCheck {
+    $index = Get-InstanceIndex 'Select instance'
+    if (-not $index) { return }
+    Write-Host ''
+    Write-Host "Checking Play certification state on instance $index..." -ForegroundColor Cyan
+
+    $props = ''
+    $packages = ''
+    $guestDate = ''
+    $checkJob = Start-Job -ScriptBlock {
+        param($mp, $idx)
+        $p = & $mp adb --vmindex $idx --cmd 'shell getprop' 2>$null | Out-String
+        $k = & $mp adb --vmindex $idx --cmd 'shell pm list packages' 2>$null | Out-String
+        $d = & $mp adb --vmindex $idx --cmd 'shell date +%Y-%m-%d' 2>$null | Out-String
+        [pscustomobject]@{ Props = $p; Packages = $k; Date = $d }
+    } -ArgumentList $MumuPath, $index
+    if (Wait-Job $checkJob -Timeout 30) {
+        $res = Receive-Job $checkJob
+        $props = [string]$res.Props; $packages = [string]$res.Packages; $guestDate = [string]$res.Date
+    } else {
+        Write-Host '  ADB not ready - start the instance and try again.' -ForegroundColor Yellow
+        Remove-Job $checkJob -Force -ErrorAction SilentlyContinue
+        return
+    }
+    Remove-Job $checkJob -Force -ErrorAction SilentlyContinue
+
+    $info = Get-PlayCertificationInfo -Props $props -Packages $packages -GuestDate $guestDate
+    Write-Host ''
+    Write-Host '  PLAY CERTIFICATION CHECK' -ForegroundColor Cyan
+    Write-Host ('  ' + ('-' * 40)) -ForegroundColor DarkGray
+    Write-Host "    Brand / model : $($info.Brand) / $($info.Model)" -ForegroundColor White
+    Write-Host "    Android       : $($info.Release)" -ForegroundColor White
+    Write-Host "    Build ID      : $($info.BuildId)" -ForegroundColor White
+    Write-Host "    Fingerprint   : $($info.Fingerprint)" -ForegroundColor White
+    Write-Host "    Build type    : $($info.BuildType) / tags $($info.Tags)" -ForegroundColor White
+    Write-Host "    Security patch: $($info.SecurityPatch)" -ForegroundColor White
+    Write-Host "    Google packages (GSF+GMS+Store): $(if ($info.GooglePackages) { 'yes' } else { 'MISSING' })" -ForegroundColor $(if ($info.GooglePackages) { 'Green' } else { 'Red' })
+    Write-Host "    Guest date    : $($guestDate.Trim())" -ForegroundColor $(if ($info.DateBad) { 'Red' } else { 'White' })
+
+    Write-Host ''
+    Write-Host '  What Google Play checks: the build fingerprint must match a' -ForegroundColor White
+    Write-Host '  CERTIFIED retail build in Google database. An emulator image' -ForegroundColor White
+    Write-Host '  (MuMu build V...) never matches, and a spoofed phone model on' -ForegroundColor White
+    Write-Host '  top of it (Samsung SM-..., Pixel, Redmi...) mismatches even more.' -ForegroundColor White
+    $problems = 0
+    if (-not $info.GooglePackages) {
+        $problems++
+        Write-Host ''
+        Write-Host '  [1] Google apps are NOT fully installed.' -ForegroundColor Yellow
+        Write-Host '      Open the in-emulator Google Installer, install the three' -ForegroundColor White
+        Write-Host '      packages in order (framework, services, store), restart' -ForegroundColor White
+        Write-Host '      the instance fully, then sign in again.' -ForegroundColor White
+    }
+    if ($info.SpoofedModel) {
+        $problems++
+        Write-Host ''
+        Write-Host '  [2] The device model is spoofed on the MuMu build image.' -ForegroundColor Yellow
+        Write-Host '      MuMu official fix for this banner: in the emulator' -ForegroundColor White
+        Write-Host '      Settings Center > Properties set the device model to' -ForegroundColor White
+        Write-Host '      DEFAULT (avoid Redmi/Huawei/Honor spoofs), save, restart' -ForegroundColor White
+        Write-Host '      the instance, then reinstall the Google suite with the' -ForegroundColor White
+        Write-Host '      Google Installer and sign in again. Menu [DM] sets the' -ForegroundColor White
+        Write-Host '      same properties if you want to change the model back.' -ForegroundColor White
+    }
+    if ($info.TestKeys) {
+        $problems++
+        Write-Host ''
+        Write-Host '  [3] The build is signed with test keys - Google never' -ForegroundColor Yellow
+        Write-Host '      certifies test-key builds. A system update inside the' -ForegroundColor White
+        Write-Host '      emulator cannot change that.' -ForegroundColor White
+    }
+    if ($info.DateBad) {
+        $problems++
+        Write-Host ''
+        Write-Host '  [4] The guest date is off by more than 2 days. Fix the date' -ForegroundColor Yellow
+        Write-Host '      and time in the emulator, then reopen Google Play.' -ForegroundColor White
+    }
+    if ($problems -eq 0 -and $info.MumuImage) {
+        Write-Host ''
+        Write-Host '  The build image is the MuMu image, which Google never certifies.' -ForegroundColor Yellow
+        Write-Host '  If Play still shows the banner after the model is Default, use' -ForegroundColor White
+        Write-Host '  the Google Installer (uninstall + reinstall the Google suite),' -ForegroundColor White
+        Write-Host '  restart the instance fully, and sign in again. If the banner' -ForegroundColor White
+        Write-Host '  persists, register this instance GSF id once at' -ForegroundColor White
+        Write-Host '  https://www.google.com/android/uncertified/ (needs the Device' -ForegroundColor White
+        Write-Host '  ID app inside the emulator) and wait 1-2 hours.' -ForegroundColor White
+    }
+    if ($problems -eq 0 -and -not $info.MumuImage) {
+        Write-Host ''
+        Write-Host '  No structural problem found. Force-stop Google Play, clear' -ForegroundColor Green
+        Write-Host '  its cache, reopen it, and tap "Fix device issue" if shown.' -ForegroundColor White
+        Write-Host '  Still red? Clear data of Play Services too (Settings > Apps),' -ForegroundColor White
+        Write-Host '  reopen Play, and wait a few minutes.' -ForegroundColor White
+    }
+    Write-Host ''
+    Write-Host '  Note: "check for system updates" inside an emulator cannot certify' -ForegroundColor DarkGray
+    Write-Host '  this build - Google certification is per build image, not per update.' -ForegroundColor DarkGray
+}
+
 function Show-SimCheck {
     $index = Get-InstanceIndex 'Select instance to check'
     if (-not $index) { return }
@@ -15480,6 +15643,7 @@ do {
         'sim' { Set-SimOperator }
         'sim+' { Show-SimConfig }
         'sc' { Show-SimCheck }
+        'pc' { Show-PlayCertificationCheck }
         'ai' { Set-AndroidId }
         'mac' { Set-MacAddress }
         'di' { Set-RandomDeviceIds }

@@ -6127,6 +6127,62 @@ Describe 'Set-MacAddress wiring' {
     }
 }
 
+Describe 'Play certification check (Get-PlayCertificationInfo)' {
+    BeforeAll {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-PlayCertificationInfo' }, $true) | Select-Object -First 1
+        if (-not $f) { throw 'Get-PlayCertificationInfo function not found in mumu-menu.ps1' }
+        . ([scriptblock]::Create($f.Extent.Text))
+        $script:certProps = @"
+[ro.product.brand]: [Samsung]
+[ro.product.model]: [SM-G9980]
+[ro.build.id]: [V417IR]
+[ro.build.fingerprint]: [Samsung/p3q/p3q:15/V417IR/292:user/release-keys]
+[ro.build.type]: [user]
+[ro.build.tags]: [release-keys]
+[ro.build.version.security_patch]: [2025-05-05]
+[ro.build.version.release]: [15]
+"@
+        $script:certPkgs = "package:com.google.android.gsf`npackage:com.google.android.gms`npackage:com.android.vending`n"
+        $script:certToday = (Get-Date).ToString('yyyy-MM-dd')
+    }
+
+    It 'flags a spoofed Samsung model on the MuMu build image' {
+        $i = Get-PlayCertificationInfo -Props $script:certProps -Packages $script:certPkgs -GuestDate $script:certToday
+        $i.Brand | Should -Be 'Samsung'
+        $i.GooglePackages | Should -BeTrue
+        $i.MumuImage | Should -BeTrue
+        $i.SpoofedModel | Should -BeTrue
+        $i.TestKeys | Should -BeFalse
+        $i.DateBad | Should -BeFalse
+    }
+
+    It 'does not flag a retail build as spoofed' {
+        $props = $script:certProps -replace 'V417IR', 'AP3A.241005.015'
+        $i = Get-PlayCertificationInfo -Props $props -Packages $script:certPkgs -GuestDate $script:certToday
+        $i.MumuImage | Should -BeFalse
+        $i.SpoofedModel | Should -BeFalse
+    }
+
+    It 'detects missing Google packages and a stale guest date' {
+        $i = Get-PlayCertificationInfo -Props $script:certProps -Packages 'package:com.android.vending' -GuestDate '2020-01-01'
+        $i.GooglePackages | Should -BeFalse
+        $i.DateBad | Should -BeTrue
+    }
+
+    It 'detects test-keys builds' {
+        $props = $script:certProps -replace '\[release-keys\]', '[test-keys]'
+        (Get-PlayCertificationInfo -Props $props -Packages $script:certPkgs -GuestDate $script:certToday).TestKeys | Should -BeTrue
+    }
+
+    It 'the [PC] screen is read-only (no settings writes, no pm clear)' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Show-PlayCertificationCheck' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Not -Match 'settings put'
+        $f.Extent.Text | Should -Not -Match 'pm clear'
+        $f.Extent.Text | Should -Not -Match 'Confirm-SpoofConsent'
+    }
+}
+
 Describe 'Spoofing consent guards' {
     # Every spoofing entry point must gate on Confirm-SpoofConsent so a
     # single policy covers all identifier-spoofing actions. Set-MacAddress
