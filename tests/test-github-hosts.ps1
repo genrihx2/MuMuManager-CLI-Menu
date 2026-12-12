@@ -18,6 +18,12 @@ $root = Split-Path -Parent $PSScriptRoot
 $script = Join-Path $root 'scripts\fix-github-hosts.ps1'
 if (-not (Test-Path -LiteralPath $script)) { throw "script not found: $script" }
 
+# Engine for child runs: the engine that runs THIS test. Under Windows
+# PowerShell 5.1 that is powershell.exe; under pwsh it is pwsh (still the
+# 5.1-compatible script, #requires -Version 5.1). CI runs both engines.
+$engineExe = Join-Path $PSHOME 'powershell.exe'
+if (-not (Test-Path -LiteralPath $engineExe -PathType Leaf)) { $engineExe = 'powershell.exe' }
+
 $tmpDir = Join-Path $env:TEMP ('ghhosts-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
 $fixture = Join-Path $tmpDir 'hosts'
@@ -36,7 +42,7 @@ function Invoke-Guard([string[]]$Lines, [switch]$Apply, [string]$Map) {
     [IO.File]::WriteAllLines($fixture, $Lines, $enc)
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-HostsPath', $fixture, '-FakeIpMap', $Map)
     if ($Apply) { $argList += '-Apply' }
-    $out = @(& powershell.exe @argList 2>&1 | ForEach-Object { "$_" })
+    $out = @(& $engineExe @argList 2>&1 | ForEach-Object { "$_" })
     return @{ Code = $LASTEXITCODE; Out = ($out -join "`n"); Lines = @([IO.File]::ReadAllLines($fixture, $enc)) }
 }
 

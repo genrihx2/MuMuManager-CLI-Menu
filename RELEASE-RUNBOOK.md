@@ -194,7 +194,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fix-github-hosts.p
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fix-github-hosts.ps1 -Apply
 ```
 
-The fixture test `tests/test-github-hosts.ps1` proves the check/apply/backup behaviour
+The fixture tests `tests/test-github-hosts.ps1` and `tests/test-github-hosts-logon.ps1` run in CI (the `github-hosts` job in `.github/workflows/tests.yml`, both engines, one fixture per step) and gate releases via REQUIRED_LEGS in `release.yml`. Locally they prove the check/apply/backup behaviour
 against a TEMP copy; it never touches the real hosts file.
 
 A logon check catches a silent rewrite early. The task `MuMuManager-GitHubHostsCheck`

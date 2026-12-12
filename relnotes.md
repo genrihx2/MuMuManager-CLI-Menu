@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.92 | 2026-12-12 | Latest |
+| v10.4.93 | 2026-12-12 | Latest |
+| v10.4.92 | 2026-12-12 | — |
 | v10.4.91 | 2026-12-12 | — |
 | v10.4.90 | 2026-12-12 | — |
 | v10.4.89 | 2026-12-12 | — |
@@ -113,6 +114,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.93 (2026-12-12)
+
+- Hosts guard `scripts/fix-github-hosts.ps1` now resolves both Copilot fake-IP addresses live from the tunnel DNS (8.8.8.8 / 1.1.1.1) instead of the hard-coded `198.18.4.96`; only values inside `198.18.0.0/15` are trusted, an older fake-IP is reported as `[STALE]` and `-Apply` moves it to the live address. `api.github.com` stays fixed at `140.82.121.6`.
+- New CI job `github-hosts` in `.github/workflows/tests.yml` runs `tests/test-github-hosts.ps1` and `tests/test-github-hosts-logon.ps1` on `windows-latest` on both engines (4 steps, one fixture per step - each fixture ends with `exit N`, so two fixtures in one step would skip the second). The logon wrapper gained a `-NoPopup` test switch for desktop-less runners; the installed logon task is unchanged. `release.yml` now requires the `github-hosts` leg in `REQUIRED_LEGS`, so a red fixture blocks a release.
+- Tests: Pester - 484 passed / 0 failed (repo layout), deployed layout (pwsh) 462 passed / 0 failed; PSScriptAnalyzer clean; changelog-sync OK.
 ## v10.4.92 (2026-12-12)
 
 - [PC] Play certification screen now names the undo step exactly: open [DM] and pick preset [1] Default (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed. Previously it only said menu [DM] sets the same properties. Text-only change; the screen stays read-only (no settings writes).

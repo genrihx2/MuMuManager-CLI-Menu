@@ -261,6 +261,14 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.93 (12.12.2026)
+
+- Guard `scripts/fix-github-hosts.ps1` С‚РµРїРµСЂСЊ СЂРµР·РѕР»РІРёС‚ РѕР±Р° fake-IP Р°РґСЂРµСЃР° Copilot РІР¶РёРІСѓСЋ РёР· tunnel DNS (8.8.8.8 / 1.1.1.1) РІРјРµСЃС‚Рѕ Р·Р°С…Р°СЂРґРєРѕР¶РµРЅРЅРѕРіРѕ `198.18.4.96`; РґРѕРІРµСЂСЏРµС‚СЃСЏ С‚РѕР»СЊРєРѕ РґРёР°РїР°Р·РѕРЅСѓ `198.18.0.0/15`, СЃС‚Р°СЂС‹Р№ fake-IP РїРѕРјРµС‡Р°РµС‚СЃСЏ `[STALE]`. Fixture-С‚РµСЃС‚ СЂР°СЃС€РёСЂРµРЅ РґРѕ 7 РєРµР№СЃРѕРІ (СЂРµР°Р»Р»РѕРєР°С†РёСЏ, РѕС‚РєР°Р· РЅР° СЂРµР°Р»СЊРЅРѕРј Р°РґСЂРµСЃРµ).
+- РќРѕРІС‹Р№ CI job `github-hosts` РІ `tests.yml` РіРѕРЅСЏРµС‚ `tests/test-github-hosts.ps1` Рё `tests/test-github-hosts-logon.ps1` РЅР° `windows-latest` РЅР° РѕР±РѕРёС… РґРІРёР¶РєР°С… (4 С€Р°РіР°, РїРѕ РѕРґРЅРѕРјСѓ fixture РЅР° С€Р°Рі; РєР°Р¶РґС‹Р№ fixture Р·Р°РєР°РЅС‡РёРІР°РµС‚СЃСЏ `exit N`, РїРѕСЌС‚РѕРјСѓ РґРІР° fixture РІ РѕРґРЅРѕРј С€Р°РіРµ РїСЂРѕРїСѓСЃС‚РёР»Рё Р±С‹ РІС‚РѕСЂРѕР№). Wrapper РїРѕР»СѓС‡РёР» С‚РµСЃС‚РѕРІС‹Р№ РїРµСЂРµРєР»СЋС‡Р°С‚РµР»СЊ `-NoPopup` РґР»СЏ СЂР°РЅРЅРµСЂРѕРІ Р±РµР· СЂР°Р±РѕС‡РµРіРѕ СЃС‚РѕР»Р° (СѓСЃС‚Р°РЅРѕРІР»РµРЅРЅР°СЏ logon-Р·Р°РґР°С‡Р° РЅРµ РёР·РјРµРЅРёР»Р°СЃСЊ). `release.yml` С‚РµРїРµСЂСЊ С‚СЂРµР±СѓРµС‚ РЅРѕРІС‹Р№ leg `github-hosts` РІ `REQUIRED_LEGS`, РїРѕСЌС‚РѕРјСѓ РєСЂР°СЃРЅС‹Р№ fixture Р±Р»РѕРєРёСЂСѓРµС‚ СЂРµР»РёР·.
+- Pester 484 passed / 0 failed (repo layout); deployed layout (pwsh) 462 passed / 0 failed (9 RepoFiles excluded); PSScriptAnalyzer clean; changelog-sync OK (101 rows/sections).
+
+**EN summary (v10.4.93):** Hosts guard resolves Copilot fake-IPs live from tunnel DNS (198.18.0.0/15 only, [STALE] on reallocation); new github-hosts CI job runs both hosts fixture tests on both engines on every push and is required by the release gate. Pester 484 passed / 0 failed.
+
 ### v10.4.92 (12.12.2026)
 
 - Экран [PC] (проверка сертификации Play) теперь прямо называет способ отмены подменённой модели из меню: открыть [DM] и выбрать пресет **[1] Default (MuMu)** — он пишет `MuMu/MuMu/DCO-AL00`, MuMuManager CLI не нужен. Раньше там было только «меню [DM] ставит те же свойства». Экран остался read-only: только текст, никаких записей.
@@ -1056,6 +1064,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.93 | 12.12.2026 | Hosts guard resolves Copilot fake-IPs live (tunnel DNS, 198.18.0.0/15 only); github-hosts CI job runs both fixture tests on both engines and gates releases; Pester 484 passed / 0 failed |
 | v10.4.92 | 12.12.2026 | [PC] screen names [DM] preset [1] Default (MuMu) as the undo step; read-only |
 | v10.4.91 | 12.12.2026 | [DM] Default (MuMu) preset undoes a spoofed model from the menu; Pester 483 passed / 0 failed |
 | v10.4.90 | 12.12.2026 | Built-in Depot/Archil token managers ([DT]/[AT] without companion files); Pester 482 passed / 0 failed |

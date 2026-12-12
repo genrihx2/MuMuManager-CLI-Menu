@@ -8,8 +8,19 @@
 # Log: %LOCALAPPDATA%\MuMuManager-CLI-Menu\github-hosts-check.log
 # Setup: scripts/install-github-hosts-check.ps1 (creates the logon task)
 # Check: scripts/fix-github-hosts.ps1 ; test: tests/test-github-hosts-logon.ps1
+#
+# -NoPopup (tests/CI only): skip the warning popup on failure. A CI runner
+# has no desktop, so the popup would block the run. The installed logon
+# task never passes it.
 
 #requires -Version 5.1
+
+[CmdletBinding()]
+param(
+    # Test/CI hook: skip the warning popup (non-interactive runners have no
+    # desktop; the popup would block the run). Default keeps the popup.
+    [switch]$NoPopup
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -31,14 +42,16 @@ if ($code -eq 0) {
 Add-Content -LiteralPath $logFile -Value ("{0} FAIL exit={1}" -f $stamp, $code) -Encoding UTF8
 foreach ($l in $out) { Add-Content -LiteralPath $logFile -Value ("  {0}" -f $l) -Encoding UTF8 }
 
-Add-Type -AssemblyName System.Windows.Forms
-$msg = @(
-    'A GitHub hosts entry is wrong. gh and Copilot may fail.',
-    '',
-    'Fix (in an administrator PowerShell):',
-    'powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fix-github-hosts.ps1 -Apply',
-    '',
-    ('Details: {0}' -f $logFile)
-) -join "`r`n"
-[void][System.Windows.Forms.MessageBox]::Show($msg, 'MuMuManager-CLI-Menu: hosts check', 'OK', 'Warning')
+if (-not $NoPopup) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $msg = @(
+        'A GitHub hosts entry is wrong. gh and Copilot may fail.',
+        '',
+        'Fix (in an administrator PowerShell):',
+        'powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fix-github-hosts.ps1 -Apply',
+        '',
+        ('Details: {0}' -f $logFile)
+    ) -join "`r`n"
+    [void][System.Windows.Forms.MessageBox]::Show($msg, 'MuMuManager-CLI-Menu: hosts check', 'OK', 'Warning')
+}
 exit 1

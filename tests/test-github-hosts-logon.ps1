@@ -10,11 +10,8 @@
 #
 # The wrapper is run against a STUB fix-github-hosts.ps1 in a TEMP repo copy
 # (exit code 0 or 1), with LOCALAPPDATA pointed at a TEMP dir. The popup is
-# never shown in tests: the fail case asserts the log lines only, and the
-# popup call must be non-blocking-or-absent in the test run - the wrapper
-# shows it only after the log write, so a hung popup would hang this test;
-# to stay safe the fail case runs with a timeout and treats a timeout as a
-# FAIL of the test, not as a pass.
+# never shown in tests: both cases pass -NoPopup (a CI runner has no
+# desktop, so a MessageBox would block the run).
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-github-hosts-logon.ps1
 # Exit 0 = pass, 1 = fail.
@@ -28,6 +25,12 @@ $installer = Join-Path $root 'scripts\install-github-hosts-check.ps1'
 foreach ($p in @($wrapper, $installer)) {
     if (-not (Test-Path -LiteralPath $p)) { throw "script not found: $p" }
 }
+
+# Engine for child runs: the engine that runs THIS test. Under Windows
+# PowerShell 5.1 that is powershell.exe; under pwsh it is pwsh (still the
+# 5.1-compatible wrapper, #requires -Version 5.1). CI runs both engines.
+$engineExe = Join-Path $PSHOME 'powershell.exe'
+if (-not (Test-Path -LiteralPath $engineExe -PathType Leaf)) { $engineExe = 'powershell.exe' }
 
 $tmp = Join-Path $env:TEMP ('ghhostlogon-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp -Force | Out-Null
@@ -58,7 +61,7 @@ function Invoke-Wrapper([string]$Repo, [string]$LocalAppData) {
         $env:LOCALAPPDATA = $LocalAppData
         $env:APPDATA = $LocalAppData
         $wrap = Join-Path $Repo 'scripts\check-github-hosts-logon.ps1'
-        $out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $wrap 2>&1 | ForEach-Object { "$_" })
+        $out = @(& $engineExe -NoProfile -ExecutionPolicy Bypass -File $wrap -NoPopup 2>&1 | ForEach-Object { "$_" })
         $code = $LASTEXITCODE
     } finally {
         $env:LOCALAPPDATA = $prevLocal
@@ -81,19 +84,19 @@ try {
     Assert-True ($r.Out -notmatch 'fix-github-hosts\.ps1 -Apply') 'no fix hint printed on success'
 
     Write-Host 'case 2: bad hosts -> exit 1, FAIL + detail lines in log'
-    # The wrapper shows a MessageBox on failure. In this non-interactive
-    # test run it appears on the desktop and waits; run it in a job with a
-    # timeout so a stuck popup fails fast instead of hanging the suite.
+    # The wrapper pass is -NoPopup, so it cannot hang on a desktop popup.
+    # It still runs in a job with a timeout: a hung child fails fast
+    # instead of hanging the suite.
     $repoBad = New-StubRepo 1
     $localBad = Join-Path $tmp 'local-bad'
     New-Item -ItemType Directory -Path $localBad -Force | Out-Null
     $job = Start-Job -ScriptBlock {
-        param($Repo, $LocalAppData, $Wrap)
+        param($Repo, $LocalAppData, $Wrap, $Exe)
         $env:LOCALAPPDATA = $LocalAppData
         $env:APPDATA = $LocalAppData
-        $out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Wrap 2>&1 | ForEach-Object { "$_" })
+        $out = @(& $Exe -NoProfile -ExecutionPolicy Bypass -File $Wrap -NoPopup 2>&1 | ForEach-Object { "$_" })
         @{ Code = $LASTEXITCODE; Out = ($out -join "`n") }
-    } -ArgumentList $repoBad, $localBad, (Join-Path $repoBad 'scripts\check-github-hosts-logon.ps1')
+    } -ArgumentList $repoBad, $localBad, (Join-Path $repoBad 'scripts\check-github-hosts-logon.ps1'), $engineExe
     $done = Wait-Job $job -Timeout 30
     if ($null -eq $done) {
         Stop-Job $job -ErrorAction SilentlyContinue
@@ -119,6 +122,11 @@ try {
     Assert-True ($src -match '\.Run\(\$null\)') 'run-now path present'
     Assert-True ($src -notmatch 'schtasks\.exe /Create') 'no schtasks.exe /Create (DELAY is broken there)'
     Assert-True ($src -notmatch 'AccessDenied|RunAs|SYSTEM') 'no admin/SYSTEM escalation in the task'
+
+    Write-Host 'case 4: wrapper keeps the popup by default, -NoPopup skips it'
+    $wrapSrc = [IO.File]::ReadAllText($wrapper, $enc)
+    Assert-True ($wrapSrc -match '\[switch\]\$NoPopup') 'wrapper has the -NoPopup test hook'
+    Assert-True ($wrapSrc -match 'if \(-not \$NoPopup\)') 'popup runs only without -NoPopup'
 
     Write-Host ''
     Write-Host 'test-github-hosts-logon.ps1: ALL PASS' -ForegroundColor Green

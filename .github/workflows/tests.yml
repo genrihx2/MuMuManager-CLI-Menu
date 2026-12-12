@@ -1,9 +1,11 @@
 name: Tests
 
-# Regression tests for bootstrap-update.ps1 (JSON-metadata detector).
+# Regression tests for bootstrap-update.ps1 (JSON-metadata detector) and
+# for the GitHub hosts guard (fixture tests in tests/test-github-hosts*.ps1).
 # Runs on any change to the updater, the menu script it downloads,
 # the tests themselves, the pester-unit composite action, or this
-# workflow.
+# workflow. The github-hosts job runs in this workflow (not a separate one)
+# so release.yml's gate audits it by exact name in REQUIRED_LEGS.
 
 on:
   push:
@@ -75,6 +77,49 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./tests/test-bootstrap-update.ps1
+
+  github-hosts:
+    # Fixture tests for the GitHub hosts guard (scripts/fix-github-hosts.ps1)
+    # and the logon wrapper (scripts/check-github-hosts-logon.ps1). Both run
+    # against TEMP copies only: fixture hosts files, a stub checker, a TEMP
+    # LOCALAPPDATA. They never touch the runner's real hosts file, need no
+    # admin rights, no network, and no desktop (the wrapper runs with
+    # -NoPopup - a runner has no desktop for the MessageBox).
+    #
+    # Four steps in ONE job - not a matrix - because release.yml's gate
+    # matches this job by EXACT NAME (REQUIRED_LEGS) and a matrix would
+    # rename the legs and block every future release. Both engines run
+    # the same fixtures: the scripts target Windows PowerShell 5.1, and a
+    # test can be green on pwsh and red on 5.1 (the bootstrap-detector
+    # lesson). The path filters above already trigger this workflow on any
+    # change to the scripts or the tests.
+    #
+    # One fixture per step: each fixture script ends with `exit N`, which
+    # ends the step shell. Two fixtures in one step would run only the
+    # first (the second line never executes). A separate step per fixture
+    # also shows which fixture failed in the run log.
+    name: github-hosts
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Run hosts fixture test (pwsh)
+        shell: pwsh
+        run: ./tests/test-github-hosts.ps1
+
+      - name: Run hosts logon fixture test (pwsh)
+        shell: pwsh
+        run: ./tests/test-github-hosts-logon.ps1
+
+      - name: Run hosts fixture test (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./tests/test-github-hosts.ps1
+
+      - name: Run hosts logon fixture test (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./tests/test-github-hosts-logon.ps1
 
   pester-unit:
     # Pester 5 unit tests for mumu-menu.ps1 pure helpers (issue #20):
