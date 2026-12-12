@@ -19,7 +19,7 @@ on:
 jobs:
   analyze:
     name: Analyze (actions)
-    runs-on: depot-ubuntu-latest
+    runs-on: ubuntu-latest
     permissions:
       # required for all workflows
       security-events: write

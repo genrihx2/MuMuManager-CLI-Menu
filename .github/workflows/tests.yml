@@ -230,7 +230,7 @@ jobs:
     # by exact name and lists in its check-run prefix filter, so a red storage
     # test blocks a release instead of only this workflow.
     name: node-test (archil-storage)
-    runs-on: depot-ubuntu-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
