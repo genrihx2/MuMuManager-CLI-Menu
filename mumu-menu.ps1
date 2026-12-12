@@ -955,7 +955,7 @@ function Invoke-DepotBootstrapFromMenuSession {
     # artifacts, so it stays out of DEPOT_TOKEN.
     $bs = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
     if (-not (Test-Path -LiteralPath $bs -PathType Leaf)) {
-        Write-Host '  bootstrap-update.ps1 not found next to mumu-menu.ps1 - Depot update skipped.' -ForegroundColor Yellow
+        Write-Host '  bootstrap-update.ps1 is absent in the script folder - Depot update skipped.' -ForegroundColor Yellow
         return $false
     }
     $oldToken = $env:DEPOT_TOKEN
