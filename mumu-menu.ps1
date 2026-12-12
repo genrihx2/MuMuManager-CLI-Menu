@@ -183,6 +183,12 @@ if ($ScriptDir -match '^file:///') {
     $ScriptDir = [System.Uri]::new($ScriptDir).LocalPath
 }
 $ScriptDir = $ScriptDir.TrimEnd('\', '/')
+# Depot token manager (DPAPI) - optional companion script. Dot-source it so
+# its helpers (Show-DepotTokenMenu) are available as a menu entry [DT].
+$depotTokenPath = Join-Path $ScriptDir 'depot-token.ps1'
+if (Test-Path -LiteralPath $depotTokenPath -PathType Leaf) {
+    try { . $depotTokenPath } catch { Write-Debug "depot-token.ps1 load failed: $($_.Exception.Message)" }
+}
 $script:MenuLogFile = Join-Path $ScriptDir 'mumu-menu.log'
 function Write-MenuLog {
     param([string]$Level = 'INFO', [string]$Message)
@@ -5865,6 +5871,7 @@ function Show-Menu {
                 '[BA] Backup instance data'
                 '[RE] Restore from backup'
                 '[K] Update GitHub token'
+                '[DT] Depot token manager (DPAPI)'
                 '[VK] Set VirusTotal API key'
                 '[CRT] Create/sign certificate'
                 '[Z] Security audit (disabled)'
@@ -15225,6 +15232,7 @@ do {
         't' { Start-App }
         'e' { Export-Emulator }
         'k' { Update-Token }
+        'dt' { Show-DepotTokenMenu }
         'vk' { Set-VTApiKeyMenu }
         'z' { Test-Security }
         'tc' { Test-EmulatorConnection }
