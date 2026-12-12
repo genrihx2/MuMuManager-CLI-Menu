@@ -101,12 +101,12 @@ function Get-UpdateCommand {
     # mumu-menu.ps1, which reads 'cdn' from the settings itself.
     param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath)
     $updater = $MenuPath
-    $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update')
+    $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update')
     if ($UpdateSource -eq 'depot' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
         $updater = $BootstrapPath
-        $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force')
+        $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force')
     }
-    return [pscustomobject]@{ Updater = $updater; Args = $args }
+    return [pscustomobject]@{ Updater = $updater; Args = $updaterArgs }
 }
 function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window

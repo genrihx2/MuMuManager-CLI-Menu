@@ -9740,7 +9740,7 @@ function Download-Repository {
         Write-Host "Downloading $fileName from $ref..." -ForegroundColor Cyan
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $dlArgs = @('-sL', '--connect-timeout', '30', '--max-time', '120', '-o', (Join-Path $targetDir $fileName))
-        
+
         $dlArgs += @('-H', 'Accept: application/vnd.github.v3.raw', $downloadUrl)
         & curl.exe @dlArgs 2>$null | Out-Null
         $sw.Stop()
