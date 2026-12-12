@@ -17,6 +17,9 @@ node_modules/
 .vt-apikey
 .vt-apikey.dpapi
 
+# Depot (depot.dev) token store (DPAPI-encrypted)
+.depot-tokens/
+
 # Screenshots (large files)
 screenshots/*.png
 
