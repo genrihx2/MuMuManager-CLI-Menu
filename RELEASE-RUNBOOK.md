@@ -189,3 +189,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fix-github-hosts.p
 
 The fixture test `tests/test-github-hosts.ps1` proves the check/apply/backup behaviour
 against a TEMP copy; it never touches the real hosts file.
+
+A logon check catches a silent rewrite early. The task `MuMuManager-GitHubHostsCheck`
+runs `scripts/check-github-hosts-logon.ps1` 30 seconds after logon (delay lets the
+tunnel write land first). The wrapper only reads: on success it appends one OK line to
+`%LOCALAPPDATA%\MuMuManager-CLI-Menu\github-hosts-check.log`; on failure it logs the
+checker output there and shows one warning popup with the `-Apply` fix command. Install
+it once from an elevated PowerShell (this machine denies limited users when registering
+a root task):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-github-hosts-check.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-github-hosts-check.ps1 -RunNow   # test it now
+```
+
+The installer uses the Task Scheduler COM API, not `schtasks.exe`: on this machine
+`schtasks /DELAY` rejects every value format, and `New-ScheduledTaskTrigger` has no
+`-Delay` parameter in Windows PowerShell 5.1, while the COM trigger exposes `Delay`
+directly (`PT30S`). Remove the task with `-Remove`. The fixture test
+`tests/test-github-hosts-logon.ps1` proves the wrapper log/exit behaviour against a
+stub checker.
