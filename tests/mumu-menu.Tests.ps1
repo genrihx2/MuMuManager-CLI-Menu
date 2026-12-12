@@ -50,7 +50,8 @@ BeforeAll {
                         'Get-MumuLaunchFailureHint', 'Test-MumuRuntimeFailure',
                         'Test-MumuGuestAnrText', 'Get-MumuGuestAnrHint', 'Get-MumuGuestAnrFromLogcat',
                         'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb',
-                        'New-RandomMac', 'New-RandomAndroidId', 'New-RandomImei')) {
+                        'New-RandomMac', 'New-RandomAndroidId', 'New-RandomImei',
+                        'Get-UpdateSourceSetting', 'Test-MirrorFirst')) {
         $f = $script:ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -6468,5 +6469,46 @@ Describe 'Spoof-state backup / restore behavioral (Restore-SpoofState)' {
 
         (Test-Path -LiteralPath $script:SimFile) | Should -BeFalse
         (Get-Content -LiteralPath $script:SimConfigFile -Raw).Trim() | Should -Be 'orig-config'
+    }
+}
+
+
+Describe 'UpdateSource handling (mumu-menu.ps1)' {
+    It 'defaults to github when settings file is missing' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "us-missing-$([guid]::NewGuid()).json"
+        (Test-Path -LiteralPath $p) | Should -BeFalse
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'github'
+    }
+    It 'reads cdn from settings' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "us-cdn-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateSource":"cdn"}' -Encoding UTF8
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'cdn'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+    It 'reads depot from settings' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "us-depot-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateSource":"depot"}' -Encoding UTF8
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'depot'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+    It 'falls back to github on unknown or corrupt value' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "us-bad-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateSource":"bogus"}' -Encoding UTF8
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'github'
+        Set-Content -LiteralPath $p -Value '{not json' -Encoding UTF8
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'github'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+    It 'Test-MirrorFirst is true for cdn source' {
+        Test-MirrorFirst -UpdateSourceSetting 'cdn' -MirrorUrl 'https://cdn.example/x' -GitHubApiDirectOk $true | Should -BeTrue
+    }
+    It 'Test-MirrorFirst is false for github source when api is ok' {
+        Test-MirrorFirst -UpdateSourceSetting 'github' -MirrorUrl 'https://cdn.example/x' -GitHubApiDirectOk $true | Should -BeFalse
+    }
+    It 'Test-MirrorFirst falls back to mirror when api probe failed' {
+        Test-MirrorFirst -UpdateSourceSetting 'github' -MirrorUrl 'https://cdn.example/x' -GitHubApiDirectOk $false | Should -BeTrue
+    }
+    It 'Test-MirrorFirst is false when no mirror url' {
+        Test-MirrorFirst -UpdateSourceSetting 'cdn' -MirrorUrl '' -GitHubApiDirectOk $true | Should -BeFalse
     }
 }

@@ -2947,6 +2947,33 @@ function Restart-MenuProcess {
     }
 }
 
+function Get-UpdateSourceSetting {
+    # Reads the update source chosen in the settings window (mumu-ui.ps1).
+    # Returns 'github', 'cdn' or 'depot'; defaults to 'github' when the
+    # settings file is missing, unreadable or carries an unknown value, so a
+    # corrupt settings file can never silently switch the source.
+    param([string]$SettingsPath)
+    $result = 'github'
+    if (-not $SettingsPath) {
+        $SettingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
+    }
+    if (Test-Path -LiteralPath $SettingsPath -PathType Leaf) {
+        try {
+            $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
+            $src = [string]$uiSettings.UpdateSource
+            if ($src -eq 'cdn' -or $src -eq 'depot' -or $src -eq 'github') { $result = $src }
+        } catch { Write-Debug "Update source setting read failed: $($_.Exception.Message)" }
+    }
+    return $result
+}
+
+function Test-MirrorFirst {
+    # Whether a file download should start at the cdn.jsdelivr.net mirror.
+    # 'cdn' forces the mirror; a failed api.github.com probe falls back to it.
+    param([string]$UpdateSourceSetting, [string]$MirrorUrl, [object]$GitHubApiDirectOk)
+    return [bool]($MirrorUrl -and (($UpdateSourceSetting -eq 'cdn') -or ($GitHubApiDirectOk -eq $false)))
+}
+
 function Update-FromGitHub {
     # Passive mode = read-only version check (used at startup).
     # Downloads happen only in interactive mode via menu option [U].
@@ -2964,14 +2991,7 @@ function Update-FromGitHub {
     # starts every file download at the cdn.jsdelivr.net mirror, which works
     # on networks where api.github.com is blocked or truncated. The menu own
     # sync-version workflow keeps the setting in mumu-ui.settings.json.
-    $script:UpdateSourceSetting = 'github'
-    $uiSettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
-    if (Test-Path -LiteralPath $uiSettingsFile -PathType Leaf) {
-        try {
-            $uiSettings = Get-Content -LiteralPath $uiSettingsFile -Raw | ConvertFrom-Json
-            if ($uiSettings.UpdateSource -eq 'cdn') { $script:UpdateSourceSetting = 'cdn' }
-        } catch { Write-Debug "Update source setting read failed: $($_.Exception.Message)" }
-    }
+    $script:UpdateSourceSetting = Get-UpdateSourceSetting
 
     if (-not $Passive) {
         Write-Host ''
@@ -3475,7 +3495,7 @@ function Update-FromGitHub {
                     $mirrorUrl = "https://cdn.jsdelivr.net/gh/$mRepo@$mRef/$mPath"
                 }
             }
-            $mirrorFirst = [bool]($mirrorUrl -and (($script:UpdateSourceSetting -eq 'cdn') -or ($script:GitHubApiDirectOk -eq $false)))
+            $mirrorFirst = Test-MirrorFirst -UpdateSourceSetting $script:UpdateSourceSetting -MirrorUrl $mirrorUrl -GitHubApiDirectOk $script:GitHubApiDirectOk
             for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
                 $baseArgs = @('-s', '--fail', '--retry', '2', '--retry-delay', '1', '--connect-timeout', '15', '--max-time', '30',
                               '-H', 'Accept: application/vnd.github.v3.raw', '-o', $Out)

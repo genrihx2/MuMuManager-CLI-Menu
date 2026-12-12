@@ -1,0 +1,103 @@
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
+
+<#
+    Pester tests for the update-source handling in mumu-ui.ps1.
+
+    Scope
+      - Production functions are pulled out of mumu-ui.ps1 with the parser, so
+        the test runs the real code. The file is never dot-sourced whole
+        (it ends with [void]$window.ShowDialog()).
+      - Get-UpdateCommand is pure: given a source + paths it returns the
+        updater executable path and argument list, so the depot bootstrap
+        invocation can be asserted without launching anything.
+      - Save-UiSettings persistence is exercised against a temp settings file
+        by temporarily overriding $script:SettingsFile.
+
+    Run locally:
+      pwsh -NoProfile -File tests/run-pester.ps1
+#>
+$ErrorActionPreference = 'Stop'
+
+Describe 'mumu-ui.ps1 update source handling' {
+
+    BeforeAll {
+        $candidates = @()
+        if ($PSScriptRoot) { $candidates += (Join-Path (Split-Path -Parent $PSScriptRoot) 'mumu-ui.ps1') }
+        $candidates += (Join-Path (Get-Location).Path 'mumu-ui.ps1')
+
+        $script:uiPath = $null
+        foreach ($cand in $candidates) {
+            if ($cand -and (Test-Path -LiteralPath $cand)) {
+                $script:uiPath = (Resolve-Path -LiteralPath $cand).Path
+                break
+            }
+        }
+        if (-not $script:uiPath) { throw "mumu-ui.ps1 not found" }
+
+        $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
+        if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
+
+        $fn = $ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-UpdateCommand'
+        }, $true) | Select-Object -First 1
+        if (-not $fn) { throw "Get-UpdateCommand function not found" }
+        . ([scriptblock]::Create($fn.Extent.Text))
+
+        $saveFn = $ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-UiSettings'
+        }, $true) | Select-Object -First 1
+        if (-not $saveFn) { throw "Save-UiSettings function not found" }
+        . ([scriptblock]::Create($saveFn.Extent.Text))
+
+        $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) "mux-ui-src-$([guid]::NewGuid())"
+        New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
+        $script:menuPath = Join-Path $script:tempRoot 'mumu-menu.ps1'
+        $script:bootstrapPath = Join-Path $script:tempRoot 'bootstrap-update.ps1'
+        Set-Content -LiteralPath $script:menuPath -Value '# menu' -Encoding UTF8
+        Set-Content -LiteralPath $script:bootstrapPath -Value '# bootstrap' -Encoding UTF8
+    }
+
+    AfterAll {
+        Remove-Item -LiteralPath $script:tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'github source runs mumu-menu.ps1 -Update' {
+        $cmd = Get-UpdateCommand -UpdateSource 'github' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath
+        $cmd.Updater | Should -Be $script:menuPath
+        ($cmd.Args -join ' ') | Should -Match '-Update$'
+        ($cmd.Args -join ' ') | Should -Not -Match 'bootstrap-update'
+    }
+
+    It 'cdn source runs mumu-menu.ps1 -Update (menu reads cdn itself)' {
+        $cmd = Get-UpdateCommand -UpdateSource 'cdn' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath
+        $cmd.Updater | Should -Be $script:menuPath
+        ($cmd.Args -join ' ') | Should -Match '-Update$'
+    }
+
+    It 'depot source runs bootstrap-update.ps1 -Source depot -Force' {
+        $cmd = Get-UpdateCommand -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath
+        $cmd.Updater | Should -Be $script:bootstrapPath
+        ($cmd.Args -join ' ') | Should -Match 'bootstrap-update'
+        ($cmd.Args -join ' ') | Should -Match '-Source\s+depot'
+        ($cmd.Args -join ' ') | Should -Match '-Force'
+    }
+
+    It 'depot source falls back to menu when bootstrap is missing' {
+        $missing = Join-Path $script:tempRoot 'no-bootstrap.ps1'
+        $cmd = Get-UpdateCommand -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $missing
+        $cmd.Updater | Should -Be $script:menuPath
+    }
+
+    It 'Save-UiSettings persists UpdateSource' {
+        $settingsFile = Join-Path $script:tempRoot 'mumu-ui.settings.json'
+        # Save-UiSettings reads $script:SettingsFile.
+        $script:SettingsFile = $settingsFile
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'depot'
+        $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
+        $obj.UpdateSource | Should -Be 'depot'
+        $obj.Language | Should -Be 'ru'
+    }
+}

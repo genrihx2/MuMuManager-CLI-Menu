@@ -95,6 +95,19 @@ function Save-UiSettings {
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-Debug "Save-UiSettings failed: $($_.Exception.Message)" }
 }
+function Get-UpdateCommand {
+    # Picks the updater to launch for the chosen update source. 'depot' runs
+    # bootstrap-update.ps1 (CI artifact + Depot CLI); everything else runs
+    # mumu-menu.ps1, which reads 'cdn' from the settings itself.
+    param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath)
+    $updater = $MenuPath
+    $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update')
+    if ($UpdateSource -eq 'depot' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $updater = $BootstrapPath
+        $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force')
+    }
+    return [pscustomobject]@{ Updater = $updater; Args = $args }
+}
 function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
     $w.Title = 'Настройки'
@@ -2534,15 +2547,10 @@ function Show-AboutWindow {
             # reads 'cdn' from the settings itself, and depot.dev lives in
             # bootstrap-update.ps1 (CI artifact + Depot CLI), so that source
             # runs the bootstrap instead of the menu updater.
-            $updater = $menu
-            $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu, '-Update')
-            if ($script:UpdateSource -eq 'depot') {
-                $bootstrap = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
-                if (Test-Path -LiteralPath $bootstrap -PathType Leaf) {
-                    $updater = $bootstrap
-                    $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $bootstrap, '-Source', 'depot', '-Force')
-                }
-            }
+            $bootstrap = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
+            $cmd = Get-UpdateCommand -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap
+            $updater = $cmd.Updater
+            $updaterArgs = $cmd.Args
             try {
                 $proc = Start-Process -FilePath $exe -ArgumentList $updaterArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
             try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { Write-Debug ("priority set failed: " + $_.Exception.Message) }

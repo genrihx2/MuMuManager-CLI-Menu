@@ -145,7 +145,8 @@ $config = New-PesterConfiguration
 # matched by a wildcard, so a scratch file can never join the suite by accident.
 $config.Run.Path = @(
     (Join-Path $PSScriptRoot 'mumu-menu.Tests.ps1'),
-    (Join-Path $PSScriptRoot 'test-mumu-ui-async.ps1')
+    (Join-Path $PSScriptRoot 'test-mumu-ui-async.ps1'),
+    (Join-Path $PSScriptRoot 'test-mumu-ui-update-source.ps1')
 )
 $config.Run.PassThru = $true
 # Exit only after the -Filter checks below: Run.Exit = $true would end the
