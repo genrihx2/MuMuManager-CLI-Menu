@@ -1143,8 +1143,9 @@ mumu-menu.cmd
   [E] Export emulator data
   [BA] Backup instance data
   [RE] Restore from backup
-  [K] Update GitHub token
+  [K] GitHub token manager
   [DT] Depot token manager (DPAPI)
+  [AT] Archil token manager (DPAPI)
   [VK] Set VirusTotal API key
   [CRT] Create/sign certificate
   [Z] Security audit (disabled)
