@@ -4136,7 +4136,7 @@ try {
             $stdinRedirected = $false
             try { $stdinRedirected = [Console]::IsInputRedirected } catch { $stdinRedirected = $true }
             if (-not $stdinRedirected) {
-                try { $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch { }
+                try { $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch { Write-Debug "ReadKey failed: $($_.Exception.Message)" }
             }
         }
         # 'Version info' screen appearing before any key press). They remain
