@@ -1193,3 +1193,7 @@ Help flow:
 4. If MuMu is not detected, use `[IN]` and `[DIAG]`.
 5. If updates fail, run `[F]`, `[ST]`, and `[J]` before restoring from backup.
 6. Use relnotes.md or GitHub Releases for full change history.
+
+## Organizations
+
+- [MuMuManager-CLI](https://github.com/MuMuManager-CLI)
