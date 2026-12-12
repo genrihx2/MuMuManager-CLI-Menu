@@ -2576,24 +2576,15 @@ function Show-AboutWindow {
             if ($chain.Count -eq 0) { $chain = @(Get-UpdateCommand -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap | ForEach-Object { [pscustomobject]@{ Source = $script:UpdateSource; Updater = $_.Updater; Args = $_.Args } }) }
             $dlg.Tag.Chain = $chain
             $dlg.Tag.ChainIndex = 0
-            # Build a wrapper that tries each step in order and stops on the
-            # first success, so the UI keeps polling a single process.
-            $wrapperPath = Join-Path ([IO.Path]::GetTempPath()) ("mumu-update-wrapper-" + [Guid]::NewGuid().ToString('N') + '.ps1')
-            $lines = @()
-            $lines += 'param()
-$ErrorActionPreference = "Continue"'
-            foreach ($step in $chain) {
-                $lines += ("Write-Host '--- trying {0} ---'" -f $step.Source)
-                $updaterLit = "'" + $step.Updater.Replace("'", "''") + "'"
-                $argsLit = "@(" + (($step.Args | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ', ') + ")"
-                $lines += "`$p = Start-Process -FilePath '$exe' -ArgumentList $argsLit -Wait -PassThru -NoNewWindow"
-                $lines += 'if ($p.ExitCode -eq 0) { exit 0 }'
-            }
-            $lines += 'exit 1'
-            [System.IO.File]::WriteAllLines($wrapperPath, $lines, (New-Object System.Text.UTF8Encoding($false)))
-            $dlg.Tag.Wrapper = $wrapperPath
+            # Run only the first step of the chain. Get-UpdateFallbackChain is
+            # kept (and tested) to document the intended order; on failure the
+            # dialog's 'Повторить' button re-runs the whole flow, optionally
+            # with a different source chosen in settings. No wrapper script is
+            # generated, so there is nothing to clean up afterwards.
+            $step = $chain[0]
+            Write-Host ("--- trying {0} ---" -f $step.Source)
             $updater = $exe
-            $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $wrapperPath)
+            $updaterArgs = $step.Args
             try {
                 $proc = Start-Process -FilePath $exe -ArgumentList $updaterArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
             try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { Write-Debug ("priority set failed: " + $_.Exception.Message) }
@@ -2686,12 +2677,10 @@ $ErrorActionPreference = "Continue"'
                     } finally {
                         Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                         Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
-                        if ($dlg.Tag -and $dlg.Tag.Wrapper) { Remove-Item -LiteralPath $dlg.Tag.Wrapper -Force -ErrorAction SilentlyContinue }
                         if ($dlg.Tag) {
                             $dlg.Tag.Proc = $null
                             $dlg.Tag.Log = $null
                             $dlg.Tag.ErrLog = $null
-                            $dlg.Tag.Wrapper = $null
                             $dlg.Tag.Timer = $null
                             $dlg.Tag.Running = $false
                         }
