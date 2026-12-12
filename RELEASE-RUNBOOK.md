@@ -169,8 +169,15 @@ working because it resolves to a different, real address. The known-good mapping
 | Host | Address | Why |
 | --- | --- | --- |
 | `api.github.com` | `140.82.121.6` | Real GitHub API address. The tunnel address stalls the TLS handshake. |
-| `api.individual.githubcopilot.com` | `198.18.4.96` | Tunnel fake-IP. The real Copilot server presents a `*.individual.githubcopilot.com` certificate. |
-| `proxy.individual.githubcopilot.com` | `198.18.4.96` | Tunnel fake-IP, same certificate as above. |
+| `api.individual.githubcopilot.com` | tunnel fake-IP, resolved live | Tunnel fake-IP (198.18.0.0/15). The real Copilot server presents a `*.individual.githubcopilot.com` certificate. |
+| `proxy.individual.githubcopilot.com` | tunnel fake-IP, resolved live | Tunnel fake-IP, same certificate as above. |
+
+The two Copilot addresses are resolved at run time from the tunnel DNS (system resolver,
+bypassing the hosts file) instead of being hard-coded, because the tunnel can reallocate
+them. Today they resolve to `198.18.4.96` (api) and `198.18.4.101` (proxy). A resolved
+value is trusted only inside `198.18.0.0/15`; anything else is refused and nothing is
+changed. A Copilot line holding an older fake-IP is `[STALE]`: check exits 1, `-Apply`
+moves it to the live address.
 
 The two Copilot hosts must not point at `140.82.121.6`: that server presents a
 `*.github.com` certificate, so the Copilot name check fails. When both Copilot hosts

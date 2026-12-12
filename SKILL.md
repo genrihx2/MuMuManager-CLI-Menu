@@ -34,7 +34,7 @@ tests/
   test-github-hosts.ps1   # Fixture test for scripts/fix-github-hosts.ps1 (TEMP hosts copy; never touches the real hosts file)
   test-github-hosts-logon.ps1 # Fixture test for the logon wrapper + installer (stub checker, TEMP LOCALAPPDATA)
 scripts/
-  fix-github-hosts.ps1    # Keeps the 3 GitHub hosts entries correct (api.github.com -> 140.82.121.6, both Copilot hosts -> 198.18.4.96); check-only by default, -Apply makes a timestamped backup. Repo-only, not shipped.
+  fix-github-hosts.ps1    # Keeps the 3 GitHub hosts entries correct (api.github.com -> 140.82.121.6 fixed; both Copilot hosts -> live tunnel fake-IP resolved at run time, 198.18.0.0/15 only); check-only by default, -Apply makes a timestamped backup. Repo-only, not shipped.
   check-github-hosts-logon.ps1 # Logon wrapper: check-only, logs to %LOCALAPPDATA%\MuMuManager-CLI-Menu\github-hosts-check.log, popup only on failure. Repo-only, not shipped.
   install-github-hosts-check.ps1 # Installs/removes the MuMuManager-GitHubHostsCheck logon task (COM API, PT30S delay). Repo-only, not shipped.
 PSScriptAnalyzerSettings.psd1
