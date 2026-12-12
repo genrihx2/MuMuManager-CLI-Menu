@@ -59,6 +59,7 @@ UI.
      - `archil-storage.mjs`
      - `check-archil-persistence.mjs`
      - `archil-token.ps1`
+     - `depot-token.ps1`  (Depot token manager, DPAPI; see README "Organizations")
 4. Do **not** commit `archil/release-notes.json` as permanent source. It is generated output
    and is ignored by `.gitignore`. Regenerate it from the committed generator when needed.
 5. Choose and run the publishing step for your chosen mechanism:

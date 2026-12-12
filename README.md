@@ -1197,3 +1197,5 @@ Help flow:
 ## Organizations
 
 - [MuMuManager-CLI](https://github.com/MuMuManager-CLI)
+
+Depot token manager: `depot-token.ps1` (DPAPI, CurrentUser) — stores Depot org/project/pull tokens without plaintext on disk.
