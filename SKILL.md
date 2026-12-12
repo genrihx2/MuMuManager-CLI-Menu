@@ -31,6 +31,9 @@ tests/
   test-dependency-overrides.ps1 # package.json override floors vs package-lock.json + npm audit scan (no package table: a new advisory fails on its own)
   test-deployed-layout.ps1 # Repo-vs-install drift guard: suite inside a fixture with ONLY the deployed files, both engines, RepoFiles excluded
   test-installed-smoke.ps1 # Installed-copy smoke (-TargetDir): version sources agree, its own [RL] lists the tag, its bootstrap verifies the release ZIP
+  test-github-hosts.ps1   # Fixture test for scripts/fix-github-hosts.ps1 (TEMP hosts copy; never touches the real hosts file)
+scripts/
+  fix-github-hosts.ps1    # Keeps the 3 GitHub hosts entries correct (api.github.com -> 140.82.121.6, both Copilot hosts -> 198.18.4.96); check-only by default, -Apply makes a timestamped backup. Repo-only, not shipped.
 PSScriptAnalyzerSettings.psd1
 .github/workflows/
   release.yml           # Tag-driven release; on main push derives tag from $scriptVer

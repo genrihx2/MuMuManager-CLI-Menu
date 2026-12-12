@@ -154,3 +154,38 @@ Use this only if SSH cannot be added.
 - `release-notes.json` is regenerated, not hand-edited.
 - It is intentionally ignored by Git; do not treat it as the source of truth for release
   metadata. The source of truth is the generator + the committed experiment files.
+
+## Local machine note: GitHub hosts entries (this machine only)
+
+This section is for the maintainer machine, not for installs. It is kept here because a
+tunnel tool rewrites the Windows hosts file silently, and a rewrite there breaks `gh` and
+Copilot without any error in this repo.
+
+On this machine the tunnel tool writes its own address `217.60.179.6` for many names,
+including `api.github.com` and the two Copilot hosts. That address accepts a connection
+but never finishes the TLS handshake, so `api.github.com` times out. `github.com` keeps
+working because it resolves to a different, real address. The known-good mapping is:
+
+| Host | Address | Why |
+| --- | --- | --- |
+| `api.github.com` | `140.82.121.6` | Real GitHub API address. The tunnel address stalls the TLS handshake. |
+| `api.individual.githubcopilot.com` | `198.18.4.96` | Tunnel fake-IP. The real Copilot server presents a `*.individual.githubcopilot.com` certificate. |
+| `proxy.individual.githubcopilot.com` | `198.18.4.96` | Tunnel fake-IP, same certificate as above. |
+
+The two Copilot hosts must not point at `140.82.121.6`: that server presents a
+`*.github.com` certificate, so the Copilot name check fails. When both Copilot hosts
+share one tunnel fake-IP, both still resolve and present the correct certificate.
+
+Check and repair with `scripts/fix-github-hosts.ps1` (repo-only, not shipped):
+
+```powershell
+# Check only (no write). Exit 0 = all three correct, exit 1 = a line is wrong or missing.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fix-github-hosts.ps1
+
+# Fix (administrator). Writes hosts.bak-ghhosts-<stamp> next to the hosts file first,
+# then flushes the DNS cache.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fix-github-hosts.ps1 -Apply
+```
+
+The fixture test `tests/test-github-hosts.ps1` proves the check/apply/backup behaviour
+against a TEMP copy; it never touches the real hosts file.
