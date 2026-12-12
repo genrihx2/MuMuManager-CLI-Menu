@@ -16,15 +16,35 @@ jobs:
         with:
           fetch-depth: 0
 
+      # GitFlic rejects personal API tokens for HTTPS git push
+      # (verified live: oauth2/token-as-user/x-token all failed).
+      # The documented HTTPS credential is a project deploy token with
+      # REPOSITORY_WRITE scope: username = alias of the token creator,
+      # password = the token. For SSH instead, set the GITFLIC_SSH_KEY
+      # secret and this step uses git@gitflic.ru.
       - name: Push main to gitflic.ru
         env:
-          GITFLIC_TOKEN: ${{ secrets.GITFLIC_TOKEN }}
+          GITFLIC_DEPLOY_TOKEN: ${{ secrets.GITFLIC_DEPLOY_TOKEN }}
+          GITFLIC_TOKEN_USER: ${{ secrets.GITFLIC_TOKEN_USER }}
+          GITFLIC_SSH_KEY: ${{ secrets.GITFLIC_SSH_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${GITFLIC_TOKEN}" ]; then
-            echo "GITFLIC_TOKEN secret is not set; skipping sync."
+          if [ -n "${GITFLIC_SSH_KEY}" ]; then
+            install -m 700 -d ~/.ssh
+            printf '%s\n' "${GITFLIC_SSH_KEY}" > ~/.ssh/id_ed25519
+            chmod 600 ~/.ssh/id_ed25519
+            ssh-keyscan -t ed25519,rsa gitflic.ru >> ~/.ssh/known_hosts 2>/dev/null || true
+            git remote remove gitflic 2>/dev/null || true
+            git remote add gitflic "git@gitflic.ru:kinfe331/mumumanager-cli-menu.git"
+            git push gitflic main:master
             exit 0
           fi
-          git remote add gitflic "https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git" 2>/dev/null || true
-          git remote set-url gitflic "https://oauth2:${GITFLIC_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
+          if [ -z "${GITFLIC_DEPLOY_TOKEN}" ]; then
+            echo "Neither GITFLIC_SSH_KEY nor GITFLIC_DEPLOY_TOKEN secret is set; skipping sync."
+            echo "GitFlic rejects personal API tokens for HTTPS git push."
+            exit 0
+          fi
+          GF_USER="${GITFLIC_TOKEN_USER:-kinfe331}"
+          git remote remove gitflic 2>/dev/null || true
+          git remote add gitflic "https://${GF_USER}:${GITFLIC_DEPLOY_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
           git push gitflic main:master

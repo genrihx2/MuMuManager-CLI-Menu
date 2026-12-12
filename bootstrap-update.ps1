@@ -1179,9 +1179,15 @@ function Get-DepotUpdateBundle {
 # carries update-bundle.sha256 every file must also match it byte for
 # byte (same manifest format as the Depot bundle). Without a manifest the
 # integrity proof is TLS to gitflic.ru plus git's own object hashing
-# during checkout. Anonymous clone first; the saved GitFlic token ([GF]
-# store or GITFLIC_TOKEN) is only a rescue attempt. Anything missing
-# falls back to the GitHub path - never to an unverified install.
+# during checkout. Anonymous clone first; the saved deploy token ([GF]
+# store type deploy-token, or GITFLIC_DEPLOY_TOKEN) is only a rescue
+# attempt. GitFlic does NOT accept a personal API token for HTTPS git
+# operations (docs.gitflic.ru: the access token works against the REST
+# API only; git push over HTTPS needs an SSH key, and the HTTPS token
+# form is the project deploy token with username = token creator alias.
+# Verified live: three API-token URL forms all failed with
+# 'Authentication failed'). Anything missing falls back to the GitHub
+# path - never to an unverified install.
 function Find-GitExe {
     $cmd = Get-Command -Name 'git' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($cmd -and $cmd.Source) { return $cmd.Source }
@@ -1194,12 +1200,14 @@ function Find-GitExe {
 }
 
 function Get-GitFlicTokenForUpdate {
-    if ($env:GITFLIC_TOKEN) { return $env:GITFLIC_TOKEN }
+    # Deploy-token rescue credential (see the GitFlic source note above).
+    # Env first (CI / one-off runs), then the [GF] DPAPI store.
+    if ($env:GITFLIC_DEPLOY_TOKEN) { return $env:GITFLIC_DEPLOY_TOKEN }
     $mod = Join-Path $PSScriptRoot 'gitflic-token.ps1'
     if (Test-Path -LiteralPath $mod -PathType Leaf) {
         try {
             . $mod
-            $t = Get-GitFlicToken -Type 'api-token'
+            $t = Get-GitFlicToken -Type 'deploy-token' -ErrorAction SilentlyContinue
             if ($t) { return $t }
         } catch { Write-Debug "GitFlic token store read failed: $($_.Exception.Message)" }
     }
@@ -1224,9 +1232,14 @@ function Get-GitFlicUpdateBundle {
             # or rejected token can never break the update.
             $gfToken = Get-GitFlicTokenForUpdate
             if ($gfToken) {
-                Write-Host '  Anonymous clone failed - retrying with the saved GitFlic token...' -ForegroundColor DarkGray
+                Write-Host '  Anonymous clone failed - retrying with the saved GitFlic deploy token...' -ForegroundColor DarkGray
                 Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
-                $tokenUrl = 'https://oauth2:' + $gfToken + '@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git'
+                # Documented HTTPS form (docs.gitflic.ru deploy token):
+                # username = alias of the user who created the deploy
+                # token, password = the deploy token itself. Env override
+                # for the username: GITFLIC_TOKEN_USER.
+                $gfUser = if ($env:GITFLIC_TOKEN_USER) { $env:GITFLIC_TOKEN_USER } elseif ($env:GITFLIC_USERNAME) { $env:GITFLIC_USERNAME } else { 'kinfe331' }
+                $tokenUrl = 'https://' + $gfUser + ':' + $gfToken + '@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git'
                 $null = & $gitExe clone --depth 1 --branch master --quiet -- $tokenUrl $workDir
             }
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf)) {

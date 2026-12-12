@@ -15,8 +15,14 @@
     - the caller uses it when needed; this module never sets a process-wide
       environment variable by itself
 
-  Token type:
-    - api-token   personal API token from the GitFlic profile settings
+  Token types:
+    - api-token     personal API token from the GitFlic profile settings
+                    (REST API only - GitFlic rejects it for HTTPS git;
+                    verified live, three URL forms all failed)
+    - deploy-token  project deploy token (project settings -> Deploy Tokens)
+                    with REPOSITORY_WRITE scope; the only HTTPS git
+                    credential GitFlic accepts. Username in the git URL =
+                    alias of the user who created the token.
 
   Windows only: DPAPI CurrentUser is part of Windows. The store does not
   move between machines or users.
@@ -85,7 +91,11 @@ function Unprotect-Bytes {
 $TokenMetadata = @{
     'api-token' = @{
         Label = 'GitFlic API token'
-        Hint  = 'Personal access token from your GitFlic profile settings on gitflic.ru.'
+        Hint  = 'Personal access token from your GitFlic profile settings on gitflic.ru. REST API only - HTTPS git push needs a deploy-token or an SSH key.'
+    }
+    'deploy-token' = @{
+        Label = 'GitFlic deploy token'
+        Hint  = 'Project deploy token (project settings -> Deploy Tokens) with REPOSITORY_WRITE scope. Username for git = alias of the token creator.'
     }
 }
 
@@ -145,7 +155,7 @@ function Store-GitFlicToken {
         Store-GitFlicToken -Type api-token -Force
     #>
     param(
-        [ValidateSet('api-token')]
+        [ValidateSet('api-token', 'deploy-token')]
         [Parameter(Position = 0, Mandatory = $true)]
         [string]$Type,
 
@@ -196,7 +206,7 @@ function Get-GitFlicToken {
         $token = Get-GitFlicToken -Type api-token
     #>
     param(
-        [ValidateSet('api-token')]
+        [ValidateSet('api-token', 'deploy-token')]
         [Parameter(Mandatory = $true)]
         [string]$Type
     )
@@ -224,7 +234,7 @@ function Test-GitFlicToken {
         if (Test-GitFlicToken -Type api-token) { ... }
     #>
     param(
-        [ValidateSet('api-token')]
+        [ValidateSet('api-token', 'deploy-token')]
         [Parameter(Mandatory = $true)]
         [string]$Type
     )
@@ -239,7 +249,7 @@ function Remove-GitFlicToken {
         Remove-GitFlicToken -Type api-token
     #>
     param(
-        [ValidateSet('api-token')]
+        [ValidateSet('api-token', 'deploy-token')]
         [Parameter(Position = 0, Mandatory = $true)]
         [string]$Type
     )
@@ -316,6 +326,7 @@ function Show-GitFlicTokenMenu {
     }
     Write-Host ""
     Write-Host "  [S] Store  API token (personal access token from gitflic.ru)"
+    Write-Host "  [P] Store  deploy token (project deploy token, REPOSITORY_WRITE)"
     Write-Host "  [R] Read   API token (returns plaintext to caller)"
     Write-Host "  [T] Test   token (is an API token stored?)"
     Write-Host "  [D] Delete API token"
@@ -326,6 +337,9 @@ function Show-GitFlicTokenMenu {
     switch ($choice) {
         { $_ -eq 's' -or $_ -eq 'store' } {
             Store-GitFlicToken -Type api-token
+        }
+        { $_ -eq 'p' -or $_ -eq 'deploy' -or $_ -eq 'deploy-token' } {
+            Store-GitFlicToken -Type deploy-token -Force
         }
         { $_ -eq 'r' -or $_ -eq 'read' } {
             $k = Get-GitFlicToken -Type api-token
