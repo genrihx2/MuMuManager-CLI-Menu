@@ -242,6 +242,15 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.86 (12.12.2026)
+
+- Unified token managers in the menu: [K] GitHub, [DT] Depot, [AT] Archil; consistent Cyan frame headers; looping menus (exit only on [0]).
+- Quiet startup: passive update check and MuMu version line deferred; EXE version dump no longer auto-prints.
+- Version info screen gated behind a "Press any key" prompt so it is not wiped by Clear-Host.
+- PSScriptAnalyzer: 0 findings; Pester 464 passed / 0 failed.
+
+**EN summary (v10.4.86):** Unified token managers in menu ([K]/[DT]/[AT]); quiet startup; gated Version info behind key press. PSScriptAnalyzer clean; Pester 464 passed / 0 failed.
+
 ### v10.4.85 (12.12.2026)
 
 - Simplify About-window update flow: no generated wrapper; first chain step only; retry via dialog button.
@@ -980,6 +989,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.86 | 12.12.2026 | Token managers (GitHub/Depot/Archil) in menu [K]/[DT]/[AT]; quiet startup; gated Version info behind key press; Pester 464 passed / 0 failed |
 | v10.4.85 | 12.12.2026 | Simplify About-window update flow; token only as rescue; selected source applied; depot-token wired Pester 461 passed / 0 failed |
 | v10.4.84 | 12.12.2026 | depot.dev update source; DPAPI Depot token manager; shared backup/install; SARIF retry Pester 448 passed / 0 failed |
 | v10.4.83 | 11.12.2026 | Fall back to local backup on 403/network failure in bootstrap-update Pester 448 passed / 0 failed |

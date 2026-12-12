@@ -105,6 +105,13 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.86 (2026-12-12)
+
+- Unify the token managers in the menu: [K] GitHub, [DT] Depot, [AT] Archil; consistent Cyan frame headers; looping menus (exit only on [0])
+- Make startup quiet: defer the passive update check and the MuMu version line; stop auto-printing the EXE version dump
+- Gate the Version info screen behind a "Press any key" prompt so Clear-Host does not wipe it
+- Tests: Pester - 464 passed / 0 failed; PSScriptAnalyzer - 0 findings.
+
 ## v10.4.85 (2026-12-12)
 
 - Simplify the About-window update flow: drop the generated wrapper script, run the first chain step only, keep Get-UpdateFallbackChain and tests; retry via the dialog button
