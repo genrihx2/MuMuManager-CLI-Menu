@@ -759,6 +759,28 @@ try {
         $probeLine = ($bRaw -split "`r?`n" | Where-Object { $_ -match 'Authorization: token \$script:token' })
         Assert-True -Name 'token probe sends the loaded $script:token' -Condition (@($probeLine).Count -ge 1) -Detail 'probe does not use $script:token'
 
+    # ── T12c: the updater never writes the token or the settings ──────
+    # The update replaces the release file set in the folder where user
+    # data also lives: .github-token.dpapi (saved token) and
+    # mumu-ui.settings.json (UI settings). An update that rewrote or
+    # deleted either file would erase the user's token or settings.
+    Write-Host 'T12c: bootstrap never writes .github-token.dpapi or mumu-ui.settings.json' -ForegroundColor Cyan
+    $protectNames = @('.github-token.dpapi', 'mumu-ui.settings.json')
+    # Any of these in the same line as a protected name means a write.
+    $writePattern = 'Set-Content|Add-Content|Out-File|Tee-Object|Copy-Item|Move-Item|Remove-Item|Rename-Item|New-Item|Clear-Content|Set-Item|Export-Csv|Export-Clixml|WriteAllText|WriteAllBytes|WriteAllLines|AppendAllText|::Delete|\.Create\('
+    $nameLines = @(($bRaw -split "`r?`n") | Where-Object { $line = $_; @($protectNames | Where-Object { $line.Contains($_) }).Count -gt 0 })
+    Assert-True -Name 'both protected names exist in the script (guard reads real lines)' -Condition (@($protectNames | Where-Object { $bRaw.Contains($_) }).Count -eq 2) -Detail 'a protected name is missing from bootstrap-update.ps1'
+    $badLines = @($nameLines | Where-Object { $_ -match $writePattern })
+    Assert-True -Name 'no write verb shares a line with a protected file' -Condition ($badLines.Count -eq 0) -Detail ("write line(s): " + ($badLines -join ' | '))
+    # The download and clone loops copy only the release file set, so the
+    # set itself must not name user data either.
+    $filesAst = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ArrayLiteralAst] }, $true) | Where-Object { $_.Extent.Text -match "'mumu-menu\.ps1'" })
+    Assert-True -Name 'release file set found in the script' -Condition ($filesAst.Count -ge 1) -Detail 'no $files array found'
+    $filesText = ($filesAst | ForEach-Object { $_.Extent.Text }) -join "`n"
+    Assert-True -Name 'release file set names no user data' -Condition (@($protectNames | Where-Object { $filesText.Contains($_) }).Count -eq 0) -Detail 'a protected file is in the release file set'
+    # A wildcard copy of the whole checkout would carry anything into the target.
+    Assert-True -Name 'no wildcard copy from the checkout into the target' -Condition ($bRaw -notmatch 'Copy-Item[^\r\n]*\\\*') -Detail 'Copy-Item with a wildcard source found'
+
     # ── T13: dry-run plan (-WhatIf) ──────────────────────────────────
     Write-Host 'T13: -WhatIf dry-run - plan preview, zero mutations, honest unknown-remote case' -ForegroundColor Cyan
     try {
