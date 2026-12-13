@@ -4950,8 +4950,13 @@ function Update-FromGitHub {
             # deployed set and that the marker now agrees with the content.
             try {
                 $ic = Test-PostUpdateIntegrity -InstallDir $ScriptDir -VersionFile $VersionFile
-                if (-not $ic.Ok) { Write-Host "  Integrity check FAILED: $($ic.Detail)" -ForegroundColor Red }
-                else { Write-Host "  Integrity check OK: $($ic.Detail)" -ForegroundColor DarkGray }
+                if ($ic.Ok) { Write-Host "  Integrity check OK: $($ic.Detail)" -ForegroundColor DarkGray }
+                else {
+                    Write-Host "  Integrity check FAILED: $($ic.Detail)" -ForegroundColor Red
+                    $ar = Invoke-AutoRollbackOnIntegrityFailure -InstallDir $ScriptDir -VersionFile $VersionFile
+                    if ($ar.RolledBack) { Write-Host "  Auto-rollback succeeded: restored from $($ar.Backup)." -ForegroundColor Yellow }
+                    else { Write-Host "  Auto-rollback skipped: $($ar.Reason)." -ForegroundColor Yellow }
+                }
             } catch { Write-Debug "post-update integrity check failed: $($_.Exception.Message)" }
             Write-Host ''
             if ($repairing) {
@@ -6417,6 +6422,59 @@ function Test-PostUpdateIntegrity {
         MarkerActual   = $markerActual
         Detail         = $detail
     }
+}
+
+function Invoke-AutoRollbackOnIntegrityFailure {
+    # Auto-rollback triggered by a failed post-update integrity check.
+    # Safety gate: never touch a healthy install - the check must have
+    # failed (and fail again on re-check) before any file is restored.
+    param(
+        [Parameter(Mandatory = $true)] [string]$InstallDir,
+        [string]$VersionFile = ''
+    )
+    if (-not $VersionFile) { $VersionFile = Join-Path $InstallDir '.version' }
+    $ic = Test-PostUpdateIntegrity -InstallDir $InstallDir -VersionFile $VersionFile
+    if ($ic.Ok) {
+        Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic.MarkerActual -To '' -Detail 'install healthy - no rollback'
+        return [pscustomobject]@{ RolledBack = $false; Reason = 'healthy'; Integrity = $ic }
+    }
+    $backups = @(Get-BackupFolders -InstallDir $InstallDir)
+    if ($backups.Count -eq 0) {
+        Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic.MarkerActual -To '' -Detail "no backup available; integrity failed: $($ic.Detail)"
+        return [pscustomobject]@{ RolledBack = $false; Reason = 'no-backup'; Integrity = $ic }
+    }
+    $backup = $backups[0]
+    $plan = Build-RollbackPlan -BackupDir $backup.Path -InstallDir $InstallDir
+    if (-not $plan.Ok) {
+        Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic.MarkerActual -To '' -Detail "newest backup invalid ($($plan.Reason)); integrity failed: $($ic.Detail)"
+        return [pscustomobject]@{ RolledBack = $false; Reason = 'invalid-backup'; Integrity = $ic; Plan = $plan }
+    }
+    # Re-verify before restoring - guard against a stale failure result.
+    $ic2 = Test-PostUpdateIntegrity -InstallDir $InstallDir -VersionFile $VersionFile
+    if ($ic2.Ok) {
+        Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic2.MarkerActual -To '' -Detail 'install healthy on re-check - no rollback'
+        return [pscustomobject]@{ RolledBack = $false; Reason = 'healthy'; Integrity = $ic2 }
+    }
+    # If the marker already matches the backup's claim, there is nothing to
+    # restore - rolling back would only rewrite identical files.
+    $backupVer = ''
+    try {
+        $bt = [System.IO.File]::ReadAllText((Join-Path $backup.Path 'mumu-menu.ps1'))
+        foreach ($line in ($bt -split "`n" | Select-Object -First 320)) {
+            if ($line -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $backupVer = $Matches[1]; break }
+        }
+    } catch { Write-Debug "backup version read failed: $($_.Exception.Message)" }
+    if ($backupVer -and ($ic2.MarkerActual -eq "v$backupVer")) {
+        Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic2.MarkerActual -To '' -Detail 'marker already matches newest backup - nothing to restore'
+        return [pscustomobject]@{ RolledBack = $false; Reason = 'already-at-backup'; Integrity = $ic2 }
+    }
+    $ok = Invoke-Rollback -BackupDir $backup.Path -InstallDir $InstallDir -VersionFile $VersionFile
+    if ($ok) {
+        Write-UpdateJournal -EventType 'auto-rollback-ok' -From $ic2.MarkerActual -To '' -Detail "restored from $($backup.Name)"
+        return [pscustomobject]@{ RolledBack = $true; Reason = 'rolled-back'; Backup = $backup.Name; Integrity = $ic2 }
+    }
+    Write-UpdateJournal -EventType 'auto-rollback-fail' -From $ic2.MarkerActual -To '' -Detail "restore failed from $($backup.Name)"
+    return [pscustomobject]@{ RolledBack = $false; Reason = 'restore-failed'; Backup = $backup.Name; Integrity = $ic2 }
 }
 
 if ($Rollback) {

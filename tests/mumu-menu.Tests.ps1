@@ -32,7 +32,7 @@ BeforeAll {
                         'Test-UpdateLockStale', 'Get-UpdateLockMessage', 'New-UpdateLock', 'Remove-UpdateLock',
                         'ConvertTo-JournalMarkdown', 'ConvertTo-JournalCsv', 'ConvertTo-JournalJson', 'Export-UpdateJournal',
                         'Get-ProblemFindings', 'Get-InstallStatus', 'Get-IntegrityVerdict', 'Find-AdbPort', 'Invoke-MumuManagerProbe',
-                        'Get-BackupFolders', 'Build-RollbackPlan', 'Invoke-Rollback', 'Invoke-RollbackLatest', 'Test-PostUpdateIntegrity', 'Test-CurlCapability',
+                        'Get-BackupFolders', 'Build-RollbackPlan', 'Invoke-Rollback', 'Invoke-RollbackLatest', 'Test-PostUpdateIntegrity', 'Invoke-AutoRollbackOnIntegrityFailure', 'Test-CurlCapability',
                         'Get-DiagSummary', 'Show-UpdatePlan',
                         'Get-AutoDiagSummary', 'Invoke-StartupAutoDiag', 'Show-AutoDiagLine',
                         'Read-EtagCacheFile', 'Get-EtagCacheFileState', 'Save-EtagCacheFile', 'Invoke-EtagCacheMaintenance',
@@ -2708,6 +2708,51 @@ Describe 'Post-update integrity check (Test-PostUpdateIntegrity)' {
         Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
         $r = Test-PostUpdateIntegrity -InstallDir $d
         $r.Ok | Should -BeFalse
+    }
+}
+
+Describe 'Auto-rollback on integrity failure' {
+
+    It 'does nothing when the install is healthy' {
+        $d = Join-Path $TestDrive "ar_healthy_$(Get-Random)"
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) { Set-Content -LiteralPath (Join-Path $d $f) -Value 'x' }
+        Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v1.20.9' -NoNewline
+        $b = Join-Path (Join-Path $d 'backup') '20260915_120000'
+        New-Item -ItemType Directory -Path $b -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) { Set-Content -LiteralPath (Join-Path $b $f) -Value 'x' }
+        Set-Content -LiteralPath (Join-Path $b 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.8'"
+        $r = Invoke-AutoRollbackOnIntegrityFailure -InstallDir $d
+        $r.RolledBack | Should -BeFalse
+        $r.Reason | Should -Be 'healthy'
+        (Get-Content -LiteralPath (Join-Path $d '.version') -Raw).Trim() | Should -Be 'v1.20.9'
+    }
+
+    It 'rolls back to the newest backup when integrity fails' {
+        $d = Join-Path $TestDrive "ar_fail_$(Get-Random)"
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) { Set-Content -LiteralPath (Join-Path $d $f) -Value 'x' }
+        Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v9.9.9' -NoNewline
+        $b = Join-Path (Join-Path $d 'backup') '20260915_120000'
+        New-Item -ItemType Directory -Path $b -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) { Set-Content -LiteralPath (Join-Path $b $f) -Value 'x' }
+        Set-Content -LiteralPath (Join-Path $b 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.8'"
+        $r = Invoke-AutoRollbackOnIntegrityFailure -InstallDir $d
+        $r.RolledBack | Should -BeTrue
+        (Get-Content -LiteralPath (Join-Path $d '.version') -Raw).Trim() | Should -Be 'v1.20.8'
+    }
+
+    It 'skips when no backup exists' {
+        $d = Join-Path $TestDrive "ar_nobackup_$(Get-Random)"
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) { Set-Content -LiteralPath (Join-Path $d $f) -Value 'x' }
+        Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v9.9.9' -NoNewline
+        $r = Invoke-AutoRollbackOnIntegrityFailure -InstallDir $d
+        $r.RolledBack | Should -BeFalse
+        $r.Reason | Should -Be 'no-backup'
     }
 }
 
