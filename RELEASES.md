@@ -12,6 +12,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 <!-- RELEASES:AUTO:START -->
 | Тег | Дата тега | Опубликован | SHA-256 ZIP |
 |---|---|---|---|
+| [v10.4.104](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.104) | 2026-12-13 | 2026-12-13 | `18b757e77b259b7e42f721480414f0406546535f86c070698c1aecbf83f4ef88` |
 | [v10.4.103](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.103) | 2026-12-13 | 2026-12-13 | `3556ed67f5b1b45c2e92f2cf991679f23d6253da9f5bc82444c4f91516e35a45` |
 | [v10.4.102](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.102) | 2026-12-13 | 2026-12-13 | `1e56703c918202838eca5567697a730d7c39105a09ba402c254f7a05661d49af` |
 | [v10.4.101](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.101) | 2026-12-13 | 2026-12-13 | `92a22486d8a39fadb7b63ae4bd5d21fc7fbf5b29e8b44a63b3e8efc8e3ba3ed4` |
@@ -114,13 +115,13 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 | [v10.4.3](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.3) | 2026-10-29 | 2026-10-29 | `dfb41e3fb37d73a93d428c983ff5a95cfaf1571a361e2411b56c62d17c547340` |
 | [v10.4.2](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.2) | 2026-10-29 | 2026-10-29 | `73e1f80ccec1faa201cb1c8f35384faaddaefd662d99f45ae9da55603f3ee21c` |
 | [v10.4.1](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.1) | 2026-10-25 | 2026-10-25 | `c59605f0d39b5940f4b743cbaf9088bcbac920ee64b542118bb23e07a9d04df3` |
-| [v10.4.0](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.0) | 2026-10-24 | 2026-10-24 | `d815e3377391681c884cd3fb51134ea1776f2668449b0d684797e72a1d812765` |
+| v10.4.0 | 2026-10-24 | — | — |
 | v10.3.5 | 2026-10-24 | — | — |
 | v10.3.4 | 2026-10-22 | — | — |
 | v10.3.3 | 2026-10-21 | — | — |
 | v10.0.0 | 2026-10-15 | — | — |
 
-Итого: 107 тегов, 99 опубликованных релизов.
+Итого: 108 тегов, 99 опубликованных релизов.
 <!-- RELEASES:AUTO:END -->
 
 ## Особые случаи
