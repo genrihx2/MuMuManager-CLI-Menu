@@ -10505,7 +10505,7 @@ function Download-Repository {
 
     # 1. Choose download method
     Write-Host 'Download method:' -ForegroundColor Yellow
-    Write-Host '  [1] Git clone (full repo with history)' -ForegroundColor White
+    Write-Host '  [1] Git clone (full repo with history; GitHub or GitFlic mirror)' -ForegroundColor White
     Write-Host '  [2] Download release ZIP (specific version)' -ForegroundColor White
     Write-Host '  [3] Download latest release ZIP' -ForegroundColor White
     Write-Host '  [4] Update from GitHub (pull latest changes)' -ForegroundColor White
@@ -10518,11 +10518,24 @@ function Download-Repository {
         $targetDir = Get-TargetPath 'Clone to'
         if (-not $targetDir) { return }
 
+        # Source selection: GitHub (default) or the GitFlic mirror.
+        $srcChoice = (Read-Host 'Source (G=GitHub, F=GitFlic mirror, Enter=G)').Trim().ToUpper()
+        $useGitFlic = ($srcChoice -eq 'F')
+        $cloneBaseUrl = if ($useGitFlic) { 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git' } else { "https://github.com/$GitHubRepo.git" }
+
         # Fetch available branches
         Write-Host ''
         Write-Host 'Fetching branches...' -ForegroundColor DarkGray
-        $branchJson = Invoke-GitHubApiGet -Url "https://api.github.com/repos/$GitHubRepo/branches"
-        try { $branches = $branchJson | ConvertFrom-Json } catch { $branches = @() }
+        if ($useGitFlic) {
+            $lsOut = & git ls-remote --heads $cloneBaseUrl 2>$null
+            $branches = @()
+            foreach ($line in $lsOut) {
+                if ($line -match 'refs/heads/(.+)$') { $branches += [pscustomobject]@{ name = $Matches[1] } }
+            }
+        } else {
+            $branchJson = Invoke-GitHubApiGet -Url "https://api.github.com/repos/$GitHubRepo/branches"
+            try { $branches = $branchJson | ConvertFrom-Json } catch { $branches = @() }
+        }
 
         if ($branches -and $branches.Count -gt 0) {
             Write-Host '  Available branches:' -ForegroundColor DarkGray
@@ -10552,9 +10565,13 @@ function Download-Repository {
         Write-Host ''
         Write-Host "Cloning $GitHubRepo ($branch)..." -ForegroundColor Cyan
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $cloneUrl = "https://github.com/$GitHubRepo.git"
-        if ($GitHubToken) {
-            $cloneUrl = "https://$($GitHubToken)@github.com/$GitHubRepo.git"
+        if ($useGitFlic) {
+            $cloneUrl = $cloneBaseUrl
+        } else {
+            $cloneUrl = "https://github.com/$GitHubRepo.git"
+            if ($GitHubToken) {
+                $cloneUrl = "https://$($GitHubToken)@github.com/$GitHubRepo.git"
+            }
         }
         $cloneOutput = & git clone -b $branch $cloneUrl $clonePath 2>&1 | Out-String
         $progressMatch = [regex]::Matches($cloneOutput, 'Receiving objects.*?\d+%')
