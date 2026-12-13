@@ -2763,7 +2763,7 @@ Describe 'Get-ReleaseChecksums (release checksums.sha256 parsing)' {
     }
 
     It 'returns empty when no checksums.sha256 asset is present' {
-        $ri = [pscustomobject]@{ assets = @([pscustomobject]@{ Name = 'foo.zip'; DownloadUrl = 'http://x' }) }
+        $ri = [pscustomobject]@{ assets = @([pscustomobject]@{ Name = 'foo.zip'; DownloadUrl = 'https://x' }) }
         (Get-ReleaseChecksums -ReleaseInfo $ri).Count | Should -Be 0
     }
 
@@ -4513,13 +4513,16 @@ Describe 'Restart-MenuProcess ([U] self-restart)' {
     It 'restarts only after a clean update and keeps the manual message as fallback' {
         $t = $script:updateFn.Extent.Text
         $verAt = $t.IndexOf('[System.IO.File]::WriteAllText($VersionFile, $tag')
-        $callAt = $t.IndexOf('if ($failed -eq 0 -and -not (Restart-MenuProcess))')
+        $guardAt = $t.IndexOf('if ($failed -gt 0)')
+        $callAt = $t.IndexOf('if (-not (Restart-MenuProcess))')
         $msgAt = $t.IndexOf("Write-Host 'Restart the menu to use the new version.'")
         ($verAt) | Should -BeGreaterThan 0 -Because '.version must advance before a restart'
-        ($callAt) | Should -BeGreaterThan $verAt
+        ($guardAt) | Should -BeGreaterThan $verAt
+        ($callAt) | Should -BeGreaterThan $guardAt
         ($msgAt) | Should -BeGreaterThan $callAt
         # A partial update must not relaunch: files may be inconsistent.
-        ($t -match 'if \(\$failed -eq 0 -and -not \(Restart-MenuProcess\)\)') | Should -BeTrue
+        ($t -match 'if \(\$failed -gt 0\)') | Should -BeTrue
+        ($t -match 'if \(-not \(Restart-MenuProcess\)\)') | Should -BeTrue
     }
 
     It 'swaps in the staged .new and launches the same script in a new process' {
