@@ -20,7 +20,10 @@ param(
     [switch]$Update,
     # Non-interactive rollback to the newest backup snapshot, without prompts.
     # Restores the file set from backup\<latest> and re-aligns the marker.
-    [switch]$Rollback
+    [switch]$Rollback,
+    # Non-interactive post-update integrity check: verifies the deployed file
+    # set and that .version matches the script's own $scriptVer. Exits 0/1.
+    [switch]$CheckIntegrity
 )
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
@@ -4943,6 +4946,13 @@ function Update-FromGitHub {
             }
             Write-UpdateJournal -EventType 'update-ok' -From $localTag -To $tag -Detail ($fileResults -join ', ')
             [System.IO.File]::WriteAllText($VersionFile, $tag, (New-Object System.Text.UTF8Encoding($false)))
+            # Post-update integrity check (issue #27 follow-up): verify the
+            # deployed set and that the marker now agrees with the content.
+            try {
+                $ic = Test-PostUpdateIntegrity -InstallDir $ScriptDir -VersionFile $VersionFile
+                if (-not $ic.Ok) { Write-Host "  Integrity check FAILED: $($ic.Detail)" -ForegroundColor Red }
+                else { Write-Host "  Integrity check OK: $($ic.Detail)" -ForegroundColor DarkGray }
+            } catch { Write-Debug "post-update integrity check failed: $($_.Exception.Message)" }
             Write-Host ''
             if ($repairing) {
                 # Count what was actually restored, not what the loop fetched:
@@ -6364,11 +6374,60 @@ function Invoke-RollbackLatest {
     return (Invoke-Rollback -BackupDir $backups[0].Path -InstallDir $InstallDir -VersionFile $VersionFile)
 }
 
+function Test-PostUpdateIntegrity {
+    # Post-update integrity check (issue #27 follow-up): verifies that the
+    # deployed file set is present and that the .version marker agrees with
+    # the $scriptVer the restored mumu-menu.ps1 actually claims. Returns a
+    # result object; journals 'integrity-ok' / 'integrity-fail'.
+    param(
+        [Parameter(Mandatory = $true)] [string]$InstallDir,
+        [string]$VersionFile = ''
+    )
+    if (-not $VersionFile) { $VersionFile = Join-Path $InstallDir '.version' }
+    $fileSet = if ($script:BackupFileSet) { $script:BackupFileSet } else { @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd') }
+    $missing = @()
+    foreach ($f in $fileSet) { if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $f) -PathType Leaf)) { $missing += $f } }
+    $markerActual = ''
+    if (Test-Path -LiteralPath $VersionFile -PathType Leaf) { try { $markerActual = (Get-Content -LiteralPath $VersionFile -Raw).Trim() } catch { Write-Debug "marker read failed: $($_.Exception.Message)" } }
+    $claimed = ''
+    $menuPath = Join-Path $InstallDir 'mumu-menu.ps1'
+    if (Test-Path -LiteralPath $menuPath -PathType Leaf) {
+        try {
+            $txt = [System.IO.File]::ReadAllText($menuPath)
+            foreach ($line in ($txt -split "`n" | Select-Object -First 320)) {
+                if ($line -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $claimed = $Matches[1]; break }
+            }
+        } catch { Write-Debug "menu read failed: $($_.Exception.Message)" }
+    }
+    $markerExpected = if ($claimed) { "v$claimed" } else { '' }
+    $markerOk = ($markerActual -ne '') -and ($markerExpected -ne '') -and ($markerActual -eq $markerExpected)
+    $ok = ($missing.Count -eq 0) -and $markerOk -and (Test-Path -LiteralPath $VersionFile -PathType Leaf)
+    $detail = if ($ok) { "all $($fileSet.Count) files present; marker $markerActual matches content" } else { $parts = @(); if ($missing.Count -gt 0) { $parts += "missing: $($missing -join ', ')" }; if (-not $markerOk) { $parts += "marker mismatch (actual='$markerActual', expected='$markerExpected')" }; if (-not (Test-Path -LiteralPath $VersionFile -PathType Leaf)) { $parts += '.version missing' }; ($parts -join '; ') }
+    $eventType = if ($ok) { 'integrity-ok' } else { 'integrity-fail' }
+    try { Write-UpdateJournal -EventType $eventType -From $markerActual -To $markerExpected -Detail $detail } catch { Write-Debug "journal write failed: $($_.Exception.Message)" }
+    return [pscustomobject]@{
+        Ok             = $ok
+        Missing        = $missing
+        MarkerOk       = $markerOk
+        MarkerExpected = $markerExpected
+        MarkerActual   = $markerActual
+        Detail         = $detail
+    }
+}
+
 if ($Rollback) {
     # Non-interactive rollback to the newest backup snapshot, no prompts.
     $ok = Invoke-RollbackLatest -InstallDir $ScriptDir
     if ($ok) { Write-Host 'Rollback complete. Restart the menu to run the restored version.' -ForegroundColor Green; exit 0 }
     Write-Host 'Rollback failed - no usable backup found or restore error.' -ForegroundColor Red
+    exit 1
+}
+
+if ($CheckIntegrity) {
+    # Non-interactive post-update integrity check.
+    $r = Test-PostUpdateIntegrity -InstallDir $ScriptDir
+    if ($r.Ok) { Write-Host "Integrity OK: $($r.Detail)" -ForegroundColor Green; exit 0 }
+    Write-Host "Integrity FAILED: $($r.Detail)" -ForegroundColor Red
     exit 1
 }
 

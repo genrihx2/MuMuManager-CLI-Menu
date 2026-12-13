@@ -32,7 +32,7 @@ BeforeAll {
                         'Test-UpdateLockStale', 'Get-UpdateLockMessage', 'New-UpdateLock', 'Remove-UpdateLock',
                         'ConvertTo-JournalMarkdown', 'ConvertTo-JournalCsv', 'ConvertTo-JournalJson', 'Export-UpdateJournal',
                         'Get-ProblemFindings', 'Get-InstallStatus', 'Get-IntegrityVerdict', 'Find-AdbPort', 'Invoke-MumuManagerProbe',
-                        'Get-BackupFolders', 'Build-RollbackPlan', 'Invoke-Rollback', 'Invoke-RollbackLatest', 'Test-CurlCapability',
+                        'Get-BackupFolders', 'Build-RollbackPlan', 'Invoke-Rollback', 'Invoke-RollbackLatest', 'Test-PostUpdateIntegrity', 'Test-CurlCapability',
                         'Get-DiagSummary', 'Show-UpdatePlan',
                         'Get-AutoDiagSummary', 'Invoke-StartupAutoDiag', 'Show-AutoDiagLine',
                         'Read-EtagCacheFile', 'Get-EtagCacheFileState', 'Save-EtagCacheFile', 'Invoke-EtagCacheMaintenance',
@@ -64,6 +64,7 @@ BeforeAll {
     # Production wires this right after the writer is defined (line ~332);
     # replicate it so the extracted writer targets the test directory.
     $script:JournalFile = Join-Path $script:ScriptDir 'update-journal.log'
+    $script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
 }
 
 Describe 'Get-ContentHash (SHA-256 helper)' {
@@ -2644,6 +2645,69 @@ Describe 'Rollback from backup (issue #27)' {
         $p = Invoke-MumuManagerProbe -MumuPathOverride $stub
         $p.instances | Should -Be 1
         $p.running | Should -Be 1
+    }
+}
+
+Describe 'Post-update integrity check (Test-PostUpdateIntegrity)' {
+
+    BeforeAll {
+        $script:icDir = Join-Path $TestDrive "ic_$(Get-Random)"
+    }
+
+    It 'returns Ok when all files present and marker matches content' {
+        $d = Join-Path $TestDrive "ic_ok_$(Get-Random)"
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) {
+            Set-Content -LiteralPath (Join-Path $d $f) -Value 'x'
+        }
+        Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v1.20.9' -NoNewline
+        $r = Test-PostUpdateIntegrity -InstallDir $d
+        $r.Ok | Should -BeTrue
+        $r.Missing.Count | Should -Be 0
+        $r.MarkerOk | Should -BeTrue
+        $r.MarkerExpected | Should -Be 'v1.20.9'
+        $r.MarkerActual | Should -Be 'v1.20.9'
+    }
+
+    It 'fails when a deployed file is missing' {
+        $d = Join-Path $TestDrive "ic_miss_$(Get-Random)"
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) {
+            Set-Content -LiteralPath (Join-Path $d $f) -Value 'x'
+        }
+        Remove-Item -LiteralPath (Join-Path $d 'SKILL.md') -Force
+        Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v1.20.9' -NoNewline
+        $r = Test-PostUpdateIntegrity -InstallDir $d
+        $r.Ok | Should -BeFalse
+        $r.Missing | Should -Contain 'SKILL.md'
+    }
+
+    It 'fails when the marker disagrees with the content version' {
+        $d = Join-Path $TestDrive "ic_mismatch_$(Get-Random)"
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) {
+            Set-Content -LiteralPath (Join-Path $d $f) -Value 'x'
+        }
+        Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v9.9.9' -NoNewline
+        $r = Test-PostUpdateIntegrity -InstallDir $d
+        $r.Ok | Should -BeFalse
+        $r.MarkerOk | Should -BeFalse
+        $r.MarkerExpected | Should -Be 'v1.20.9'
+        $r.MarkerActual | Should -Be 'v9.9.9'
+    }
+
+    It 'fails when .version is missing' {
+        $d = Join-Path $TestDrive "ic_noversion_$(Get-Random)"
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) {
+            Set-Content -LiteralPath (Join-Path $d $f) -Value 'x'
+        }
+        Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        $r = Test-PostUpdateIntegrity -InstallDir $d
+        $r.Ok | Should -BeFalse
     }
 }
 
