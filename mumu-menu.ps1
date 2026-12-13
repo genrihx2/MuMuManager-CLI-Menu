@@ -6390,7 +6390,11 @@ function Test-PostUpdateIntegrity {
     $markerActual = ''
     if (Test-Path -LiteralPath $VersionFile -PathType Leaf) { try { $markerActual = (Get-Content -LiteralPath $VersionFile -Raw).Trim() } catch { Write-Debug "marker read failed: $($_.Exception.Message)" } }
     $claimed = ''
+    # After an update the new script is staged as mumu-menu.ps1.new (the
+    # running file cannot be overwritten); prefer it for the version claim.
     $menuPath = Join-Path $InstallDir 'mumu-menu.ps1'
+    $newPath = Join-Path $InstallDir 'mumu-menu.ps1.new'
+    if (Test-Path -LiteralPath $newPath -PathType Leaf) { $menuPath = $newPath }
     if (Test-Path -LiteralPath $menuPath -PathType Leaf) {
         try {
             $txt = [System.IO.File]::ReadAllText($menuPath)
