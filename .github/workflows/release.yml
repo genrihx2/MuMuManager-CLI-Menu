@@ -444,6 +444,11 @@ jobs:
           echo "ZIP: ${ZIPNAME} (${ZIP_SIZE_KB}KB, ${FILE_COUNT} files)"
           echo "SHA256: ${SHA256}"
 
+          # Publish a per-file checksums.sha256 alongside the ZIP so the
+          # updater can verify each downloaded file against the release.
+          (cd dist && find . -maxdepth 1 -type f -printf '%f\n' | sort | xargs sha256sum) > checksums.sha256
+          echo "Generated checksums.sha256 ($(wc -l < checksums.sha256) entries)"
+
       - name: Verify ZIP
         if: steps.tag.outputs.skip != 'true' && steps.ver.outputs.skip != 'true'
         env:
@@ -584,6 +589,7 @@ jobs:
           gh release create "$TAG" \
             "$ZIPNAME" \
             "$ZIPNAME.sha256" \
+            "checksums.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --title "MuMuManager CLI Menu $TAG" \
             --notes-file relnotes.md

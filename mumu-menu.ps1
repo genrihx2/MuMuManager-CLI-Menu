@@ -3104,6 +3104,35 @@ function Get-ExpectedFileHashes {
     return $result
 }
 
+function Get-ReleaseChecksums {
+    # Fetches the release-published checksums.sha256 asset (if present) and
+    # returns a hashtable of file name -> lowercase hex SHA-256. Authoritative
+    # source for update verification; callers fall back to per-file API hashes
+    # when the asset is missing.
+    param($ReleaseInfo)
+    $result = @{}
+    if (-not $ReleaseInfo) { return $result }
+    $assets = @()
+    if ($ReleaseInfo.assets) { $assets = @($ReleaseInfo.assets) }
+    $asset = $assets | Where-Object { $_.Name -eq 'checksums.sha256' } | Select-Object -First 1
+    if (-not $asset -or -not $asset.DownloadUrl) { return $result }
+    $tmp = Join-Path $env:TEMP ('checksums_' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        & curl.exe -sL -o $tmp $asset.DownloadUrl 2>$null
+        if (Test-Path -LiteralPath $tmp -PathType Leaf) {
+            foreach ($line in (Get-Content -LiteralPath $tmp)) {
+                $line = $line.Trim()
+                if (-not $line -or $line.StartsWith('#')) { continue }
+                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') {
+                    $result[$Matches[2].Trim()] = $Matches[1].ToLower()
+                }
+            }
+        }
+    } catch { Write-Debug "Get-ReleaseChecksums failed: $($_.Exception.Message)" }
+    finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }
+    return $result
+}
+
 # True when the $scriptVer embedded in the fetched text matches the tag
 # (v-prefix agnostic). Guards the version-fix heal against stale CDN blobs:
 # fetched content claiming an older scriptVer must never heal the marker
@@ -4461,6 +4490,16 @@ function Update-FromGitHub {
         # up-to-date path never pays for this.
         $expectedHashes = @{}
         try { $expectedHashes = Get-ExpectedFileHashes -Tag $tag -Names $files -FetchRef $pinnedRef } catch { Write-Debug "Expected hash fetch failed: $($_.Exception.Message)" }
+        # Prefer the release-published checksums.sha256 asset when it is
+        # present: authoritative, and avoids per-file API calls.
+        try {
+            $releaseChecksums = Get-ReleaseChecksums -ReleaseInfo $relInfo
+            if ($releaseChecksums.Count -gt 0) {
+                foreach ($f in $files) {
+                    if ($releaseChecksums.ContainsKey($f)) { $expectedHashes[$f] = $releaseChecksums[$f] }
+                }
+            }
+        } catch { Write-Debug "Release checksums fetch failed: $($_.Exception.Message)" }
         if ($expectedHashes.Count -gt 0) {
             Write-Host ''
             Write-Host '  Expected SHA-256 (pinned release commit):' -ForegroundColor Cyan
