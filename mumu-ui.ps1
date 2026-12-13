@@ -62,6 +62,9 @@ $script:UpdateSource = 'github'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.104 (2026-12-13)
+- Post-update integrity check and auto-rollback on failure.
+
 ## v10.4.103 (2026-12-13)
 - О программе: защита от «ShowDialog только для скрытых окон» при запуске
 
@@ -96,9 +99,6 @@ $script:ChangelogText = @'
 ## v10.4.93 (2026-12-12)
 - Hosts guard `scripts/fix-github-hosts.ps1` now resolves both Copilot fake-IP addresses live from the tunnel DNS (8.8.8.8 / 1.1.1.1) instead of the hard-coded `198.18.4.96`; only values inside `198.18.0.0/15` are trusted, an older fake-IP is reported as `[STALE]` and `-Apply` moves it to the live address. `api.github.com` stays fixed at `140.82.121.6`.
 - New CI job `github-hosts` in `.github/workflows/tests.yml` runs `tests/test-github-hosts.ps1` and `tests/test-github-hosts-logon.ps1` on `windows-latest` on both engines (4 steps, one fixture per step - each fixture ends with `exit N`, so two fixtures in one step would skip the second). The logon wrapper gained a `-NoPopup` test switch for desktop-less runners; the installed logon task is unchanged. `release.yml` now requires the `github-hosts` leg in `REQUIRED_LEGS`, so a red fixture blocks a release.
-
-## v10.4.92 (2026-12-12)
-- [PC] Play certification screen now names the undo step exactly: open [DM] and pick preset [1] Default (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed. Previously it only said menu [DM] sets the same properties. Text-only change; the screen stays read-only (no settings writes).
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
