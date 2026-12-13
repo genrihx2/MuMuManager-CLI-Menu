@@ -89,7 +89,9 @@ if (Test-Path -LiteralPath $uiPath -PathType Leaf) {
     $pattern = "(?ms)(# BEGIN RELEASE NOTES\r?\n\`$script:ChangelogText = @'\r?\n).*?(\r?\n'@\r?\n# END RELEASE NOTES)"
     if ($ui -match $pattern -and $chText) {
         $ui = [regex]::Replace($ui, $pattern, { param($m) $m.Groups[1].Value + $chText + $m.Groups[2].Value })
-        WriteText $uiPath $ui
+        # BOM, not plain UTF-8: Windows PowerShell 5.1 reads a BOM-less file as
+        # ANSI, and every Cyrillic string in mumu-ui.ps1 then fails to parse.
+        [System.IO.File]::WriteAllText($uiPath, $ui, $utf8Bom)
     } else {
         Write-Warning 'Release notes block not refreshed in mumu-ui.ps1'
     }

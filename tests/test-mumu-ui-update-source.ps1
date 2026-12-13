@@ -143,6 +143,23 @@ Describe 'mumu-ui.ps1 update source handling' {
         $chain[0].Source | Should -Be 'cdn'
     }
 
+    It 'never sets a $dlg.Tag property before the About window creates Tag' {
+        # v10.4.99 regression: `$dlg.Tag.ShowNotes = ...` ran while Tag was
+        # still $null, so the About window threw on every click.
+        $raw = [System.IO.File]::ReadAllText($script:uiPath)
+        $start = $raw.IndexOf('function Show-AboutWindow')
+        $start | Should -BeGreaterThan 0 -Because 'the About window function must exist'
+        $next = $raw.IndexOf("`nfunction ", $start + 10)
+        $end = if ($next -gt $start) { $next } else { $raw.Length }
+        $region = $raw.Substring($start, $end - $start)
+        $init = $region.IndexOf('$dlg.Tag = @{')
+        $init | Should -BeGreaterThan 0 -Because 'the About window creates its Tag state first'
+        $firstSet = [regex]::Match($region, '(?m)^\s*\$dlg\.Tag\.\w+\s*=')
+        if ($firstSet.Success) {
+            $firstSet.Index | Should -BeGreaterThan $init -Because 'a Tag property was set before Tag existed'
+        }
+    }
+
     It 'fallback chain for gitflic source tries gitflic then cdn then github' {
         $chain = @(Get-UpdateFallbackChain -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
         $chain.Count | Should -Be 3

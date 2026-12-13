@@ -62,6 +62,9 @@ $script:UpdateSource = 'github'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.100 (2026-12-13)
+- О программе: клик по списку исправлений больше не падает (свойство ShowNotes убиралось в пустой Tag)
+
 ## v10.4.99 (2026-12-13)
 - О программе: список исправлений читается из встроенных заметок, без браузера и интернета
 
@@ -99,12 +102,6 @@ $script:ChangelogText = @'
 ## v10.4.89 (2026-12-12)
 - Fix the deployed-layout CI leg: tag the release-file-set guard test RepoFiles (it reads release-files.txt, which a deployed install never carries). Repo legs keep full coverage.
 - Ships the full v10.4.88 change set: GitFlic token manager built into mumu-menu.ps1 ([GF] without a companion file), named [DT]/[AT] load failures, GitFlic mirror clone in README, release-file-set guard test. (Tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets.)
-
-## v10.4.88 (2026-12-12)
-- GitFlic token manager is now built into mumu-menu.ps1 (Show-GitFlicTokenMenu and helpers); menu key [GF] works without a companion file, and the old gitflic-token.ps1 is removed from the release file set. The DPAPI store (.gitflic-tokens/tokens.dpapi) is unchanged, so saved tokens carry over.
-- [DT]/[AT] companion load failures are named on the first menu screen and on key press instead of surfacing as a bare "not recognized" error.
-- bootstrap-update.ps1 reads the saved GitFlic deploy token from the built-in store in mumu-menu.ps1 (AST extraction); the rescue clone path is unchanged.
-- README: GitFlic mirror clone added to the quick-start and reinstall steps.
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -2574,8 +2571,10 @@ function Show-AboutWindow {
                 try { Add-DeviceLog ('Show release notes failed: ' + $_.Exception.Message) } catch { Write-Debug 'release notes log failed' }
             }
         }
+        # Add_Click keeps $showNotes alive for the button. Do NOT store it on
+        # $dlg.Tag: Tag is still $null here (it becomes a hashtable further
+        # down), and assigning a property to $null threw on click in v10.4.99.
         $whatsNew.Add_Click($showNotes)
-        $dlg.Tag.ShowNotes = $showNotes
     }
     $verFile = Join-Path $PSScriptRoot '.version'
     $readVer = { try { (Get-Content -LiteralPath $verFile -Raw).Trim() } catch { '' } }
