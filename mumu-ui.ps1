@@ -56,6 +56,57 @@ $script:NsXaml = 'http' + '://schemas.microsoft.com/winfx/2006/xaml'
 $script:UiLogFile = Join-Path $PSScriptRoot 'mumu-ui.log'
 $script:SettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
 $script:UpdateSource = 'github'
+# Offline release notes, newest first. scripts/bump-version.ps1 rewrites the
+# block between the markers from relnotes.md at every release. The About
+# window reads it, so the fix list works with no network and no extra file in
+# the install.
+# BEGIN RELEASE NOTES
+$script:ChangelogText = @'
+## v10.4.99 (2026-12-13)
+- О программе: список исправлений читается из встроенных заметок, без браузера и интернета
+
+## v10.4.98 (2026-12-13)
+- О программе: ссылка «Что нового и исправления» открывает список исправлений
+
+## v10.4.97 (2026-12-13)
+- f11 probe: instance list reads the keyed info JSON (0 and 1 show up again)
+
+## v10.4.96 (2026-12-13)
+- update: CDN mirror first when the GitHub API quota is used up; no curl 403 flood
+
+## v10.4.95 (2026-12-13)
+- bootstrap: token probe runs after the saved token loads (no 401 noise)
+
+## v10.4.94 (2026-12-12)
+- Update chain now falls through on failure: the About window walks the full source chain (depot/gitflic -> cdn -> github) instead of stopping at the first error, and a bootstrap run without an install line counts as failure, so a source outage downloads from the next source. A Depot [E] session token (org/project) is placed in DEPOT_TOKEN only for the bootstrap run (memory only, previous value restored after; a pull-token stays out). The window restarts the UI after a gitflic/Depot install too, not only after a menu-file change.
+- Screen [V] Version info fixed: the Remote version check goes through Invoke-GitHubGet (pinned-address --resolve fallback) instead of a plain web fetch, so it reads 'up to date' instead of 'cannot check' on this tunnel-DNS host; the GitHub-token line reads the stored DPAPI token directly (the session variable is emptied by the network layer after a rejected token, which made [V] claim 'not configured' while [K] showed a stored token); the ADB line finds the bundled adb.exe next to MuMuManager (nx_main, then shell, then PATH) instead of a bare PATH lookup that always read 'not found'.
+
+## v10.4.93 (2026-12-12)
+- Hosts guard `scripts/fix-github-hosts.ps1` now resolves both Copilot fake-IP addresses live from the tunnel DNS (8.8.8.8 / 1.1.1.1) instead of the hard-coded `198.18.4.96`; only values inside `198.18.0.0/15` are trusted, an older fake-IP is reported as `[STALE]` and `-Apply` moves it to the live address. `api.github.com` stays fixed at `140.82.121.6`.
+- New CI job `github-hosts` in `.github/workflows/tests.yml` runs `tests/test-github-hosts.ps1` and `tests/test-github-hosts-logon.ps1` on `windows-latest` on both engines (4 steps, one fixture per step - each fixture ends with `exit N`, so two fixtures in one step would skip the second). The logon wrapper gained a `-NoPopup` test switch for desktop-less runners; the installed logon task is unchanged. `release.yml` now requires the `github-hosts` leg in `REQUIRED_LEGS`, so a red fixture blocks a release.
+
+## v10.4.92 (2026-12-12)
+- [PC] Play certification screen now names the undo step exactly: open [DM] and pick preset [1] Default (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed. Previously it only said menu [DM] sets the same properties. Text-only change; the screen stays read-only (no settings writes).
+
+## v10.4.91 (2026-12-12)
+- [DM] device model menu now lists a Default (MuMu) preset first (MuMu / MuMu, code DCO-AL00). Selecting it undoes a spoofed retail model (Samsung/Pixel/etc.) from the menu, with no MuMuManager CLI needed, and restores the factory emulator identity. Empty values do not reset the model (verified live: they leave blank build properties), so the preset writes the exact factory values. This is the official MuMu step for the Google Play "device is not certified" banner (see the [PC] screen).
+
+## v10.4.90 (2026-12-12)
+- Depot ([DT]) and Archil ([AT]) token managers are now built into mumu-menu.ps1 (Show-DepotTokenMenu / Show-ArchilTokenMenu and helpers); the separate depot-token.ps1 and archil-token.ps1 companion files are removed from the repository. A single-file copy of mumu-menu.ps1 now starts without the "depot-token.ps1 not found" / "archil-token.ps1 not found" warnings, and [DT]/[AT] work there too. The DPAPI stores (.depot-tokens/tokens.dpapi, .archil-tokens/tokens.dpapi) are unchanged, so saved tokens carry over.
+- bootstrap-update.ps1 now reads the Depot org token from the built-in [DT] store in mumu-menu.ps1 (AST extraction, like the GitFlic rescue path) instead of dot-sourcing depot-token.ps1.
+- Docs updated (README, SKILL, RELEASE-RUNBOOK, archil experiment) to point at the built-in managers.
+
+## v10.4.89 (2026-12-12)
+- Fix the deployed-layout CI leg: tag the release-file-set guard test RepoFiles (it reads release-files.txt, which a deployed install never carries). Repo legs keep full coverage.
+- Ships the full v10.4.88 change set: GitFlic token manager built into mumu-menu.ps1 ([GF] without a companion file), named [DT]/[AT] load failures, GitFlic mirror clone in README, release-file-set guard test. (Tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets.)
+
+## v10.4.88 (2026-12-12)
+- GitFlic token manager is now built into mumu-menu.ps1 (Show-GitFlicTokenMenu and helpers); menu key [GF] works without a companion file, and the old gitflic-token.ps1 is removed from the release file set. The DPAPI store (.gitflic-tokens/tokens.dpapi) is unchanged, so saved tokens carry over.
+- [DT]/[AT] companion load failures are named on the first menu screen and on key press instead of surfacing as a bare "not recognized" error.
+- bootstrap-update.ps1 reads the saved GitFlic deploy token from the built-in store in mumu-menu.ps1 (AST extraction); the rescue clone path is unchanged.
+- README: GitFlic mirror clone added to the quick-start and reinstall steps.
+'@
+# END RELEASE NOTES
 $script:CurrentLang = 'ru'
 $script:LangStrings = @{
   ru = @{ Title = 'MuMu Manager'; Close = 'Закрыть'; Apps = 'Приложения'; Launch = 'Запустить'; Stop = 'Остановить'; Clear = 'Очистить данные'; Uninstall = 'Удалить' }
@@ -2358,6 +2409,53 @@ function Show-SettingsWindow {
 # status line with a blue action link. The link is the updater: it runs
 # mumu-menu.ps1 -Update and reports the outcome here, then restarts the window
 # when mumu-ui.ps1 itself was replaced.
+# Notes window: the shipped changelog text, no network. The newest release is
+# opened first, older ones follow below.
+function Show-ReleaseNotesWindow {
+    $text = if ($script:ChangelogText) { $script:ChangelogText.Trim() } else { '' }
+    [xml]$notesXaml = Expand-XamlNamespace -Text @'
+<Window xmlns="__WPFNS__"
+        xmlns:x="__XAMLNS__"
+        Title="Что нового и исправления" Width="620" Height="520"
+        WindowStyle="None" AllowsTransparency="False" Background="#1E1E1E"
+        ResizeMode="CanResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FontFamily="Segoe UI">
+  <Border CornerRadius="14" Background="#2A2A2A" BorderBrush="#3A3A3A" BorderThickness="1">
+    <Grid Margin="18,10,18,16">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+      <Grid Grid.Row="0" Background="Transparent">
+        <TextBlock Text="Что нового и исправления" FontSize="12" Foreground="#BDBDBD" VerticalAlignment="Center"/>
+        <Button x:Name="NotesClose" Content="✕" HorizontalAlignment="Right" Width="30" Height="26"
+                Background="Transparent" BorderThickness="0" Foreground="#9A9A9A" FontSize="13"
+                Padding="0" Cursor="Hand"/>
+      </Grid>
+      <Border Grid.Row="1" Margin="0,10,0,0" Padding="10,8"
+              Background="#232323" BorderBrush="#333333" BorderThickness="1" CornerRadius="6">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <TextBlock x:Name="NotesText" Text="" FontFamily="Consolas" FontSize="12"
+                     Foreground="#D6D6D6" TextWrapping="Wrap" LineHeight="18"/>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Border>
+</Window>
+'@
+    $ndlg = [Windows.Markup.XamlReader]::Parse($notesXaml.OuterXml)
+    if (-not $ndlg) { Add-DeviceLog 'Show-ReleaseNotesWindow: XAML не распознан'; return }
+    $ndlg.Owner = $window
+    $body = $ndlg.FindName('NotesText')
+    if ($body) {
+        $body.Text = if ($text) { $text } else { 'Список исправлений пуст в этой сборке.' }
+    }
+    $close = $ndlg.FindName('NotesClose')
+    if ($close) { $close.Add_Click({ $ndlg.Close() }) }
+    $ndlg.Add_MouseLeftButtonDown({ try { $ndlg.DragMove() } catch { Write-Debug 'notes drag failed' } })
+    [void]$ndlg.ShowDialog()
+}
+
 function Show-AboutWindow {
     param([switch]$AutoCheck)
     [xml]$aboutXaml = Expand-XamlNamespace -Text @'
@@ -2429,7 +2527,7 @@ function Show-AboutWindow {
                    HorizontalAlignment="Center" Margin="0,2,0,0"/>
         <Button x:Name="AboutWhatsNew" Content="Что нового и исправления" Style="{StaticResource Link}"
                 FontSize="12" Margin="0,10,0,0" HorizontalAlignment="Center"
-                ToolTip="Открыть список исправлений в браузере"/>
+                ToolTip="Показать список исправлений"/>
       </StackPanel>
 
       <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,28">
@@ -2466,15 +2564,18 @@ function Show-AboutWindow {
     $sourceText = $dlg.FindName('AboutSource')
     $whatsNew = $dlg.FindName('AboutWhatsNew')
     if ($whatsNew) {
-        # Opens the public notes: what changed in this build and which bug it
-        # fixes. A browser start never blocks the window.
-        $whatsNew.Add_Click({
-                try {
-                    Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest'
-                } catch {
-                    try { Add-DeviceLog ('Open release notes failed: ' + $_.Exception.Message) } catch { Write-Debug 'release notes log failed' }
-                }
-            })
+        # Shows the shipped notes in a window: works with no network. The
+        # browser is only a fallback for a build without the embedded list.
+        $showNotes = {
+            try {
+                if ($script:ChangelogText) { Show-ReleaseNotesWindow }
+                else { Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest' }
+            } catch {
+                try { Add-DeviceLog ('Show release notes failed: ' + $_.Exception.Message) } catch { Write-Debug 'release notes log failed' }
+            }
+        }
+        $whatsNew.Add_Click($showNotes)
+        $dlg.Tag.ShowNotes = $showNotes
     }
     $verFile = Join-Path $PSScriptRoot '.version'
     $readVer = { try { (Get-Content -LiteralPath $verFile -Raw).Trim() } catch { '' } }

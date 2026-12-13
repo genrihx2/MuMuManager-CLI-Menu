@@ -68,6 +68,33 @@ if ($marker.Success) {
 }
 WriteText $relPath $rel
 
+# 5b. mumu-ui.ps1 - offline release notes block.
+# The About window reads $script:ChangelogText, so the fix list must ship
+# inside the UI file: relnotes.md stays repo-only. Take the newest sections
+# from relnotes.md and drop the test line, which the reader does not need.
+$uiPath = Join-Path $root 'mumu-ui.ps1'
+if (Test-Path -LiteralPath $uiPath -PathType Leaf) {
+    $ui = ReadText $uiPath
+    $parts = $rel -split "(?m)^## "
+    $sections = @($parts | Select-Object -Skip 1 |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+ \(\d{4}-\d{2}-\d{2}\)' } |
+            Select-Object -First 12)
+    $blocks = foreach ($sec in $sections) {
+        # Keep it short enough to read in the window: no test line, at most
+        # 12 lines per release.
+        $keep = @(($sec -split "`r?`n") | Where-Object { $_.Trim() -ne '' -and $_ -notmatch '^- Tests:' } | Select-Object -First 12 | ForEach-Object { $_.TrimEnd() })
+        ('## ' + ($keep -join "`n"))
+    }
+    $chText = ($blocks -join "`n`n")
+    $pattern = "(?ms)(# BEGIN RELEASE NOTES\r?\n\`$script:ChangelogText = @'\r?\n).*?(\r?\n'@\r?\n# END RELEASE NOTES)"
+    if ($ui -match $pattern -and $chText) {
+        $ui = [regex]::Replace($ui, $pattern, { param($m) $m.Groups[1].Value + $chText + $m.Groups[2].Value })
+        WriteText $uiPath $ui
+    } else {
+        Write-Warning 'Release notes block not refreshed in mumu-ui.ps1'
+    }
+}
+
 # 6. README.md
 $readmePath = Join-Path $root 'README.md'
 $readme = ReadText $readmePath
