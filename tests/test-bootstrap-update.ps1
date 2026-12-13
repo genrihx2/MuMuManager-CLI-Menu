@@ -731,7 +731,10 @@ try {
         Assert-True -Name 'the warning explains the unauthenticated 60 req/hr quota' -Condition ($bRaw -match '60 requests/hour per IP') -Detail 'quota explanation missing'
         Assert-True -Name 'the warning points at [K] token setup as the fix' -Condition ($bRaw -match '\[K\]') -Detail 'no token hint in the warning'
         Assert-True -Name 'token path reports the exhausted/invalid token instead' -Condition ($bRaw -match 'token quota \(5000/hour\) is exhausted') -Detail 'token-path message missing'
-        Assert-True -Name 'no-token path is distinguished from token path' -Condition ($bRaw -match 'if \(-not \$token\)') -Detail 'no branch on token presence'
+        # The token now lives in $script:token for the whole run: a plain
+        # $token was a local that also let a dot-sourced caller's stale value
+        # through. Accept either spelling so the guard tracks the branch.
+        Assert-True -Name 'no-token path is distinguished from token path' -Condition ($bRaw -match 'if \(-not \$(script:)?token\)') -Detail 'no branch on token presence'
     } finally {
         Remove-Item -LiteralPath $rlDir -Recurse -Force -ErrorAction SilentlyContinue
     }

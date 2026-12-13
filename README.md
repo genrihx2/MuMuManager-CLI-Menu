@@ -261,6 +261,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.95 (13.12.2026)
+
+- bootstrap: token probe runs after the saved token loads (no 401 noise)
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.95):** bootstrap: token probe runs after the saved token loads (no 401 noise) Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.94 (12.12.2026)
 
 - Цепочка обновления теперь проходит все источники при сбое: окно «Check for updates» идёт по полной цепи (depot/gitflic -> cdn -> github) и не останавливается на первой ошибке; запуск bootstrap без строки установки считается неудачей, поэтому при недоступности источника загрузка идёт из следующего. Сессионный токен Depot [E] (org/project) кладётся в `DEPOT_TOKEN` только на время запуска bootstrap (только память, прежнее значение восстанавливается после; pull-token в `DEPOT_TOKEN` не попадает). Окно перезапускает UI и после установки с gitflic/Depot, а не только после изменения файла меню.
@@ -1072,6 +1079,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.95 | 13.12.2026 | bootstrap: token probe runs after the saved token loads (no 401 noise) Pester 436 passed / 0 failed |
 | v10.4.94 | 12.12.2026 | Update chain falls through on failure (depot/gitflic -> cdn -> github); Depot [E] session token reaches bootstrap update; [V] Remote/token/ADB fixed; Pester 484 passed / 0 failed |
 | v10.4.93 | 12.12.2026 | Hosts guard resolves Copilot fake-IPs live (tunnel DNS, 198.18.0.0/15 only); github-hosts CI job runs both fixture tests on both engines and gates releases; Pester 484 passed / 0 failed |
 | v10.4.92 | 12.12.2026 | [PC] screen names [DM] preset [1] Default (MuMu) as the undo step; read-only |

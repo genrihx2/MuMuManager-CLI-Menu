@@ -210,20 +210,6 @@ if (Test-CurlCapability) {
     $script:CurlRetryArgs += '--retry-all-errors'
 }
 
-# Probe the token once: an expired/revoked token makes GitHub answer 403 on
-# every request, and the per-file retry would only mask it after the first
-# failed download. Disabling it up front keeps the run anonymous and lets the
-# CDN mirror take over without 403 noise. (Deferred until here because the
-# curl retry args are finalized above.)
-if ($token) {
-    $probeArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', '-H', ("Authorization: token $token"), 'https://api.github.com/rate_limit')
-    $probe = Invoke-CurlWithApiFallback -CurlArgs $probeArgs -Url 'https://api.github.com/rate_limit'
-    if ($probe.Code -ne 0) {
-        Write-Host "  Saved token rejected (HTTP $($probe.Code)) - disabled for this run; re-save via mumu-menu [K]." -ForegroundColor DarkGray
-        $script:token = $null
-    }
-}
-
 # ── Update journal (shared with the menu [U] updater) ────────────────
 # Tab-separated UTF-8, one event per line:
 #   timestamp<TAB>actor<TAB>event<TAB>from<TAB>to<TAB>detail
@@ -715,7 +701,7 @@ if (-not (Test-Path -LiteralPath $TargetDir -PathType Container)) {
 # downloads always run anonymously - public content needs no auth, so a
 # rejected or expired token cannot break an update. With -NoAuth the
 # token stays unread at all.
-$token = $null
+$script:token = $null
 $tokenFile = Join-Path $TargetDir '.github-token.dpapi'
 if ($NoAuth) {
     Write-Host "  Token: not used (-NoAuth)" -ForegroundColor DarkGray
@@ -724,14 +710,31 @@ if ($NoAuth) {
         $raw = (Get-Content -LiteralPath $tokenFile -Raw).Trim()
         $sec = $raw | ConvertTo-SecureString -ErrorAction Stop
         $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
-        try { $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim() }
+        try { $script:token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim() }
         finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
     } catch {
         Write-Host "  Warning: Cannot decrypt token: $($_.Exception.Message)" -ForegroundColor Yellow
     }
 }
 
-if ($token) {
+if ($script:token) {
+    # Probe once, now that the saved token is the real value: an expired or
+    # revoked token would answer 401/403 on every request, so the run goes
+    # anonymous at once instead of printing the same rejection five times.
+    # -o NUL and no --fail: the HTTP status comes from -w, so the message can
+    # name it (curl exit 22 only says 'a 4xx happened'). A transport failure
+    # leaves the token alone - a bad line says nothing about the token.
+    $probeArgs = @('-sS', '--retry', '1', '--connect-timeout', '5', '--max-time', '15',
+        '-o', 'NUL', '-w', '%{http_code}', '-H', 'Accept: application/vnd.github.v3+json',
+        '-H', ("Authorization: token $script:token"), 'https://api.github.com/rate_limit')
+    $probe = Invoke-CurlWithApiFallback -CurlArgs $probeArgs -Url 'https://api.github.com/rate_limit'
+    $probeCode = ("$($probe.Out)".Trim())
+    if ($probe.Code -eq 0 -and $probeCode -match '^(401|403)$') {
+        Write-Host "  Saved token rejected (HTTP $probeCode) - disabled for this run; re-save via mumu-menu [K]." -ForegroundColor DarkGray
+        $script:token = $null
+    }
+}
+if ($script:token) {
     Write-Host "  Token: loaded" -ForegroundColor DarkGray
 } else {
     Write-Host "  Token: not found (60 req/hr limit)" -ForegroundColor DarkGray
@@ -743,14 +746,14 @@ function Invoke-CurlGet {
     param([string]$Url)
     for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
         $curlArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json')
-        if ($token) { $curlArgs += @('-H', "Authorization: token $token") }
+        if ($script:token) { $curlArgs += @('-H', "Authorization: token $script:token") }
         $curlArgs += $Url
         $r = Invoke-CurlWithApiFallback -CurlArgs $curlArgs -Url $Url
         $result = $r.Out
         if ($r.Code -eq 0 -and $result) {
             $resultStr = @($result) | Out-String
             # Bad credentials fallback — retry without token
-            if ($token -and $resultStr -match '"message"\s*:\s*"Bad credentials"') {
+            if ($script:token -and $resultStr -match '"message"\s*:\s*"Bad credentials"') {
                 Write-Host "  Token rejected — retrying without auth..." -ForegroundColor Yellow
                 # One-time disable at SCRIPT scope: a plain assignment inside
                 # a function only shadows the script variable, so the next
@@ -773,7 +776,7 @@ function Invoke-CurlGet {
         # Retry the SAME URL once WITHOUT auth - if anonymous succeeds, the
         # attached token is the problem: disable it for the run. A genuine
         # 404/5xx fails anonymously too, so a valid token is never blamed.
-        if ($token -and $r.Code -eq 22) {
+        if ($script:token -and $r.Code -eq 22) {
             Write-Host "  HTTP error with token attached (curl exit 22) - retrying without auth..." -ForegroundColor Yellow
             $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', $Url)
             $r2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthArgs -Url $Url
@@ -835,9 +838,9 @@ function Download-File {
             # Last resort: the saved token. Anonymous stays the default, so a
             # rejected token cannot break an update; a valid one still rescues
             # an IP whose 60/hour anon quota is exhausted.
-            if (-not $haveBody -and $token) {
+            if (-not $haveBody -and $script:token) {
                 Write-Host '  anonymous download failed - retrying with the saved token...' -ForegroundColor DarkGray
-                $tokenDl = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, '-H', ("Authorization: token $token"), $Url)
+                $tokenDl = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile, '-H', ("Authorization: token $script:token"), $Url)
                 $dl3 = Invoke-CurlWithApiFallback -CurlArgs $tokenDl -Url $Url
                 $haveBody = ($dl3.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
                 if (-not $haveBody -and (Test-Path -LiteralPath $tmpFile)) { Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue }
@@ -931,7 +934,7 @@ function Invoke-CurlGetRaw {
         # Same HTTPS pin as Download-File: this call also writes a file.
         $protoArgs = if ($Url -match '^https://') { @('--proto', '=https', '--proto-redir', '=https') } else { @() }
         $curlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.raw', '-o', $tmpFile)
-        if ($token) { $curlArgs += @('-H', "Authorization: token $token") }
+        if ($script:token) { $curlArgs += @('-H', "Authorization: token $script:token") }
         $curlArgs += $Url
         $r = Invoke-CurlWithApiFallback -CurlArgs $curlArgs -Url $Url
         if ($r.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile -PathType Leaf) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0) {
@@ -1486,7 +1489,7 @@ if (-not $remoteTag) {
     $rlBody = "$releaseJson"
     if ($rlBody -match '"message"\s*:\s*"([^"]*rate limit[^"]*)"') {
         Write-Host '  GitHub API rate limit exceeded.' -ForegroundColor Yellow
-        if (-not $token) {
+        if (-not $script:token) {
             Write-Host '  Without a token the limit is 60 requests/hour per IP - shared networks exhaust it fast.' -ForegroundColor Yellow
             Write-Host '  Fix: run mumu-menu.ps1 once and save a token via [K] (stored DPAPI-encrypted,' -ForegroundColor Yellow
             Write-Host '  bootstrap picks it up automatically). Until then: wait for the hourly reset' -ForegroundColor Yellow
@@ -1555,7 +1558,7 @@ if ($WhatIf) {
     Write-Host "  Backup:    existing files would be copied to backup\\<timestamp> before replacing"
     Write-Host "  .version:  would be set to $remoteTag (only if all files succeed)"
     Write-Host "  Updater:   bootstrap-update.ps1 goes to .new and self-applies after a successful run"
-    if ($token) {
+    if ($script:token) {
         Write-Host '  API:       authenticated (5000 req/hr)' -ForegroundColor DarkGray
     } else {
         Write-Host '  API:       unauthenticated - a real run needs ~13 of the 60 req/hr budget' -ForegroundColor DarkGray
