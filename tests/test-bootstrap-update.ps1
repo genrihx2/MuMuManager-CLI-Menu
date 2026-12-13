@@ -772,6 +772,15 @@ try {
     Assert-True -Name 'both protected names exist in the script (guard reads real lines)' -Condition (@($protectNames | Where-Object { $bRaw.Contains($_) }).Count -eq 2) -Detail 'a protected name is missing from bootstrap-update.ps1'
     $badLines = @($nameLines | Where-Object { $_ -match $writePattern })
     Assert-True -Name 'no write verb shares a line with a protected file' -Condition ($badLines.Count -eq 0) -Detail ("write line(s): " + ($badLines -join ' | '))
+    # Production code reaches both files through variables: $tokenFile for
+    # the saved token, $settingsPath for the UI settings. A write through
+    # either variable must be caught the same way as a literal path.
+    $pathVars = @('$tokenFile', '$settingsPath')
+    Assert-True -Name 'both path variables exist in the script' -Condition (@($pathVars | Where-Object { $bRaw.Contains($_) }).Count -eq 2) -Detail 'a path variable is missing from bootstrap-update.ps1'
+    $varLines = @(($bRaw -split "`r?`n") | Where-Object { $line = $_; @($pathVars | Where-Object { $line.Contains($_) }).Count -gt 0 })
+    Assert-True -Name 'the path variables are used (guard reads real lines)' -Condition ($varLines.Count -gt 0) -Detail 'no line uses $tokenFile or $settingsPath'
+    $badVarLines = @($varLines | Where-Object { $_ -match $writePattern })
+    Assert-True -Name 'no write verb shares a line with $tokenFile or $settingsPath' -Condition ($badVarLines.Count -eq 0) -Detail ("write line(s): " + ($badVarLines -join ' | '))
     # The download and clone loops copy only the release file set, so the
     # set itself must not name user data either.
     $filesAst = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ArrayLiteralAst] }, $true) | Where-Object { $_.Extent.Text -match "'mumu-menu\.ps1'" })
