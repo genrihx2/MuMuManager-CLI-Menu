@@ -389,8 +389,10 @@ function Invoke-Prepare {
     $instances | Select-Object index, name, is_main, player_state, created_timestamp |
         Format-Table -AutoSize | Out-String | Write-Host
 
+    $autoPicked = $false
     if ($Index -lt 0) {
         $Index = Get-FreeIndex -Instances $instances
+        $autoPicked = $true
         Write-Host "Свободный индекс выбран автоматически: $Index"
     }
     if ($ProtectedIndexes -contains $Index) {
@@ -404,7 +406,11 @@ function Invoke-Prepare {
     }
     else {
         if (-not $AllowCreate) {
-            throw "Инстанс $Index отсутствует. Запустите с -AllowCreate, чтобы создать его (это займёт несколько ГБ)."
+            # Say who picked the index: the script itself chose a free number,
+            # so a bare "instance is missing" reads like a user mistake.
+            $why = if ($autoPicked) { "Индекс $Index выбран автоматически, инстанса с таким номером ещё нет." }
+                    else { "Инстанс $Index отсутствует." }
+            throw "$why Запустите с -AllowCreate, чтобы создать его (это займёт несколько ГБ)."
         }
         Write-Step "Создание инстанса $Index"
         $createOut = Invoke-Mumu -Manager $manager -Arguments @('create', '-v', "$Index")
