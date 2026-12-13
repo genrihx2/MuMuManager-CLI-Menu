@@ -4770,6 +4770,110 @@ Describe 'Bounded web fetch' {
     }
 }
 
+Describe 'Version info screen: token status and bundled adb lookup (v10.4.94 regression guard)' {
+
+    BeforeAll {
+        # Slice the two [V] blocks straight out of Show-VersionInfo and run
+        # them with stubs: the session token is empty (the network layer
+        # cleared it), the stored token lives in a TestDrive DPAPI file,
+        # and the bundled adb.exe is a stub script next to a fake manager.
+        # Plain stubs, no Pester Mock (Pester 6 refuses to mock commands
+        # that do not exist) - same pattern as the Get-ReleaseInfo tests.
+        $rawV = [System.IO.File]::ReadAllText($script:menuPath)
+        $tokAt = $rawV.IndexOf('# Token status: read the stored token directly.')
+        $tokEnd = $rawV.IndexOf('    # Instances', $tokAt)
+        $adbAt = $rawV.IndexOf('    # ADB server: same lookup as the diagnostics screen')
+        $adbEnd = $rawV.IndexOf('    # Disk space', $adbAt)
+        if ($tokAt -lt 0 -or $tokEnd -le $tokAt -or $adbAt -lt 0 -or $adbEnd -le $adbAt) {
+            throw '[V] token/ADB blocks not found in Show-VersionInfo'
+        }
+        $script:vBlock = $rawV.Substring($tokAt, $tokEnd - $tokAt) + $rawV.Substring($adbAt, $adbEnd - $adbAt)
+        # Executable copy: only the two bundled-candidate literals change
+        # extension (a .cmd body named adb.exe cannot be launched by
+        # PowerShell), so the folder lookup order is proven by real runs.
+        $script:vBlockExec = $script:vBlock.Replace("'adb.exe'", "'adb.ps1'").Replace("'shell\adb.exe'", "'shell\adb.ps1'")
+        $script:vCaptures = [System.Collections.Generic.List[string]]::new()
+        function Write-KeyValue {
+            param($Key, $Value, $KeyWidth, $Width, $ValueColor)
+            $script:vCaptures.Add("$Key=$Value") | Out-Null
+        }
+        function ConvertFrom-SecureToken {
+            param([Security.SecureString]$Secure)
+            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+            try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+            finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+        }
+        function New-FakeAdb {
+            # A .cmd body in an adb.exe file cannot run: PowerShell would
+            # launch it as a native command and fail. Use a real .ps1
+            # named adb.ps1 instead - the [V] lookup by folder proves it.
+            param([string]$Path)
+            New-Item -ItemType Directory -Path (Split-Path $Path -Parent) -Force | Out-Null
+            @'
+"List of devices attached"
+"emulator-5554`tdevice"
+""
+'@ | Set-Content -LiteralPath $Path -Encoding ASCII
+        }
+    }
+
+    BeforeEach {
+        $script:vCaptures.Clear()
+        $script:GitHubToken = ''        # session token emptied by the network layer
+        $script:width = 60
+        $script:MumuPath = Join-Path $TestDrive 'vfix\nx_main\MuMuManager.exe'
+        $script:DpapiTokenFile = Join-Path $TestDrive 'vfix-token.dpapi'
+        if (Test-Path -LiteralPath $script:DpapiTokenFile) { Remove-Item -LiteralPath $script:DpapiTokenFile -Force }
+        $mgrDir = Split-Path $script:MumuPath -Parent
+        foreach ($cand in @('adb.exe', 'adb.ps1', 'shell\adb.exe', 'shell\adb.ps1')) {
+            $fp = Join-Path $mgrDir $cand
+            if (Test-Path -LiteralPath $fp) { Remove-Item -LiteralPath $fp -Force }
+        }
+        if (Test-Path -LiteralPath (Split-Path $mgrDir -Parent)) {
+            Remove-Item -LiteralPath (Split-Path $mgrDir -Parent) -Recurse -Force
+        }
+    }
+
+    It 'shows (stored) from the DPAPI file even when the session token is empty, and never prints the token' {
+        $plain = 'ghp_' + ('x' * 36)
+        $sec = ConvertTo-SecureString $plain -AsPlainText -Force
+        ($sec | ConvertFrom-SecureString) | Set-Content -LiteralPath $script:DpapiTokenFile -Encoding ASCII
+        $out = (& ([scriptblock]::Create($script:vBlockExec)) 6>&1 | Out-String)
+        ($script:vCaptures -join "`n") | Should -Match 'GitHub token=ghp_\*\*\* \(stored\)'
+        $out | Should -Not -Match 'ghp_x{36}'
+    }
+
+    It 'falls back to the session token when no DPAPI file exists' {
+        $script:GitHubToken = 'gho_' + ('y' * 36)
+        $null = & ([scriptblock]::Create($script:vBlockExec)) 6>&1
+        ($script:vCaptures -join "`n") | Should -Match 'GitHub token=gho_\*\*\* \(stored\)'
+    }
+
+    It 'finds the bundled adb.exe next to the manager (nx_main) before PATH' {
+        $mgrDir = Split-Path $script:MumuPath -Parent
+        New-FakeAdb (Join-Path $mgrDir 'adb.ps1')
+        $out = (& ([scriptblock]::Create($script:vBlockExec)) 6>&1 | Out-String)
+        $out | Should -Match 'ADB devices: 1'
+    }
+
+    It 'finds shell\adb.exe when the manager folder has no adb.exe' {
+        $mgrDir = Split-Path $script:MumuPath -Parent
+        New-FakeAdb (Join-Path $mgrDir 'shell\adb.ps1')
+        $out = (& ([scriptblock]::Create($script:vBlockExec)) 6>&1 | Out-String)
+        $out | Should -Match 'ADB devices: 1'
+        $out | Should -Not -Match 'ADB: not found'
+    }
+
+    It 'has no control bytes in the adb path literals (BEL regression guard)' {
+        $code = (($script:vBlock -split "`r?`n") | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+        $code | Should -Match 'shell.adb\.exe'
+        # The raw source must be printable here: an escape turned the `a` of
+        # adb into byte 0x07 once, which broke the shell\adb.exe lookup.
+        $bad = @($code.ToCharArray() | Where-Object { ([int]$_ -lt 32) -and ($_ -notin "`r", "`n", "`t") })
+        $bad.Count | Should -Be 0 -Because 'every [V] code character must be printable'
+    }
+}
+
 Describe 'Non-interactive mode (-Action)' {
 
     It 'exposes launch/stop/restart/logs without a single prompt and reports by exit code' {

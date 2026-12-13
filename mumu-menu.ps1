@@ -13783,11 +13783,11 @@ function Show-VersionInfo {
 
     # ADB server: same lookup as the diagnostics screen - adb.exe is not on
     # PATH on a stock MuMu install, it lives next to the manager
-    # (nx_maindb.exe, then shelldb.exe), so a bare 'adb.exe' call here
+    # (nx_main\adb.exe, then shell\adb.exe), so a bare 'adb.exe' call here
     # always read 'not found'.
     try {
         $vAdb = Join-Path (Split-Path $MumuPath -Parent) 'adb.exe'
-        if (-not (Test-Path -LiteralPath $vAdb -PathType Leaf)) { $vAdb = Join-Path (Split-Path $MumuPath -Parent) 'shelldb.exe' }
+        if (-not (Test-Path -LiteralPath $vAdb -PathType Leaf)) { $vAdb = Join-Path (Split-Path $MumuPath -Parent) 'shell\adb.exe' }
         if (-not (Test-Path -LiteralPath $vAdb -PathType Leaf)) {
             $vSys = Get-Command adb.exe -ErrorAction SilentlyContinue
             $vAdb = if ($vSys) { $vSys.Source } else { '' }
