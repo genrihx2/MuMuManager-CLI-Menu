@@ -3,6 +3,8 @@ name: Sync main to GitFlic
 on:
   push:
     branches: [main]
+    tags:
+      - 'v*'
 
 permissions:
   contents: read
@@ -37,3 +39,5 @@ jobs:
           git remote remove gitflic 2>/dev/null || true
           git remote add gitflic "https://${GF_USER}:${GITFLIC_DEPLOY_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
           git push gitflic main:master
+          # Sync release tags too, so GitFlic mirrors the releases.
+          git push gitflic --tags
