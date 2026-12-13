@@ -6353,17 +6353,10 @@ function Invoke-Rollback {
 function Invoke-RollbackLatest {
     # Non-interactive rollback to the newest backup snapshot. Returns $true on
     # success. Used by the -Rollback switch and by automation.
-    param(
-        [string]$InstallDir = $ScriptDir,
-        [string]$VersionFile = ''
-    )
+    param([string]$InstallDir = $ScriptDir, [string]$VersionFile = '')
     $backups = @(Get-BackupFolders -InstallDir $InstallDir)
     if ($backups.Count -eq 0) { return $false }
-    $chosen = $backups[0]
-    $plan = Build-RollbackPlan -BackupDir $chosen.Path -InstallDir $InstallDir
-    if (-not $plan.Ok) { return $false }
-    if (-not $VersionFile) { $VersionFile = Join-Path $InstallDir '.version' }
-    return (Invoke-Rollback -BackupDir $chosen.Path -InstallDir $InstallDir -VersionFile $VersionFile)
+    return (Invoke-Rollback -BackupDir $backups[0].Path -InstallDir $InstallDir -VersionFile $VersionFile)
 }
 
 if ($Rollback) {
