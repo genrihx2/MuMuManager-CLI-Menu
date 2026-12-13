@@ -739,6 +739,26 @@ try {
         Remove-Item -LiteralPath $rlDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 
+    # ── T12b: token probe runs AFTER the saved token is read ──────────
+    # Field report (v10.4.95): the probe sat near the top, before the
+    # .github-token.dpapi read. A dot-sourced run then probed the stale
+    # $token the session still had: three 401s and a false "re-save via
+    # [K]", while the real saved token loaded fine right after.
+    Write-Host 'T12b: token probe comes after the .github-token.dpapi read' -ForegroundColor Cyan
+        $idxTokenFile = $bRaw.IndexOf('.github-token.dpapi')
+        $idxProbe     = $bRaw.IndexOf('api.github.com/rate_limit')
+        Assert-True -Name 'the saved token file is read by bootstrap' -Condition ($idxTokenFile -gt 0) -Detail '.github-token.dpapi read not found'
+        Assert-True -Name 'the token probe is present' -Condition ($idxProbe -gt 0) -Detail 'rate_limit probe not found'
+        Assert-True -Name 'token probe sits AFTER the saved token is read' -Condition (($idxTokenFile -gt 0) -and ($idxProbe -gt $idxTokenFile)) -Detail "probe at $idxProbe, token read at $idxTokenFile - the probe must follow the read"
+        # A second, earlier probe would be caught by the first-index check above.
+        # One probe call, not one mention: the URL appears twice in the same
+        # call (the argv and the -Url argument).
+        Assert-True -Name 'only one token probe exists' -Condition (([regex]::Matches($bRaw, [regex]::Escape("-Url 'https://api.github.com/rate_limit'")).Count) -eq 1) -Detail 'more than one rate_limit probe in the script'
+        # The probe must send the loaded value, not a plain $token that a
+        # dot-sourced caller could already have set.
+        $probeLine = ($bRaw -split "`r?`n" | Where-Object { $_ -match 'Authorization: token \$script:token' })
+        Assert-True -Name 'token probe sends the loaded $script:token' -Condition (@($probeLine).Count -ge 1) -Detail 'probe does not use $script:token'
+
     # ── T13: dry-run plan (-WhatIf) ──────────────────────────────────
     Write-Host 'T13: -WhatIf dry-run - plan preview, zero mutations, honest unknown-remote case' -ForegroundColor Cyan
     try {
