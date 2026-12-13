@@ -62,6 +62,9 @@ $script:UpdateSource = 'github'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.103 (2026-12-13)
+- О программе: защита от «ShowDialog только для скрытых окон» при запуске
+
 ## v10.4.102 (2026-12-13)
 - О программе: чтение кода завершения через WaitForExit; окно держится 3 секунды после обновления, чтобы показать результат
 
@@ -96,9 +99,6 @@ $script:ChangelogText = @'
 
 ## v10.4.92 (2026-12-12)
 - [PC] Play certification screen now names the undo step exactly: open [DM] and pick preset [1] Default (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed. Previously it only said menu [DM] sets the same properties. Text-only change; the screen stays read-only (no settings writes).
-
-## v10.4.91 (2026-12-12)
-- [DM] device model menu now lists a Default (MuMu) preset first (MuMu / MuMu, code DCO-AL00). Selecting it undoes a spoofed retail model (Samsung/Pixel/etc.) from the menu, with no MuMuManager CLI needed, and restores the factory emulator identity. Empty values do not reset the model (verified live: they leave blank build properties), so the preset writes the exact factory values. This is the official MuMu step for the Google Play "device is not certified" banner (see the [PC] screen).
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -3270,6 +3270,11 @@ $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog ("
                      try { $ui.AppsTab.Header = L 'Apps' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
 try {
+    # ShowDialog throws when the window is already visible (it can only be
+    # called for a hidden window). Hide it first so a stray Show() earlier in
+    # the run, or a re-entered launch, cannot abort startup with
+    # "ShowDialog можно вызвать только для скрытых окон."
+    if ($window.IsVisible) { $window.Hide() }
     [void]$window.ShowDialog()
 } catch {
     try { Write-UiLog -Level 'ERROR' -Message ("ShowDialog failed: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) } catch { Write-Debug ("UiLog write failed: " + $_.Exception.Message) }
