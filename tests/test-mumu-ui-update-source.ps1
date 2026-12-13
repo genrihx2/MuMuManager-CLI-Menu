@@ -151,6 +151,51 @@ Describe 'mumu-ui.ps1 update source handling' {
         $chain[2].Source | Should -Be 'github'
     }
 
+    It 'the update path never writes the saved token or the UI settings' {
+        # Same rule as bootstrap T12c: the folder the update writes to also
+        # holds the saved token (.github-token.dpapi) and the UI settings
+        # (mumu-ui.settings.json). The updater must never rewrite or delete
+        # them, not by literal name and not through a path variable.
+        $raw = [System.IO.File]::ReadAllText($script:uiPath)
+        $writePattern = 'Set-Content|Add-Content|Out-File|Tee-Object|Copy-Item|Move-Item|Remove-Item|Rename-Item|New-Item|Clear-Content|Set-Item|Export-Csv|Export-Clixml|WriteAllText|WriteAllBytes|WriteAllLines|AppendAllText|::Delete|\.Create\('
+        $protectNames = @('.github-token.dpapi', 'mumu-ui.settings.json')
+        $lines = $raw -split "`r?`n"
+
+        # 1. A literal protected name never shares a line with a write verb.
+        $nameLines = @($lines | Where-Object { $l = $_; @($protectNames | Where-Object { $l.Contains($_) }).Count -gt 0 })
+        $nameLines.Count | Should -BeGreaterThan 0 -Because 'mumu-ui.settings.json must be named in the script'
+        @($nameLines | Where-Object { $_ -match $writePattern }).Count | Should -Be 0 -Because 'a write line names a protected file'
+
+        # 2. The settings path variable is written in Save-UiSettings only.
+        $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
+        $saveFn = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-UiSettings' }, $true) | Select-Object -First 1
+        $saveFn | Should -Not -BeNullOrEmpty -Because 'Save-UiSettings owns the settings write'
+        $writeIdx = @()
+        foreach ($m in [regex]::Matches($raw, '(?m)^.*\$script:SettingsFile.*$')) {
+            if ($m.Value -match $writePattern) { $writeIdx += $m.Index }
+        }
+        $writeIdx.Count | Should -Be 1 -Because 'only Save-UiSettings may write the settings file'
+        $writeIdx[0] | Should -BeGreaterOrEqual $saveFn.Extent.StartOffset
+        $writeIdx[0] | Should -BeLessThan $saveFn.Extent.EndOffset
+
+        # 3. The update builders know nothing about the token or the settings.
+        $updStart = $raw.IndexOf('function Get-UpdateCommand')
+        $updEnd = $raw.IndexOf('function Show-AppSettingsWindow', $updStart)
+        ($updStart -gt 0 -and $updEnd -gt $updStart) | Should -BeTrue -Because 'the update builder region was not found'
+        $updRegion = $raw.Substring($updStart, $updEnd - $updStart)
+        $updRegion | Should -Not -Match 'github-token'
+        $updRegion | Should -Not -Match 'SettingsFile'
+        $updRegion | Should -Not -Match 'mumu-ui\.settings'
+
+        # 4. No updater argument names a protected file for any source.
+        foreach ($src in @('github', 'cdn', 'depot', 'gitflic')) {
+            foreach ($step in @(Get-UpdateFallbackChain -UpdateSource $src -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)) {
+                ($step.Args -join ' ') | Should -Not -Match 'github-token|mumu-ui\.settings' -Because "the $src step must not pass a protected file"
+            }
+        }
+    }
+
     It 'fallback chain for gitflic without bootstrap starts at cdn' {
         $missing = Join-Path $script:tempRoot 'no-bootstrap.ps1'
         $chain = @(Get-UpdateFallbackChain -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $missing)
