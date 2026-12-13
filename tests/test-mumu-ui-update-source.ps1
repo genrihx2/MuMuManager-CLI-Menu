@@ -38,7 +38,7 @@ Describe 'mumu-ui.ps1 update source handling' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-UpdateCommand', 'Get-UpdateFallbackChain')) {
+        foreach ($fname in @('Get-UpdateCommand', 'Get-UpdateFallbackChain', 'Load-UiSettings')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -53,6 +53,13 @@ Describe 'mumu-ui.ps1 update source handling' {
         }, $true) | Select-Object -First 1
         if (-not $saveFn) { throw "Save-UiSettings function not found" }
         . ([scriptblock]::Create($saveFn.Extent.Text))
+
+        $loadFn = $ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Load-UiSettings'
+        }, $true) | Select-Object -First 1
+        if (-not $loadFn) { throw "Load-UiSettings function not found" }
+        . ([scriptblock]::Create($loadFn.Extent.Text))
 
         $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) "mux-ui-src-$([guid]::NewGuid())"
         New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
@@ -114,6 +121,53 @@ Describe 'mumu-ui.ps1 update source handling' {
         $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
         $obj.UpdateSource | Should -Be 'depot'
         $obj.Language | Should -Be 'ru'
+    }
+
+    It 'Load-UiSettings reads UpdateChannel and keeps existing keys' {
+        $settingsFile = Join-Path $script:tempRoot 'load-channel.json'
+        $script:SettingsFile = $settingsFile
+        $script:CurrentLang = 'ru'
+        $script:Mgr = 'C:/old'
+        $script:UpdateSource = 'github'
+        $script:UpdateChannel = 'stable'
+        Set-Content -LiteralPath $settingsFile -Value '{"Language":"en","MuMuPath":"C:/y","UpdateSource":"cdn","UpdateChannel":"beta"}' -Encoding UTF8 -NoNewline
+        Load-UiSettings
+        $script:CurrentLang | Should -Be 'en'
+        $script:Mgr | Should -Be 'C:/y'
+        $script:UpdateSource | Should -Be 'cdn'
+        $script:UpdateChannel | Should -Be 'beta'
+        Remove-Item -LiteralPath $settingsFile -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'Load-UiSettings defaults UpdateChannel to stable when missing' {
+        $settingsFile = Join-Path $script:tempRoot 'load-default.json'
+        $script:SettingsFile = $settingsFile
+        $script:UpdateChannel = 'beta'
+        Set-Content -LiteralPath $settingsFile -Value '{"Language":"ru","MuMuPath":"C:/y","UpdateSource":"github"}' -Encoding UTF8 -NoNewline
+        Load-UiSettings
+        $script:UpdateChannel | Should -Be 'stable'
+        Remove-Item -LiteralPath $settingsFile -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'Save-UiSettings persists UpdateChannel and every existing key' {
+        $settingsFile = Join-Path $script:tempRoot 'save-channel.json'
+        $script:SettingsFile = $settingsFile
+        Save-UiSettings -Language 'en' -MuMuPath 'C:/y' -UpdateSource 'cdn' -UpdateChannel 'beta'
+        $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
+        $obj.Language | Should -Be 'en'
+        $obj.MuMuPath | Should -Be 'C:/y'
+        $obj.UpdateSource | Should -Be 'cdn'
+        $obj.UpdateChannel | Should -Be 'beta'
+        Remove-Item -LiteralPath $settingsFile -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'Save-UiSettings defaults UpdateChannel to stable' {
+        $settingsFile = Join-Path $script:tempRoot 'save-default.json'
+        $script:SettingsFile = $settingsFile
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:/y' -UpdateSource 'github'
+        $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
+        $obj.UpdateChannel | Should -Be 'stable'
+        Remove-Item -LiteralPath $settingsFile -Force -ErrorAction SilentlyContinue
     }
 
     It 'fallback chain for github source has only github' {

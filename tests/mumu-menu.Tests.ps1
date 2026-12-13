@@ -51,7 +51,7 @@ BeforeAll {
                         'Test-MumuGuestAnrText', 'Get-MumuGuestAnrHint', 'Get-MumuGuestAnrFromLogcat',
                         'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb',
                         'New-RandomMac', 'New-RandomAndroidId', 'New-RandomImei',
-                        'Get-UpdateSourceSetting', 'Test-MirrorFirst')) {
+                        'Get-UpdateSourceSetting', 'Get-UpdateChannelSetting', 'Set-UpdateChannelSetting', 'Test-MirrorFirst')) {
         $f = $script:ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -782,7 +782,7 @@ Describe 'Get-ReleaseInfo (structured latest-release helper)' {
 
     It 'Update-FromGitHub delegates the release fetch to Get-ReleaseInfo (no inline releases/latest copy)' {
         $t = $script:ufgText
-        $t | Should -Match '\$relInfo = Get-ReleaseInfo -Failure \(\[ref\]\$failReason\)'
+        $t | Should -Match '\$relInfo = Get-ReleaseInfo -Channel \$script:UpdateChannelSetting -Failure \(\[ref\]\$failReason\)'
         # The v1.22.40 refactor moved the inline releases/latest fetch (~34
         # lines) into the helper - the updater must not keep a second copy.
         $t | Should -Not -Match 'releases/latest'
@@ -810,8 +810,8 @@ Describe 'Get-ReleaseInfo (structured latest-release helper)' {
         }, $true) | Select-Object -First 1
         $t = $f.Extent.Text
         $t | Should -Match '\[string\]\$Repo = \$GitHubRepo'
-        $t | Should -Match 'Invoke-GitHubGet "https://api\.github\.com/repos/\$Repo/releases/latest"'
-        # No transport internals here: Accept, the token and retries all live
+        $t | Should -Match 'Invoke-GitHubGet \$url 15'
+        $t | Should -Match 'releases\?per_page=1'
         # in Invoke-GitHubGet. Local headers/auth would be dead code - the
         # transport takes no header arguments, so they were built and ignored.
         $t | Should -Not -Match '\$headers'
@@ -6965,3 +6965,107 @@ Describe 'UpdateSource handling (mumu-menu.ps1)' {
         Test-MirrorFirst -UpdateSourceSetting 'gitflic' -MirrorUrl 'https://cdn.example/x' -GitHubApiDirectOk $true | Should -BeFalse
     }
 }
+
+Describe 'UpdateChannel handling (mumu-menu.ps1)' {
+    It 'defaults to stable when settings file is missing' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "uc-missing-$([guid]::NewGuid()).json"
+        (Test-Path -LiteralPath $p) | Should -BeFalse
+        Get-UpdateChannelSetting -SettingsPath $p | Should -Be 'stable'
+    }
+    It 'reads beta from settings' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "uc-beta-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateChannel":"beta"}' -Encoding UTF8
+        Get-UpdateChannelSetting -SettingsPath $p | Should -Be 'beta'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+    It 'reads stable from settings' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "uc-stable-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateChannel":"stable"}' -Encoding UTF8
+        Get-UpdateChannelSetting -SettingsPath $p | Should -Be 'stable'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+    It 'falls back to stable on unknown or corrupt value' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "uc-bad-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateChannel":"bogus"}' -Encoding UTF8
+        Get-UpdateChannelSetting -SettingsPath $p | Should -Be 'stable'
+        Set-Content -LiteralPath $p -Value '{not json' -Encoding UTF8
+        Get-UpdateChannelSetting -SettingsPath $p | Should -Be 'stable'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+    It 'Set-UpdateChannelSetting writes channel and preserves other keys' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "uc-write-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateSource":"github","MuMuPath":"C:/x"}' -Encoding UTF8 -NoNewline
+        Set-UpdateChannelSetting -Channel beta -SettingsPath $p | Should -BeTrue
+        $obj = Get-Content -LiteralPath $p -Raw | ConvertFrom-Json
+        $obj.UpdateChannel | Should -Be 'beta'
+        $obj.UpdateSource | Should -Be 'github'
+        $obj.MuMuPath | Should -Be 'C:/x'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+    It 'Set-UpdateChannelSetting returns false on invalid channel' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "uc-invalid-$([guid]::NewGuid()).json"
+        Set-UpdateChannelSetting -Channel 'nightly' -SettingsPath $p | Should -BeFalse
+    }
+    It 'Set-UpdateChannelSetting creates file when missing' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "uc-new-$([guid]::NewGuid()).json"
+        (Test-Path -LiteralPath $p) | Should -BeFalse
+        Set-UpdateChannelSetting -Channel stable -SettingsPath $p | Should -BeTrue
+        (Test-Path -LiteralPath $p) | Should -BeTrue
+        (Get-Content -LiteralPath $p -Raw | ConvertFrom-Json).UpdateChannel | Should -Be 'stable'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Describe 'Get-ReleaseInfo beta channel selection' {
+    BeforeAll {
+        $script:ghGetCalls      = @()
+        $script:ghGetResponse   = $null
+        $script:ghGetThrow      = ''
+        $script:remoteFileCalls = @()
+        $script:remoteFileText  = ''
+        function Invoke-GitHubGet {
+            param([string]$Url, [int]$TimeoutSec = 30)
+            $script:ghGetCalls += ,@{ Url = $Url; TimeoutSec = $TimeoutSec }
+            if ($script:ghGetThrow) { throw "Invoke-GitHubGet failed: $($script:ghGetThrow)" }
+            return $script:ghGetResponse
+        }
+        function Get-RemoteFile {
+            param([string]$Name, [string]$Ref)
+            $script:remoteFileCalls += ,@{ Name = $Name; Ref = $Ref }
+            return $script:remoteFileText
+        }
+    }
+    BeforeEach {
+        $script:ghGetCalls      = @()
+        $script:ghGetResponse   = $null
+        $script:ghGetThrow      = ''
+        $script:remoteFileCalls = @()
+        $script:remoteFileText  = ''
+    }
+    It 'beta channel fetches the releases list and selects the first release' {
+        $script:ghGetResponse = '[{"tag_name":"v10.5.0-beta","prerelease":true},{"tag_name":"v10.4.104","prerelease":false}]'
+        $r = Get-ReleaseInfo -Repo 'genrihx2/MuMuManager-CLI-Menu' -Channel beta
+        $r | Should -Not -BeNullOrEmpty
+        $r.Tag | Should -Be 'v10.5.0-beta'
+        $r.Prerelease | Should -BeTrue
+        $script:ghGetCalls.Count | Should -Be 1
+        $script:ghGetCalls[0].Url | Should -Be 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases?per_page=1'
+    }
+    It 'stable channel (default) fetches releases/latest' {
+        $script:ghGetResponse = '{"tag_name":"v10.4.104","prerelease":false}'
+        $r = Get-ReleaseInfo -Repo 'genrihx2/MuMuManager-CLI-Menu' -Channel stable
+        $r.Tag | Should -Be 'v10.4.104'
+        $script:ghGetCalls[0].Url | Should -Be 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest'
+    }
+    It 'beta channel returns null when the list is empty' {
+        $script:ghGetResponse = '[]'
+        Get-ReleaseInfo -Repo 'genrihx2/MuMuManager-CLI-Menu' -Channel beta | Should -BeNullOrEmpty
+    }
+    It 'beta channel reports no-release failure when first entry has no tag' {
+        $script:ghGetResponse = '[{"prerelease":true}]'
+        $fail = $null
+        Get-ReleaseInfo -Repo 'genrihx2/MuMuManager-CLI-Menu' -Channel beta -Failure ([ref]$fail) | Should -BeNullOrEmpty
+        $fail.Kind | Should -Be 'no-release'
+    }
+}
+

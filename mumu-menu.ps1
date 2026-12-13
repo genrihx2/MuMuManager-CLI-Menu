@@ -59,7 +59,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.104'
+$scriptVer = '10.4.105'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -3178,15 +3178,26 @@ function Get-ReleaseInfo {
     param(
         [Parameter(Mandatory = $false)]
         [string]$Repo = $GitHubRepo,
+        # 'stable' (default) or 'beta'. Beta fetches the release list and
+        # takes the newest release overall, including prereleases.
+        [Parameter(Mandatory = $false)]
+        [string]$Channel = 'stable',
         # Out: the failure detail, for callers that render their own message.
         # Update-FromGitHub keeps the pre-refactor rate-limit hints and the
         # raw API text this way. Callers that only need $null omit it.
         [Parameter(Mandatory = $false)]
         [ref]$Failure
     )
+    $Channel = if ($Channel -eq 'beta') { 'beta' } else { 'stable' }
+    $url = if ($Channel -eq 'beta') {
+        "https://api.github.com/repos/$Repo/releases?per_page=1"
+    } else {
+        "https://api.github.com/repos/$Repo/releases/latest"
+    }
 
     try {
-        $rel = Invoke-GitHubGet "https://api.github.com/repos/$Repo/releases/latest" 15 | ConvertFrom-Json
+        $rel = Invoke-GitHubGet $url 15 | ConvertFrom-Json
+        if ($rel -is [array]) { $rel = $rel | Select-Object -First 1 }
         if (-not $rel -or -not $rel.tag_name) {
             if ($Failure) {
                 $apiMsg = if ($rel -and $rel.message) { [string]$rel.message } else { '' }
@@ -4260,6 +4271,55 @@ function Test-MirrorFirst {
     return [bool]($MirrorUrl -and (($UpdateSourceSetting -eq 'cdn') -or ($GitHubApiDirectOk -eq $false)))
 }
 
+function Get-UpdateChannelSetting {
+    # Reads the update channel chosen by the user (stable/beta). Stored in
+    # mumu-ui.settings.json as 'UpdateChannel'. Defaults to 'stable' when
+    # the file is missing, unreadable or carries an unknown value, so a
+    # corrupt settings file can never silently switch to beta builds.
+    param([string]$SettingsPath)
+    $result = 'stable'
+    if (-not $SettingsPath) {
+        $base = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+        $SettingsPath = Join-Path $base 'mumu-ui.settings.json'
+    }
+    if (Test-Path -LiteralPath $SettingsPath -PathType Leaf) {
+        try {
+            $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
+            $ch = [string]$uiSettings.UpdateChannel
+            if ($ch -eq 'stable' -or $ch -eq 'beta') { $result = $ch }
+        } catch { Write-Debug "Update channel setting read failed: $($_.Exception.Message)" }
+    }
+    return $result
+}
+
+function Set-UpdateChannelSetting {
+    # Persists the update channel (stable/beta) into mumu-ui.settings.json,
+    # preserving every other key. Best-effort: a write failure is reported
+    # but never throws, so a read-only install dir cannot crash the menu.
+    param([string]$Channel, [string]$SettingsPath)
+    if ($Channel -ne 'stable' -and $Channel -ne 'beta') { return $false }
+    if (-not $SettingsPath) {
+        $base = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+        $SettingsPath = Join-Path $base 'mumu-ui.settings.json'
+    }
+    try {
+        $obj = [ordered]@{}
+        if (Test-Path -LiteralPath $SettingsPath -PathType Leaf) {
+            try {
+                $existing = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
+                foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value }
+            } catch { }
+        }
+        $obj['UpdateChannel'] = $Channel
+        $json = $obj | ConvertTo-Json -Compress
+        [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+        return $true
+    } catch {
+        Write-Debug "Update channel setting write failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Update-FromGitHub {
     # Passive mode = read-only version check (used at startup).
     # Downloads happen only in interactive mode via menu option [U].
@@ -4278,6 +4338,7 @@ function Update-FromGitHub {
     # on networks where api.github.com is blocked or truncated. The menu own
     # sync-version workflow keeps the setting in mumu-ui.settings.json.
     $script:UpdateSourceSetting = Get-UpdateSourceSetting
+    $script:UpdateChannelSetting = Get-UpdateChannelSetting
     if (-not $Passive -and -not $Plan -and $script:UpdateSourceSetting -eq 'depot') {
         $depotFromSession = Invoke-DepotBootstrapFromMenuSession
         if ($depotFromSession) { return }
@@ -4363,7 +4424,7 @@ function Update-FromGitHub {
         # inline code read the API body itself, and the refactor lost it.
         # Globals: $GitHubRepo, $GitHubToken, $Passive, $Plan, $NoAuth
         $failReason = $null
-        $relInfo = Get-ReleaseInfo -Failure ([ref]$failReason)
+        $relInfo = Get-ReleaseInfo -Channel $script:UpdateChannelSetting -Failure ([ref]$failReason)
         if (-not $relInfo) {
             if ($failReason) { Write-Debug "Release fetch failed ($($failReason.Kind)): $($failReason.Message)" }
             if (-not $Passive) { Show-ReleaseFetchFailure -Reason $failReason }
@@ -7342,6 +7403,7 @@ function Show-Menu {
                 '[OI] Offline installers (all versions, read-only)'
                 '[U] Check for updates'
                 '[UP] Update plan (dry-run)'
+                '[UC] Update channel (stable/beta)'
                 '[F] Verify installation (files vs release tag)'
                 '[ST] Install status (read-only)'
                 '[J] Update journal'
@@ -16933,6 +16995,19 @@ do {
         'oi' { Show-MumuOfflineInstallers }
         'u' { Update-FromGitHub }
         'up' { Update-FromGitHub -Plan }
+        'uc' {
+            $cur = Get-UpdateChannelSetting
+            $next = if ($cur -eq 'beta') { 'stable' } else { 'beta' }
+            Write-Host ("  Current channel: {0}" -f $cur) -ForegroundColor DarkGray
+            $ans = Read-Host "  Switch to $next? (y/N)"
+            if ($ans -eq 'y' -or $ans -eq 'Y') {
+                if (Set-UpdateChannelSetting -Channel $next) {
+                    Write-Host ("  Update channel set to {0}." -f $next) -ForegroundColor Green
+                } else {
+                    Write-Host '  Failed to save update channel.' -ForegroundColor Red
+                }
+            }
+        }
         'f' { Show-InstallVerify }
         'j' { Show-UpdateJournal }
         'st' { Show-InstallStatus; $resp = Read-Host '  d = full drift check, Enter = back'; if ($resp -eq 'd') { Show-InstallStatus -Deep } }

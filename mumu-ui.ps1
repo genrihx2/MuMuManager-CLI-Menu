@@ -56,12 +56,16 @@ $script:NsXaml = 'http' + '://schemas.microsoft.com/winfx/2006/xaml'
 $script:UiLogFile = Join-Path $PSScriptRoot 'mumu-ui.log'
 $script:SettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
 $script:UpdateSource = 'github'
+$script:UpdateChannel = 'stable'
 # Offline release notes, newest first. scripts/bump-version.ps1 rewrites the
 # block between the markers from relnotes.md at every release. The About
 # window reads it, so the fix list works with no network and no extra file in
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.105 (2026-12-13)
+- Add stable/beta update channel
+
 ## v10.4.104 (2026-12-13)
 - Post-update integrity check and auto-rollback on failure.
 
@@ -95,10 +99,6 @@ $script:ChangelogText = @'
 ## v10.4.94 (2026-12-12)
 - Update chain now falls through on failure: the About window walks the full source chain (depot/gitflic -> cdn -> github) instead of stopping at the first error, and a bootstrap run without an install line counts as failure, so a source outage downloads from the next source. A Depot [E] session token (org/project) is placed in DEPOT_TOKEN only for the bootstrap run (memory only, previous value restored after; a pull-token stays out). The window restarts the UI after a gitflic/Depot install too, not only after a menu-file change.
 - Screen [V] Version info fixed: the Remote version check goes through Invoke-GitHubGet (pinned-address --resolve fallback) instead of a plain web fetch, so it reads 'up to date' instead of 'cannot check' on this tunnel-DNS host; the GitHub-token line reads the stored DPAPI token directly (the session variable is emptied by the network layer after a rejected token, which made [V] claim 'not configured' while [K] showed a stored token); the ADB line finds the bundled adb.exe next to MuMuManager (nx_main, then shell, then PATH) instead of a bare PATH lookup that always read 'not found'.
-
-## v10.4.93 (2026-12-12)
-- Hosts guard `scripts/fix-github-hosts.ps1` now resolves both Copilot fake-IP addresses live from the tunnel DNS (8.8.8.8 / 1.1.1.1) instead of the hard-coded `198.18.4.96`; only values inside `198.18.0.0/15` are trusted, an older fake-IP is reported as `[STALE]` and `-Apply` moves it to the live address. `api.github.com` stays fixed at `140.82.121.6`.
-- New CI job `github-hosts` in `.github/workflows/tests.yml` runs `tests/test-github-hosts.ps1` and `tests/test-github-hosts-logon.ps1` on `windows-latest` on both engines (4 steps, one fixture per step - each fixture ends with `exit N`, so two fixtures in one step would skip the second). The logon wrapper gained a `-NoPopup` test switch for desktop-less runners; the installed logon task is unchanged. `release.yml` now requires the `github-hosts` leg in `REQUIRED_LEGS`, so a red fixture blocks a release.
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -123,6 +123,7 @@ function L {
 }
 
 function Load-UiSettings {
+    $script:UpdateChannel = 'stable'
     try {
         if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return }
         $raw = [System.IO.File]::ReadAllText($script:SettingsFile)
@@ -130,12 +131,13 @@ function Load-UiSettings {
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
         if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot' -or $obj.UpdateSource -eq 'gitflic')) { $script:UpdateSource = $obj.UpdateSource }
+        if ($obj.UpdateChannel -and ($obj.UpdateChannel -eq 'stable' -or $obj.UpdateChannel -eq 'beta')) { $script:UpdateChannel = $obj.UpdateChannel }
     } catch { Write-Debug "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
-    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github')
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable')
     try {
-        $obj = @{ Language = $Language; MuMuPath = $MuMuPath; UpdateSource = $UpdateSource }
+        $obj = @{ Language = $Language; MuMuPath = $MuMuPath; UpdateSource = $UpdateSource; UpdateChannel = $UpdateChannel }
         $json = $obj | ConvertTo-Json -Compress
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-Debug "Save-UiSettings failed: $($_.Exception.Message)" }
@@ -190,7 +192,7 @@ function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
     $w.Title = 'Настройки'
     $w.Width = 420
-    $w.Height = 260
+    $w.Height = 300
     $w.WindowStartupLocation = 'CenterOwner'
     $w.Owner = $window
     $sp = New-Object System.Windows.Controls.StackPanel
@@ -221,6 +223,15 @@ function Show-AppSettingsWindow {
     $cbSrc.Items.Add('gitflic.ru') | Out-Null
     $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } elseif ($script:UpdateSource -eq 'gitflic') { 3 } else { 0 }
     $sp.Children.Add($cbSrc) | Out-Null
+    $lbl4 = New-Object System.Windows.Controls.TextBlock
+    $lbl4.Text = 'Канал обновлений:'
+    $lbl4.Margin = '0,8,0,0'
+    $sp.Children.Add($lbl4) | Out-Null
+    $cbCh = New-Object System.Windows.Controls.ComboBox
+    $cbCh.Items.Add('Stable') | Out-Null
+    $cbCh.Items.Add('Beta') | Out-Null
+    $cbCh.SelectedIndex = if ($script:UpdateChannel -eq 'beta') { 1 } else { 0 }
+    $sp.Children.Add($cbCh) | Out-Null
     $btn = New-Object System.Windows.Controls.Button
     $btn.Content = 'Сохранить'
     $btn.Margin = '0,8,0,0'
@@ -228,7 +239,8 @@ function Show-AppSettingsWindow {
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
         $script:Mgr = $tb.Text
         $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitflic' } else { 'github' }
-        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource
+        $script:UpdateChannel = if ($cbCh.SelectedIndex -eq 1) { 'beta' } else { 'stable' }
+        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel
         $w.Close()
     })
     $sp.Children.Add($btn) | Out-Null

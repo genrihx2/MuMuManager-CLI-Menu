@@ -261,6 +261,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.105 (13.12.2026)
+
+- Add stable/beta update channel
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.105):** Add stable/beta update channel Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.104 (13.12.2026)
 
 - Post-update integrity check and auto-rollback on failure.
@@ -1142,6 +1149,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.105 | 13.12.2026 | Add stable/beta update channel Pester 436 passed / 0 failed |
 | v10.4.104 | 13.12.2026 | Post-update integrity check and auto-rollback on failure. Pester 436 passed / 0 failed |
 | v10.4.103 | 13.12.2026 | О программе: защита от «ShowDialog только для скрытых окон» при запуске Pester 436 passed / 0 failed |
 | v10.4.102 | 13.12.2026 | О программе: чтение кода завершения через WaitForExit; окно держится 3 секунды после обновления, чтобы показать результат Pester 436 passed / 0 failed |
