@@ -6256,6 +6256,11 @@ function Get-ProblemFindings {
     return $findings.ToArray()
 }
 
+# The shipped file set: what update deploys, what a backup holds, what a
+# rollback restores. One literal, so the three can never drift apart.
+# $script: scope - the helpers read it after dot-sourcing.
+$script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+
 function Get-BackupFolders {
     # Lists rollback candidates: backup\YYYYMMDD_HHMMSS directories, newest
     # first, with size and completeness (issue #27). Read-only.
@@ -6287,9 +6292,9 @@ function Build-RollbackPlan {
     # content does not claim.
     param(
         [Parameter(Mandatory = $true)] [string]$BackupDir,
-        [Parameter(Mandatory = $true)] [string]$InstallDir,
-        [string[]]$FileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+        [Parameter(Mandatory = $true)] [string]$InstallDir
     )
+    $FileSet = $script:BackupFileSet
     $r = @{ Ok = $false; Reason = ''; Files = @(); MarkerTo = ''; MarkerWrite = $false }
     if (-not ($BackupDir -and (Test-Path -LiteralPath $BackupDir -PathType Container))) { $r.Reason = "backup folder not found: $BackupDir"; return $r }
     $missing = @()
@@ -6314,9 +6319,9 @@ function Invoke-Rollback {
     param(
         [Parameter(Mandatory = $true)] [string]$BackupDir,
         [Parameter(Mandatory = $true)] [string]$InstallDir,
-        [string]$VersionFile = '',
-        [string[]]$FileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+        [string]$VersionFile = ''
     )
+    $FileSet = $script:BackupFileSet
     if (-not $VersionFile) { $VersionFile = Join-Path $InstallDir '.version' }
     $markerBefore = ''
     try { if (Test-Path -LiteralPath $VersionFile -PathType Leaf) { $markerBefore = (Get-Content -LiteralPath $VersionFile -Raw).Trim() } } catch { Write-Debug "marker read failed: $($_.Exception.Message)" }

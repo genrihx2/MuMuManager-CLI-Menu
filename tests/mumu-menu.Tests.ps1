@@ -2485,19 +2485,10 @@ Describe 'Rollback from backup (issue #27)' {
         function New-RbInstall {
             $d = Join-Path $TestDrive "rb_$(Get-Random)"
             New-Item -ItemType Directory -Path $d -Force | Out-Null
+            foreach ($f in $script:BackupFileSet) {
+                Set-Content -LiteralPath (Join-Path $d $f) -Value 'x'
+            }
             Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.21.7'"
-            Set-Content -LiteralPath (Join-Path $d 'mumu-menu.cjs') -Value '// js'
-            Set-Content -LiteralPath (Join-Path $d 'SKILL.md') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'README.md') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'bootstrap-update.ps1') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'Watch-MumuConnections.ps1') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'Test-MumuTunnelAB.ps1') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'Diag-MumuNx.ps1') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'mmor-run.ps1') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'mumu-f11-probe.ps1') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'mumu-ui.ps1') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'mumu-ui.cmd') -Value 'x'
-            Set-Content -LiteralPath (Join-Path $d 'bootstrap-update.cmd') -Value 'x'
             Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v1.21.7' -NoNewline
             return $d
         }
@@ -2506,24 +2497,17 @@ Describe 'Rollback from backup (issue #27)' {
             $b = Join-Path (Join-Path $InstallDir 'backup') $Stamp
             New-Item -ItemType Directory -Path $b -Force | Out-Null
             if (-not $Incomplete) {
+                foreach ($f in $script:BackupFileSet) {
+                    Set-Content -LiteralPath (Join-Path $b $f) -Value 'x'
+                }
                 Set-Content -LiteralPath (Join-Path $b 'mumu-menu.ps1') -Value "`$scriptVer = '$Ver'"
-                Set-Content -LiteralPath (Join-Path $b 'mumu-menu.cjs') -Value '// js'
-                Set-Content -LiteralPath (Join-Path $b 'SKILL.md') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'README.md') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'bootstrap-update.ps1') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'Watch-MumuConnections.ps1') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'Test-MumuTunnelAB.ps1') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'Diag-MumuNx.ps1') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'mmor-run.ps1') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'mumu-f11-probe.ps1') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'mumu-ui.ps1') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'mumu-ui.cmd') -Value 'x'
-                Set-Content -LiteralPath (Join-Path $b 'bootstrap-update.cmd') -Value 'x'
             } else {
                 Set-Content -LiteralPath (Join-Path $b 'SKILL.md') -Value 'x'
             }
             return $b
         }
+        $script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+        $script:rbFileSet = $script:BackupFileSet
         $script:rbMenuPath = { param($d) Join-Path $d 'mumu-menu.ps1' }
         $script:rbVerPath = { param($d) Join-Path $d '.version' }
     }
