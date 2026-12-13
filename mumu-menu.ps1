@@ -5058,39 +5058,45 @@ function Update-FromGitHub {
 # mumu-menu.ps1 (running, cannot overwrite itself) and bootstrap-update.ps1
 # (left as .new when the file was busy during an update).
 try {
+    # Atomic swap helper: rename (same volume) instead of copy, so an
+    # interrupted apply leaves either the old or the new file in place,
+    # never a half-written one. On failure the original is restored.
+    function Swap-PendingFile {
+        param([string]$Dest, [string]$New, [string]$Old, [string]$Label)
+        if (-not (Test-Path -LiteralPath $New -PathType Leaf)) { return $false }
+        if (Test-Path -LiteralPath $Old) { Remove-Item -LiteralPath $Old -Force -ErrorAction SilentlyContinue }
+        $hadDest = Test-Path -LiteralPath $Dest -PathType Leaf
+        if ($hadDest) { Move-Item -LiteralPath $Dest -Destination $Old -Force -ErrorAction Stop }
+        try {
+            Move-Item -LiteralPath $New -Destination $Dest -Force -ErrorAction Stop
+        } catch {
+            # Restore the original on failure.
+            if ($hadDest -and (Test-Path -LiteralPath $Old -PathType Leaf) -and -not (Test-Path -LiteralPath $Dest -PathType Leaf)) {
+                Move-Item -LiteralPath $Old -Destination $Dest -Force -ErrorAction SilentlyContinue
+            }
+            throw
+        }
+        # Only drop the safety copy after a successful swap.
+        if (Test-Path -LiteralPath $Old -PathType Leaf) { Remove-Item -LiteralPath $Old -Force -ErrorAction SilentlyContinue }
+        return $true
+    }
     $selfNew = Join-Path $ScriptDir 'mumu-menu.ps1.new'
-    if (Test-Path -LiteralPath $selfNew) {
+    if (Test-Path -LiteralPath $selfNew -PathType Leaf) {
         $selfDest = Join-Path $ScriptDir 'mumu-menu.ps1'
         $selfOld = $selfDest + '.old'
-        # Backup current to .old
-        if (Test-Path -LiteralPath $selfDest) {
-            try {
-                if (Test-Path -LiteralPath $selfOld) { Remove-Item -LiteralPath $selfOld -Force -ErrorAction SilentlyContinue }
-                Copy-Item -LiteralPath $selfDest -Destination $selfOld -Force
-            } catch { Write-Debug "Backup old script failed: $($_.Exception.Message)" }
+        if (Swap-PendingFile -Dest $selfDest -New $selfNew -Old $selfOld -Label 'mumu-menu.ps1') {
+            if ($script:JournalFile) { Write-UpdateJournal -EventType 'self-apply' -To 'mumu-menu.ps1' -Detail 'applied pending .new file from previous update (atomic swap)' }
+            Write-Host '  Applied pending update from .new file' -ForegroundColor Green
         }
-        # Apply .new
-        Copy-Item -LiteralPath $selfNew -Destination $selfDest -Force
-        Remove-Item -LiteralPath $selfNew -Force -ErrorAction SilentlyContinue
-        if ($script:JournalFile) { Write-UpdateJournal -EventType 'self-apply' -To 'mumu-menu.ps1' -Detail 'applied pending .new file from previous update' }
-        Write-Host '  Applied pending update from .new file' -ForegroundColor Green
     }
-    # Pending updater refresh: bootstrap-update.ps1.new saved by [U] (or by
-    # bootstrap-update.ps1 itself when the file was busy at end of its run).
     $updNew = Join-Path $ScriptDir 'bootstrap-update.ps1.new'
-    if (Test-Path -LiteralPath $updNew) {
+    if (Test-Path -LiteralPath $updNew -PathType Leaf) {
         $updDest = Join-Path $ScriptDir 'bootstrap-update.ps1'
         $updOld = $updDest + '.old'
-        if (Test-Path -LiteralPath $updDest) {
-            try {
-                if (Test-Path -LiteralPath $updOld) { Remove-Item -LiteralPath $updOld -Force -ErrorAction SilentlyContinue }
-                Copy-Item -LiteralPath $updDest -Destination $updOld -Force
-            } catch { Write-Debug "Backup old updater failed: $($_.Exception.Message)" }
+        if (Swap-PendingFile -Dest $updDest -New $updNew -Old $updOld -Label 'bootstrap-update.ps1') {
+            if ($script:JournalFile) { Write-UpdateJournal -EventType 'updater-refresh' -To 'bootstrap-update.ps1' -Detail 'applied pending .new file from previous update (atomic swap)' }
+            Write-Host '  Applied pending updater update from .new file' -ForegroundColor Green
         }
-        Copy-Item -LiteralPath $updNew -Destination $updDest -Force
-        Remove-Item -LiteralPath $updNew -Force -ErrorAction SilentlyContinue
-        if ($script:JournalFile) { Write-UpdateJournal -EventType 'updater-refresh' -To 'bootstrap-update.ps1' -Detail 'applied pending .new file from previous update' }
-        Write-Host '  Applied pending updater update from .new file' -ForegroundColor Green
     }
 } catch {
     Write-Debug "Update apply failed: $($_.Exception.Message)"
