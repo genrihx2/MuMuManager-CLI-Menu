@@ -4452,11 +4452,13 @@ function Update-FromGitHub {
                         $healed = $true
                     } else {
                         Write-Debug 'version-fix skipped: fetched content scriptVer does not match the tag'
+                        if ($script:JournalFile) { Write-UpdateJournal -EventType 'version-fix-skipped' -From $localTag -To $tag -Detail 'fetched content scriptVer does not match the tag' }
                     }
                 }
             }
         } catch {
             Write-Debug "version-fix heal fetch failed: $($_.Exception.Message)"
+            if ($script:JournalFile) { Write-UpdateJournal -EventType 'version-fix-fail' -From $localTag -To $tag -Detail $_.Exception.Message }
         } }
         if ($healed) { return }
 
@@ -5104,6 +5106,7 @@ try {
     }
 } catch {
     Write-Debug "Update apply failed: $($_.Exception.Message)"
+    if ($script:JournalFile) { Write-UpdateJournal -EventType 'self-apply-fail' -Detail $_.Exception.Message }
 }
 
 # Clean up .old backups left by self-apply (both files keep a safety copy
