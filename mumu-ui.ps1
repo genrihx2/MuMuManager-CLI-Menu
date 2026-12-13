@@ -62,6 +62,9 @@ $script:UpdateSource = 'github'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.102 (2026-12-13)
+- О программе: чтение кода завершения через WaitForExit; окно держится 3 секунды после обновления, чтобы показать результат
+
 ## v10.4.101 (2026-12-13)
 - О программе: список исправлений показывается в журнале окна, отдельное окно убрано
 
@@ -96,11 +99,6 @@ $script:ChangelogText = @'
 
 ## v10.4.91 (2026-12-12)
 - [DM] device model menu now lists a Default (MuMu) preset first (MuMu / MuMu, code DCO-AL00). Selecting it undoes a spoofed retail model (Samsung/Pixel/etc.) from the menu, with no MuMuManager CLI needed, and restores the factory emulator identity. Empty values do not reset the model (verified live: they leave blank build properties), so the preset writes the exact factory values. This is the official MuMu step for the Google Play "device is not certified" banner (see the [PC] screen).
-
-## v10.4.90 (2026-12-12)
-- Depot ([DT]) and Archil ([AT]) token managers are now built into mumu-menu.ps1 (Show-DepotTokenMenu / Show-ArchilTokenMenu and helpers); the separate depot-token.ps1 and archil-token.ps1 companion files are removed from the repository. A single-file copy of mumu-menu.ps1 now starts without the "depot-token.ps1 not found" / "archil-token.ps1 not found" warnings, and [DT]/[AT] work there too. The DPAPI stores (.depot-tokens/tokens.dpapi, .archil-tokens/tokens.dpapi) are unchanged, so saved tokens carry over.
-- bootstrap-update.ps1 now reads the Depot org token from the built-in [DT] store in mumu-menu.ps1 (AST extraction, like the GitFlic rescue path) instead of dot-sourcing depot-token.ps1.
-- Docs updated (README, SKILL, RELEASE-RUNBOOK, archil experiment) to point at the built-in managers.
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -2771,6 +2769,7 @@ function Show-AboutWindow {
                         if ($link) { $link.IsEnabled = $true }
                     }
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
+                    $proc.WaitForExit(5000) | Out-Null
                     $code = $proc.ExitCode
                     $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing|Done: \d+ file')
                     # A bootstrap GitFlic/Depot run that fell back inside
@@ -2819,9 +2818,13 @@ function Show-AboutWindow {
                     & $showLog $logLines
                     & $setState $verdict $actionText
                     if ($restart) {
-                        # Give the text a moment to paint: without it the window
-                        # disappeared before anyone could read the result.
-                        Invoke-UiPump -Milliseconds 1500
+                        # Give the text a moment to paint: pump the dispatcher in a
+                        # loop so WPF actually renders the verdict before we close.
+                        $pumpDeadline = (Get-Date).AddSeconds(3)
+                        while ((Get-Date) -lt $pumpDeadline) {
+                            try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-Debug ("ui pump failed: " + $_.Exception.Message) }
+                            Start-Sleep -Milliseconds 50
+                        }
                         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
                         Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
                         $dlg.Close()
