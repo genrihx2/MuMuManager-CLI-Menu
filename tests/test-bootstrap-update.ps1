@@ -107,6 +107,21 @@ $fallbackFn = $ast.FindAll({
 if (-not $fallbackFn) { throw 'Invoke-CurlWithApiFallback function not found in bootstrap-update.ps1' }
 . ([scriptblock]::Create($fallbackFn.Extent.Text))
 
+# Download-File falls back to the CDN mirror through these two helpers, so
+# the extracted function needs the real ones as well.
+foreach ($helperName in @('Save-FromMirror', 'Get-MirrorUrls')) {
+    $helperFn = $ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $helperName
+        }, $true) | Select-Object -First 1
+    if (-not $helperFn) { throw "$helperName function not found in bootstrap-update.ps1" }
+    . ([scriptblock]::Create($helperFn.Extent.Text))
+}
+$script:CurlExe = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' } else { 'curl' }
+$script:CurlRetryArgs = @('--retry', '1', '--retry-delay', '1')
+$script:ApiQuotaExhausted = $false
+$script:MirrorFirstNotice = $false
+
 # Production-equivalent environment for the extracted function. No leg below
 # touches the network: every response is a file:// fixture, a loopback socket
 # or a stubbed helper, so GITHUB_TOKEN no longer changes what this harness

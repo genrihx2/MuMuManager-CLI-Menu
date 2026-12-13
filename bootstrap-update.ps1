@@ -203,6 +203,11 @@ function Invoke-CurlWithApiFallback {
     return [pscustomobject]@{ Code = $lastCode; Out = $last }
 }
 
+# Download path state for this run.
+$script:ApiQuotaExhausted = $false   # api.github.com answers 403 (quota used up)
+$script:MirrorFirstNotice = $false   # the one-line notice was printed
+$script:MirrorFirstDownloads = $false # start each file at the CDN mirror
+
 $script:CurlRetryStr = ' --retry 3 --retry-delay 2'
 $script:CurlRetryArgs = @('--retry', '2', '--retry-delay', '1')
 if (Test-CurlCapability) {
@@ -739,13 +744,46 @@ if ($script:token) {
 } else {
     Write-Host "  Token: not found (60 req/hr limit)" -ForegroundColor DarkGray
 }
+# Anonymous quota gate. With 0 requests left every api.github.com download
+# answers 403, and curl prints one error line per file - the field report had
+# six of them before the mirror took over. Ask once, then start each file at
+# the mirror. -s keeps curl quiet: no -S, so an expected 403 prints nothing.
+if (-not $script:token) {
+    $quotaFile = Join-Path $env:TEMP ('gh_quota_' + [Guid]::NewGuid().ToString('N') + '.json')
+    $null = & $script:CurlExe -s --max-time 10 -o $quotaFile 'https://api.github.com/rate_limit'
+    if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $quotaFile -PathType Leaf)) {
+        try {
+            $quota = (Get-Content -LiteralPath $quotaFile -Raw | ConvertFrom-Json)
+            if ($quota.rate -and [int]$quota.rate.remaining -le 0) {
+                $script:ApiQuotaExhausted = $true
+                Write-Host '  Anonymous GitHub API quota is used up - downloads go through the CDN mirror.' -ForegroundColor DarkGray
+            }
+        } catch {
+            Write-Debug "Quota probe parse failed: $($_.Exception.Message)"
+        }
+        Remove-Item -LiteralPath $quotaFile -Force -ErrorAction SilentlyContinue
+    }
+}
+# The 'cdn' source asks for the mirror on every file, whether or not the
+# GitHub API answers. One flag drives the download path.
+$script:MirrorFirstDownloads = $script:ApiQuotaExhausted
+if ($script:PreferredSource -eq 'cdn') {
+    $script:MirrorFirstDownloads = $true
+}
+if ($script:PreferredSource -eq 'cdn' -and -not $script:ApiQuotaExhausted) {
+    Write-Host '  Source cdn - downloads start at the CDN mirror.' -ForegroundColor DarkGray
+}
 Write-Host ''
 
 # ── Helper: curl GET with retry and auth fallback ───────────────────
 function Invoke-CurlGet {
     param([string]$Url)
+    # -sS prints every 4xx as a curl line. While the anonymous quota is used
+    # up that is one expected 403 per call, so the run goes quiet (-s) and the
+    # caller reports the outcome itself.
+    $quietFlag = if ($script:ApiQuotaExhausted) { '-s' } else { '-sS' }
     for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
-        $curlArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json')
+        $curlArgs = @($quietFlag, '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json')
         if ($script:token) { $curlArgs += @('-H', "Authorization: token $script:token") }
         $curlArgs += $Url
         $r = Invoke-CurlWithApiFallback -CurlArgs $curlArgs -Url $Url
@@ -761,7 +799,7 @@ function Invoke-CurlGet {
                 # round-trip (v1.22.43 field report: one line per request).
                 $script:token = $null
                 Write-Host "  Saved token disabled for this run - re-save via mumu-menu [K] (DPAPI) or use -NoAuth." -ForegroundColor DarkGray
-                $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', $Url)
+                $noAuthArgs = @($quietFlag, '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', $Url)
                 $r2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthArgs -Url $Url
                 $result2 = $r2.Out
                 if ($r2.Code -eq 0 -and $result2) {
@@ -778,7 +816,7 @@ function Invoke-CurlGet {
         # 404/5xx fails anonymously too, so a valid token is never blamed.
         if ($script:token -and $r.Code -eq 22) {
             Write-Host "  HTTP error with token attached (curl exit 22) - retrying without auth..." -ForegroundColor Yellow
-            $noAuthArgs = @('-sS', '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', $Url)
+            $noAuthArgs = @($quietFlag, '--fail') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.v3+json', $Url)
             $r2 = Invoke-CurlWithApiFallback -CurlArgs $noAuthArgs -Url $Url
             $result2 = $r2.Out
             if ($r2.Code -eq 0 -and $result2) {
@@ -793,6 +831,41 @@ function Invoke-CurlGet {
         }
     }
     return $null
+}
+
+# ── Helper: mirror download (jsDelivr first, then raw) ──────────────
+# Same pinned commit, byte-identical bodies. -s without -S keeps curl quiet:
+# a 403 here (.cmd files are refused by jsDelivr) is expected and handled by
+# the next URL, so it must not print anything. Native stderr is never
+# redirected: under PS 5.1 with ErrorActionPreference=Stop that is a
+# terminating error, so -s (silent) is the way to keep the console quiet.
+function Save-FromMirror {
+    param([string[]]$Urls, [string]$Dest)
+    foreach ($u in $Urls) {
+        if (Test-Path -LiteralPath $Dest) { Remove-Item -LiteralPath $Dest -Force -ErrorAction SilentlyContinue }
+        $a = @('-s', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '20', '-o', $Dest, $u)
+        $null = & $script:CurlExe @a
+        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $Dest -PathType Leaf) -and (Get-Item -LiteralPath $Dest).Length -gt 0) {
+            return $true
+        }
+    }
+    return $false
+}
+
+# Ordered mirror URLs for a contents-API URL: cdn.jsdelivr.net first, then
+# raw.githubusercontent.com (jsDelivr answers 403 for some extensions).
+function Get-MirrorUrls {
+    param([string]$Url)
+    $list = @()
+    if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)\?ref=([^&]+)$') {
+        $mRepo = $Matches[1]
+        $mPath = $Matches[2]
+        $mRef = $Matches[3]
+        $mPath = $mPath -replace '(^|/)\./', '$1'
+        $list += "https://cdn.jsdelivr.net/gh/$mRepo@$mRef/$mPath"
+        $list += "https://raw.githubusercontent.com/$mRepo/$mRef/$mPath"
+    }
+    return $list
 }
 
 # ── Helper: Download file with curl and auth fallback ───────────────
@@ -816,24 +889,39 @@ function Download-File {
         # rejected token cannot break an update.
         $dlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmpFile)
         $dlArgs += $Url
-        $dl = Invoke-CurlWithApiFallback -CurlArgs $dlArgs -Url $Url
-        $haveBody = ($dl.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
+        $mirrorUrls = @(Get-MirrorUrls -Url $Url)
+        if ($mirrorUrls.Count -gt 0 -and $script:MirrorFirstDownloads) {
+            # Mirror first: either the source is 'cdn', or the api call can
+            # only answer 403 (quota used up). Skipping it means no curl error
+            # per file. Content is public; the token is never attached.
+            if ($script:MirrorFirstNotice -ne $true) {
+                Write-Host '  Downloads start at the CDN mirror.' -ForegroundColor DarkGray
+                $script:MirrorFirstNotice = $true
+            }
+            $haveBody = Save-FromMirror -Urls $mirrorUrls -Dest $tmpFile
+        } else {
+            $dl = Invoke-CurlWithApiFallback -CurlArgs $dlArgs -Url $Url
+            $haveBody = ($dl.Code -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
+            # curl exit 22 is an HTTP error: 403 means the anonymous quota ran
+            # out mid-run, so later files start at the mirror instead of
+            # repeating the failing api call.
+            if (-not $haveBody -and $dl.Code -eq 22 -and $mirrorUrls.Count -gt 0) {
+                # 403 = quota used up: later files start at the mirror.
+                $script:ApiQuotaExhausted = $true
+                $script:MirrorFirstDownloads = $true
+            }
+        }
         if (-not $haveBody) {
-            # Transport-only CDN fallback: one retry through the
-            # cdn.jsdelivr.net mirror of the SAME pinned commit - a stale
-            # GitHub edge cannot serve the wrong blob by construction, and
-            # the post-download SHA-256 gate below still validates every
-            # byte. jsDelivr serves public repos anonymously, so the GitHub
-            # token is NEVER attached to the mirror request. No -L: the
-            # mirror answers directly, and redirects must not lead to
-            # raw.githubusercontent.com (project invariant, v1.13.3).
+            # Mirror fallback for the same pinned commit: cdn.jsdelivr.net
+            # first, then raw.githubusercontent.com. A stale GitHub edge
+            # cannot serve the wrong blob by construction, and the
+            # post-download SHA-256 gate below still validates every byte.
+            # No -L: the mirror answers directly, and redirects must not lead
+            # to an unexpected host (project invariant, v1.13.3).
             if (Test-Path -LiteralPath $tmpFile) { Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue }
-            if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)\?ref=([^&]+)$') {
-                $cdnUrl = "https://raw.githubusercontent.com/$($Matches[1])/$($Matches[3])/$($Matches[2])"
-                Write-Host "  api.github.com failed - retrying via raw.githubusercontent.com mirror..." -ForegroundColor DarkGray
-                $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-o', $tmpFile, $cdnUrl)
-                & $script:CurlExe @cdnArgs | Out-Null
-                $haveBody = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
+            if ($mirrorUrls.Count -gt 0) {
+                Write-Host '  api.github.com failed - retrying via the CDN mirror...' -ForegroundColor DarkGray
+                $haveBody = Save-FromMirror -Urls $mirrorUrls -Dest $tmpFile
             }
             # Last resort: the saved token. Anonymous stays the default, so a
             # rejected token cannot break an update; a valid one still rescues
@@ -867,15 +955,12 @@ function Download-File {
                 }
                 if ($isJsonBody -and $body -match '"message"\s*:\s*"') {
                     $errMsg = if ($body -match '"message"\s*:\s*"([^"]+)"') { $Matches[1] } else { 'API error' }
-                    # Rate-limited / auth error body: try the jsDelivr mirror before failing.
-                    if ($Url -match '^https://api\.github\.com/repos/([^/]+/[^/]+)/contents/(.+)\?ref=([^&]+)$') {
-                        $cdnUrl = "https://raw.githubusercontent.com/$($Matches[1])/$($Matches[3])/$($Matches[2])"
-                        Write-Host "  api.github.com failed ($errMsg) - retrying via cdn.jsdelivr.net mirror..." -ForegroundColor DarkGray
+                    # Rate-limited / auth error body: try the mirror before failing.
+                    $bodyMirrors = @(Get-MirrorUrls -Url $Url)
+                    if ($bodyMirrors.Count -gt 0) {
+                        Write-Host "  api.github.com failed ($errMsg) - retrying via the CDN mirror..." -ForegroundColor DarkGray
                         Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
-                        $cdnArgs = @('-sS', '--fail', '--proto', '=https', '--proto-redir', '=https') + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-o', $tmpFile, $cdnUrl)
-                        & $script:CurlExe @cdnArgs | Out-Null
-                        $cdnOk = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile) -and (Get-Item -LiteralPath $tmpFile).Length -gt 0)
-                        if ($cdnOk) {
+                        if (Save-FromMirror -Urls $bodyMirrors -Dest $tmpFile) {
                             Move-Item -LiteralPath $tmpFile -Destination $Dest -Force
                             return (Get-Item -LiteralPath $Dest).Length
                         }
@@ -933,7 +1018,9 @@ function Invoke-CurlGetRaw {
     try {
         # Same HTTPS pin as Download-File: this call also writes a file.
         $protoArgs = if ($Url -match '^https://') { @('--proto', '=https', '--proto-redir', '=https') } else { @() }
-        $curlArgs = @('-sS', '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.raw', '-o', $tmpFile)
+        # Quiet while the anonymous quota is used up: the 403 is expected.
+        $quietFlag = if ($script:ApiQuotaExhausted) { '-s' } else { '-sS' }
+        $curlArgs = @($quietFlag, '--fail') + $protoArgs + $script:CurlRetryArgs + @('--connect-timeout', '5', '--max-time', '15', '-H', 'Accept: application/vnd.github.raw', '-o', $tmpFile)
         if ($script:token) { $curlArgs += @('-H', "Authorization: token $script:token") }
         $curlArgs += $Url
         $r = Invoke-CurlWithApiFallback -CurlArgs $curlArgs -Url $Url
@@ -1629,7 +1716,11 @@ if ($remoteTag -and $Verify -and -not $NoVerify) {
 # verification still covers every downloaded byte).
 Write-Host "  Pinning release tag to commit SHA..." -ForegroundColor DarkGray
 $tag = if ($remoteTag) { $remoteTag } else { 'main' }
-if (-not (Test-GitSha $tag)) {
+if ($script:ApiQuotaExhausted) {
+    # The pin needs two api.github.com reads, and both would answer 403.
+    # The tag name keeps working: the mirror serves the same commit.
+    Write-Host '  Tag pinning skipped (GitHub API quota is used up) - the tag name is used as is.' -ForegroundColor DarkGray
+} elseif (-not (Test-GitSha $tag)) {
     $pinned = Invoke-CurlGetRaw "https://api.github.com/repos/$repo/git/ref/tags/$tag"
     $pt = if ($pinned) { $pinned.Trim() } else { '' }
     if ($pt -and -not ($pt.StartsWith('{') -and $pt -match '"message"\s*:\s*')) {

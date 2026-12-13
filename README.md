@@ -261,6 +261,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.96 (13.12.2026)
+
+- update: CDN mirror first when the GitHub API quota is used up; no curl 403 flood
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.96):** update: CDN mirror first when the GitHub API quota is used up; no curl 403 flood Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.95 (13.12.2026)
 
 - bootstrap: token probe runs after the saved token loads (no 401 noise)
@@ -1079,6 +1086,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.96 | 13.12.2026 | update: CDN mirror first when the GitHub API quota is used up; no curl 403 flood Pester 436 passed / 0 failed |
 | v10.4.95 | 13.12.2026 | bootstrap: token probe runs after the saved token loads (no 401 noise) Pester 436 passed / 0 failed |
 | v10.4.94 | 12.12.2026 | Update chain falls through on failure (depot/gitflic -> cdn -> github); Depot [E] session token reaches bootstrap update; [V] Remote/token/ADB fixed; Pester 484 passed / 0 failed |
 | v10.4.93 | 12.12.2026 | Hosts guard resolves Copilot fake-IPs live (tunnel DNS, 198.18.0.0/15 only); github-hosts CI job runs both fixture tests on both engines and gates releases; Pester 484 passed / 0 failed |

@@ -53,7 +53,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.95'
+$scriptVer = '10.4.96'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -4741,6 +4741,15 @@ function Update-FromGitHub {
 
                 # Clean up failed download
                 Remove-Item $Out -Force -ErrorAction SilentlyContinue
+
+                # HTTP error (curl exit 22) on the API means the anonymous
+                # 60/hour quota is used up: a retry can only answer 403 again.
+                # Go to the mirror at once and start the next file there too.
+                if (-not $mirrorFirst -and $LASTEXITCODE -eq 22 -and $Url -match '^https://api\.github\.com/') {
+                    $script:GitHubApiDirectOk = $false
+                    $mirrorFirst = $true
+                    break
+                }
 
                 # Exponential backoff before next attempt
                 if ($attempt -lt $maxRetries) {
