@@ -17,7 +17,10 @@ param(
     # One-shot updater for mumu-ui.ps1: runs the same [U] flow without the
     # confirmation prompt and without relaunching the menu, so the window can
     # call it and read the exit code.
-    [switch]$Update
+    [switch]$Update,
+    # Non-interactive rollback to the newest backup snapshot, without prompts.
+    # Restores the file set from backup\<latest> and re-aligns the marker.
+    [switch]$Rollback
 )
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
@@ -6345,6 +6348,30 @@ function Invoke-Rollback {
     }
     Write-UpdateJournal -EventType 'rollback' -From $markerBefore -To $markerTo -Detail "restored $($FileSet.Count) file(s) from $(Split-Path -Leaf $BackupDir)"
     return $true
+}
+
+function Invoke-RollbackLatest {
+    # Non-interactive rollback to the newest backup snapshot. Returns $true on
+    # success. Used by the -Rollback switch and by automation.
+    param(
+        [string]$InstallDir = $ScriptDir,
+        [string]$VersionFile = ''
+    )
+    $backups = @(Get-BackupFolders -InstallDir $InstallDir)
+    if ($backups.Count -eq 0) { return $false }
+    $chosen = $backups[0]
+    $plan = Build-RollbackPlan -BackupDir $chosen.Path -InstallDir $InstallDir
+    if (-not $plan.Ok) { return $false }
+    if (-not $VersionFile) { $VersionFile = Join-Path $InstallDir '.version' }
+    return (Invoke-Rollback -BackupDir $chosen.Path -InstallDir $InstallDir -VersionFile $VersionFile)
+}
+
+if ($Rollback) {
+    # Non-interactive rollback to the newest backup snapshot, no prompts.
+    $ok = Invoke-RollbackLatest -InstallDir $ScriptDir
+    if ($ok) { Write-Host 'Rollback complete. Restart the menu to run the restored version.' -ForegroundColor Green; exit 0 }
+    Write-Host 'Rollback failed - no usable backup found or restore error.' -ForegroundColor Red
+    exit 1
 }
 
 function Show-RollbackFromBackup {

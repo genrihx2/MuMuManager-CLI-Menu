@@ -32,7 +32,7 @@ BeforeAll {
                         'Test-UpdateLockStale', 'Get-UpdateLockMessage', 'New-UpdateLock', 'Remove-UpdateLock',
                         'ConvertTo-JournalMarkdown', 'ConvertTo-JournalCsv', 'ConvertTo-JournalJson', 'Export-UpdateJournal',
                         'Get-ProblemFindings', 'Get-InstallStatus', 'Get-IntegrityVerdict', 'Find-AdbPort', 'Invoke-MumuManagerProbe',
-                        'Get-BackupFolders', 'Build-RollbackPlan', 'Invoke-Rollback', 'Test-CurlCapability',
+                        'Get-BackupFolders', 'Build-RollbackPlan', 'Invoke-Rollback', 'Invoke-RollbackLatest', 'Test-CurlCapability',
                         'Get-DiagSummary', 'Show-UpdatePlan',
                         'Get-AutoDiagSummary', 'Invoke-StartupAutoDiag', 'Show-AutoDiagLine',
                         'Read-EtagCacheFile', 'Get-EtagCacheFileState', 'Save-EtagCacheFile', 'Invoke-EtagCacheMaintenance',
@@ -2593,6 +2593,22 @@ Describe 'Rollback from backup (issue #27)' {
         } finally { $stream.Dispose() }
         $j = Get-Content -LiteralPath $script:JournalFile
         ($j | Where-Object { $_ -match "`trollback-fail`t" }) | Should -Not -BeNullOrEmpty
+    }
+
+    It 'Invoke-RollbackLatest rolls back to the newest backup without prompts' {
+        $d = New-RbInstall
+        $null = New-RbBackup -InstallDir $d -Stamp '20260914_090000' -Ver '1.20.8'
+        $null = New-RbBackup -InstallDir $d -Stamp '20260915_120000' -Ver '1.20.9'
+        $ok = Invoke-RollbackLatest -InstallDir $d -VersionFile (Join-Path $d '.version')
+        $ok | Should -BeTrue
+        (Get-Content -LiteralPath (Join-Path $d '.version') -Raw).Trim() | Should -Be 'v1.20.9'
+        ((Get-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Raw) -like "*1.20.9*") | Should -BeTrue
+    }
+
+    It 'Invoke-RollbackLatest returns false when no backups exist' {
+        $d = New-RbInstall
+        $ok = Invoke-RollbackLatest -InstallDir $d -VersionFile (Join-Path $d '.version')
+        $ok | Should -BeFalse
     }
 
     It 'the probe ADB fallback verifies via adb devices when adb_version is absent' {
