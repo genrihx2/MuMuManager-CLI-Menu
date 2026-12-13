@@ -5362,9 +5362,9 @@ Describe 'Watch-MumuConnections.ps1 (network watcher)' {
 
         # The real cmdlets read this machine's live TCP table and can take tens of
         # seconds; these tests need one row whose owner matches the watched pattern.
-        function Get-NetTCPConnection {
-            [CmdletBinding()]
-            param()
+        # Mock (not a function override): redefining Get-NetTCPConnection trips
+        # PSScriptAnalyzer's PSAvoidOverwritingBuiltInCmdlets.
+        Mock Get-NetTCPConnection {
             [pscustomobject]@{
                 State         = 'Established'
                 LocalAddress  = '127.0.0.1'   # DevSkim: ignore DS162092 - a loopback value in a stubbed TCP row, not a debug endpoint
