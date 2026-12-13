@@ -5045,14 +5045,25 @@ function Update-FromGitHub {
             # file count must reach the caller as a non-zero exit code.
             exit $(if ($failed -gt 0) { 1 } else { 0 })
         }
-        # A clean update relaunches the menu on the new files instead of making
-        # the user close the window and start it again. Piped runs have no
-        # console: Restart-MenuProcess returns $false there and the old
-        # instruction is printed instead.
-        if ($failed -eq 0 -and -not (Restart-MenuProcess)) {
-            Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
+        if ($failed -gt 0) {
+            Write-Host 'Update finished with errors - see the journal above.' -ForegroundColor Red
+            return
         }
-        exit
+        # Let the user decide whether to restart instead of closing the menu
+        # automatically. Show the recent journal so they can review what
+        # changed before restarting.
+        Write-Host ''
+        Write-Host 'Update complete. Recent journal entries:' -ForegroundColor Cyan
+        try { Show-UpdateJournal } catch { Write-Debug "Journal show failed: $($_.Exception.Message)" }
+        $restartAnswer = Read-Host '  Restart now to use the new version? (y/N)'
+        if ($restartAnswer -eq 'y' -or $restartAnswer -eq 'Y') {
+            if (-not (Restart-MenuProcess)) {
+                Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
+            }
+            return
+        }
+        Write-Host 'Continuing without restart. Restart later to use the new version.' -ForegroundColor Yellow
+        return
         } finally {
             # Release in finally: covers normal exit, update-fail paths and
             # Ctrl+C between acquire and exit.
