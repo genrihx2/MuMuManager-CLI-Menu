@@ -3133,6 +3133,32 @@ function Get-ReleaseChecksums {
     return $result
 }
 
+function Swap-PendingFile {
+    # Atomically replaces $Dest with $New (same volume) via rename, keeping
+    # $Old as a safety copy until the swap succeeds. Returns $true on success.
+    # On failure the original $Dest is restored and $false is NOT returned -
+    # the exception propagates so callers can log it.
+    param(
+        [Parameter(Mandatory = $true)] [string]$Dest,
+        [Parameter(Mandatory = $true)] [string]$New,
+        [Parameter(Mandatory = $true)] [string]$Old
+    )
+    if (-not (Test-Path -LiteralPath $New -PathType Leaf)) { return $false }
+    if (Test-Path -LiteralPath $Old) { Remove-Item -LiteralPath $Old -Force -ErrorAction SilentlyContinue }
+    $hadDest = Test-Path -LiteralPath $Dest -PathType Leaf
+    if ($hadDest) { Move-Item -LiteralPath $Dest -Destination $Old -Force -ErrorAction Stop }
+    try {
+        Move-Item -LiteralPath $New -Destination $Dest -Force -ErrorAction Stop
+    } catch {
+        if ($hadDest -and (Test-Path -LiteralPath $Old -PathType Leaf) -and -not (Test-Path -LiteralPath $Dest -PathType Leaf)) {
+            Move-Item -LiteralPath $Old -Destination $Dest -Force -ErrorAction SilentlyContinue
+        }
+        throw
+    }
+    if (Test-Path -LiteralPath $Old -PathType Leaf) { Remove-Item -LiteralPath $Old -Force -ErrorAction SilentlyContinue }
+    return $true
+}
+
 # True when the $scriptVer embedded in the fetched text matches the tag
 # (v-prefix agnostic). Guards the version-fix heal against stale CDN blobs:
 # fetched content claiming an older scriptVer must never heal the marker
@@ -5058,33 +5084,11 @@ function Update-FromGitHub {
 # mumu-menu.ps1 (running, cannot overwrite itself) and bootstrap-update.ps1
 # (left as .new when the file was busy during an update).
 try {
-    # Atomic swap helper: rename (same volume) instead of copy, so an
-    # interrupted apply leaves either the old or the new file in place,
-    # never a half-written one. On failure the original is restored.
-    function Swap-PendingFile {
-        param([string]$Dest, [string]$New, [string]$Old, [string]$Label)
-        if (-not (Test-Path -LiteralPath $New -PathType Leaf)) { return $false }
-        if (Test-Path -LiteralPath $Old) { Remove-Item -LiteralPath $Old -Force -ErrorAction SilentlyContinue }
-        $hadDest = Test-Path -LiteralPath $Dest -PathType Leaf
-        if ($hadDest) { Move-Item -LiteralPath $Dest -Destination $Old -Force -ErrorAction Stop }
-        try {
-            Move-Item -LiteralPath $New -Destination $Dest -Force -ErrorAction Stop
-        } catch {
-            # Restore the original on failure.
-            if ($hadDest -and (Test-Path -LiteralPath $Old -PathType Leaf) -and -not (Test-Path -LiteralPath $Dest -PathType Leaf)) {
-                Move-Item -LiteralPath $Old -Destination $Dest -Force -ErrorAction SilentlyContinue
-            }
-            throw
-        }
-        # Only drop the safety copy after a successful swap.
-        if (Test-Path -LiteralPath $Old -PathType Leaf) { Remove-Item -LiteralPath $Old -Force -ErrorAction SilentlyContinue }
-        return $true
-    }
     $selfNew = Join-Path $ScriptDir 'mumu-menu.ps1.new'
     if (Test-Path -LiteralPath $selfNew -PathType Leaf) {
         $selfDest = Join-Path $ScriptDir 'mumu-menu.ps1'
         $selfOld = $selfDest + '.old'
-        if (Swap-PendingFile -Dest $selfDest -New $selfNew -Old $selfOld -Label 'mumu-menu.ps1') {
+        if (Swap-PendingFile -Dest $selfDest -New $selfNew -Old $selfOld) {
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'self-apply' -To 'mumu-menu.ps1' -Detail 'applied pending .new file from previous update (atomic swap)' }
             Write-Host '  Applied pending update from .new file' -ForegroundColor Green
         }
