@@ -2427,6 +2427,9 @@ function Show-AboutWindow {
                    HorizontalAlignment="Center" Margin="0,4,0,0"/>
         <TextBlock x:Name="AboutSource" Text="Источник обновлений: —" FontSize="12" Foreground="#9A9A9A"
                    HorizontalAlignment="Center" Margin="0,2,0,0"/>
+        <Button x:Name="AboutWhatsNew" Content="Что нового и исправления" Style="{StaticResource Link}"
+                FontSize="12" Margin="0,10,0,0" HorizontalAlignment="Center"
+                ToolTip="Открыть список исправлений в браузере"/>
       </StackPanel>
 
       <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,28">
@@ -2461,6 +2464,18 @@ function Show-AboutWindow {
     $verText = $dlg.FindName('AboutVersion')
     $pingText = $dlg.FindName('AboutPing')
     $sourceText = $dlg.FindName('AboutSource')
+    $whatsNew = $dlg.FindName('AboutWhatsNew')
+    if ($whatsNew) {
+        # Opens the public notes: what changed in this build and which bug it
+        # fixes. A browser start never blocks the window.
+        $whatsNew.Add_Click({
+                try {
+                    Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest'
+                } catch {
+                    try { Add-DeviceLog ('Open release notes failed: ' + $_.Exception.Message) } catch { Write-Debug 'release notes log failed' }
+                }
+            })
+    }
     $verFile = Join-Path $PSScriptRoot '.version'
     $readVer = { try { (Get-Content -LiteralPath $verFile -Raw).Trim() } catch { '' } }
     $showVer = {

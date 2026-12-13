@@ -261,6 +261,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.98 (13.12.2026)
+
+- О программе: ссылка «Что нового и исправления» открывает список исправлений
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.98):** О программе: ссылка «Что нового и исправления» открывает список исправлений Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.97 (13.12.2026)
 
 - f11 probe: instance list reads the keyed info JSON (0 and 1 show up again)
@@ -1093,6 +1100,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.98 | 13.12.2026 | О программе: ссылка «Что нового и исправления» открывает список исправлений Pester 436 passed / 0 failed |
 | v10.4.97 | 13.12.2026 | f11 probe: instance list reads the keyed info JSON (0 and 1 show up again) Pester 436 passed / 0 failed |
 | v10.4.96 | 13.12.2026 | update: CDN mirror first when the GitHub API quota is used up; no curl 403 flood Pester 436 passed / 0 failed |
 | v10.4.95 | 13.12.2026 | bootstrap: token probe runs after the saved token loads (no 401 noise) Pester 436 passed / 0 failed |
