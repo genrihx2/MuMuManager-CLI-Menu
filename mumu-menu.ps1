@@ -4950,10 +4950,12 @@ function Update-FromGitHub {
             # deployed set and that the marker now agrees with the content.
             try {
                 $ic = Test-PostUpdateIntegrity -InstallDir $ScriptDir -VersionFile $VersionFile
+                $et = if ($ic.Ok) { 'integrity-ok' } else { 'integrity-fail' }
+                Write-UpdateJournal -EventType $et -From $ic.MarkerActual -To $ic.MarkerExpected -Detail $ic.Detail
                 if ($ic.Ok) { Write-Host "  Integrity check OK: $($ic.Detail)" -ForegroundColor DarkGray }
                 else {
                     Write-Host "  Integrity check FAILED: $($ic.Detail)" -ForegroundColor Red
-                    $ar = Invoke-AutoRollbackOnIntegrityFailure -InstallDir $ScriptDir -VersionFile $VersionFile
+                    $ar = Invoke-AutoRollbackOnIntegrityFailure -InstallDir $ScriptDir -VersionFile $VersionFile -IntegrityResult $ic
                     if ($ar.RolledBack) { Write-Host "  Auto-rollback succeeded: restored from $($ar.Backup)." -ForegroundColor Yellow }
                     else { Write-Host "  Auto-rollback skipped: $($ar.Reason)." -ForegroundColor Yellow }
                 }
@@ -6389,7 +6391,7 @@ function Test-PostUpdateIntegrity {
         [string]$VersionFile = ''
     )
     if (-not $VersionFile) { $VersionFile = Join-Path $InstallDir '.version' }
-    $fileSet = if ($script:BackupFileSet) { $script:BackupFileSet } else { @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd') }
+    $fileSet = $script:BackupFileSet
     $missing = @()
     foreach ($f in $fileSet) { if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $f) -PathType Leaf)) { $missing += $f } }
     $markerActual = ''
@@ -6410,10 +6412,8 @@ function Test-PostUpdateIntegrity {
     }
     $markerExpected = if ($claimed) { "v$claimed" } else { '' }
     $markerOk = ($markerActual -ne '') -and ($markerExpected -ne '') -and ($markerActual -eq $markerExpected)
-    $ok = ($missing.Count -eq 0) -and $markerOk -and (Test-Path -LiteralPath $VersionFile -PathType Leaf)
-    $detail = if ($ok) { "all $($fileSet.Count) files present; marker $markerActual matches content" } else { $parts = @(); if ($missing.Count -gt 0) { $parts += "missing: $($missing -join ', ')" }; if (-not $markerOk) { $parts += "marker mismatch (actual='$markerActual', expected='$markerExpected')" }; if (-not (Test-Path -LiteralPath $VersionFile -PathType Leaf)) { $parts += '.version missing' }; ($parts -join '; ') }
-    $eventType = if ($ok) { 'integrity-ok' } else { 'integrity-fail' }
-    try { Write-UpdateJournal -EventType $eventType -From $markerActual -To $markerExpected -Detail $detail } catch { Write-Debug "journal write failed: $($_.Exception.Message)" }
+    $ok = ($missing.Count -eq 0) -and $markerOk
+    $detail = if ($ok) { "all $($fileSet.Count) files present; marker $markerActual matches content" } else { $parts = @(); if ($missing.Count -gt 0) { $parts += "missing: $($missing -join ', ')" }; if (-not (Test-Path -LiteralPath $VersionFile -PathType Leaf)) { $parts += '.version missing' } elseif (-not $markerOk) { $parts += "marker mismatch (actual='$markerActual', expected='$markerExpected')" }; ($parts -join '; ') }
     return [pscustomobject]@{
         Ok             = $ok
         Missing        = $missing
@@ -6430,51 +6430,32 @@ function Invoke-AutoRollbackOnIntegrityFailure {
     # failed (and fail again on re-check) before any file is restored.
     param(
         [Parameter(Mandatory = $true)] [string]$InstallDir,
-        [string]$VersionFile = ''
+        [string]$VersionFile = '',
+        $IntegrityResult
     )
     if (-not $VersionFile) { $VersionFile = Join-Path $InstallDir '.version' }
-    $ic = Test-PostUpdateIntegrity -InstallDir $InstallDir -VersionFile $VersionFile
+    $ic = if ($IntegrityResult) { $IntegrityResult } else { Test-PostUpdateIntegrity -InstallDir $InstallDir -VersionFile $VersionFile }
     if ($ic.Ok) {
-        Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic.MarkerActual -To '' -Detail 'install healthy - no rollback'
-        return [pscustomobject]@{ RolledBack = $false; Reason = 'healthy'; Integrity = $ic }
+        return [pscustomobject]@{ RolledBack = $false; Reason = 'healthy' }
     }
     $backups = @(Get-BackupFolders -InstallDir $InstallDir)
     if ($backups.Count -eq 0) {
         Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic.MarkerActual -To '' -Detail "no backup available; integrity failed: $($ic.Detail)"
-        return [pscustomobject]@{ RolledBack = $false; Reason = 'no-backup'; Integrity = $ic }
+        return [pscustomobject]@{ RolledBack = $false; Reason = 'no-backup' }
     }
     $backup = $backups[0]
     $plan = Build-RollbackPlan -BackupDir $backup.Path -InstallDir $InstallDir
     if (-not $plan.Ok) {
         Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic.MarkerActual -To '' -Detail "newest backup invalid ($($plan.Reason)); integrity failed: $($ic.Detail)"
-        return [pscustomobject]@{ RolledBack = $false; Reason = 'invalid-backup'; Integrity = $ic; Plan = $plan }
-    }
-    # Re-verify before restoring - guard against a stale failure result.
-    $ic2 = Test-PostUpdateIntegrity -InstallDir $InstallDir -VersionFile $VersionFile
-    if ($ic2.Ok) {
-        Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic2.MarkerActual -To '' -Detail 'install healthy on re-check - no rollback'
-        return [pscustomobject]@{ RolledBack = $false; Reason = 'healthy'; Integrity = $ic2 }
-    }
-    # If the marker already matches the backup's claim, there is nothing to
-    # restore - rolling back would only rewrite identical files.
-    $backupVer = ''
-    try {
-        $bt = [System.IO.File]::ReadAllText((Join-Path $backup.Path 'mumu-menu.ps1'))
-        foreach ($line in ($bt -split "`n" | Select-Object -First 320)) {
-            if ($line -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $backupVer = $Matches[1]; break }
-        }
-    } catch { Write-Debug "backup version read failed: $($_.Exception.Message)" }
-    if ($backupVer -and ($ic2.MarkerActual -eq "v$backupVer")) {
-        Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic2.MarkerActual -To '' -Detail 'marker already matches newest backup - nothing to restore'
-        return [pscustomobject]@{ RolledBack = $false; Reason = 'already-at-backup'; Integrity = $ic2 }
+        return [pscustomobject]@{ RolledBack = $false; Reason = 'invalid-backup' }
     }
     $ok = Invoke-Rollback -BackupDir $backup.Path -InstallDir $InstallDir -VersionFile $VersionFile
     if ($ok) {
-        Write-UpdateJournal -EventType 'auto-rollback-ok' -From $ic2.MarkerActual -To '' -Detail "restored from $($backup.Name)"
-        return [pscustomobject]@{ RolledBack = $true; Reason = 'rolled-back'; Backup = $backup.Name; Integrity = $ic2 }
+        Write-UpdateJournal -EventType 'auto-rollback-ok' -From $ic.MarkerActual -To '' -Detail "restored from $($backup.Name)"
+        return [pscustomobject]@{ RolledBack = $true; Reason = 'rolled-back'; Backup = $backup.Name }
     }
-    Write-UpdateJournal -EventType 'auto-rollback-fail' -From $ic2.MarkerActual -To '' -Detail "restore failed from $($backup.Name)"
-    return [pscustomobject]@{ RolledBack = $false; Reason = 'restore-failed'; Backup = $backup.Name; Integrity = $ic2 }
+    Write-UpdateJournal -EventType 'auto-rollback-fail' -From $ic.MarkerActual -To '' -Detail "restore failed from $($backup.Name)"
+    return [pscustomobject]@{ RolledBack = $false; Reason = 'restore-failed'; Backup = $backup.Name }
 }
 
 if ($Rollback) {
@@ -6488,6 +6469,8 @@ if ($Rollback) {
 if ($CheckIntegrity) {
     # Non-interactive post-update integrity check.
     $r = Test-PostUpdateIntegrity -InstallDir $ScriptDir
+    $et = if ($r.Ok) { 'integrity-ok' } else { 'integrity-fail' }
+    Write-UpdateJournal -EventType $et -From $r.MarkerActual -To $r.MarkerExpected -Detail $r.Detail
     if ($r.Ok) { Write-Host "Integrity OK: $($r.Detail)" -ForegroundColor Green; exit 0 }
     Write-Host "Integrity FAILED: $($r.Detail)" -ForegroundColor Red
     exit 1
