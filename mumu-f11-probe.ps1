@@ -123,11 +123,22 @@ function Get-MumuInstances {
     $text = Invoke-Mumu -Manager $Manager -Arguments @('info', '-v', 'all')
     if (-not $text) { throw 'info -v all вернул пустой ответ.' }
     try {
-        return @($text | ConvertFrom-Json)
+        $obj = $text | ConvertFrom-Json
     }
     catch {
         throw "info -v all вернул не JSON:`n$text"
     }
+    # MuMuManager answers a keyed object, not a list:
+    #   { "0": { index: 0, ... }, "1": { index: 1, ... } }
+    # ConvertFrom-Json keeps that as ONE object whose properties are the
+    # indexes, so @($obj) printed a single blank row and every known index
+    # looked free. Flatten the values into rows; keep a real array as is.
+    if ($obj -is [System.Array]) { return @($obj) }
+    $rows = @($obj.PSObject.Properties |
+            Where-Object { $_.Value -is [System.Management.Automation.PSCustomObject] } |
+            ForEach-Object { $_.Value })
+    if ($rows.Count -gt 0) { return $rows }
+    return @($obj)
 }
 
 function Get-IndexFromDirName {
