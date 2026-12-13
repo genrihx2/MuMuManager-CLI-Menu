@@ -3274,7 +3274,7 @@ try {
     # called for a hidden window). Hide it first so a stray Show() earlier in
     # the run, or a re-entered launch, cannot abort startup with
     # "ShowDialog можно вызвать только для скрытых окон."
-    if ($window.IsVisible) { $window.Hide() }
+    try { $window.Hide() } catch { Write-Debug ("window.Hide failed: " + $_.Exception.Message) }
     [void]$window.ShowDialog()
 } catch {
     try { Write-UiLog -Level 'ERROR' -Message ("ShowDialog failed: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) } catch { Write-Debug ("UiLog write failed: " + $_.Exception.Message) }
