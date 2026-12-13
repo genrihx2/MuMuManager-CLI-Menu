@@ -62,6 +62,9 @@ $script:UpdateSource = 'github'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.101 (2026-12-13)
+- О программе: список исправлений показывается в журнале окна, отдельное окно убрано
+
 ## v10.4.100 (2026-12-13)
 - О программе: клик по списку исправлений больше не падает (свойство ShowNotes убиралось в пустой Tag)
 
@@ -98,10 +101,6 @@ $script:ChangelogText = @'
 - Depot ([DT]) and Archil ([AT]) token managers are now built into mumu-menu.ps1 (Show-DepotTokenMenu / Show-ArchilTokenMenu and helpers); the separate depot-token.ps1 and archil-token.ps1 companion files are removed from the repository. A single-file copy of mumu-menu.ps1 now starts without the "depot-token.ps1 not found" / "archil-token.ps1 not found" warnings, and [DT]/[AT] work there too. The DPAPI stores (.depot-tokens/tokens.dpapi, .archil-tokens/tokens.dpapi) are unchanged, so saved tokens carry over.
 - bootstrap-update.ps1 now reads the Depot org token from the built-in [DT] store in mumu-menu.ps1 (AST extraction, like the GitFlic rescue path) instead of dot-sourcing depot-token.ps1.
 - Docs updated (README, SKILL, RELEASE-RUNBOOK, archil experiment) to point at the built-in managers.
-
-## v10.4.89 (2026-12-12)
-- Fix the deployed-layout CI leg: tag the release-file-set guard test RepoFiles (it reads release-files.txt, which a deployed install never carries). Repo legs keep full coverage.
-- Ships the full v10.4.88 change set: GitFlic token manager built into mumu-menu.ps1 ([GF] without a companion file), named [DT]/[AT] load failures, GitFlic mirror clone in README, release-file-set guard test. (Tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets.)
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -2406,53 +2405,6 @@ function Show-SettingsWindow {
 # status line with a blue action link. The link is the updater: it runs
 # mumu-menu.ps1 -Update and reports the outcome here, then restarts the window
 # when mumu-ui.ps1 itself was replaced.
-# Notes window: the shipped changelog text, no network. The newest release is
-# opened first, older ones follow below.
-function Show-ReleaseNotesWindow {
-    $text = if ($script:ChangelogText) { $script:ChangelogText.Trim() } else { '' }
-    [xml]$notesXaml = Expand-XamlNamespace -Text @'
-<Window xmlns="__WPFNS__"
-        xmlns:x="__XAMLNS__"
-        Title="Что нового и исправления" Width="620" Height="520"
-        WindowStyle="None" AllowsTransparency="False" Background="#1E1E1E"
-        ResizeMode="CanResize" ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner" FontFamily="Segoe UI">
-  <Border CornerRadius="14" Background="#2A2A2A" BorderBrush="#3A3A3A" BorderThickness="1">
-    <Grid Margin="18,10,18,16">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/>
-      </Grid.RowDefinitions>
-      <Grid Grid.Row="0" Background="Transparent">
-        <TextBlock Text="Что нового и исправления" FontSize="12" Foreground="#BDBDBD" VerticalAlignment="Center"/>
-        <Button x:Name="NotesClose" Content="✕" HorizontalAlignment="Right" Width="30" Height="26"
-                Background="Transparent" BorderThickness="0" Foreground="#9A9A9A" FontSize="13"
-                Padding="0" Cursor="Hand"/>
-      </Grid>
-      <Border Grid.Row="1" Margin="0,10,0,0" Padding="10,8"
-              Background="#232323" BorderBrush="#333333" BorderThickness="1" CornerRadius="6">
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <TextBlock x:Name="NotesText" Text="" FontFamily="Consolas" FontSize="12"
-                     Foreground="#D6D6D6" TextWrapping="Wrap" LineHeight="18"/>
-        </ScrollViewer>
-      </Border>
-    </Grid>
-  </Border>
-</Window>
-'@
-    $ndlg = [Windows.Markup.XamlReader]::Parse($notesXaml.OuterXml)
-    if (-not $ndlg) { Add-DeviceLog 'Show-ReleaseNotesWindow: XAML не распознан'; return }
-    $ndlg.Owner = $window
-    $body = $ndlg.FindName('NotesText')
-    if ($body) {
-        $body.Text = if ($text) { $text } else { 'Список исправлений пуст в этой сборке.' }
-    }
-    $close = $ndlg.FindName('NotesClose')
-    if ($close) { $close.Add_Click({ $ndlg.Close() }) }
-    $ndlg.Add_MouseLeftButtonDown({ try { $ndlg.DragMove() } catch { Write-Debug 'notes drag failed' } })
-    [void]$ndlg.ShowDialog()
-}
-
 function Show-AboutWindow {
     param([switch]$AutoCheck)
     [xml]$aboutXaml = Expand-XamlNamespace -Text @'
@@ -2539,8 +2491,10 @@ function Show-AboutWindow {
         <Border x:Name="AboutLogBox" Margin="0,14,0,0" Padding="8,6" Width="508"
                 Background="#232323" BorderBrush="#333333" BorderThickness="1" CornerRadius="6"
                 Visibility="Collapsed">
-          <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
-                     Foreground="#9A9A9A" TextWrapping="NoWrap" LineHeight="15"/>
+          <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
+                       Foreground="#9A9A9A" TextWrapping="NoWrap" LineHeight="15"/>
+          </ScrollViewer>
         </Border>
       </StackPanel>
     </Grid>
@@ -2565,8 +2519,15 @@ function Show-AboutWindow {
         # browser is only a fallback for a build without the embedded list.
         $showNotes = {
             try {
-                if ($script:ChangelogText) { Show-ReleaseNotesWindow }
-                else { Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest' }
+                $text = if ($script:ChangelogText) { $script:ChangelogText } else { '' }
+                $lines = @(($text -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -First 24)
+                if ($lines.Count -eq 0) {
+                    # No embedded notes in this build: open the published list.
+                    Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest'
+                    return
+                }
+                & $showLog $lines
+                & $setState 'Что нового и исправления' $null
             } catch {
                 try { Add-DeviceLog ('Show release notes failed: ' + $_.Exception.Message) } catch { Write-Debug 'release notes log failed' }
             }
