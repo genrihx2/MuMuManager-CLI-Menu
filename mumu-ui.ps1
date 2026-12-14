@@ -340,8 +340,19 @@ function Save-InstanceMeta {
         if (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf) {
             try { $existing = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json; foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value } } catch { Write-Debug "settings read failed: $($_.Exception.Message)" }
         }
-        if (-not $obj.Contains('Notes')) { $obj['Notes'] = [ordered]@{} }
-        if (-not $obj.Contains('Tags')) { $obj['Tags'] = [ordered]@{} }
+        if (-not $obj.Contains('Notes') -or $null -eq $obj['Notes']) { $obj['Notes'] = [ordered]@{} }
+        if (-not $obj.Contains('Tags') -or $null -eq $obj['Tags']) { $obj['Tags'] = [ordered]@{} }
+        # Convert PSCustomObject to hashtable if needed
+        if ($obj['Notes'] -is [System.Management.Automation.PSCustomObject]) {
+            $ht = [ordered]@{}
+            foreach ($p in $obj['Notes'].PSObject.Properties) { $ht[$p.Name] = $p.Value }
+            $obj['Notes'] = $ht
+        }
+        if ($obj['Tags'] -is [System.Management.Automation.PSCustomObject]) {
+            $ht = [ordered]@{}
+            foreach ($p in $obj['Tags'].PSObject.Properties) { $ht[$p.Name] = $p.Value }
+            $obj['Tags'] = $ht
+        }
         $obj['Notes'][$Index] = $Note
         $obj['Tags'][$Index] = @($Tags)
         $json = $obj | ConvertTo-Json -Compress -Depth 5
