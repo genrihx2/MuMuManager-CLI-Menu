@@ -27,4 +27,18 @@ jobs:
           fi
           git remote add depot "https://x-token@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu" 2>/dev/null || true
           git remote set-url depot "https://x-token:${DEPOT_TOKEN}@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu"
-          git push depot main
+          # Two pushes can race: another run may update Depot to this same
+          # commit before this job pushes. The push then fails with a stale
+          # "expected <old> but got <new>" lease error even though Depot is
+          # already correct. Treat that case as success.
+          if git push depot main; then
+            exit 0
+          fi
+          remote_sha="$(git ls-remote depot refs/heads/main | awk '{print $1}')"
+          local_sha="$(git rev-parse HEAD)"
+          if [ "$remote_sha" = "$local_sha" ]; then
+            echo "Depot already has $local_sha; sync is complete."
+            exit 0
+          fi
+          echo "Depot push failed: depot=$remote_sha local=$local_sha" >&2
+          exit 1
