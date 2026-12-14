@@ -3559,16 +3559,23 @@ $ui.DeleteButton.Add_Click({
         $bw.add_RunWorkerCompleted({
             param($s, $e)
             try {
+                if ($e.Error) { throw $e.Error }
                 $r = $e.Result
                 if ($doBackup) { Add-DeviceLog ("auto-backup {0} -> {1}" -f $i, $r.BackupText) }
                 Add-DeviceLog ("delete {0} -> {1}" -f $i, $r.DeleteText)
-                $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
-                Update-View
-                if ($still) { Set-Status "Устройство${i} всё ещё в списке — см. лог" }
-                elseif ($r.DeleteOk) { Set-Status "Устройство${i} удалено" }
-                else { Set-Status 'Удаление не удалось — см. лог' }
-            } catch { Write-Debug ("Delete completed handler failed: " + $_.Exception.Message) }
-            $ui.DeleteButton.IsEnabled = $true
+                if ($r.DeleteOk) {
+                    $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
+                    Update-View
+                    if ($still) { Set-Status "Устройство${i} всё ещё в списке — см. лог" }
+                    else { Set-Status "Устройство${i} удалено" }
+                } else {
+                    Set-Status 'Удаление не удалось — см. лог' }
+            } catch {
+                Write-Debug ("Delete completed handler failed: " + $_.Exception.Message)
+                Set-Status 'Удаление не удалось — см. лог'
+            } finally {
+                $ui.DeleteButton.IsEnabled = $true
+            }
         }.GetNewClosure())
         $bw.RunWorkerAsync()
     })
@@ -3800,6 +3807,7 @@ $window.Add_Loaded({
         $bw.add_RunWorkerCompleted({
             param($s, $e)
             try {
+                if ($e.Error) { throw $e.Error }
                 $remote = $e.Result
                 $verFile = Join-Path $PSScriptRoot '.version'
                 $local = if (Test-Path $verFile) { (Get-Content -LiteralPath $verFile -Raw).Trim() } else { '' }
