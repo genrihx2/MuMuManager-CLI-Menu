@@ -3742,6 +3742,25 @@ $window.Add_Loaded({
         Add-DeviceLog -Key 'UiStarted'
         if ($script:Mgr) { Add-DeviceLog "MuMuManager: $script:Mgr" } else { Add-DeviceLog -Key 'MgrNotFoundShort' }
         Update-View
+        # Silent update check in background.
+        $bw = New-Object System.ComponentModel.BackgroundWorker
+        $bw.DoWork += {
+            param($s, $e)
+            try { $e.Result = (Invoke-RestMethod -Uri 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest' -TimeoutSec 10).tag_name } catch { $e.Result = $null }
+        }.GetNewClosure()
+        $bw.RunWorkerCompleted += {
+            param($s, $e)
+            try {
+                $remote = $e.Result
+                $verFile = Join-Path $PSScriptRoot '.version'
+                $local = if (Test-Path $verFile) { (Get-Content -LiteralPath $verFile -Raw).Trim() } else { '' }
+                if ($remote -and $remote -ne $local) {
+                    $res = [System.Windows.MessageBox]::Show(("Доступна новая версия {0} (установлена {1}). Открыть страницу обновлений?" -f $remote, $local), 'Обновление', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Information)
+                    if ($res -eq 'Yes') { Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest' }
+                }
+            } catch { Write-Debug ("Silent update check failed: " + $_.Exception.Message) }
+        }.GetNewClosure()
+        $bw.RunWorkerAsync()
     })
 
 $window.Add_Closing({
