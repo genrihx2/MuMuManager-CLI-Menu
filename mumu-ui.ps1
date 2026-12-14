@@ -141,7 +141,7 @@ function Save-UiSettings {
             try {
                 $existing = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
                 foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value }
-            } catch { }
+            } catch { Write-Debug "Save-UiSettings: existing settings read failed: $($_.Exception.Message)" }
         }
         $obj['Language'] = $Language
         $obj['MuMuPath'] = $MuMuPath

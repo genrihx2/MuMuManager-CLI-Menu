@@ -4307,7 +4307,7 @@ function Set-UpdateChannelSetting {
             try {
                 $existing = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
                 foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value }
-            } catch { }
+            } catch { Write-Debug "Update channel settings read failed: $($_.Exception.Message)" }
         }
         $obj['UpdateChannel'] = $Channel
         $json = $obj | ConvertTo-Json -Compress
