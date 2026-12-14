@@ -833,6 +833,39 @@ function Invoke-CurlGet {
     return $null
 }
 
+# Latest published GitHub release tag, used as the version floor for the
+# Depot and GitFlic mirrors. A mirror can lag main; installing an older
+# release from it would silently downgrade the install. Only the GitHub
+# release endpoint is authoritative here: the CDN .version can name the
+# next release before that release is published. Returns '' when GitHub
+# cannot answer - callers then warn and continue without the check.
+function Get-LatestGitHubTag {
+    $tag = ''
+    $json = Invoke-CurlGet "$apiBase/releases/latest"
+    if ($json) {
+        try {
+            $release = $json | ConvertFrom-Json
+            if ($release.tag_name) { $tag = [string]$release.tag_name }
+        } catch { Write-Debug "Latest release parse failed: $($_.Exception.Message)" }
+    }
+    return $tag
+}
+
+function Test-MirrorIsBehind {
+    # True only when both tags parse and the mirror is older than the
+    # latest release. Unknown tags never block an update on their own.
+    param([string]$MirrorTag, [string]$LatestTag)
+    if (-not $MirrorTag -or -not $LatestTag) { return $false }
+    try {
+        $m = [version]($MirrorTag.Trim().TrimStart([char[]]@('v', 'V')))
+        $l = [version]($LatestTag.Trim().TrimStart([char[]]@('v', 'V')))
+        return ($m -lt $l)
+    } catch {
+        Write-Debug "Version compare failed ($MirrorTag vs $LatestTag): $($_.Exception.Message)"
+        return $false
+    }
+}
+
 # ── Helper: mirror download (jsDelivr first, then raw) ──────────────
 # Same pinned commit, byte-identical bodies. -s without -S keeps curl quiet:
 # a 403 here (.cmd files are refused by jsDelivr) is expected and handled by
@@ -1420,6 +1453,17 @@ if ($PreferredSource -eq 'depot') {
     } else {
         $depotBundle = Get-DepotUpdateBundle -Files $files -DepotRepo $repo
     }
+    if ($depotBundle) {
+        $latestTag = Get-LatestGitHubTag
+        if (-not $latestTag) {
+            Write-Host '  Could not check the latest GitHub release - installing the Depot bundle without a freshness check.' -ForegroundColor Yellow
+        } elseif (Test-MirrorIsBehind -MirrorTag $depotBundle.Version -LatestTag $latestTag) {
+            Write-Host "  Depot bundle is $($depotBundle.Version), but the latest GitHub release is $latestTag." -ForegroundColor Yellow
+            Write-Host '  Refusing to install an older version - using GitHub instead.' -ForegroundColor Yellow
+            Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            $depotBundle = $null
+        }
+    }
     if (-not $depotBundle) {
         Write-Host '  Depot source unavailable - using GitHub instead.' -ForegroundColor Yellow
     } else {
@@ -1484,6 +1528,17 @@ if ($PreferredSource -eq 'gitflic') {
         Write-Host '  -NoVerify does not apply to the GitFlic source (clone integrity + version consistency is the check) - using GitHub.' -ForegroundColor Yellow
     } else {
         $gitflicBundle = Get-GitFlicUpdateBundle -Files $files
+    }
+    if ($gitflicBundle) {
+        $latestTag = Get-LatestGitHubTag
+        if (-not $latestTag) {
+            Write-Host '  Could not check the latest GitHub release - installing the GitFlic bundle without a freshness check.' -ForegroundColor Yellow
+        } elseif (Test-MirrorIsBehind -MirrorTag $gitflicBundle.Version -LatestTag $latestTag) {
+            Write-Host "  GitFlic bundle is $($gitflicBundle.Version), but the latest GitHub release is $latestTag." -ForegroundColor Yellow
+            Write-Host '  Refusing to install an older version - using GitHub instead.' -ForegroundColor Yellow
+            Remove-Item -LiteralPath $gitflicBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            $gitflicBundle = $null
+        }
     }
     if (-not $gitflicBundle) {
         Write-Host '  GitFlic source unavailable - using GitHub instead.' -ForegroundColor Yellow

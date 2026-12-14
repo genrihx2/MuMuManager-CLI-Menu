@@ -814,11 +814,10 @@ try {
         # instead of hitting the live API. The block must know the remote
         # version (plan says what WILL be installed) and must run before
         # the lock, backup and download loop - the first mutation points.
-        # The Depot source has its own dry-run plan earlier in the file (it
-        # never calls api.github.com, so it cannot sit after the version
-        # check). Anchor every index on the GitHub path, i.e. after the
-        # releases/latest read.
-        $idxRemote = $bRaw.IndexOf('releases/latest')
+        # The Depot and GitFlic sources have their own dry-run plans earlier
+        # in the file. Anchor every index on the GitHub path's release read,
+        # not on the freshness check those mirrors now perform.
+        $idxRemote = $bRaw.IndexOf('$releaseJson = Invoke-CurlGet "$apiBase/releases/latest"')
         $idxWhatIf = $bRaw.IndexOf('if ($WhatIf) {', [Math]::Max(0, $idxRemote))
         $idxLock   = $bRaw.IndexOf('New-UpdateLock -Dir $TargetDir', [Math]::Max(0, $idxWhatIf))
         $idxLoop   = $bRaw.IndexOf('foreach ($f in $files)', [Math]::Max(0, $idxWhatIf))
@@ -901,6 +900,31 @@ try {
     Assert-True -Name 'cached branch does not overwrite cache with undefined ip' -Condition (-not ($cachedBlock -match '\$script:GitHubApiWorkingIp = \$ip')) -Detail 'broken cache assignment remains'
     Assert-True -Name 'known GitHub IP list is present' -Condition ($bRaw -match "140\.82\.121\.6") -Detail 'known IP list missing'
     Assert-True -Name 'transport failure codes include 28 (timeout)' -Condition ($bRaw -match '@\(6, 7, 28, 35, 52, 55, 56\)') -Detail 'transport codes missing'
+
+    # ── T18: version floor for Depot and GitFlic ─────────────────────
+    Write-Host 'T18: Depot/GitFlic mirrors must not install older releases' -ForegroundColor Cyan
+    $mirrorFn = $ast.FindAll({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-MirrorIsBehind'
+    }, $true) | Select-Object -First 1
+    if (-not $mirrorFn) { throw 'Test-MirrorIsBehind function not found in bootstrap-update.ps1' }
+    . ([scriptblock]::Create($mirrorFn.Extent.Text))
+    $latestFn = $ast.FindAll({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-LatestGitHubTag'
+    }, $true) | Select-Object -First 1
+    if (-not $latestFn) { throw 'Get-LatestGitHubTag function not found in bootstrap-update.ps1' }
+    $latestText = $latestFn.Extent.Text
+    Assert-True -Name 'version floor asks only GitHub releases/latest' -Condition ($latestText -match 'releases/latest') -Detail 'GitHub release lookup missing'
+    Assert-True -Name 'version floor has no CDN fallback' -Condition (-not ($latestText -match 'cdn\.jsdelivr')) -Detail 'CDN fallback still present in the version floor'
+    Assert-True -Name 'older mirror tag is behind' -Condition (Test-MirrorIsBehind -MirrorTag 'v10.4.105' -LatestTag 'v10.4.106') -Detail 'older tag was not detected'
+    Assert-True -Name 'equal tag is not behind' -Condition (-not (Test-MirrorIsBehind -MirrorTag 'v10.4.106' -LatestTag 'v10.4.106')) -Detail 'equal tag was treated as behind'
+    Assert-True -Name 'newer mirror tag is not behind' -Condition (-not (Test-MirrorIsBehind -MirrorTag 'v10.4.107' -LatestTag 'v10.4.106')) -Detail 'newer tag was treated as behind'
+    Assert-True -Name 'unknown mirror tag is not behind' -Condition (-not (Test-MirrorIsBehind -MirrorTag '' -LatestTag 'v10.4.106')) -Detail 'empty tag was treated as behind'
+    Assert-True -Name 'unknown latest tag is not behind' -Condition (-not (Test-MirrorIsBehind -MirrorTag 'v10.4.106' -LatestTag '')) -Detail 'empty latest tag was treated as behind'
+    Assert-True -Name 'Depot checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$depotBundle\.Version -LatestTag \$latestTag') -Detail 'Depot freshness check missing'
+    Assert-True -Name 'GitFlic checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$gitflicBundle\.Version -LatestTag \$latestTag') -Detail 'GitFlic freshness check missing'
+    Assert-True -Name 'both mirrors fall back with the same refusal text' -Condition (([regex]::Matches($bRaw, 'Refusing to install an older version - using GitHub instead\.')).Count -eq 2) -Detail 'refusal text is missing from one mirror path'
 
     $passCount = 0
     if ($script:failures -eq 0) { $passCount = 1 }
