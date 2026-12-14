@@ -36,7 +36,7 @@ Write-Host "PSScriptAnalyzer $((Get-Module PSScriptAnalyzer).Version)"
 # "Object reference not set to an instance of an object" on this repository
 # (PSScriptAnalyzer 1.25), which GitHub surfaces as a code scanning
 # configuration error, so we never use -Recurse.
-$skip = '[\\/](\.git|node_modules|\.tools|\.cloud-attachments)[\\/]'
+$skip = '[\\/](\.git|node_modules|\.tools|\.cloud-attachments|backup|backups)[\\/]'
 $files = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include '*.ps1', '*.psm1', '*.psd1' -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -notmatch $skip } |
         Sort-Object FullName)
