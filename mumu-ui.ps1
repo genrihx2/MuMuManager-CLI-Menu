@@ -101,9 +101,169 @@ $script:ChangelogText = @'
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
+$script:ApplyingLanguage = $false
+$script:LogEntries = [System.Collections.Generic.List[object]]::new()
 $script:LangStrings = @{
-  ru = @{ Title = 'MuMu Manager'; Close = 'Закрыть'; Apps = 'Приложения'; Launch = 'Запустить'; Stop = 'Остановить'; Clear = 'Очистить данные'; Uninstall = 'Удалить' }
-  en = @{ Title = 'MuMu Manager'; Close = 'Close'; Apps = 'Apps'; Launch = 'Launch'; Stop = 'Stop'; Clear = 'Clear data'; Uninstall = 'Uninstall' }
+  ru = @{
+    Title = 'MuMu Manager'
+    Close = 'Закрыть'
+    Devices = 'Устройства'
+    Apps = 'Приложения'
+    StatDevices = 'УСТРОЙСТВ'
+    StatRunning = 'ЗАПУЩЕНО'
+    Refresh = 'Обновить'
+    MuMuInstall = 'Установка MuMu'
+    Create = 'Создать устройство'
+    DeviceSettings = 'Настройки устройства'
+    Launch = 'Запустить'
+    Stop = 'Остановить'
+    Restart = 'Перезапустить'
+    Clone = 'Копировать'
+    Rename = 'Переименовать'
+    Backup = 'Резервная копия'
+    Restore = 'Восстановить'
+    Repair = 'Починить устройство'
+    Delete = 'Удалить'
+    AppsRefresh = 'Обновить список'
+    AppsInstall = 'Установить APK'
+    SystemApps = 'Системные'
+    DropHint = 'или перетащите .apk/.apkm в список'
+    FilterHint = 'Фильтр по имени пакета'
+    AppsPickDevice = 'Приложения: выберите устройство'
+    AppsPickFirst = 'Приложения: сначала выберите устройство'
+    AppsForDevice = 'Приложения: {0} (инстанс {1})'
+    AppsCount = '{0} из {1}'
+    MaxFps = 'Максимальный FPS'
+    Apply = 'Применить'
+    About = 'О программе'
+    CheckUpdates = 'Обновления'
+    Console = 'Консоль'
+    Journal = 'Журнал'
+    Settings = 'Настройки'
+    Clear = 'Очистить данные'
+    Uninstall = 'Удалить'
+    Ready = 'Готово'
+    UpdatedStatus = 'Обновлено {0}'
+    StateRunning = 'работает'
+    StateStarting = 'запускается'
+    StateStopped = 'остановлен'
+    MgrNotFound = 'MuMuManager.exe не найден — выберите установку в консольном меню [IN]'
+    ReadingDevices = 'читаю устройства...'
+    UiStarted = 'MuMu Manager: окно запущено.'
+    MgrNotFoundShort = 'MuMuManager.exe не найден.'
+    ReadingPackages = 'Читаю пакеты инстанса {0}...'
+    AppsStoppedStatus = 'Инстанс {0} не запущен - список приложений читается у работающего Android'
+    SettingsTitle = 'Настройки'
+    Language = 'Язык:'
+    ManagerPath = 'Путь к MuMuManager.exe:'
+    UpdateSource = 'Источник обновлений:'
+    UpdateChannel = 'Канал обновлений:'
+    Save = 'Сохранить'
+    LogRefreshTimeout = 'Обновление списка устройств: таймаут 15 с, список пуст'
+    LogSkipNotApk = 'пропуск (не .apk/.apkm): {0}'
+    LogSkipNotApkm = 'пропуск (не .apkm/.apks/.xapk): {0}'
+    LogApkNotFound = 'APK не найден: {0}'
+    LogPackageNotFound = 'Пакет не найден: {0}'
+    LogXamlNotRecognized = 'Show-{0}: XAML не распознан'
+    LogConsoleMenuOpened = 'Консольное меню открыто отдельным окном.'
+    LogMenuNotFound = 'mumu-menu.ps1 рядом не найден: {0}'
+    LogMenuOpenFailed = 'Не удалось открыть меню:{0}'
+    LogUnhandledException = 'Необработанное исключение: {0}'
+    LogUpdateStartFailed = 'Ошибка запуска обновления: {0}'
+    LogEngineNotInstalled = 'Движок Android {0} не установлен. Установлено: {1}. Поставьте движок через установщик MuMu или выберите доступную версию.'
+    LogDeviceStillInList = 'Устройство{0} осталось в списке менеджера — создавать заново небезопасно.'
+    LogDeviceRemoved = 'MuMu убрал устройство{0} из списка.'
+    LogInstallReason = 'install {0} -> причина: {1}'
+    LogNoApkIn = 'в {0} нет .apk'
+    LogHintNoAbi = 'APK не подходит по процессору: в нём нет библиотек для этого эмулятора. Возьмите сборку для arm64-v8a или x86_64 (обычно есть пометка arm, x86 или universal).'
+    LogHintNoSpace = 'В инстансе мало места: освободите его и повторите установку.'
+    LogHintBadSignature = 'Уже стоит версия с другой подписью: удалите приложение и установите заново.'
+    LogHintDowngrade = 'Версия ниже установленной: сначала удалите приложение.'
+    LogHintNewerAndroid = 'Приложение требует более новый Android, чем в этом инстансе.'
+    LogHintBadApk = 'APK повреждён или это не установочный файл.'
+    LogHintAdb = 'ADB не видит инстанс: запустите его и повторите.'
+    LogRaw = '{0}'
+  }
+  en = @{
+    Title = 'MuMu Manager'
+    Close = 'Close'
+    Devices = 'Devices'
+    Apps = 'Apps'
+    StatDevices = 'DEVICES'
+    StatRunning = 'RUNNING'
+    Refresh = 'Refresh'
+    MuMuInstall = 'MuMu install'
+    Create = 'Create device'
+    DeviceSettings = 'Device settings'
+    Launch = 'Launch'
+    Stop = 'Stop'
+    Restart = 'Restart'
+    Clone = 'Clone'
+    Rename = 'Rename'
+    Backup = 'Backup'
+    Restore = 'Restore'
+    Repair = 'Repair device'
+    Delete = 'Delete'
+    AppsRefresh = 'Refresh list'
+    AppsInstall = 'Install APK'
+    SystemApps = 'System'
+    DropHint = 'or drop .apk/.apkm into the list'
+    FilterHint = 'Filter by package name'
+    AppsPickDevice = 'Apps: select a device'
+    AppsPickFirst = 'Apps: select a device first'
+    AppsForDevice = 'Apps: {0} (instance {1})'
+    AppsCount = '{0} of {1}'
+    MaxFps = 'Max FPS'
+    Apply = 'Apply'
+    About = 'About'
+    CheckUpdates = 'Updates'
+    Console = 'Console'
+    Journal = 'Journal'
+    Settings = 'Settings'
+    Clear = 'Clear data'
+    Uninstall = 'Uninstall'
+    Ready = 'Ready'
+    UpdatedStatus = 'Updated {0}'
+    StateRunning = 'running'
+    StateStarting = 'starting'
+    StateStopped = 'stopped'
+    MgrNotFound = 'MuMuManager.exe not found — choose an install in the console menu [IN]'
+    ReadingDevices = 'reading devices...'
+    UiStarted = 'MuMu Manager: window started.'
+    MgrNotFoundShort = 'MuMuManager.exe not found.'
+    ReadingPackages = 'Reading packages for instance {0}...'
+    AppsStoppedStatus = 'Instance {0} is not running - the app list needs a running Android'
+    SettingsTitle = 'Settings'
+    Language = 'Language:'
+    ManagerPath = 'MuMuManager.exe path:'
+    UpdateSource = 'Update source:'
+    UpdateChannel = 'Update channel:'
+    Save = 'Save'
+    LogRefreshTimeout = 'Device list update: 15 s timeout, list empty'
+    LogSkipNotApk = 'skip (not .apk/.apkm): {0}'
+    LogSkipNotApkm = 'skip (not .apkm/.apks/.xapk): {0}'
+    LogApkNotFound = 'APK not found: {0}'
+    LogPackageNotFound = 'Package not found: {0}'
+    LogXamlNotRecognized = 'Show-{0}: XAML not recognized'
+    LogConsoleMenuOpened = 'Console menu opened in a separate window.'
+    LogMenuNotFound = 'mumu-menu.ps1 not found nearby: {0}'
+    LogMenuOpenFailed = 'Failed to open menu:{0}'
+    LogUnhandledException = 'Unhandled exception: {0}'
+    LogUpdateStartFailed = 'Update start failed: {0}'
+    LogEngineNotInstalled = 'Android engine {0} is not installed. Installed: {1}. Install the engine via the MuMu installer or choose an available version.'
+    LogDeviceStillInList = 'Device{0} is still in the manager list - recreating is unsafe.'
+    LogDeviceRemoved = 'MuMu removed device{0} from the list.'
+    LogInstallReason = 'install {0} -> reason: {1}'
+    LogNoApkIn = 'no .apk in {0}'
+    LogHintNoAbi = 'APK is not compatible with this CPU: it has no libraries for this emulator. Get a build for arm64-v8a or x86_64 (usually marked arm, x86 or universal).'
+    LogHintNoSpace = 'Not enough space in the instance: free it up and retry.'
+    LogHintBadSignature = 'A version with a different signature is already installed: uninstall the app and install again.'
+    LogHintDowngrade = 'Version is lower than installed: uninstall the app first.'
+    LogHintNewerAndroid = 'The app requires a newer Android than this instance.'
+    LogHintBadApk = 'APK is damaged or not an installer.'
+    LogHintAdb = 'ADB does not see the instance: start it and retry.'
+    LogRaw = '{0}'
+  }
 }
 function Write-UiLog {
     param([string]$Level = 'INFO', [string]$Message)
@@ -199,7 +359,7 @@ function Get-UpdateFallbackChain {
 }
 function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
-    $w.Title = 'Настройки'
+    $w.Title = L 'SettingsTitle'
     $w.Width = 420
     $w.Height = 300
     $w.WindowStartupLocation = 'CenterOwner'
@@ -207,7 +367,7 @@ function Show-AppSettingsWindow {
     $sp = New-Object System.Windows.Controls.StackPanel
     $sp.Margin = '12'
     $lbl = New-Object System.Windows.Controls.TextBlock
-    $lbl.Text = 'Язык:'
+    $lbl.Text = L 'Language'
     $sp.Children.Add($lbl) | Out-Null
     $cb = New-Object System.Windows.Controls.ComboBox
     $cb.Items.Add('Русский') | Out-Null
@@ -215,14 +375,14 @@ function Show-AppSettingsWindow {
     $cb.SelectedIndex = if ($script:CurrentLang -eq 'en') { 1 } else { 0 }
     $sp.Children.Add($cb) | Out-Null
     $lbl2 = New-Object System.Windows.Controls.TextBlock
-    $lbl2.Text = 'Путь к MuMuManager.exe:'
+    $lbl2.Text = L 'ManagerPath'
     $lbl2.Margin = '0,8,0,0'
     $sp.Children.Add($lbl2) | Out-Null
     $tb = New-Object System.Windows.Controls.TextBox
     $tb.Text = $script:Mgr
     $sp.Children.Add($tb) | Out-Null
     $lbl3 = New-Object System.Windows.Controls.TextBlock
-    $lbl3.Text = 'Источник обновлений:'
+    $lbl3.Text = L 'UpdateSource'
     $lbl3.Margin = '0,8,0,0'
     $sp.Children.Add($lbl3) | Out-Null
     $cbSrc = New-Object System.Windows.Controls.ComboBox
@@ -233,7 +393,7 @@ function Show-AppSettingsWindow {
     $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } elseif ($script:UpdateSource -eq 'gitflic') { 3 } else { 0 }
     $sp.Children.Add($cbSrc) | Out-Null
     $lbl4 = New-Object System.Windows.Controls.TextBlock
-    $lbl4.Text = 'Канал обновлений:'
+    $lbl4.Text = L 'UpdateChannel'
     $lbl4.Margin = '0,8,0,0'
     $sp.Children.Add($lbl4) | Out-Null
     $cbCh = New-Object System.Windows.Controls.ComboBox
@@ -242,7 +402,7 @@ function Show-AppSettingsWindow {
     $cbCh.SelectedIndex = if ($script:UpdateChannel -eq 'beta') { 1 } else { 0 }
     $sp.Children.Add($cbCh) | Out-Null
     $btn = New-Object System.Windows.Controls.Button
-    $btn.Content = 'Сохранить'
+    $btn.Content = L 'Save'
     $btn.Margin = '0,8,0,0'
     $btn.Add_Click({
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
@@ -250,6 +410,8 @@ function Show-AppSettingsWindow {
         $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitflic' } else { 'github' }
         $script:UpdateChannel = if ($cbCh.SelectedIndex -eq 1) { 'beta' } else { 'stable' }
         Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel
+        Apply-Language
+        Update-View
         $w.Close()
     })
     $sp.Children.Add($btn) | Out-Null
@@ -497,25 +659,61 @@ function Get-Brush {
     return $script:Brush[$Hex]
 }
 
+# Dark title bar and rounded window corners on Windows 10/11. The WPF
+# window keeps its normal frame, so resize, snap and system menu stay intact.
+if (-not ('DwmFrameHelper' -as [type])) {
+    Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class DwmFrameHelper {
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+}
+"@
+}
+function Set-DarkWindowFrame {
+    param([IntPtr]$Handle)
+    if ($Handle -eq [IntPtr]::Zero) { return }
+    $on = 1
+    foreach ($attr in @(20, 19)) {
+        try {
+            if ([DwmFrameHelper]::DwmSetWindowAttribute($Handle, $attr, [ref]$on, 4) -eq 0) { break }
+        } catch { Write-Debug "dark title attribute ${attr} failed: $($_.Exception.Message)" }
+    }
+    # #0F1016 caption, #E8E9EE text, #23242E border, rounded corners (Win11).
+    $caption = 0x0016100F
+    $text = 0x00EEE9E8
+    $border = 0x002E2423
+    $round = 2
+    foreach ($pair in @(@(35, $caption), @(36, $text), @(34, $border), @(33, $round))) {
+        $value = [int]$pair[1]
+        try { [void][DwmFrameHelper]::DwmSetWindowAttribute($Handle, [int]$pair[0], [ref]$value, 4) } catch { Write-Debug "window frame attribute $($pair[0]) failed: $($_.Exception.Message)" }
+    }
+}
+
 # --- window ----------------------------------------------------------------
 [xml]$xaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
-        Title="MuMu Manager" Height="760" Width="1080" MinHeight="580" MinWidth="900"
+        Title="MuMu Manager" Height="760" Width="1080" MinHeight="720" MinWidth="900"
         Background="#0F1016" Foreground="#E8E9EE" WindowStartupLocation="CenterScreen"
-        FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <Style x:Key="Accent" TargetType="Button">
       <Setter Property="Foreground" Value="#FFFFFF"/>
       <Setter Property="Background" Value="#2F7DF6"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Padding" Value="16,9"/>
+      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="bd" CornerRadius="9" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <Border x:Name="bd" CornerRadius="9" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -532,12 +730,16 @@ function Get-Brush {
       <Setter Property="Background" Value="#1C1D26"/>
       <Setter Property="Foreground" Value="#C9CAD3"/>
       <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="BorderBrush" Value="#2A2C38"/>
+      <Setter Property="BorderThickness" Value="1"/>
     </Style>
 
     <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource Accent}">
       <Setter Property="Background" Value="#3A1D22"/>
       <Setter Property="Foreground" Value="#FF8A8A"/>
       <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="BorderBrush" Value="#5A2A32"/>
+      <Setter Property="BorderThickness" Value="1"/>
     </Style>
 
     <Style TargetType="ListViewItem">
@@ -561,10 +763,118 @@ function Get-Brush {
       </Setter>
     </Style>
 
+    <Style x:Key="DarkCombo" TargetType="ComboBox">
+      <Setter Property="Background" Value="#12131B"/>
+      <Setter Property="Foreground" Value="#E3E6EE"/>
+      <Setter Property="BorderBrush" Value="#2A2C38"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                            IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="bd" CornerRadius="8"
+                            Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                            BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                            BorderThickness="{Binding BorderThickness, RelativeSource={RelativeSource AncestorType=ComboBox}}">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="22"/>
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter Grid.Column="0" Margin="9,0,0,0" VerticalAlignment="Center"
+                                          Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                          ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
+                        <Path Grid.Column="1" Data="M 0 0 L 4 4 L 8 0" Stroke="#8B8FA3" StrokeThickness="1.5"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="bd" Property="BorderBrush" Value="#3A3C4A"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
+                     PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                     AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                <Border Background="#1B1C26" BorderBrush="#2A2C38" BorderThickness="1" CornerRadius="8"
+                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="240" Margin="0,4,0,0">
+                  <ScrollViewer Margin="4">
+                    <ItemsPresenter/>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="ItemContainerStyle">
+        <Setter.Value>
+          <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#E3E6EE"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                  <Border x:Name="row" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="6">
+                    <ContentPresenter/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Setter TargetName="row" Property="Background" Value="#1A2233"/>
+                    </Trigger>
+                    <Trigger Property="IsSelected" Value="True">
+                      <Setter TargetName="row" Property="Background" Value="#1A2233"/>
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="Chip" TargetType="Border">
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="7,2"/>
       <Setter Property="Background" Value="#23242E"/>
+    </Style>
+
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="Background" Value="#14151D"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="{TemplateBinding Background}">
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Opacity="0" Focusable="False"/>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb>
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Border CornerRadius="5" Background="#3B3D4B" Margin="2"/>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Opacity="0" Focusable="False"/>
+                </Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
 
     <Style TargetType="TabItem">
@@ -614,23 +924,30 @@ function Get-Brush {
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
-        <StackPanel Grid.Column="0">
-          <TextBlock x:Name="Header" Text="MuMu Manager" FontSize="26" FontWeight="Bold"
-                     Foreground="#F2F4F8" Margin="0,0,0,4"/>
-          <TextBlock x:Name="SubHeader" Text="читаю устройства..." FontSize="12" Foreground="#7E8296"
-                     TextTrimming="CharacterEllipsis"/>
+        <StackPanel Grid.Column="0" Orientation="Horizontal">
+          <Border Width="42" Height="42" CornerRadius="12" Background="#2F7DF6"
+                  VerticalAlignment="Center" Margin="0,0,14,0">
+            <TextBlock Text="M" FontSize="21" FontWeight="Bold" Foreground="#FFFFFF"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="Header" Text="MuMu Manager" FontSize="26" FontWeight="Bold"
+                       Foreground="#F2F4F8" Margin="0,0,0,4"/>
+            <TextBlock x:Name="SubHeader" Text="читаю устройства..." FontSize="12" Foreground="#B8BCC8"
+                       TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Border Style="{StaticResource Chip}" Background="#1E2A3A" Margin="0,0,8,0" Padding="12,7">
             <StackPanel>
-              <TextBlock Text="УСТРОЙСТВ" FontSize="9" Foreground="#6E87A8" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="StatTotalLabel" Text="УСТРОЙСТВ" FontSize="9" Foreground="#6E87A8" HorizontalAlignment="Center"/>
               <TextBlock x:Name="StatTotal" Text="0" FontSize="19" FontWeight="Bold"
                          Foreground="#8CC4FF" HorizontalAlignment="Center"/>
             </StackPanel>
           </Border>
           <Border Style="{StaticResource Chip}" Background="#1B2C22" Padding="12,7">
             <StackPanel>
-              <TextBlock Text="ЗАПУЩЕНО" FontSize="9" Foreground="#6E9A7E" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="StatRunningLabel" Text="ЗАПУЩЕНО" FontSize="9" Foreground="#6E9A7E" HorizontalAlignment="Center"/>
               <TextBlock x:Name="StatRunning" Text="0" FontSize="19" FontWeight="Bold"
                          Foreground="#7EE2A8" HorizontalAlignment="Center"/>
             </StackPanel>
@@ -647,7 +964,7 @@ function Get-Brush {
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
 
-    <ListView x:Name="InstanceList" Grid.Row="0" Background="Transparent" BorderThickness="0"
+    <ListView x:Name="InstanceList" Grid.Row="0" Background="Transparent" BorderThickness="0" MinHeight="150"
               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListView.ItemTemplate>
         <DataTemplate>
@@ -691,7 +1008,7 @@ function Get-Brush {
       <StackPanel>
         <WrapPanel Margin="0,0,0,4">
           <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="MuMuInstallButton" Content="MuMu installation (choose active)" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+          <Button x:Name="MuMuInstallButton" Content="Установка MuMu" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="CreateButton" Content="Создать устройство" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
           <Button x:Name="SettingsButton" Content="Настройки устройства" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="LaunchButton" Content="Запустить" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
@@ -722,8 +1039,8 @@ function Get-Brush {
           <WrapPanel Grid.Row="0" Margin="0,0,0,8">
             <Button x:Name="AppsRefreshButton" Content="Обновить список" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
             <Button x:Name="AppsInstallButton" Content="Установить APK" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
-            <CheckBox x:Name="AppsSystemCheck" Content="Системные" Foreground="#8B8FA3" VerticalAlignment="Center" Margin="0,0,12,4"/>
-            <TextBlock Text="или перетащите .apk/.apkm в список" Foreground="#6E7286" FontSize="11" VerticalAlignment="Center" Margin="0,0,0,4"/>
+            <CheckBox x:Name="AppsSystemCheck" Content="Системные" Foreground="#B8BCC8" VerticalAlignment="Center" Margin="0,0,12,4"/>
+            <TextBlock x:Name="AppsDropHint" Text="или перетащите .apk/.apkm в список" Foreground="#B8BCC8" FontSize="11" VerticalAlignment="Center" Margin="0,0,0,4"/>
           </WrapPanel>
 
           <Grid Grid.Row="1" Margin="0,0,0,8">
@@ -736,7 +1053,7 @@ function Get-Brush {
                      CaretBrush="#8CC4FF" Padding="8,5" VerticalContentAlignment="Center"
                      ToolTip="Фильтр по имени пакета"/>
             <TextBlock x:Name="AppsHeader" Grid.Column="1" Text="Приложения: выберите устройство"
-                       Foreground="#7E8296" FontSize="12" VerticalAlignment="Center"
+                       Foreground="#B8BCC8" FontSize="12" VerticalAlignment="Center"
                        Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
           </Grid>
 
@@ -771,7 +1088,7 @@ function Get-Brush {
             <Button x:Name="AppsStopButton" Content="Force-stop" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
             <Button x:Name="AppsClearButton" Content="Очистить данные" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
             <Button x:Name="AppsUninstallButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,8,0"/>
-            <TextBlock x:Name="AppsCountText" Foreground="#6E7286" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0"/>
+            <TextBlock x:Name="AppsCountText" Foreground="#B8BCC8" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0"/>
           </WrapPanel>
         </Grid>
       </TabItem>
@@ -779,16 +1096,18 @@ function Get-Brush {
 
     <Border Grid.Row="4" CornerRadius="12" Background="#14151D" Padding="12" Margin="0,8,0,0">
       <WrapPanel>
-        <TextBlock Text="Максимальный FPS" VerticalAlignment="Center" Foreground="#8B8FA3"
+        <TextBlock x:Name="FpsLabel" Text="Максимальный FPS" VerticalAlignment="Center" Foreground="#B8BCC8"
                     Margin="2,0,10,4" FontSize="12"/>
         <TextBox x:Name="FpsBox" Width="86" Height="32" Margin="0,0,8,4" FontSize="13"
                  Background="#12131B" Foreground="#E3E6EE" BorderBrush="#2A2C38" BorderThickness="1"
                  CaretBrush="#8CC4FF" Padding="8,6" VerticalContentAlignment="Center"/>
         <Button x:Name="ApplyFpsButton" Content="Применить" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
-        <Button x:Name="UpdateButton" Content="Обновить программу" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-        <Button x:Name="CheckUpdatesButton" Content="Check for updates" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-        <Button x:Name="CliButton" Content="Консольное меню" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-        <ComboBox x:Name="LanguageBox" Width="90" Margin="0,0,8,4" VerticalContentAlignment="Center">
+        <Button x:Name="UpdateButton" Content="О программе" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+        <Button x:Name="CheckUpdatesButton" Content="Обновления" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+        <Button x:Name="CliButton" Content="Консоль" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+        <Button x:Name="JournalButton" Content="Журнал" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+        <ComboBox x:Name="LanguageBox" Width="96" Height="32" Margin="0,0,8,4" VerticalContentAlignment="Center"
+                  Style="{StaticResource DarkCombo}">
           <ComboBoxItem Content="Русский" IsSelected="True"/>
           <ComboBoxItem Content="English"/>
         </ComboBox>
@@ -799,13 +1118,13 @@ function Get-Brush {
 
     <Border Grid.Row="5" CornerRadius="12" Background="#0C0D12" BorderBrush="#1E1F29"
             BorderThickness="1" Margin="0,8,0,0" Padding="2">
-      <TextBox x:Name="LogBox" Background="Transparent" Foreground="#A9AEC0" BorderThickness="0"
-                FontFamily="Consolas" FontSize="12" IsReadOnly="True" Padding="10,8"
-                VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+      <TextBox x:Name="LogBox" Background="Transparent" BorderThickness="0"
+                FontFamily="Consolas" FontSize="13" IsReadOnly="True" Padding="10,8"
+                TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
     </Border>
 
     <TextBlock x:Name="StatusText" Grid.Row="6" Margin="4,10,0,0" FontSize="12"
-                Foreground="#7E8296" Text="Готово"/>
+                Text="Готово"/>
   </Grid>
 </Window>
 '@
@@ -830,25 +1149,129 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
-foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
-        'CliButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
-        'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
+foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
+        'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
+        'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
     $ui[$name] = $window.FindName($name)
 }
 
+$window.Add_SourceInitialized({
+    try {
+        $helper = New-Object System.Windows.Interop.WindowInteropHelper($window)
+        Set-DarkWindowFrame -Handle $helper.Handle
+    } catch { Write-Debug "dark frame failed: $($_.Exception.Message)" }
+})
+
 function Add-DeviceLog {
-    param([string]$Text)
-    try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f (Get-Date).ToString('HH:mm:ss'), $Text)) } catch { Write-Debug ("LogBox append failed: " + $_.Exception.Message) }
+    param(
+        [string]$Text = '',
+        [string]$Key = '',
+        [object[]]$Args = @()
+    )
+    if (-not $script:LogEntries) { $script:LogEntries = [System.Collections.Generic.List[object]]::new() }
+    $time = (Get-Date).ToString('HH:mm:ss')
+    [void]$script:LogEntries.Add([pscustomobject]@{ Time = $time; Key = $Key; Args = $Args; Text = $Text })
+    $rendered = if ($Key) { try { (L $Key) -f $Args } catch { $Key } } else { $Text }
+    try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $time, $rendered)) } catch { Write-Debug ("LogBox append failed: " + $_.Exception.Message) }
     try { $ui.LogBox.ScrollToEnd() } catch { Write-Debug ("LogBox scroll failed: " + $_.Exception.Message) }
-    Write-UiLog -Level 'INFO' -Message $Text
+    Write-UiLog -Level 'INFO' -Message $rendered
+}
+
+function Render-Log {
+    try {
+        if (-not $script:LogEntries) { return }
+        if ($ui.LogBox.PSObject.Properties.Name -contains 'Text') { $ui.LogBox.Text = '' }
+        foreach ($entry in $script:LogEntries) {
+            $translated = if ($entry.Key) { try { (L $entry.Key) -f $entry.Args } catch { $entry.Key } } else { $entry.Text }
+            try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $entry.Time, $translated)) } catch { $ui.LogBox.Text = $ui.LogBox.Text + ("[{0}] {1}`r`n" -f $entry.Time, $translated) }
+        }
+        try { $ui.LogBox.ScrollToEnd() } catch { }
+    } catch { Write-Debug ("Render-Log failed: " + $_.Exception.Message) }
 }
 
 function Set-Status {
     param([string]$Text)
     $ui.StatusText.Text = $Text
     $window.Dispatcher.Invoke([Action] {}, 'Background')
+}
+
+function Set-UiValue {
+    param($Element, [string]$Value, [string]$Property = 'Content')
+    if (-not $Element) { return }
+    try { $Element.$Property = $Value } catch { Write-Debug ("ui value set failed: " + $_.Exception.Message) }
+}
+
+function Apply-Language {
+    $script:ApplyingLanguage = $true
+    try {
+        if ($ui.LanguageBox) { $ui.LanguageBox.SelectedIndex = if ($script:CurrentLang -eq 'en') { 1 } else { 0 } }
+    } finally {
+        $script:ApplyingLanguage = $false
+    }
+    Set-UiValue $window (L 'Title') 'Title'
+    Set-UiValue $ui.DevicesTab (L 'Devices') 'Header'
+    Set-UiValue $ui.AppsTab (L 'Apps') 'Header'
+    Set-UiValue $ui.StatTotalLabel (L 'StatDevices') 'Text'
+    Set-UiValue $ui.StatRunningLabel (L 'StatRunning') 'Text'
+    Set-UiValue $ui.SubHeader (L 'ReadingDevices') 'Text'
+    Set-UiValue $ui.RefreshButton (L 'Refresh')
+    Set-UiValue $ui.MuMuInstallButton (L 'MuMuInstall')
+    Set-UiValue $ui.CreateButton (L 'Create')
+    Set-UiValue $ui.SettingsButton (L 'DeviceSettings')
+    Set-UiValue $ui.LaunchButton (L 'Launch')
+    Set-UiValue $ui.StopButton (L 'Stop')
+    Set-UiValue $ui.RestartButton (L 'Restart')
+    Set-UiValue $ui.CloneButton (L 'Clone')
+    Set-UiValue $ui.RenameButton (L 'Rename')
+    Set-UiValue $ui.BackupButton (L 'Backup')
+    Set-UiValue $ui.RestoreButton (L 'Restore')
+    Set-UiValue $ui.RepairButton (L 'Repair')
+    Set-UiValue $ui.DeleteButton (L 'Delete')
+    Set-UiValue $ui.AppsRefreshButton (L 'AppsRefresh')
+    Set-UiValue $ui.AppsInstallButton (L 'AppsInstall')
+    Set-UiValue $ui.AppsSystemCheck (L 'SystemApps')
+    Set-UiValue $ui.AppsDropHint (L 'DropHint') 'Text'
+    Set-UiValue $ui.AppsFilterBox (L 'FilterHint') 'ToolTip'
+    Set-UiValue $ui.AppsLaunchButton (L 'Launch')
+    Set-UiValue $ui.AppsStopButton (L 'Stop')
+    Set-UiValue $ui.AppsClearButton (L 'Clear')
+    Set-UiValue $ui.AppsUninstallButton (L 'Uninstall')
+    Set-UiValue $ui.FpsLabel (L 'MaxFps') 'Text'
+    Set-UiValue $ui.ApplyFpsButton (L 'Apply')
+    Set-UiValue $ui.UpdateButton (L 'About')
+    Set-UiValue $ui.CheckUpdatesButton (L 'CheckUpdates')
+    Set-UiValue $ui.CliButton (L 'Console')
+    Set-UiValue $ui.JournalButton (L 'Journal')
+    Set-UiValue $ui.AppSettingsButton (L 'Settings')
+    Set-UiValue $ui.ExitButton (L 'Close')
+    Set-UiValue $ui.StatusText (L 'Ready') 'Text'
+    $rows = $ui.InstanceList.ItemsSource
+    if ($rows) {
+        foreach ($row in $rows) {
+            if ($row -and $row.PSObject.Properties.Name -contains 'StateKey') {
+                switch ($row.StateKey) {
+                    'running' { $row.StateLabel = L 'StateRunning' }
+                    'starting' { $row.StateLabel = L 'StateStarting' }
+                    default { $row.StateLabel = L 'StateStopped' }
+                }
+            }
+        }
+        $idx = $ui.InstanceList.SelectedIndex
+        $ui.InstanceList.ItemsSource = $null
+        $ui.InstanceList.ItemsSource = $rows
+        if ($idx -ge 0 -and $idx -lt $rows.Count) { $ui.InstanceList.SelectedIndex = $idx }
+        $ui.StatRunning.Text = [string](@($rows | Where-Object { $_.StateKey -eq 'running' }).Count)
+    }
+    Render-Log
+    $sel = $ui.InstanceList.SelectedItem
+    if ($sel) {
+        Set-UiValue $ui.AppsHeader ((L 'AppsForDevice') -f $sel.Name, $sel.Index) 'Text'
+    } else {
+        Set-UiValue $ui.AppsHeader (L 'AppsPickFirst') 'Text'
+    }
+    try { Update-AppsView } catch { Write-Debug ("apps view language update failed: " + $_.Exception.Message) }
 }
 
 function Invoke-Mgr {
@@ -904,6 +1327,7 @@ function Get-FrameLimitMap {
 
 function Convert-InstanceRows {
     param($InfoJson, $FpsJson)
+    if (-not (Get-Command L -ErrorAction SilentlyContinue)) { function L { param($Key) $Key } }
     $json = $null
     try { $json = $InfoJson | ConvertFrom-Json } catch { Write-Debug "instance info is not JSON: $($_.Exception.Message)" }
     if (-not $json) { return @() }
@@ -929,12 +1353,14 @@ function Convert-InstanceRows {
         elseif ($inst.is_process_started -eq $true) { $state = 'starting' }
         elseif ($inst.player_state) { $state = [string]$inst.player_state }
 
-        switch ($state) {
-            'running' { $label = 'работает'; $dot = '#5BE39B'; $chip = '#173A28'; $idx = '#1F6F4A' }
-            'starting' { $label = 'запускается'; $dot = '#F0C64A'; $chip = '#3A3218'; $idx = '#7A5E1F' }
-            default { $label = 'остановлен'; $dot = '#7A8095'; $chip = '#20222C'; $idx = '#2C3350' }
+        $stateKey = if ($state -eq 'running') { 'running' }
+                    elseif ($state -eq 'starting' -or $state -eq 'start_finished') { 'starting' }
+                    else { 'stopped' }
+        switch ($stateKey) {
+            'running' { $label = L 'StateRunning'; $dot = '#5BE39B'; $chip = '#173A28'; $idx = '#1F6F4A' }
+            'starting' { $label = L 'StateStarting'; $dot = '#F0C64A'; $chip = '#3A3218'; $idx = '#7A5E1F' }
+            default { $label = L 'StateStopped'; $dot = '#7A8095'; $chip = '#20222C'; $idx = '#2C3350' }
         }
-        if ($state -eq 'start_finished') { $label = 'запускается'; $dot = '#F0C64A'; $chip = '#3A3218' }
 
         $fps = $fpsMap[[string]$prop.Name]
         if (-not $fps -and $singleInstance -and $fpsFlat) { $fps = $fpsFlat }
@@ -942,6 +1368,7 @@ function Convert-InstanceRows {
             Index          = [string]$prop.Name
             Name           = [string]$inst.name
             AndroidLabel   = ("Android " + [string]$inst.android_version)
+            StateKey       = $stateKey
             StateLabel     = $label
             FpsLabel       = $(if ($fps) { "FPS $fps" } else { 'FPS —' })
             StateBrush     = (Get-Brush $dot)
@@ -980,14 +1407,15 @@ function Set-FpsField {
 
 function Apply-InstanceRows {
     param($Rows)
+    if (-not (Get-Command L -ErrorAction SilentlyContinue)) { function L { param($Key) $Key } }
     $rows = @($Rows)
     if (-not $ui -or -not $ui.InstanceList) { return }
     $selected = $ui.InstanceList.SelectedItem
     $ui.InstanceList.ItemsSource = $rows
     $ui.StatTotal.Text = [string]$rows.Count
-    $ui.StatRunning.Text = [string](@($rows | Where-Object { $_.StateLabel -eq 'работает' }).Count)
+    $ui.StatRunning.Text = [string](@($rows | Where-Object { $_.StateKey -eq 'running' }).Count)
     if (-not $script:Mgr) {
-        $ui.SubHeader.Text = 'MuMuManager.exe не найден — выберите установку в консольном меню [IN]'
+        $ui.SubHeader.Text = L 'MgrNotFound'
     } else {
         $ui.SubHeader.Text = $script:Mgr
     }
@@ -998,7 +1426,7 @@ function Apply-InstanceRows {
     }
     $sel = $ui.InstanceList.SelectedItem
     Set-FpsField -Row $sel
-    Set-Status ("Обновлено {0}" -f (Get-Date).ToString('HH:mm:ss'))
+    Set-Status ((L 'UpdatedStatus') -f (Get-Date).ToString('HH:mm:ss'))
 }
 
 # --- asynchronous view refresh ---------------------------------------------
@@ -1040,7 +1468,7 @@ function Start-ViewRefresh {
                     $script:ViewRefreshJob = $null
                     if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }
                     Apply-InstanceRows -Rows @()
-                    Add-DeviceLog 'Обновление списка устройств: таймаут 15 с, список пуст'
+                    Add-DeviceLog -Key 'LogRefreshTimeout'
                 }
                 return
             }
@@ -1176,7 +1604,7 @@ function Update-AppsView {
     $prevSel = $ui.AppsList.SelectedItem
     $ui.AppsList.ItemsSource = $items
     if ($prevSel -and @($items) -contains $prevSel) { $ui.AppsList.SelectedItem = $prevSel }
-    if ($script:AppsAll.Count -gt 0) { $ui.AppsCountText.Text = "$($items.Count) из $($script:AppsAll.Count)" }
+    if ($script:AppsAll.Count -gt 0) { $ui.AppsCountText.Text = ((L 'AppsCount') -f $items.Count, $script:AppsAll.Count) }
     else { $ui.AppsCountText.Text = '' }
 }
 
@@ -1201,25 +1629,25 @@ function Update-AppsList {
         Stop-AppsLoad
         $script:AppsAll = @()
         $script:AppsIndex = ''
-        $ui.AppsHeader.Text = 'Приложения: сначала выберите устройство'
+        $ui.AppsHeader.Text = L 'AppsPickFirst'
         Update-AppsView
         return
     }
     $i = [string]$sel.Index
     if ($script:AppsIndex -ne $i) { $script:AppsSelectedPackage = '' }
     $script:AppsIndex = $i
-    $ui.AppsHeader.Text = "Приложения: $($sel.Name) (инстанс $i)"
+    $ui.AppsHeader.Text = ((L 'AppsForDevice') -f $sel.Name, $i)
     if (-not (Test-InstanceRunning -Index $i)) {
         Stop-AppsLoad
         $script:AppsAll = @()
         Update-AppsView
-        Set-Status "Инстанс ${i} не запущен - список приложений читается у работающего Android"
+        Set-Status ((L 'AppsStoppedStatus') -f $i)
         return
     }
     Stop-AppsLoad
     $script:AppsAll = @()
     Update-AppsView
-    Set-Status ("Reading packages for instance " + $i + "...")
+    Set-Status ((L 'ReadingPackages') -f $i)
     $ui.AppsRefreshButton.IsEnabled = $false
     $includeSystem = [bool]$ui.AppsSystemCheck.IsChecked
     $cmd = if ($includeSystem) { 'pm list packages' } else { 'pm list packages -3' }
@@ -1349,15 +1777,13 @@ function Get-ApkInstallHint {
     # failed install is not just "см. лог".
     param([string]$Text)
     if (-not $Text) { return '' }
-    if ($Text -match 'INSTALL_FAILED_NO_MATCHING_ABIS|INSTALL_FAILED_CPU_ABI_INCOMPATIBLE') {
-        return 'APK не подходит по процессору: в нём нет библиотек для этого эмулятора. Возьмите сборку для arm64-v8a или x86_64 (обычно есть пометка arm, x86 или universal).'
-    }
-    if ($Text -match 'INSTALL_FAILED_INSUFFICIENT_STORAGE') { return 'В инстансе мало места: освободите его и повторите установку.' }
-    if ($Text -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match') { return 'Уже стоит версия с другой подписью: удалите приложение и установите заново.' }
-    if ($Text -match 'INSTALL_FAILED_VERSION_DOWNGRADE') { return 'Версия ниже установленной: сначала удалите приложение.' }
-    if ($Text -match 'INSTALL_FAILED_OLDER_SDK') { return 'Приложение требует более новый Android, чем в этом инстансе.' }
-    if ($Text -match 'INSTALL_FAILED_INVALID_APK|INSTALL_PARSE_FAILED') { return 'APK повреждён или это не установочный файл.' }
-    if ($Text -match 'device offline|no devices|device not found|not running') { return 'ADB не видит инстанс: запустите его и повторите.' }
+    if ($Text -match 'INSTALL_FAILED_NO_MATCHING_ABIS|INSTALL_FAILED_CPU_ABI_INCOMPATIBLE') { return 'LogHintNoAbi' }
+    if ($Text -match 'INSTALL_FAILED_INSUFFICIENT_STORAGE') { return 'LogHintNoSpace' }
+    if ($Text -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match') { return 'LogHintBadSignature' }
+    if ($Text -match 'INSTALL_FAILED_VERSION_DOWNGRADE') { return 'LogHintDowngrade' }
+    if ($Text -match 'INSTALL_FAILED_OLDER_SDK') { return 'LogHintNewerAndroid' }
+    if ($Text -match 'INSTALL_FAILED_INVALID_APK|INSTALL_PARSE_FAILED') { return 'LogHintBadApk' }
+    if ($Text -match 'device offline|no devices|device not found|not running') { return 'LogHintAdb' }
     return ''
 }
 
@@ -1367,8 +1793,8 @@ function Install-ApkFile {
     if ($ext -ieq '.apkm' -or $ext -ieq '.apks' -or $ext -ieq '.xapk' -or $ext -ieq '.zip') {
         return (Install-ApkmFile -Index $Index -Path $Path)
     }
-    if ($ext -ine '.apk') { Add-DeviceLog "пропуск (не .apk/.apkm): $Path"; return $false }
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog "APK не найден: $Path"; Set-Status 'APK не найден'; return $false }
+    if ($ext -ine '.apk') { Add-DeviceLog -Key 'LogSkipNotApk' -Args @($Path); return $false }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog -Key 'LogApkNotFound' -Args @($Path); Set-Status 'APK не найден'; return $false }
     if ($script:InstallBusy) { Set-Status 'Установка уже идёт'; return $false }
     $script:InstallBusy = $true
     try {
@@ -1421,7 +1847,7 @@ function Install-ApkFile {
     catch { Write-Debug "install reply is not JSON: $($_.Exception.Message)" }
     Add-DeviceLog "install $name -> FAILED: $msg"
     $hint = Get-ApkInstallHint -Text $result
-    if ($hint) { Add-DeviceLog "install $name -> причина: $hint"; Set-Status $hint }
+    if ($hint) { Add-DeviceLog -Key 'LogInstallReason' -Args @($name, (L $hint)); Set-Status (L $hint) }
     else { Set-Status "Установка $name не удалась - см. лог" }
     return $false
     } finally { $script:InstallBusy = $false }
@@ -1431,7 +1857,7 @@ function Install-ApkmFile {
     param([string]$Index, [string]$Path)
     $ext = [IO.Path]::GetExtension($Path)
     if ($ext -ine '.apkm' -and $ext -ine '.apks' -and $ext -ine '.xapk' -and $ext -ine '.zip') {
-        Add-DeviceLog "пропуск (не .apkm/.apks/.xapk): $Path"; return $false
+        Add-DeviceLog -Key 'LogSkipNotApkm' -Args @($Path); return $false
     }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog "Пакет не найден: $Path"; Set-Status 'Пакет не найден'; return $false }
     if ($script:InstallBusy) { Set-Status 'Установка уже идёт'; return $false }
@@ -1469,7 +1895,7 @@ function Install-ApkmFile {
             }
         } finally { $zip.Dispose() }
         $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
-        if ($apkFiles.Count -eq 0) { Add-DeviceLog "в $name нет .apk"; Set-Status "В $name нет .apk"; return $false }
+        if ($apkFiles.Count -eq 0) { Add-DeviceLog -Key 'LogNoApkIn' -Args @($name); Set-Status ((L 'LogNoApkIn') -f $name); return $false }
         Set-Status "Устанавливаю $name ($($apkFiles.Count) apk) в инстанс $Index..."
         $quoted = @($apkFiles | ForEach-Object { '"' + $_.FullName + '"' })
         $cmd = 'install-multiple ' + ($quoted -join ' ')
@@ -1579,12 +2005,12 @@ function Show-InputDialog {
       </Grid.RowDefinitions>
       <TextBlock x:Name="DlgHeader" Grid.Row="0" Text="" FontSize="18" FontWeight="Bold"
                  Foreground="#F2F4F8" Margin="0,0,0,16" Background="Transparent"/>
-      <TextBlock x:Name="DlgLabel" Grid.Row="1" Text="" FontSize="12" Foreground="#8B8FA3" Margin="0,0,0,8"/>
+      <TextBlock x:Name="DlgLabel" Grid.Row="1" Text="" FontSize="12" Foreground="#B8BCC8" Margin="0,0,0,8"/>
       <StackPanel Grid.Row="2" Margin="0,0,0,20">
         <TextBox x:Name="DlgInput" Height="36" FontSize="13" Foreground="#E3E6EE" Background="#12131B"
                  BorderBrush="#2A2C38" BorderThickness="1" Padding="10,7" CaretBrush="#8CC4FF"
                  VerticalContentAlignment="Center"/>
-        <TextBlock x:Name="DlgHint" FontSize="11" Foreground="#6F7386" Margin="2,6,0,0"/>
+        <TextBlock x:Name="DlgHint" FontSize="11" Foreground="#B8BCC8" Margin="2,6,0,0"/>
       </StackPanel>
       <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
         <Button x:Name="DlgCancel" Content="Отмена" Style="{StaticResource Ghost}" Margin="0,0,10,0"/>
@@ -1595,7 +2021,7 @@ function Show-InputDialog {
 </Window>
 '@
     $dlg = [Windows.Markup.XamlReader]::Parse($inXaml.OuterXml)
-    if (-not $dlg) { Add-DeviceLog 'Show-InputDialog: XAML не распознан'; return $null }
+    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Args @('InputDialog'); return $null }
     $dlg.Owner = $window
     $dlg.FindName('DlgHeader').Text = $Title
     $dlg.FindName('DlgLabel').Text = $Label
@@ -1717,14 +2143,14 @@ function Show-CreateDialog {
       <Grid x:Name="DlgHeader" Grid.Row="0" Background="Transparent" Margin="0,0,0,20">
         <StackPanel>
           <TextBlock Text="Создать устройство" FontSize="19" FontWeight="Bold" Foreground="#F2F4F8"/>
-          <TextBlock Text="Новый Android-эмулятор MuMu" FontSize="12" Foreground="#7E8296" Margin="0,3,0,0"/>
+          <TextBlock Text="Новый Android-эмулятор MuMu" FontSize="12" Foreground="#B8BCC8" Margin="0,3,0,0"/>
         </StackPanel>
         <Button x:Name="DlgClose" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Top"
                 Width="30" Height="30" Style="{StaticResource Ghost}" Padding="0" FontSize="13"/>
       </Grid>
 
       <StackPanel Grid.Row="1" Margin="0,0,0,18">
-        <TextBlock Text="Версия Android" FontSize="12" Foreground="#8B8FA3" Margin="0,0,0,8"/>
+        <TextBlock Text="Версия Android" FontSize="12" Foreground="#B8BCC8" Margin="0,0,0,8"/>
         <StackPanel Orientation="Horizontal">
           <RadioButton x:Name="Ver15" Content="Android 15" GroupName="ver" Style="{StaticResource Seg}" IsChecked="True"/>
           <RadioButton x:Name="Ver12" Content="Android 12" GroupName="ver" Style="{StaticResource Seg}"/>
@@ -1735,7 +2161,7 @@ function Show-CreateDialog {
       </StackPanel>
 
       <StackPanel Grid.Row="2" Margin="0,0,0,18">
-        <TextBlock Text="Количество устройств" FontSize="12" Foreground="#8B8FA3" Margin="0,0,0,8"/>
+        <TextBlock Text="Количество устройств" FontSize="12" Foreground="#B8BCC8" Margin="0,0,0,8"/>
         <StackPanel Orientation="Horizontal">
           <Button x:Name="CountMinus" Content="−" Width="38" Height="38" Padding="0" FontSize="16"
                   Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
@@ -1762,7 +2188,7 @@ function Show-CreateDialog {
 '@
 
     $dlg = [Windows.Markup.XamlReader]::Parse($dlgXaml.OuterXml)
-    if (-not $dlg) { Add-DeviceLog 'Show-CreateDialog: XAML не распознан'; return $null }
+    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Args @('CreateDialog'); return $null }
     $dlg.Owner = $window
     $dlg.Tag = 1   # device count
 
@@ -2175,7 +2601,7 @@ $script:RowXaml = Expand-XamlNamespace -Text @'
             VerticalAlignment="Stretch" Margin="0,2,12,2" Opacity="0.55"/>
     <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
       <TextBlock x:Name="Title" FontSize="13" FontWeight="SemiBold" Foreground="#E8E9EE"/>
-      <TextBlock x:Name="Desc" FontSize="11" Foreground="#787C8E" Margin="0,3,0,0" TextWrapping="Wrap"/>
+      <TextBlock x:Name="Desc" FontSize="11" Foreground="#B8BCC8" Margin="0,3,0,0" TextWrapping="Wrap"/>
     </StackPanel>
     <ContentPresenter x:Name="Slot" Grid.Column="2" VerticalAlignment="Center"/>
   </Grid>
@@ -2336,7 +2762,7 @@ function Show-SettingsWindow {
 
     <StackPanel Grid.Row="0" Margin="4,0,0,6">
       <TextBlock x:Name="SetTitle" FontSize="22" FontWeight="Bold" Foreground="#F2F4F8"/>
-      <TextBlock x:Name="SetSub" FontSize="12" Foreground="#7E8296" Margin="0,3,0,0"/>
+      <TextBlock x:Name="SetSub" FontSize="12" Foreground="#B8BCC8" Margin="0,3,0,0"/>
     </StackPanel>
 
     <Grid Grid.Row="1" Margin="0,10,0,0">
@@ -2350,14 +2776,14 @@ function Show-SettingsWindow {
       </ScrollViewer>
     </Grid>
 
-    <TextBlock x:Name="SetStatus" Grid.Row="2" Margin="4,10,0,0" FontSize="12" Foreground="#7E8296"
+    <TextBlock x:Name="SetStatus" Grid.Row="2" Margin="4,10,0,0" FontSize="12" Foreground="#B8BCC8"
                 Text="Изменения сохраняются сразу и проверяются чтением обратно"/>
   </Grid>
 </Window>
 '@
 
     $win = [Windows.Markup.XamlReader]::Parse($setXaml.OuterXml)
-    if (-not $win) { Add-DeviceLog 'Show-SettingsWindow: XAML не распознан'; return $null }
+    if (-not $win) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Args @('SettingsWindow'); return $null }
     $win.Owner = $window
     $win.FindName('SetTitle').Text = 'Настройки устройства'
     $win.FindName('SetSub').Text = ("{0} · инстанс {1} · самые важные ключи MuMu" -f $DeviceName, $Index)
@@ -2479,7 +2905,7 @@ function Show-AboutWindow {
             <TextBlock Text="О MuMu Manager" FontSize="12" Foreground="#C7C7C7" Margin="8,0,0,0" VerticalAlignment="Center"/>
           </StackPanel>
           <Button x:Name="AboutClose" Content="✕" HorizontalAlignment="Right" Width="32" Height="28"
-                  Background="Transparent" BorderThickness="0" Foreground="#9A9A9A" FontSize="13"
+                  Background="Transparent" BorderThickness="0" Foreground="#B8BCC8" FontSize="13"
                   Padding="0" Cursor="Hand"/>
         </Grid>
       </Border>
@@ -2543,10 +2969,10 @@ function Show-AboutWindow {
                 Background="#1B1B1B" BorderBrush="#333333" BorderThickness="1" CornerRadius="8"
                 Visibility="Collapsed">
           <StackPanel>
-            <TextBlock Text="Журнал обновления" FontSize="10" Foreground="#7A7A7A" Margin="2,0,0,6"/>
+            <TextBlock Text="Журнал обновления" FontSize="10" Foreground="#B8BCC8" Margin="2,0,0,6"/>
             <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
-                         Foreground="#A8A8A8" TextWrapping="NoWrap" LineHeight="16"/>
+                         Foreground="#B8BCC8" TextWrapping="NoWrap" LineHeight="16"/>
             </ScrollViewer>
           </StackPanel>
         </Border>
@@ -2556,7 +2982,7 @@ function Show-AboutWindow {
 </Window>
 '@
     $dlg = [Windows.Markup.XamlReader]::Parse($aboutXaml.OuterXml)
-    if (-not $dlg) { Add-DeviceLog 'Show-AboutWindow: XAML не распознан'; return }
+    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Args @('AboutWindow'); return }
     $dlg.Owner = $window
 
     $status = $dlg.FindName('AboutStatus')
@@ -2737,7 +3163,7 @@ function Show-AboutWindow {
                 $startErr = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { '' }
                 Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                 Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
-                Add-DeviceLog ("Ошибка запуска обновления: $startErr")
+                Add-DeviceLog -Key 'LogUpdateStartFailed' -Args @($startErr)
                 & $setState 'Ошибка обновления' 'Повторить'
                 & $showLog (@($startErr -split "`r?`n"))
                 $dlg.Tag.Running = $false
@@ -3007,7 +3433,7 @@ $ui.CreateButton.Add_Click({
         } elseif ($r.Text -match '(?i)60014|android engine not installed') {
             $eng = Get-InstalledAndroidEngines
             $have = if ($eng.Known -and $eng.Versions.Count -gt 0) { (($eng.Versions | ForEach-Object { "Android {0}" -f $_ }) -join ', ') } else { 'нет установленных движков' }
-            Add-DeviceLog ("Движок Android {0} не установлен. Установлено: {1}. Поставьте движок через установщик MuMu или выберите доступную версию." -f $choice.Version, $have)
+            Add-DeviceLog -Key 'LogEngineNotInstalled' -Args @($choice.Version, $have)
             Set-Status ("Android {0}: движок не установлен - создание невозможно" -f $choice.Version)
         } else { Set-Status 'Создание не удалось — подробности в логе' }
     })
@@ -3142,12 +3568,12 @@ $ui.RepairButton.Add_Click({
         Start-Sleep -Seconds 2
         $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
         if ($still) {
-            Add-DeviceLog "Устройство${i} осталось в списке менеджера — создавать заново небезопасно."
+            Add-DeviceLog -Key 'LogDeviceStillInList' -Args @($i)
             Set-Status "Удаление не удалось — устройство${i} на месте, см. лог"
             Update-View
             return
         }
-        Add-DeviceLog "MuMu убрал устройство${i} из списка."
+        Add-DeviceLog -Key 'LogDeviceRemoved' -Args @($i)
         Set-Status "Создаю новое устройство Android ${ver}..."
         $create = Invoke-Mgr -Arguments @('create', '-ver', $ver) -Label "create -ver $ver"
         Update-View
@@ -3182,12 +3608,12 @@ $ui.CheckUpdatesButton.Add_Click({ Show-AboutWindow -AutoCheck })
 
 $ui.CliButton.Add_Click({
         $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
-        if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) { Add-DeviceLog "mumu-menu.ps1 рядом не найден: $menu"; return }
+        if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) { Add-DeviceLog -Key 'LogMenuNotFound' -Args @($menu); return }
         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
         try {
             Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu) | Out-Null
-            Add-DeviceLog 'Консольное меню открыто отдельным окном.'
-        } catch { Add-DeviceLog "Не удалось открыть меню:$($_.Exception.Message)" }
+            Add-DeviceLog -Key 'LogConsoleMenuOpened'
+        } catch { Add-DeviceLog -Key 'LogMenuOpenFailed' -Args @($_.Exception.Message) }
     })
 
 $ui.InstanceList.Add_SelectionChanged({
@@ -3294,21 +3720,27 @@ $ui.AppsUninstallButton.Add_Click({
     })
 
 $ui.LanguageBox.Add_SelectionChanged({
-    $script:CurrentLang = if ($ui.LanguageBox.SelectedIndex -eq 1) { 'en' } else { 'ru' }
-    $window.Title = L 'Title'
-    $ui.ExitButton.Content = L 'Close'
-    $ui.AppsLaunchButton.Content = L 'Launch'
-    $ui.AppsStopButton.Content = L 'Stop'
-    $ui.AppsClearButton.Content = L 'Clear'
-    $ui.AppsUninstallButton.Content = L 'Uninstall'
-    try { $ui.AppsTab.Header = L 'Apps' } catch { Write-Debug "AppsTab header set failed: $($_.Exception.Message)" }
+    $newLang = if ($ui.LanguageBox.SelectedIndex -eq 1) { 'en' } else { 'ru' }
+    if ($script:ApplyingLanguage -or $newLang -eq $script:CurrentLang) { return }
+    $script:CurrentLang = $newLang
+    Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel
+    Apply-Language
+    Update-View
 })
 $ui.AppSettingsButton.Add_Click({ Show-AppSettingsWindow })
+$ui.JournalButton.Add_Click({
+    try {
+    $logPath = Join-Path $env:TEMP 'mumu-ui-journal.txt'
+    [IO.File]::WriteAllText($logPath, $ui.LogBox.Text, [Text.UTF8Encoding]::new($false))
+    Start-Process notepad.exe -ArgumentList ("`"{0}`"" -f $logPath)
+    Add-DeviceLog ("Journal opened: " + $logPath)
+    } catch { Add-DeviceLog ("Journal open failed: " + $_.Exception.Message) }
+})
 $ui.ExitButton.Add_Click({$window.Close() })
 
 $window.Add_Loaded({
-        Add-DeviceLog 'MuMu Manager: окно запущено.'
-        if ($script:Mgr) { Add-DeviceLog "MuMuManager: $script:Mgr" } else { Add-DeviceLog 'MuMuManager.exe не найден.' }
+        Add-DeviceLog -Key 'UiStarted'
+        if ($script:Mgr) { Add-DeviceLog "MuMuManager: $script:Mgr" } else { Add-DeviceLog -Key 'MgrNotFoundShort' }
         Update-View
     })
 
@@ -3318,15 +3750,9 @@ $window.Add_Closing({
         if ($script:ViewRefreshJob) { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue; $script:ViewRefreshJob = $null }
     })
 
-$window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog ("Необработанное исключение: " + $e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
+$window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -Key 'LogUnhandledException' -Args @($e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
                      Load-UiSettings
-                     $window.Title = L 'Title'
-                     $ui.ExitButton.Content = L 'Close'
-                     try { $ui.AppsLaunchButton.Content = L 'Launch' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
-                     try { $ui.AppsStopButton.Content = L 'Stop' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
-                     try { $ui.AppsClearButton.Content = L 'Clear' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
-                     try { $ui.AppsUninstallButton.Content = L 'Uninstall' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
-                     try { $ui.AppsTab.Header = L 'Apps' } catch { Write-Debug "ui label set failed: $($_.Exception.Message)" }
+                     Apply-Language
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
 try {
     # ShowDialog throws when the window is already visible (it can only be

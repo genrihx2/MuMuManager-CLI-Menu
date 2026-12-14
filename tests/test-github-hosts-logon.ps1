@@ -61,7 +61,7 @@ function Invoke-Wrapper([string]$Repo, [string]$LocalAppData) {
         $env:LOCALAPPDATA = $LocalAppData
         $env:APPDATA = $LocalAppData
         $wrap = Join-Path $Repo 'scripts\check-github-hosts-logon.ps1'
-        $out = @(& $engineExe -NoProfile -ExecutionPolicy Bypass -File $wrap -NoPopup 2>&1 | ForEach-Object { "$_" })
+        $out = @(& $engineExe -NoProfile -ExecutionPolicy Bypass -File $wrap 2>&1 | ForEach-Object { "$_" })
         $code = $LASTEXITCODE
     } finally {
         $env:LOCALAPPDATA = $prevLocal
@@ -94,7 +94,7 @@ try {
         param($Repo, $LocalAppData, $Wrap, $Exe)
         $env:LOCALAPPDATA = $LocalAppData
         $env:APPDATA = $LocalAppData
-        $out = @(& $Exe -NoProfile -ExecutionPolicy Bypass -File $Wrap -NoPopup 2>&1 | ForEach-Object { "$_" })
+        $out = @(& $Exe -NoProfile -ExecutionPolicy Bypass -File $Wrap 2>&1 | ForEach-Object { "$_" })
         @{ Code = $LASTEXITCODE; Out = ($out -join "`n") }
     } -ArgumentList $repoBad, $localBad, (Join-Path $repoBad 'scripts\check-github-hosts-logon.ps1'), $engineExe
     $done = Wait-Job $job -Timeout 30
@@ -123,10 +123,10 @@ try {
     Assert-True ($src -notmatch 'schtasks\.exe /Create') 'no schtasks.exe /Create (DELAY is broken there)'
     Assert-True ($src -notmatch 'AccessDenied|RunAs|SYSTEM') 'no admin/SYSTEM escalation in the task'
 
-    Write-Host 'case 4: wrapper keeps the popup by default, -NoPopup skips it'
+    Write-Host 'case 4: wrapper is quiet (no popup)'
     $wrapSrc = [IO.File]::ReadAllText($wrapper, $enc)
-    Assert-True ($wrapSrc -match '\[switch\]\$NoPopup') 'wrapper has the -NoPopup test hook'
-    Assert-True ($wrapSrc -match 'if \(-not \$NoPopup\)') 'popup runs only without -NoPopup'
+    Assert-True ($wrapSrc -notmatch 'MessageBox') 'no popup in wrapper'
+    Assert-True ($wrapSrc -notmatch '\[switch\]\$NoPopup') 'no -NoPopup hook'
 
     Write-Host ''
     Write-Host 'test-github-hosts-logon.ps1: ALL PASS' -ForegroundColor Green

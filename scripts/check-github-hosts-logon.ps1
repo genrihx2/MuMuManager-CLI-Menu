@@ -16,11 +16,6 @@
 #requires -Version 5.1
 
 [CmdletBinding()]
-param(
-    # Test/CI hook: skip the warning popup (non-interactive runners have no
-    # desktop; the popup would block the run). Default keeps the popup.
-    [switch]$NoPopup
-)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -42,16 +37,6 @@ if ($code -eq 0) {
 Add-Content -LiteralPath $logFile -Value ("{0} FAIL exit={1}" -f $stamp, $code) -Encoding UTF8
 foreach ($l in $out) { Add-Content -LiteralPath $logFile -Value ("  {0}" -f $l) -Encoding UTF8 }
 
-if (-not $NoPopup) {
-    Add-Type -AssemblyName System.Windows.Forms
-    $msg = @(
-        'A GitHub hosts entry is wrong. gh and Copilot may fail.',
-        '',
-        'Fix (in an administrator PowerShell):',
-        'powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\fix-github-hosts.ps1 -Apply',
-        '',
-        ('Details: {0}' -f $logFile)
-    ) -join "`r`n"
-    [void][System.Windows.Forms.MessageBox]::Show($msg, 'MuMuManager-CLI-Menu: hosts check', 'OK', 'Warning')
-}
+# Quiet mode: never show a popup. The failure is already recorded in the
+# log file above; the user can run the fix command manually if needed.
 exit 1

@@ -109,6 +109,20 @@ Describe 'mumu-ui.ps1 asynchronous view refresh' {
 
         foreach ($fn in $script:uiFunctions.Values) { . $fn }
 
+        # Localized string helper for the functions under test. Production reads
+        # it from $script:LangStrings; the suite only checks the Russian labels.
+        function L {
+            param([string]$Key)
+            switch ($Key) {
+                'StateRunning' { return 'работает' }
+                'StateStarting' { return 'запускается' }
+                'StateStopped' { return 'остановлен' }
+                'MgrNotFound' { return 'MuMuManager.exe не найден — выберите установку в консольном меню [IN]' }
+                'UpdatedStatus' { return 'Обновлено {0}' }
+                default { return $Key }
+            }
+        }
+
         # The fake manager writes its JSON from these vars, so a test picks it.
         $script:Reset = {
             Remove-Item -LiteralPath $script:logPath -Force -ErrorAction SilentlyContinue
