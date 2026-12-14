@@ -66,18 +66,32 @@ jobs:
           # the run; the weekly schedule will retry regardless.
           exit 0
 
-      - name: Verify mirror serves fresh content
+      - name: Verify every mirrored file against main
         shell: bash
         run: |
           REPO="genrihx2/MuMuManager-CLI-Menu"
-          # After the purge, compare the mirror .version with the checked-out
-          # main .version. A mismatch is a warning, not a failure: the mirror
-          # may still be settling, and it self-heals within 12 hours.
-          local_ver="$(tr -d '[:space:]' < .version)"
-          cdn_ver="$(curl -sSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@main/.version" | tr -d '[:space:]' || true)"
-          echo "CDN .version: ${cdn_ver:-unknown} (local ${local_ver})"
-          if [ "$cdn_ver" = "$local_ver" ]; then
-            echo "Mirror matches main .version."
+          FILES=(mumu-menu.ps1 mumu-menu.cjs SKILL.md README.md bootstrap-update.ps1 bootstrap-update.cmd Watch-MumuConnections.ps1 Test-MumuTunnelAB.ps1 Diag-MumuNx.ps1 mmor-run.ps1 mumu-f11-probe.ps1 mumu-ui.ps1 mumu-ui.cmd .version)
+          bad=0
+          for f in "${FILES[@]}"; do
+            tmp="$(mktemp)"
+            if ! curl -fsSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@main/${f}" -o "$tmp"; then
+              echo "  WARN: could not fetch ${f} from the mirror"
+              bad=1
+              rm -f "$tmp"
+              continue
+            fi
+            local_sha="$(sha256sum "$f" | awk '{print $1}')"
+            cdn_sha="$(sha256sum "$tmp" | awk '{print $1}')"
+            if [ "$local_sha" = "$cdn_sha" ]; then
+              echo "  OK: ${f}"
+            else
+              echo "  MISMATCH: ${f} (cdn ${cdn_sha}, local ${local_sha})"
+              bad=1
+            fi
+            rm -f "$tmp"
+          done
+          if [ "$bad" -ne 0 ]; then
+            echo "::warning::Some CDN files do not match main yet - the mirror may still be settling"
           else
-            echo "::warning::CDN .version is ${cdn_ver:-unknown}, local is ${local_ver} - purge may still be settling"
+            echo "All mirrored files match main."
           fi
