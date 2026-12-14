@@ -3530,24 +3530,47 @@ $ui.DeleteButton.Add_Click({
         $sel = $ui.InstanceList.SelectedItem
         $safe = ($sel.Name -replace '[^\w\-. ]', '_')
         $answer = [System.Windows.MessageBox]::Show(
-            ("Устройство '{0}' будет удалено через MuMuManager delete.`n`nДанные устройства пропадут. Продолжить?" -f $sel.Name),
-            'Удалить устройство', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
-        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Удаление отменено'; return }
-        # Auto-backup before destructive delete (best-effort).
-        try {
-            $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
-            if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
-            $backupName = ("{0}_predelete_{1}" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))
-            Set-Status "Создаю резервную копию перед удалением..."
-            $null = Invoke-Mgr -Arguments @('export', '-v', $i, '-d', $backupDir, '-n', $backupName, '-z') -Label "auto-backup $i"
-        } catch { Write-Debug ("Auto-backup failed: " + $_.Exception.Message) }
-        Set-Status "Удаляю устройство${i}..."
-        $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label "delete $i"
-        Start-Sleep -Seconds 1
-        $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
-        Update-View
-        if ($still) { Set-Status "Устройство${i} всё ещё в списке — см. лог" }
-        else { Set-Status "Устройство${i} удалено" }
+            ("Устройство '{0}' будет удалено.`n`nДа = создать резервную копию, затем удалить.\nНет = удалить без копии.\nОтмена = не удалять." -f $sel.Name),
+            'Удалить устройство', [System.Windows.MessageBoxButton]::YesNoCancel, [System.Windows.MessageBoxImage]::Warning)
+        if ($answer -eq [System.Windows.MessageBoxResult]::Cancel) { Set-Status 'Удаление отменено'; return }
+        $doBackup = ($answer -eq [System.Windows.MessageBoxResult]::Yes)
+        $ui.DeleteButton.IsEnabled = $false
+        Set-Status $(if ($doBackup) { "Создаю резервную копию и удаляю устройство${i}..." } else { "Удаляю устройство${i}..." })
+        $bw = New-Object System.ComponentModel.BackgroundWorker
+        $bw.DoWork += {
+            param($s, $e)
+            $res = [ordered]@{ BackupOk = $true; BackupText = ''; DeleteOk = $false; DeleteText = ''; StillThere = $false }
+            try {
+                if ($doBackup) {
+                    $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
+                    if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
+                    $backupName = ("{0}_predelete_{1}" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))
+                    $out = @(& $script:Mgr 'export' '-v' $i '-d' $backupDir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
+                    $res.BackupText = ($out -join "`n").Trim()
+                    $res.BackupOk = ($LASTEXITCODE -eq 0)
+                }
+                $out2 = @(& $script:Mgr 'delete' '-v' $i 2>&1 | ForEach-Object { "$_" })
+                $res.DeleteText = ($out2 -join "`n").Trim()
+                $res.DeleteOk = ($LASTEXITCODE -eq 0)
+                Start-Sleep -Seconds 1
+            } catch { $res.DeleteText = $_.Exception.Message }
+            $e.Result = $res
+        }.GetNewClosure()
+        $bw.RunWorkerCompleted += {
+            param($s, $e)
+            try {
+                $r = $e.Result
+                if ($doBackup) { Add-DeviceLog ("auto-backup {0} -> {1}" -f $i, $r.BackupText) }
+                Add-DeviceLog ("delete {0} -> {1}" -f $i, $r.DeleteText)
+                $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
+                Update-View
+                if ($still) { Set-Status "Устройство${i} всё ещё в списке — см. лог" }
+                elseif ($r.DeleteOk) { Set-Status "Устройство${i} удалено" }
+                else { Set-Status 'Удаление не удалось — см. лог' }
+            } catch { Write-Debug ("Delete completed handler failed: " + $_.Exception.Message) }
+            $ui.DeleteButton.IsEnabled = $true
+        }.GetNewClosure()
+        $bw.RunWorkerAsync()
     })
 
 $ui.LaunchButton.Add_Click({
