@@ -972,18 +972,23 @@ function Set-DarkWindowFrame {
         <DataTemplate>
           <Grid>
             <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="32"/>
               <ColumnDefinition Width="52"/>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10"
+            <CheckBox Grid.Column="0" IsChecked="{Binding Selected, Mode=TwoWay}"
+                      VerticalAlignment="Center" HorizontalAlignment="Center"
+                      Foreground="#8CC4FF" Margin="0,0,4,0"/>
+
+            <Border Grid.Column="1" Width="40" Height="40" CornerRadius="10"
                     Background="{Binding IndexBrush}" VerticalAlignment="Center">
               <TextBlock Text="{Binding Index}" Foreground="#FFFFFF" FontSize="16" FontWeight="Bold"
                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
 
-            <StackPanel Grid.Column="1" Margin="6,0,10,0" VerticalAlignment="Center">
+            <StackPanel Grid.Column="2" Margin="6,0,10,0" VerticalAlignment="Center">
               <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="#EDEFF5"/>
               <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
                 <Border Style="{StaticResource Chip}" Margin="0,0,6,0">
@@ -999,7 +1004,7 @@ function Set-DarkWindowFrame {
               </StackPanel>
             </StackPanel>
 
-            <Border Grid.Column="2" Width="4" CornerRadius="2" Background="{Binding StateBrush}"
+            <Border Grid.Column="3" Width="4" CornerRadius="2" Background="{Binding StateBrush}"
                     VerticalAlignment="Stretch" Opacity="0.9"/>
           </Grid>
         </DataTemplate>
@@ -1025,6 +1030,13 @@ function Set-DarkWindowFrame {
           <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
           <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
+        </WrapPanel>
+        <WrapPanel Margin="8,4,0,0">
+          <CheckBox x:Name="SelectAllCheck" Content="Выбрать все" Foreground="#B8BCC8" VerticalAlignment="Center" Margin="0,0,12,4"/>
+          <Button x:Name="BatchLaunchButton" Content="Запустить выбранные" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
+          <Button x:Name="BatchStopButton" Content="Остановить выбранные" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+          <Button x:Name="BatchBackupButton" Content="Бэкап выбранных" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+          <Button x:Name="BatchDeleteButton" Content="Удалить выбранные" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
         </WrapPanel>
       </StackPanel>
     </Border>
@@ -1152,7 +1164,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
-foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton',
+foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
         'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
@@ -1369,6 +1381,7 @@ function Convert-InstanceRows {
         $fps = $fpsMap[[string]$prop.Name]
         if (-not $fps -and $singleInstance -and $fpsFlat) { $fps = $fpsFlat }
         $rows += [pscustomobject]@{
+            Selected       = $false
             Index          = [string]$prop.Name
             Name           = [string]$inst.name
             AndroidLabel   = ("Android " + [string]$inst.android_version)
@@ -1415,6 +1428,11 @@ function Apply-InstanceRows {
     $rows = @($Rows)
     if (-not $ui -or -not $ui.InstanceList) { return }
     $selected = $ui.InstanceList.SelectedItem
+    $prevSelected = @{}
+    if ($ui.InstanceList.ItemsSource) {
+        foreach ($r in $ui.InstanceList.ItemsSource) { if ($r.Selected) { $prevSelected[[string]$r.Index] = $true } }
+    }
+    foreach ($r in $rows) { if ($prevSelected.ContainsKey([string]$r.Index)) { $r.Selected = $true } }
     $ui.InstanceList.ItemsSource = $rows
     $ui.StatTotal.Text = [string]$rows.Count
     $ui.StatRunning.Text = [string](@($rows | Where-Object { $_.StateKey -eq 'running' }).Count)
@@ -1505,6 +1523,21 @@ function Get-SelectedIndex {
         return ''
     }
     return [string]$sel.Index
+}
+
+function Get-SelectedIndices {
+    $rows = @($ui.InstanceList.ItemsSource)
+    return @($rows | Where-Object { $_.Selected } | ForEach-Object { [string]$_.Index })
+}
+
+function Test-HasSelection {
+    $sel = Get-SelectedIndices
+    if (-not $sel -or $sel.Count -eq 0) {
+        [void][System.Windows.MessageBox]::Show('Сначала отметьте устройства галочками в списке.', 'MuMu Manager',
+            [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
+        return $false
+    }
+    return $true
 }
 
 # --- apps tab --------------------------------------------------------------
@@ -3577,6 +3610,152 @@ $ui.DeleteButton.Add_Click({
             }
         }.GetNewClosure())
         $bw.RunWorkerAsync()
+    })
+
+# --- batch actions over checked instances ------------------------------------
+$ui.SelectAllCheck.Add_Checked({
+        foreach ($r in @($ui.InstanceList.ItemsSource)) { $r.Selected = $true }
+        if ($ui.InstanceList) { $ui.InstanceList.Items.Refresh() }
+    })
+$ui.SelectAllCheck.Add_Unchecked({
+        foreach ($r in @($ui.InstanceList.ItemsSource)) { $r.Selected = $false }
+        if ($ui.InstanceList) { $ui.InstanceList.Items.Refresh() }
+    })
+
+function Start-BatchWorker {
+    param(
+        [string]$Label,
+        [scriptblock]$DoWorkBody,
+        [scriptblock]$OnComplete
+    )
+    $ui.BatchLaunchButton.IsEnabled = $false
+    $ui.BatchStopButton.IsEnabled = $false
+    $ui.BatchBackupButton.IsEnabled = $false
+    $ui.BatchDeleteButton.IsEnabled = $false
+    Set-Status $Label
+    $bw = New-Object System.ComponentModel.BackgroundWorker
+    $bw.add_DoWork($DoWorkBody)
+    $bw.add_RunWorkerCompleted({
+        param($s, $e)
+        try {
+            if ($e.Error) { throw $e.Error }
+            & $OnComplete $e.Result
+        } catch {
+            Write-Debug ("Batch completed handler failed: " + $_.Exception.Message)
+            Set-Status 'Операция не удалась — см. лог'
+        } finally {
+            $ui.BatchLaunchButton.IsEnabled = $true
+            $ui.BatchStopButton.IsEnabled = $true
+            $ui.BatchBackupButton.IsEnabled = $true
+            $ui.BatchDeleteButton.IsEnabled = $true
+            Update-View
+        }
+    }.GetNewClosure())
+    $bw.RunWorkerAsync()
+}
+
+$ui.BatchLaunchButton.Add_Click({
+        if (-not (Test-HasSelection)) { return }
+        $idx = Get-SelectedIndices
+        $body = {
+            param($s, $e)
+            $res = @()
+            foreach ($i in $idx) {
+                $out = @(& $script:Mgr 'control' '-v' $i 'launch' 2>&1 | ForEach-Object { "$_" })
+                $res += [pscustomobject]@{ Index = $i; Ok = ($LASTEXITCODE -eq 0); Text = ($out -join "`n").Trim() }
+            }
+            $e.Result = $res
+        }.GetNewClosure()
+        $done = {
+            param($r)
+            foreach ($x in $r) { Add-DeviceLog ("batch launch {0} -> {1}" -f $x.Index, $x.Text) }
+            $ok = @($r | Where-Object { $_.Ok }).Count
+            Set-Status ("Запущено: {0} из {1}" -f $ok, $r.Count)
+        }.GetNewClosure()
+        Start-BatchWorker -Label ("Запускаю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
+    })
+
+$ui.BatchStopButton.Add_Click({
+        if (-not (Test-HasSelection)) { return }
+        $idx = Get-SelectedIndices
+        $body = {
+            param($s, $e)
+            $res = @()
+            foreach ($i in $idx) {
+                $out = @(& $script:Mgr 'control' '-v' $i 'shutdown' 2>&1 | ForEach-Object { "$_" })
+                $res += [pscustomobject]@{ Index = $i; Ok = ($LASTEXITCODE -eq 0); Text = ($out -join "`n").Trim() }
+            }
+            $e.Result = $res
+        }.GetNewClosure()
+        $done = {
+            param($r)
+            foreach ($x in $r) { Add-DeviceLog ("batch stop {0} -> {1}" -f $x.Index, $x.Text) }
+            $ok = @($r | Where-Object { $_.Ok }).Count
+            Set-Status ("Остановлено: {0} из {1}" -f $ok, $r.Count)
+        }.GetNewClosure()
+        Start-BatchWorker -Label ("Останавливаю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
+    })
+
+$ui.BatchBackupButton.Add_Click({
+        if (-not (Test-HasSelection)) { return }
+        $idx = Get-SelectedIndices
+        $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
+        if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
+        $body = {
+            param($s, $e)
+            $res = @()
+            foreach ($i in $idx) {
+                $safe = "device_$i"
+                $backupName = ("{0}_batch_{1}" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))
+                $out = @(& $script:Mgr 'export' '-v' $i '-d' $backupDir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
+                $res += [pscustomobject]@{ Index = $i; Ok = ($LASTEXITCODE -eq 0); Text = ($out -join "`n").Trim() }
+            }
+            $e.Result = $res
+        }.GetNewClosure()
+        $done = {
+            param($r)
+            foreach ($x in $r) { Add-DeviceLog ("batch backup {0} -> {1}" -f $x.Index, $x.Text) }
+            $ok = @($r | Where-Object { $_.Ok }).Count
+            Set-Status ("Бэкап: {0} из {1}" -f $ok, $r.Count)
+        }.GetNewClosure()
+        Start-BatchWorker -Label ("Бэкаплю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
+    })
+
+$ui.BatchDeleteButton.Add_Click({
+        if (-not (Test-HasSelection)) { return }
+        $idx = Get-SelectedIndices
+        $answer = [System.Windows.MessageBox]::Show(
+            ("Удалить {0} отмеченных устройств?\n\nДа = создать резервную копию каждого, затем удалить.\nНет = удалить без копий.\nОтмена = не удалять." -f $idx.Count),
+            'Удалить устройства', [System.Windows.MessageBoxButton]::YesNoCancel, [System.Windows.MessageBoxImage]::Warning)
+        if ($answer -eq [System.Windows.MessageBoxResult]::Cancel) { Set-Status 'Удаление отменено'; return }
+        $doBackup = ($answer -eq [System.Windows.MessageBoxResult]::Yes)
+        $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
+        if ($doBackup -and -not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
+        $body = {
+            param($s, $e)
+            $res = @()
+            foreach ($i in $idx) {
+                $backupText = ''
+                if ($doBackup) {
+                    $backupName = ("device_{0}_batchdel_{1}" -f $i, (Get-Date -Format 'yyyyMMdd_HHmmss'))
+                    $out = @(& $script:Mgr 'export' '-v' $i '-d' $backupDir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
+                    $backupText = ($out -join "`n").Trim()
+                }
+                $out2 = @(& $script:Mgr 'delete' '-v' $i 2>&1 | ForEach-Object { "$_" })
+                $res += [pscustomobject]@{ Index = $i; BackupText = $backupText; DeleteOk = ($LASTEXITCODE -eq 0); DeleteText = ($out2 -join "`n").Trim() }
+            }
+            $e.Result = $res
+        }.GetNewClosure()
+        $done = {
+            param($r)
+            foreach ($x in $r) {
+                if ($doBackup) { Add-DeviceLog ("batch auto-backup {0} -> {1}" -f $x.Index, $x.BackupText) }
+                Add-DeviceLog ("batch delete {0} -> {1}" -f $x.Index, $x.DeleteText)
+            }
+            $ok = @($r | Where-Object { $_.DeleteOk }).Count
+            Set-Status ("Удалено: {0} из {1}" -f $ok, $r.Count)
+        }.GetNewClosure()
+        Start-BatchWorker -Label ("Удаляю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
     })
 
 $ui.LaunchButton.Add_Click({
