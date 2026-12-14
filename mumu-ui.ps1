@@ -2429,9 +2429,10 @@ function Show-AboutWindow {
     [xml]$aboutXaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
-        Title="О MuMu Manager" Width="560" Height="530"
-        WindowStyle="None" AllowsTransparency="False" Background="#1E1E1E"
-        ResizeMode="NoResize" ShowInTaskbar="False"
+        Title="О MuMu Manager" Width="600" Height="580"
+        WindowStyle="None" AllowsTransparency="False" Background="#202020"
+        ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
+        SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display"
         WindowStartupLocation="CenterOwner" FontFamily="Segoe UI">
   <Window.Resources>
     <Style x:Key="Link" TargetType="Button">
@@ -2440,7 +2441,7 @@ function Show-AboutWindow {
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Padding" Value="4,0"/>
+      <Setter Property="Padding" Value="4,1"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -2448,25 +2449,42 @@ function Show-AboutWindow {
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Foreground" Value="#8CC8FF"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Chip" TargetType="Border">
+      <Setter Property="Background" Value="#232323"/>
+      <Setter Property="BorderBrush" Value="#393939"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="12,7"/>
     </Style>
   </Window.Resources>
 
-  <Border CornerRadius="14" Background="#2A2A2A" BorderBrush="#3A3A3A" BorderThickness="1">
-    <Grid Margin="18,10,18,0">
+  <Border CornerRadius="16" Background="#202020" BorderBrush="#383838" BorderThickness="1">
+    <Grid Margin="22,12,22,0">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <Grid x:Name="AboutHeader" Grid.Row="0" Background="Transparent">
-        <TextBlock Text="О MuMu Manager" FontSize="12" Foreground="#BDBDBD" VerticalAlignment="Center"/>
-        <Button x:Name="AboutClose" Content="✕" HorizontalAlignment="Right" Width="30" Height="26"
-                Background="Transparent" BorderThickness="0" Foreground="#9A9A9A" FontSize="13"
-                Padding="0" Cursor="Hand"/>
-      </Grid>
+      <Border Grid.Row="0" BorderBrush="#333333" BorderThickness="0,0,0,1" Padding="0,0,0,10">
+        <Grid x:Name="AboutHeader" Background="Transparent">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Border Width="16" Height="16" CornerRadius="5" Background="#2E7CF6"/>
+            <TextBlock Text="О MuMu Manager" FontSize="12" Foreground="#C7C7C7" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Button x:Name="AboutClose" Content="✕" HorizontalAlignment="Right" Width="32" Height="28"
+                  Background="Transparent" BorderThickness="0" Foreground="#9A9A9A" FontSize="13"
+                  Padding="0" Cursor="Hand"/>
+        </Grid>
+      </Border>
 
-      <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,8,0,10">
         <Border Width="92" Height="92" CornerRadius="22" Background="#2E7CF6" HorizontalAlignment="Center">
           <Canvas Width="92" Height="92">
             <Rectangle Canvas.Left="22" Canvas.Top="32" Width="11" Height="28" RadiusX="5.5" RadiusY="5.5" Fill="#FFFFFF">
@@ -2482,38 +2500,55 @@ function Show-AboutWindow {
           </Canvas>
         </Border>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
-          <TextBlock Text="MuMu" FontSize="30" FontWeight="Bold" Foreground="#F4F4F4"/>
-          <TextBlock Text="Manager" FontSize="30" FontWeight="Normal" Foreground="#F4F4F4"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+          <TextBlock Text="MuMu" FontSize="32" FontWeight="Bold" Foreground="#F4F4F4"/>
+          <TextBlock Text="Manager" FontSize="32" FontWeight="Normal" Foreground="#F4F4F4"/>
         </StackPanel>
 
-        <TextBlock x:Name="AboutVersion" Text="Версия: —" FontSize="13" Foreground="#9A9A9A"
-                   HorizontalAlignment="Center" Margin="0,10,0,0"/>
-        <TextBlock x:Name="AboutPing" Text="Ping: —" FontSize="12" Foreground="#9A9A9A"
-                   HorizontalAlignment="Center" Margin="0,4,0,0"/>
-        <TextBlock x:Name="AboutSource" Text="Источник обновлений: —" FontSize="12" Foreground="#9A9A9A"
-                   HorizontalAlignment="Center" Margin="0,2,0,0"/>
+        <Border Style="{StaticResource Chip}" HorizontalAlignment="Center" Margin="0,14,0,0">
+          <TextBlock x:Name="AboutVersion" Text="Версия: —" FontSize="13" FontWeight="SemiBold" Foreground="#D8D8D8"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+          <Border Style="{StaticResource Chip}" Margin="0,0,5,0">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="AboutPingDot" Width="8" Height="8" Fill="#6FCF6F"
+                       VerticalAlignment="Center" Margin="0,0,7,0"/>
+              <TextBlock x:Name="AboutPing" Text="GitHub: проверка..." FontSize="12"
+                         Foreground="#BDBDBD" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Chip}" Margin="5,0,0,0">
+            <TextBlock x:Name="AboutSource" Text="Источник: —" FontSize="12"
+                       Foreground="#BDBDBD" VerticalAlignment="Center"/>
+          </Border>
+        </StackPanel>
+
         <Button x:Name="AboutWhatsNew" Content="Что нового и исправления" Style="{StaticResource Link}"
-                FontSize="12" Margin="0,10,0,0" HorizontalAlignment="Center"
+                FontSize="13" Margin="0,14,0,0" HorizontalAlignment="Center"
                 ToolTip="Показать список исправлений"/>
       </StackPanel>
 
-      <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,28">
-        <ProgressBar x:Name="AboutProgress" Width="320" Height="4" Minimum="0" Maximum="100"
+      <StackPanel Grid.Row="2" HorizontalAlignment="Stretch" Margin="0,0,0,20">
+        <Border Height="1" Background="#333333" Margin="0,0,0,18"/>
+        <ProgressBar x:Name="AboutProgress" Width="360" Height="5" Minimum="0" Maximum="100"
                      Visibility="Collapsed" Background="#3A3A3A" Foreground="#2E7CF6"
-                     BorderThickness="0" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                     BorderThickness="0" HorizontalAlignment="Center" Margin="0,0,0,12"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-          <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#C7C7C7"
+          <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#D6D6D6"
                      VerticalAlignment="Center"/>
           <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource Link}" Margin="8,0,0,0"/>
         </StackPanel>
-        <Border x:Name="AboutLogBox" Margin="0,14,0,0" Padding="8,6" Width="508"
-                Background="#232323" BorderBrush="#333333" BorderThickness="1" CornerRadius="6"
+        <Border x:Name="AboutLogBox" Margin="0,14,0,0" Padding="10,8"
+                Background="#1B1B1B" BorderBrush="#333333" BorderThickness="1" CornerRadius="8"
                 Visibility="Collapsed">
-          <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
-                       Foreground="#9A9A9A" TextWrapping="NoWrap" LineHeight="15"/>
-          </ScrollViewer>
+          <StackPanel>
+            <TextBlock Text="Журнал обновления" FontSize="10" Foreground="#7A7A7A" Margin="2,0,0,6"/>
+            <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
+                         Foreground="#A8A8A8" TextWrapping="NoWrap" LineHeight="16"/>
+            </ScrollViewer>
+          </StackPanel>
         </Border>
       </StackPanel>
     </Grid>
@@ -2531,6 +2566,7 @@ function Show-AboutWindow {
     $logText = $dlg.FindName('AboutLog')
     $verText = $dlg.FindName('AboutVersion')
     $pingText = $dlg.FindName('AboutPing')
+    $pingDot = $dlg.FindName('AboutPingDot')
     $sourceText = $dlg.FindName('AboutSource')
     $whatsNew = $dlg.FindName('AboutWhatsNew')
     if ($whatsNew) {
@@ -2561,7 +2597,7 @@ function Show-AboutWindow {
     $showVer = {
         if (-not $verText) { return }
         $v = & $readVer
-        $verText.Text = if ($v) { "Версия: $($v.ToUpperInvariant())" } else { 'Версия: неизвестна' }
+        $verText.Text = if ($v) { "Версия: $v" } else { 'Версия: неизвестна' }
     }
     $showPing = {
         if (-not $pingText) { return }
@@ -2580,13 +2616,15 @@ function Show-AboutWindow {
                 } catch { $null = $_ }
             }
         }
-        $pingText.Text = if ($reachable) { 'Ping: GitHub OK' } else { 'Ping: GitHub недоступен' }
-        $pingText.Foreground = if ($reachable) { '#6FCF6F' } else { '#E06C6C' }
+        $color = if ($reachable) { '#6FCF6F' } else { '#E06C6C' }
+        $pingText.Text = if ($reachable) { 'GitHub: доступен' } else { 'GitHub: недоступен' }
+        $pingText.Foreground = Get-Brush $color
+        if ($pingDot) { $pingDot.Fill = Get-Brush $color }
     }
     $showSource = {
         if (-not $sourceText) { return }
         $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } elseif ($script:UpdateSource -eq 'depot') { 'depot.dev' } elseif ($script:UpdateSource -eq 'gitflic') { 'gitflic.ru' } else { 'GitHub' }
-        $sourceText.Text = "Источник обновлений: $src"
+        $sourceText.Text = "Источник: $src"
     }
     & $showVer
     & $showPing
