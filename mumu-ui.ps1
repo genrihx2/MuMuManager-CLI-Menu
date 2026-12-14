@@ -121,6 +121,7 @@ $script:LangStrings = @{
     Clone = 'Копировать'
     Rename = 'Переименовать'
     Backup = 'Резервная копия'
+    BackupAll = 'Копия всех устройств'
     Restore = 'Восстановить'
     Repair = 'Починить устройство'
     Delete = 'Удалить'
@@ -201,6 +202,7 @@ $script:LangStrings = @{
     Clone = 'Clone'
     Rename = 'Rename'
     Backup = 'Backup'
+    BackupAll = 'Backup all devices'
     Restore = 'Restore'
     Repair = 'Repair device'
     Delete = 'Delete'
@@ -1019,6 +1021,7 @@ function Set-DarkWindowFrame {
           <Button x:Name="CloneButton" Content="Копировать" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="RenameButton" Content="Переименовать" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="BackupButton" Content="Резервная копия" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+          <Button x:Name="BackupAllButton" Content="Копия всех" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
           <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
@@ -1149,7 +1152,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
-foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'RestoreButton', 'DeleteButton',
+foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton',
         'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
@@ -1226,6 +1229,7 @@ function Apply-Language {
     Set-UiValue $ui.CloneButton (L 'Clone')
     Set-UiValue $ui.RenameButton (L 'Rename')
     Set-UiValue $ui.BackupButton (L 'Backup')
+    Set-UiValue $ui.BackupAllButton (L 'BackupAll')
     Set-UiValue $ui.RestoreButton (L 'Restore')
     Set-UiValue $ui.RepairButton (L 'Repair')
     Set-UiValue $ui.DeleteButton (L 'Delete')
@@ -3486,8 +3490,21 @@ $ui.BackupButton.Add_Click({
         $dir = [IO.Path]::GetDirectoryName($dlg.FileName)
         $name = [IO.Path]::GetFileNameWithoutExtension($dlg.FileName)
         Set-Status "Сохраняю копию инстанса${i}..."
-        $r = Invoke-Mgr -Arguments @('export', '-v', $i, '-d', $dir, '-n', $name) -Label "export $i -> $dir\$name"
+        $r = Invoke-Mgr -Arguments @('export', '-v', $i, '-d', $dir, '-n', $name, '-z') -Label "export $i -> $dir\$name"
         Set-Status $(if ($r.Ok) { "Копия сохранена: $dir\$name.mumudata" } else { 'Экспорт не удался — см. лог' })
+    })
+
+$ui.BackupAllButton.Add_Click({
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+        $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dlg.Description = 'Папка для резервных копий всех устройств'
+        $ok = $null
+        try { $ok = $dlg.ShowDialog() } catch { Add-DeviceLog ("FolderBrowserDialog error: " + $_.Exception.Message); Set-Status 'Резервная копия отменена'; return }
+        if ($ok -ne [System.Windows.Forms.DialogResult]::OK -or -not $dlg.SelectedPath) { Set-Status 'Резервная копия отменена'; return }
+        $dir = $dlg.SelectedPath
+        Set-Status 'Сохраняю копии всех устройств...'
+        $r = Invoke-Mgr -Arguments @('export', '-v', 'all', '-d', $dir, '-z') -Label "export all -> $dir"
+        Set-Status $(if ($r.Ok) { "Копии сохранены: $dir" } else { 'Экспорт не удался — см. лог' })
     })
 
 $ui.RestoreButton.Add_Click({
@@ -3511,10 +3528,19 @@ $ui.RestoreButton.Add_Click({
 $ui.DeleteButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         $sel = $ui.InstanceList.SelectedItem
+        $safe = ($sel.Name -replace '[^\w\-. ]', '_')
         $answer = [System.Windows.MessageBox]::Show(
             ("Устройство '{0}' будет удалено через MuMuManager delete.`n`nДанные устройства пропадут. Продолжить?" -f $sel.Name),
             'Удалить устройство', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Удаление отменено'; return }
+        # Auto-backup before destructive delete (best-effort).
+        try {
+            $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
+            if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
+            $backupName = ("{0}_predelete_{1}" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))
+            Set-Status "Создаю резервную копию перед удалением..."
+            $null = Invoke-Mgr -Arguments @('export', '-v', $i, '-d', $backupDir, '-n', $backupName, '-z') -Label "auto-backup $i"
+        } catch { Write-Debug ("Auto-backup failed: " + $_.Exception.Message) }
         Set-Status "Удаляю устройство${i}..."
         $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label "delete $i"
         Start-Sleep -Seconds 1
