@@ -33,6 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
       - name: Purge jsDelivr @main cache for distributed files
         shell: bash
         run: |
@@ -67,15 +70,9 @@ jobs:
         shell: bash
         run: |
           REPO="genrihx2/MuMuManager-CLI-Menu"
-          # After the purge, cdn.jsdelivr.net must serve exactly what main
-          # serves for a canary file. Compare a marker that changes with
-          # every version bump: the $scriptVer assignment in mumu-menu.ps1.
-          # Match whatever scriptVer currently is (was hardcoded to the OLD
-          # 1.22.x series, which stopped matching after the v10.0.0 bump and
-          # made this step fail: under `bash -e -o pipefail` a grep no-match
-          # aborts the assignment before ${cdn:-unknown} could soften it).
-          # `|| true` restores the designed behavior: empty result -> "unknown"
-          # -> warning below, never a hard failure.
+          # After the purge, compare the mirror .version with the checked-out
+          # main .version. A mismatch is a warning, not a failure: the mirror
+          # may still be settling, and it self-heals within 12 hours.
           local_ver="$(tr -d '[:space:]' < .version)"
           cdn_ver="$(curl -sSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@main/.version" | tr -d '[:space:]' || true)"
           echo "CDN .version: ${cdn_ver:-unknown} (local ${local_ver})"
