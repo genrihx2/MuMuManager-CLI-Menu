@@ -63,6 +63,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.106 (2026-12-14)
+- Fix depot.dev update source and ship the fixed bootstrap
+
 ## v10.4.105 (2026-12-13)
 - Add stable/beta update channel
 
@@ -95,10 +98,6 @@ $script:ChangelogText = @'
 
 ## v10.4.95 (2026-12-13)
 - bootstrap: token probe runs after the saved token loads (no 401 noise)
-
-## v10.4.94 (2026-12-12)
-- Update chain now falls through on failure: the About window walks the full source chain (depot/gitflic -> cdn -> github) instead of stopping at the first error, and a bootstrap run without an install line counts as failure, so a source outage downloads from the next source. A Depot [E] session token (org/project) is placed in DEPOT_TOKEN only for the bootstrap run (memory only, previous value restored after; a pull-token stays out). The window restarts the UI after a gitflic/Depot install too, not only after a menu-file change.
-- Screen [V] Version info fixed: the Remote version check goes through Invoke-GitHubGet (pinned-address --resolve fallback) instead of a plain web fetch, so it reads 'up to date' instead of 'cannot check' on this tunnel-DNS host; the GitHub-token line reads the stored DPAPI token directly (the session variable is emptied by the network layer after a rejected token, which made [V] claim 'not configured' while [K] showed a stored token); the ADB line finds the bundled adb.exe next to MuMuManager (nx_main, then shell, then PATH) instead of a bare PATH lookup that always read 'not found'.
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
