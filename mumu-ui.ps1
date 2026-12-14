@@ -3539,7 +3539,7 @@ $ui.DeleteButton.Add_Click({
         $bw = New-Object System.ComponentModel.BackgroundWorker
         $bw.add_DoWork({
             param($s, $e)
-            $res = [ordered]@{ BackupOk = $true; BackupText = ''; DeleteOk = $false; DeleteText = ''; StillThere = $false }
+            $res = [ordered]@{ BackupText = ''; DeleteOk = $false; DeleteText = '' }
             try {
                 if ($doBackup) {
                     $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
@@ -3547,7 +3547,6 @@ $ui.DeleteButton.Add_Click({
                     $backupName = ("{0}_predelete_{1}" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))
                     $out = @(& $script:Mgr 'export' '-v' $i '-d' $backupDir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
                     $res.BackupText = ($out -join "`n").Trim()
-                    $res.BackupOk = ($LASTEXITCODE -eq 0)
                 }
                 $out2 = @(& $script:Mgr 'delete' '-v' $i 2>&1 | ForEach-Object { "$_" })
                 $res.DeleteText = ($out2 -join "`n").Trim()
