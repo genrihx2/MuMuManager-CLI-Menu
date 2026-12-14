@@ -1202,19 +1202,23 @@ function Get-DepotUpdateBundle {
     $env:DEPOT_TOKEN = $depotToken
     try {
         Write-Host '  Looking for the update bundle in Depot CI...' -ForegroundColor DarkGray
-        $runsRaw = & $depotExe ci run list --repo $DepotRepo --status finished -n 15 --output json
-        if ($LASTEXITCODE -ne 0 -or -not $runsRaw) { Write-Host '  Depot run list failed.' -ForegroundColor Yellow; return $null }
+        # Workflow list, not run list: the run list JSON has no ref field, so
+        # a main-only filter there skipped every run. The Update bundle
+        # workflow itself only runs on pushes to main, so its finished push
+        # runs are the right source. The path check keeps a renamed or
+        # unrelated workflow out.
+        $wfRaw = & $depotExe ci workflow list --repo $DepotRepo --name 'Update bundle' --status finished --trigger push -n 15 --output json
+        if ($LASTEXITCODE -ne 0 -or -not $wfRaw) { Write-Host '  Depot workflow list failed.' -ForegroundColor Yellow; return $null }
         # Native output arrives as one string per line. Join it back before
         # ConvertFrom-Json: piping an array into it yields a single object and
         # every run_id hides inside that object (seen as "14 args" errors).
-        $runsText = [string]::Join("`n", [string[]]$runsRaw)
-        $runsParsed = $runsText | ConvertFrom-Json
-        $runs = @($runsParsed)
-        foreach ($run in $runs) {
-            if (-not $run.run_id -or $run.run_id -isnot [string]) { continue }
-            # main only: a pull-request run builds the bundle from PR content.
-            if ($run.ref -ne 'refs/heads/main') { continue }
-            $artRaw = & $depotExe ci artifacts list $run.run_id --output json
+        $wfText = [string]::Join("`n", [string[]]$wfRaw)
+        $wfParsed = $wfText | ConvertFrom-Json
+        $workflows = @($wfParsed)
+        foreach ($wf in $workflows) {
+            if (-not $wf.run_id -or $wf.run_id -isnot [string]) { continue }
+            if ([System.IO.Path]::GetFileName([string]$wf.workflow_path) -ne 'update-bundle.yml') { continue }
+            $artRaw = & $depotExe ci artifacts list $wf.run_id --output json
             if ($LASTEXITCODE -ne 0 -or -not $artRaw) { continue }
             $artText = [string]::Join("`n", [string[]]$artRaw)
             $artParsed = $artText | ConvertFrom-Json
