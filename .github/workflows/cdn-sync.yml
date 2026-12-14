@@ -8,8 +8,8 @@ name: CDN sync
 # the cached @main paths so the mirror tracks main within minutes.
 #
 # Triggers:
-#   - push to main that touches the four distributed files (same set that
-#     bootstrap-update.ps1 downloads) - purge right after the change lands;
+#   - every push to main - purge all shipped files right after the change
+#     lands, so the @main mirror tracks main within minutes;
 #   - weekly schedule (Monday 03:07 UTC) - belt-and-suspenders purge that
 #     also self-heals any drift from provider-side cache retention quirks;
 #   - workflow_dispatch - manual one-click purge.
@@ -21,12 +21,6 @@ name: CDN sync
 on:
   push:
     branches: [ main ]
-    paths:
-      - 'mumu-menu.ps1'
-      - 'SKILL.md'
-      - 'README.md'
-      - 'bootstrap-update.ps1'
-      - '.github/workflows/cdn-sync.yml'
   schedule:
     - cron: '7 3 * * 1'
   workflow_dispatch:
@@ -44,9 +38,11 @@ jobs:
         run: |
           set -u
           REPO="genrihx2/MuMuManager-CLI-Menu"
-          FILES="mumu-menu.ps1 SKILL.md README.md bootstrap-update.ps1 .version"
+          # Every file the updater ships, plus .version. Keep this list in
+          # sync with bootstrap-update.ps1 and update-bundle.yml.
+          FILES=(mumu-menu.ps1 mumu-menu.cjs SKILL.md README.md bootstrap-update.ps1 bootstrap-update.cmd Watch-MumuConnections.ps1 Test-MumuTunnelAB.ps1 Diag-MumuNx.ps1 mmor-run.ps1 mumu-f11-probe.ps1 mumu-ui.ps1 mumu-ui.cmd .version)
           fail=0
-          for f in $FILES; do
+          for f in "${FILES[@]}"; do
             url="https://purge.jsdelivr.net/gh/${REPO}@main/${f}"
             echo "Purging ${f} ..."
             body="$(curl -sS --max-time 30 "$url" || true)"
@@ -80,13 +76,11 @@ jobs:
           # aborts the assignment before ${cdn:-unknown} could soften it).
           # `|| true` restores the designed behavior: empty result -> "unknown"
           # -> warning below, never a hard failure.
-          cdn="$(curl -sSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@main/mumu-menu.ps1" | grep -oP "(?<=scriptVer = ')[0-9][0-9.]*" | head -1 || true)"
-          cdn="${cdn:-unknown}"
-          # The fresh commit SHA is what the mirror should reflect; compare
-          # the CDN copy against the tag-less HEAD blob from the checkout.
-          echo "CDN scriptVer: ${cdn}"
-          if [ "$cdn" = "unknown" ]; then
-            echo "::warning::Could not read scriptVer from the mirror - check manually"
+          local_ver="$(tr -d '[:space:]' < .version)"
+          cdn_ver="$(curl -sSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@main/.version" | tr -d '[:space:]' || true)"
+          echo "CDN .version: ${cdn_ver:-unknown} (local ${local_ver})"
+          if [ "$cdn_ver" = "$local_ver" ]; then
+            echo "Mirror matches main .version."
           else
-            echo "Mirror is live. (Content equality vs HEAD is enforced by the SHA-pinned transport; this check only proves the cache was invalidated.)"
+            echo "::warning::CDN .version is ${cdn_ver:-unknown}, local is ${local_ver} - purge may still be settling"
           fi
