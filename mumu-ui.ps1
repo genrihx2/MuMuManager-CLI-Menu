@@ -962,11 +962,17 @@ function Set-DarkWindowFrame {
       <TabItem x:Name="DevicesTab" Header="Устройства">
         <Grid Margin="0,10,0,0">
           <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
 
-    <ListView x:Name="InstanceList" Grid.Row="0" Background="Transparent" BorderThickness="0" MinHeight="150"
+    <TextBox x:Name="SearchBox" Grid.Row="0" Height="30" FontSize="12" Margin="0,0,0,6"
+             Background="#12131B" Foreground="#E3E6EE" BorderBrush="#2A2C38" BorderThickness="1"
+             CaretBrush="#8CC4FF" Padding="8,5" VerticalContentAlignment="Center"
+             ToolTip="Поиск по имени, тегам и заметкам"/>
+
+    <ListView x:Name="InstanceList" Grid.Row="1" Background="Transparent" BorderThickness="0" MinHeight="150"
               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListView.ItemTemplate>
         <DataTemplate>
@@ -1011,7 +1017,7 @@ function Set-DarkWindowFrame {
       </ListView.ItemTemplate>
     </ListView>
 
-    <Border Grid.Row="1" CornerRadius="12" Background="#14151D" Padding="12" Margin="0,6,0,0">
+    <Border Grid.Row="2" CornerRadius="12" Background="#14151D" Padding="12" Margin="0,6,0,0">
       <StackPanel>
         <WrapPanel Margin="0,0,0,4">
           <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
@@ -1164,7 +1170,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
-foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
+foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
         'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
