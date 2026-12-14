@@ -244,13 +244,18 @@ Describe 'mumu-ui.ps1 update source handling' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         $saveFn = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-UiSettings' }, $true) | Select-Object -First 1
         $saveFn | Should -Not -BeNullOrEmpty -Because 'Save-UiSettings owns the settings write'
+        $metaFn = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-InstanceMeta' }, $true) | Select-Object -First 1
+        $metaFn | Should -Not -BeNullOrEmpty -Because 'Save-InstanceMeta stores per-instance notes and tags'
         $writeIdx = @()
         foreach ($m in [regex]::Matches($raw, '(?m)^.*\$script:SettingsFile.*$')) {
             if ($m.Value -match $writePattern) { $writeIdx += $m.Index }
         }
-        $writeIdx.Count | Should -Be 1 -Because 'only Save-UiSettings may write the settings file'
-        $writeIdx[0] | Should -BeGreaterOrEqual $saveFn.Extent.StartOffset
-        $writeIdx[0] | Should -BeLessThan $saveFn.Extent.EndOffset
+        $writeIdx.Count | Should -Be 2 -Because 'Save-UiSettings and Save-InstanceMeta may write the settings file'
+        foreach ($wi in $writeIdx) {
+            $inSave = ($wi -ge $saveFn.Extent.StartOffset -and $wi -lt $saveFn.Extent.EndOffset)
+            $inMeta = ($wi -ge $metaFn.Extent.StartOffset -and $wi -lt $metaFn.Extent.EndOffset)
+            ($inSave -or $inMeta) | Should -BeTrue -Because 'settings writes must stay inside Save-UiSettings or Save-InstanceMeta'
+        }
 
         # 3. The update builders know nothing about the token or the settings.
         $updStart = $raw.IndexOf('function Get-UpdateCommand')

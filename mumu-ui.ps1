@@ -313,6 +313,41 @@ function Save-UiSettings {
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-Debug "Save-UiSettings failed: $($_.Exception.Message)" }
 }
+function Get-InstanceNote {
+    param([string]$Index)
+    try {
+        if (-not $script:SettingsFile) { return '' }
+        if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return '' }
+        $obj = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
+        if ($obj.Notes -and $obj.Notes.PSObject.Properties.Name -contains $Index) { return [string]$obj.Notes.$Index }
+    } catch { Write-Debug "Get-InstanceNote failed: $($_.Exception.Message)" }
+    return ''
+}
+function Get-InstanceTags {
+    param([string]$Index)
+    try {
+        if (-not $script:SettingsFile) { return @() }
+        if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return @() }
+        $obj = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
+        if ($obj.Tags -and $obj.Tags.PSObject.Properties.Name -contains $Index) { return @($obj.Tags.$Index) }
+    } catch { Write-Debug "Get-InstanceTags failed: $($_.Exception.Message)" }
+    return @()
+}
+function Save-InstanceMeta {
+    param([string]$Index, [string]$Note, [string[]]$Tags)
+    try {
+        $obj = [ordered]@{}
+        if (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf) {
+            try { $existing = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json; foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value } } catch { Write-Debug "settings read failed: $($_.Exception.Message)" }
+        }
+        if (-not $obj.Contains('Notes')) { $obj['Notes'] = [ordered]@{} }
+        if (-not $obj.Contains('Tags')) { $obj['Tags'] = [ordered]@{} }
+        $obj['Notes'][$Index] = $Note
+        $obj['Tags'][$Index] = @($Tags)
+        $json = $obj | ConvertTo-Json -Compress -Depth 5
+        [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Write-Debug "Save-InstanceMeta failed: $($_.Exception.Message)" }
+}
 function Get-UpdateCommand {
     # Picks the updater to launch for the chosen update source. 'depot' and
     # 'gitflic' run bootstrap-update.ps1 (Depot CI artifact / gitflic.ru
@@ -650,6 +685,7 @@ function Find-MumuManager {
 $script:MuMuInstallChoiceFile = Join-Path $PSScriptRoot '.mumu-install'
 $script:ActiveManagerOverride = $null
 $script:Mgr = Find-MumuManager
+$script:SearchText = ''
 $pinnedInstall = Read-MuMuInstallChoice
 if ($pinnedInstall) { $script:Mgr = $pinnedInstall; $script:ActiveManagerOverride = $pinnedInstall }
 $script:Brush = @{}
@@ -996,6 +1032,8 @@ function Set-DarkWindowFrame {
 
             <StackPanel Grid.Column="2" Margin="6,0,10,0" VerticalAlignment="Center">
               <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="#EDEFF5"/>
+              <TextBlock Text="{Binding Note}" FontSize="11" Foreground="#8A8F9E" FontStyle="Italic" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+              <TextBlock Text="{Binding TagText}" FontSize="10" Foreground="#8CC4FF" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
               <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
                 <Border Style="{StaticResource Chip}" Margin="0,0,6,0">
                   <TextBlock Text="{Binding AndroidLabel}" FontSize="11" Foreground="#8CC4FF"/>
@@ -1036,6 +1074,7 @@ function Set-DarkWindowFrame {
           <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
           <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
           <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
+          <Button x:Name="NoteButton" Content="Заметка" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
         </WrapPanel>
         <WrapPanel Margin="8,4,0,0">
           <CheckBox x:Name="SelectAllCheck" Content="Выбрать все" Foreground="#B8BCC8" VerticalAlignment="Center" Margin="0,0,12,4"/>
@@ -1170,7 +1209,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
-foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
+foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
         'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
@@ -1390,6 +1429,8 @@ function Convert-InstanceRows {
             Selected       = $false
             Index          = [string]$prop.Name
             Name           = [string]$inst.name
+            Note           = (Get-InstanceNote -Index ([string]$prop.Name))
+            TagText        = ((Get-InstanceTags -Index ([string]$prop.Name)) -join ", ")
             AndroidLabel   = ("Android " + [string]$inst.android_version)
             StateKey       = $stateKey
             StateLabel     = $label
@@ -1432,6 +1473,16 @@ function Apply-InstanceRows {
     param($Rows)
     if (-not (Get-Command L -ErrorAction SilentlyContinue)) { function L { param($Key) $Key } }
     $rows = @($Rows)
+    $q = [string]$script:SearchText
+    if ($q) {
+        $ql = $q.ToLowerInvariant()
+        $rows = @($rows | Where-Object {
+            ([string]$_.Name).ToLowerInvariant().Contains($ql) -or
+            ([string]$_.Index).ToLowerInvariant().Contains($ql) -or
+            ([string]$_.Note).ToLowerInvariant().Contains($ql) -or
+            ([string]$_.TagText).ToLowerInvariant().Contains($ql)
+        })
+    }
     if (-not $ui -or -not $ui.InstanceList) { return }
     $selected = $ui.InstanceList.SelectedItem
     $prevSelected = @{}
@@ -3762,6 +3813,46 @@ $ui.BatchDeleteButton.Add_Click({
             Set-Status ("Удалено: {0} из {1}" -f $ok, $r.Count)
         }.GetNewClosure()
         Start-BatchWorker -Label ("Удаляю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
+    })
+
+$ui.SearchBox.Add_TextChanged({
+        $script:SearchText = $ui.SearchBox.Text
+        Update-View
+    })
+
+$ui.NoteButton.Add_Click({
+        $i = Get-SelectedIndex; if (-not $i) { return }
+        $curNote = Get-InstanceNote -Index $i
+        $curTags = (Get-InstanceTags -Index $i) -join ', '
+        $dlg = New-Object System.Windows.Window
+        $dlg.Title = 'Заметка и теги'
+        $dlg.Width = 420; $dlg.Height = 260
+        $dlg.WindowStartupLocation = 'CenterOwner'
+        $dlg.Owner = $window
+        $dlg.Background = (Get-Brush '#12131B')
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $sp.Margin = '14'
+        $l1 = New-Object System.Windows.Controls.TextBlock; $l1.Text = 'Заметка:'; $l1.Foreground = (Get-Brush '#B8BCC8'); $l1.Margin = '0,0,0,4'
+        $tb = New-Object System.Windows.Controls.TextBox; $tb.Text = $curNote; $tb.Height = 80; $tb.TextWrapping = 'Wrap'; $tb.AcceptsReturn = $true
+        $tb.Background = (Get-Brush '#1A1B25'); $tb.Foreground = (Get-Brush '#E3E6EE'); $tb.BorderBrush = (Get-Brush '#2A2C38')
+        $l2 = New-Object System.Windows.Controls.TextBlock; $l2.Text = 'Теги (через запятую):'; $l2.Foreground = (Get-Brush '#B8BCC8'); $l2.Margin = '10,0,0,4'
+        $tb2 = New-Object System.Windows.Controls.TextBox; $tb2.Text = $curTags; $tb2.Height = 26
+        $tb2.Background = (Get-Brush '#1A1B25'); $tb2.Foreground = (Get-Brush '#E3E6EE'); $tb2.BorderBrush = (Get-Brush '#2A2C38')
+        $btn = New-Object System.Windows.Controls.Button; $btn.Content = 'Сохранить'; $btn.Style = $window.FindResource('Accent'); $btn.Margin = '0,12,0,0'; $btn.HorizontalAlignment = 'Right'
+        $btn.Add_Click({
+            $tags = @($tb2.Text -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            Save-InstanceMeta -Index $i -Note $tb.Text -Tags $tags
+            $dlg.Close()
+            Update-View
+            Set-Status 'Заметка сохранена'
+        }.GetNewClosure())
+        $sp.Children.Add($l1) | Out-Null
+        $sp.Children.Add($tb) | Out-Null
+        $sp.Children.Add($l2) | Out-Null
+        $sp.Children.Add($tb2) | Out-Null
+        $sp.Children.Add($btn) | Out-Null
+        $dlg.Content = $sp
+        $dlg.ShowDialog() | Out-Null
     })
 
 $ui.LaunchButton.Add_Click({
