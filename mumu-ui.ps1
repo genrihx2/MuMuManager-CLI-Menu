@@ -43,6 +43,23 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Write-UiError {
+    param([object]$Message)
+    $text = if ($null -eq $Message) { '' } else { [string]$Message }
+    try {
+        $logPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'mumu-ui-errors.log' } else { 'mumu-ui-errors.log' }
+        $maxBytes = 512KB
+        if ((Test-Path -LiteralPath $logPath) -and (Get-Item -LiteralPath $logPath).Length -gt $maxBytes) {
+            $backup = $logPath + '.1'
+            if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $logPath -Destination $backup -Force -ErrorAction SilentlyContinue
+        }
+        $line = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff') + '  ' + $text
+        [System.IO.File]::AppendAllText($logPath, $line + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { $script:LastUiError = $_ }
+    try { Microsoft.PowerShell.Utility\Write-Debug $text } catch { $script:LastUiError = $_ }
+}
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
@@ -272,7 +289,7 @@ function Write-UiLog {
     try {
         $line = ("[{0}] [{1}] {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Level, $Message)
         [System.IO.File]::AppendAllText($script:UiLogFile, ($line + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
-    } catch { Write-Debug ("UiLog write failed: " + $_.Exception.Message) }
+    } catch { Write-UiError ("UiLog write failed: " + $_.Exception.Message) }
 }
 function L {
     param([string]$Key)
@@ -293,7 +310,7 @@ function Load-UiSettings {
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
         if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot' -or $obj.UpdateSource -eq 'gitflic')) { $script:UpdateSource = $obj.UpdateSource }
         if ($obj.UpdateChannel -in @('stable', 'beta')) { $script:UpdateChannel = $obj.UpdateChannel }
-    } catch { Write-Debug "Load-UiSettings failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
     param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable')
@@ -303,7 +320,7 @@ function Save-UiSettings {
             try {
                 $existing = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
                 foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value }
-            } catch { Write-Debug "Save-UiSettings: existing settings read failed: $($_.Exception.Message)" }
+            } catch { Write-UiError "Save-UiSettings: existing settings read failed: $($_.Exception.Message)" }
         }
         $obj['Language'] = $Language
         $obj['MuMuPath'] = $MuMuPath
@@ -311,7 +328,7 @@ function Save-UiSettings {
         $obj['UpdateChannel'] = $UpdateChannel
         $json = $obj | ConvertTo-Json -Compress
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
-    } catch { Write-Debug "Save-UiSettings failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "Save-UiSettings failed: $($_.Exception.Message)" }
 }
 function Get-InstanceNote {
     param([string]$Index)
@@ -320,7 +337,7 @@ function Get-InstanceNote {
         if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return '' }
         $obj = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
         if ($obj.Notes -and $obj.Notes.PSObject.Properties.Name -contains $Index) { return [string]$obj.Notes.$Index }
-    } catch { Write-Debug "Get-InstanceNote failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "Get-InstanceNote failed: $($_.Exception.Message)" }
     return ''
 }
 function Get-InstanceTags {
@@ -330,7 +347,7 @@ function Get-InstanceTags {
         if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return @() }
         $obj = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
         if ($obj.Tags -and $obj.Tags.PSObject.Properties.Name -contains $Index) { return @($obj.Tags.$Index) }
-    } catch { Write-Debug "Get-InstanceTags failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "Get-InstanceTags failed: $($_.Exception.Message)" }
     return @()
 }
 function Save-InstanceMeta {
@@ -338,7 +355,7 @@ function Save-InstanceMeta {
     try {
         $obj = [ordered]@{}
         if (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf) {
-            try { $existing = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json; foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value } } catch { Write-Debug "settings read failed: $($_.Exception.Message)" }
+            try { $existing = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json; foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value } } catch { Write-UiError "settings read failed: $($_.Exception.Message)" }
         }
         if (-not $obj.Contains('Notes') -or $null -eq $obj['Notes']) { $obj['Notes'] = [ordered]@{} }
         if (-not $obj.Contains('Tags') -or $null -eq $obj['Tags']) { $obj['Tags'] = [ordered]@{} }
@@ -357,7 +374,7 @@ function Save-InstanceMeta {
         $obj['Tags'][$Index] = @($Tags)
         $json = $obj | ConvertTo-Json -Compress -Depth 5
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
-    } catch { Write-Debug "Save-InstanceMeta failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "Save-InstanceMeta failed: $($_.Exception.Message)" }
 }
 function Get-UpdateCommand {
     # Picks the updater to launch for the chosen update source. 'depot' and
@@ -523,7 +540,7 @@ function Get-MuMuInstallCandidateDirs {
                     & $add (Join-Path $dev.FullName 'shell')
                 }
             }
-        } catch { Write-Debug "Registry lookup failed: $($_.Exception.Message)" }
+        } catch { Write-UiError "Registry lookup failed: $($_.Exception.Message)" }
     }
     return @($dirs)
 }
@@ -548,7 +565,7 @@ function Read-MuMuInstallChoice {
         if (-not $raw) { return '' }
         if (Test-Path -LiteralPath $raw -PathType Leaf) { return $raw }
         return ''
-    } catch { Write-Debug "Install choice read failed: $($_.Exception.Message)"; return '' }
+    } catch { Write-UiError "Install choice read failed: $($_.Exception.Message)"; return '' }
 }
 
 function Save-MuMuInstallChoice {
@@ -558,7 +575,7 @@ function Save-MuMuInstallChoice {
         $enc = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText((Get-MuMuInstallChoicePath), $ManagerPath, $enc)
         return $true
-    } catch { Write-Debug "Install choice write failed: $($_.Exception.Message)"; return $false }
+    } catch { Write-UiError "Install choice write failed: $($_.Exception.Message)"; return $false }
 }
 
 function Get-MumuInstallRoots {
@@ -588,7 +605,7 @@ function Get-MumuInstallRoots {
                 try {
                     $target = $sh.CreateShortcut($link.FullName).TargetPath
                     if ($target -and (Test-Path -LiteralPath $target)) { $roots += (Split-Path -Parent $target) }
-                } catch { Write-Debug "Shortcut resolve failed: $($_.Exception.Message)" }
+                } catch { Write-UiError "Shortcut resolve failed: $($_.Exception.Message)" }
             }
         }
     }
@@ -666,7 +683,7 @@ function Get-MuMuInstalls {
                 if ($verJson.version) { $product = [string]$verJson.version }
                 $info = & $mgr info -v all 2>$null | ConvertFrom-Json
                 foreach ($k in $info.PSObject.Properties.Name) { $instances++ }
-            } catch { Write-Debug "Install query failed for ${d}: $($_.Exception.Message)" }
+            } catch { Write-UiError "Install query failed for ${d}: $($_.Exception.Message)" }
         }
         $result += [PSCustomObject]@{
             Root = $d; Manager = $mgr; DeviceShell = $shell; Layout = $layout
@@ -727,7 +744,7 @@ function Set-DarkWindowFrame {
     foreach ($attr in @(20, 19)) {
         try {
             if ([DwmFrameHelper]::DwmSetWindowAttribute($Handle, $attr, [ref]$on, 4) -eq 0) { break }
-        } catch { Write-Debug "dark title attribute ${attr} failed: $($_.Exception.Message)" }
+        } catch { Write-UiError "dark title attribute ${attr} failed: $($_.Exception.Message)" }
     }
     # #0F1016 caption, #E8E9EE text, #23242E border, rounded corners (Win11).
     $caption = 0x0016100F
@@ -736,7 +753,7 @@ function Set-DarkWindowFrame {
     $round = 2
     foreach ($pair in @(@(35, $caption), @(36, $text), @(34, $border), @(33, $round))) {
         $value = [int]$pair[1]
-        try { [void][DwmFrameHelper]::DwmSetWindowAttribute($Handle, [int]$pair[0], [ref]$value, 4) } catch { Write-Debug "window frame attribute $($pair[0]) failed: $($_.Exception.Message)" }
+        try { [void][DwmFrameHelper]::DwmSetWindowAttribute($Handle, [int]$pair[0], [ref]$value, 4) } catch { Write-UiError "window frame attribute $($pair[0]) failed: $($_.Exception.Message)" }
     }
 }
 
@@ -1232,7 +1249,7 @@ $window.Add_SourceInitialized({
     try {
         $helper = New-Object System.Windows.Interop.WindowInteropHelper($window)
         Set-DarkWindowFrame -Handle $helper.Handle
-    } catch { Write-Debug "dark frame failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "dark frame failed: $($_.Exception.Message)" }
 })
 
 function Add-DeviceLog {
@@ -1245,8 +1262,8 @@ function Add-DeviceLog {
     $time = (Get-Date).ToString('HH:mm:ss')
     [void]$script:LogEntries.Add([pscustomobject]@{ Time = $time; Key = $Key; Args = $Arguments; Text = $Text })
     $rendered = if ($Key) { try { (L $Key) -f $Arguments } catch { $Key } } else { $Text }
-    try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $time, $rendered)) } catch { Write-Debug ("LogBox append failed: " + $_.Exception.Message) }
-    try { $ui.LogBox.ScrollToEnd() } catch { Write-Debug ("LogBox scroll failed: " + $_.Exception.Message) }
+    try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $time, $rendered)) } catch { Write-UiError ("LogBox append failed: " + $_.Exception.Message) }
+    try { $ui.LogBox.ScrollToEnd() } catch { Write-UiError ("LogBox scroll failed: " + $_.Exception.Message) }
     Write-UiLog -Level 'INFO' -Message $rendered
 }
 
@@ -1258,8 +1275,8 @@ function Render-Log {
             $translated = if ($entry.Key) { try { (L $entry.Key) -f $entry.Args } catch { $entry.Key } } else { $entry.Text }
             try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $entry.Time, $translated)) } catch { $ui.LogBox.Text = $ui.LogBox.Text + ("[{0}] {1}`r`n" -f $entry.Time, $translated) }
         }
-        try { $ui.LogBox.ScrollToEnd() } catch { Write-Debug ("LogBox scroll failed: " + $_.Exception.Message) }
-    } catch { Write-Debug ("Render-Log failed: " + $_.Exception.Message) }
+        try { $ui.LogBox.ScrollToEnd() } catch { Write-UiError ("LogBox scroll failed: " + $_.Exception.Message) }
+    } catch { Write-UiError ("Render-Log failed: " + $_.Exception.Message) }
 }
 
 function Set-Status {
@@ -1271,7 +1288,7 @@ function Set-Status {
 function Set-UiValue {
     param($Element, [string]$Value, [string]$Property = 'Content')
     if (-not $Element) { return }
-    try { $Element.$Property = $Value } catch { Write-Debug ("ui value set failed: " + $_.Exception.Message) }
+    try { $Element.$Property = $Value } catch { Write-UiError ("ui value set failed: " + $_.Exception.Message) }
 }
 
 function Apply-Language {
@@ -1343,7 +1360,7 @@ function Apply-Language {
     } else {
         Set-UiValue $ui.AppsHeader (L 'AppsPickFirst') 'Text'
     }
-    try { Update-AppsView } catch { Write-Debug ("apps view language update failed: " + $_.Exception.Message) }
+    try { Update-AppsView } catch { Write-UiError ("apps view language update failed: " + $_.Exception.Message) }
 }
 
 function Invoke-Mgr {
@@ -1370,7 +1387,7 @@ function Get-FrameLimit {
         $raw = (& $script:Mgr setting -v $Index -k max_frame_rate 2>$null | Out-String)
         if ($raw -match '"max_frame_rate"\s*:\s*"?(\d+)"?') { return [int]$Matches[1] }
         if ($raw -match '^\s*"?(\d{1,3})"?\s*$') { return [int]$Matches[1] }
-    } catch { Write-Debug "fps read failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "fps read failed: $($_.Exception.Message)" }
     return ''
 }
 
@@ -1393,7 +1410,7 @@ function Get-FrameLimitMap {
             $v = $p.Value.max_frame_rate
             if ($null -ne $v) { $map[[string]$p.Name] = [string]$v }
         }
-    } catch { Write-Debug "fps map failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "fps map failed: $($_.Exception.Message)" }
     return $map
 }
 
@@ -1401,7 +1418,7 @@ function Convert-InstanceRows {
     param($InfoJson, $FpsJson)
     if (-not (Get-Command L -ErrorAction SilentlyContinue)) { function L { param($Key) $Key } }
     $json = $null
-    try { $json = $InfoJson | ConvertFrom-Json } catch { Write-Debug "instance info is not JSON: $($_.Exception.Message)" }
+    try { $json = $InfoJson | ConvertFrom-Json } catch { Write-UiError "instance info is not JSON: $($_.Exception.Message)" }
     if (-not $json) { return @() }
     $fpsMap = @{}
     $fpsFlat = $null
@@ -1416,7 +1433,7 @@ function Convert-InstanceRows {
                 if ($null -ne $p.Value.max_frame_rate) { $fpsMap[[string]$p.Name] = [string]$p.Value.max_frame_rate }
             }
         }
-    } catch { Write-Debug "fps map is not JSON: $($_.Exception.Message)" }
+    } catch { Write-UiError "fps map is not JSON: $($_.Exception.Message)" }
     $rows = @()
     foreach ($prop in $json.PSObject.Properties) {
         $inst = $prop.Value
@@ -1554,7 +1571,7 @@ function Start-ViewRefresh {
             if (-not $script:ViewRefreshJob) { if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }; return }
             if ($script:ViewRefreshJob.State -eq 'Running') {
                 if ($script:ViewRefreshStarted -and ((Get-Date) - $script:ViewRefreshStarted).TotalSeconds -gt 15) {
-                    try { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue } catch { Write-Debug ("job stop failed: " + $_.Exception.Message) }
+                    try { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue } catch { Write-UiError ("job stop failed: " + $_.Exception.Message) }
                     $script:ViewRefreshJob = $null
                     if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }
                     Apply-InstanceRows -Rows @()
@@ -1566,9 +1583,9 @@ function Start-ViewRefresh {
                 $res = Receive-Job -Job $script:ViewRefreshJob -ErrorAction Stop
                 if ($res) { Apply-InstanceRows -Rows (Convert-InstanceRows -InfoJson $res.Info -FpsJson $res.Fps) }
             } catch {
-                try { Add-DeviceLog ("Refresh failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("tick log failed: " + $_.Exception.Message) }
+                try { Add-DeviceLog ("Refresh failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-UiError ("tick log failed: " + $_.Exception.Message) }
             } finally {
-                try { if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue } } catch { Write-Debug ("job cleanup failed: " + $_.Exception.Message) }
+                try { if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue } } catch { Write-UiError ("job cleanup failed: " + $_.Exception.Message) }
                 $script:ViewRefreshJob = $null
                 if ($script:ViewRefreshTimer) { $script:ViewRefreshTimer.Stop() }
             }
@@ -1626,7 +1643,7 @@ function Invoke-Adb {
         $proc = Start-Process -FilePath $script:Mgr -ArgumentList @('adb', '--vmindex', $Index, '--cmd', ("shell " + $Command)) -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
     } catch {
         Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
-        Write-Debug ("Invoke-Adb start failed: " + $_.Exception.Message)
+        Write-UiError ("Invoke-Adb start failed: " + $_.Exception.Message)
     }
     if (-not $proc) {
         $t = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { 'failed to start MuMuManager' }
@@ -1637,11 +1654,11 @@ function Invoke-Adb {
     $timedOut = $false
     while (-not $proc.HasExited) {
         if ((Get-Date) -gt $deadline) { $timedOut = $true; break }
-        if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-Debug ("dispatcher pump failed: " + $_.Exception.Message) } }
+        if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) } }
         Start-Sleep -Milliseconds 50
     }
     if ($timedOut) {
-        try { $proc.Kill() } catch { Write-Debug ("kill failed: " + $_.Exception.Message) }
+        try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
         Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
         return [pscustomobject]@{ Ok = $false; Text = ("adb timeout after ${TimeoutSec}s"); Timeout = $true }
     }
@@ -1674,7 +1691,7 @@ function Test-InstanceRunning {
         $info = ((& $script:Mgr info -v $Index 2>$null | Out-String) | ConvertFrom-Json)
         return [bool]$info.is_android_started
     } catch {
-        Write-Debug "instance info failed: $($_.Exception.Message)"
+        Write-UiError "instance info failed: $($_.Exception.Message)"
         return $false
     }
 }
@@ -1716,7 +1733,7 @@ function Update-AppsView {
 function Stop-AppsLoad {
     if ($script:AppsLoadTimer) { $script:AppsLoadTimer.Stop(); $script:AppsLoadTimer = $null }
     if ($script:AppsLoadProc) {
-        try { if (-not $script:AppsLoadProc.HasExited) { $script:AppsLoadProc.Kill() } } catch { Write-Debug ("kill failed: " + $_.Exception.Message) }
+        try { if (-not $script:AppsLoadProc.HasExited) { $script:AppsLoadProc.Kill() } } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
         $script:AppsLoadProc = $null
     }
     if ($script:AppsLoadLog) { Remove-Item -LiteralPath $script:AppsLoadLog -Force -ErrorAction SilentlyContinue }
@@ -1764,7 +1781,7 @@ function Update-AppsList {
         $proc = Start-Process -FilePath $script:Mgr -ArgumentList @('adb', '--vmindex', $i, '--cmd', ("shell " + $cmd)) -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
     } catch {
         Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
-        Write-Debug ("Update-AppsList start failed: " + $_.Exception.Message)
+        Write-UiError ("Update-AppsList start failed: " + $_.Exception.Message)
     }
     if (-not $proc) {
         $ui.AppsRefreshButton.IsEnabled = $true
@@ -1795,7 +1812,7 @@ function Update-AppsList {
                 if ($e) { $text = ($text + "`r`n" + $e).Trim() }
             }
         } catch {
-            try { Add-DeviceLog ("Apps load read failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("tick log failed: " + $_.Exception.Message) }
+            try { Add-DeviceLog ("Apps load read failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-UiError ("tick log failed: " + $_.Exception.Message) }
         } finally {
             Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
             $script:AppsLoadProc = $null
@@ -1872,7 +1889,7 @@ function Invoke-UiPump {
     # Invoke at Background priority is the classic DoEvents: the dispatcher
     # drains everything above it (paint, input) before running the empty action.
     param([int]$Milliseconds = 50)
-    try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-Debug "ui pump failed: $($_.Exception.Message)" }
+    try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-UiError "ui pump failed: $($_.Exception.Message)" }
     if ($Milliseconds -gt 0) { Start-Sleep -Milliseconds $Milliseconds }
 }
 
@@ -1949,7 +1966,7 @@ function Install-ApkFile {
     }
     $msg = $result.Trim()
     try { $parsed = $result | ConvertFrom-Json; if ($parsed.errmsg) { $msg = $parsed.errmsg } }
-    catch { Write-Debug "install reply is not JSON: $($_.Exception.Message)" }
+    catch { Write-UiError "install reply is not JSON: $($_.Exception.Message)" }
     Add-DeviceLog "install $name -> FAILED: $msg"
     $hint = Get-ApkInstallHint -Text $result
     if ($hint) { Add-DeviceLog -Key 'LogInstallReason' -Arguments @($name, (L $hint)); Set-Status (L $hint) }
@@ -2042,7 +2059,7 @@ function Install-ApkmFile {
         }
         $msg = $result
         try { $parsed = $result | ConvertFrom-Json; if ($parsed.errmsg) { $msg = $parsed.errmsg } }
-        catch { Write-Debug "bundle install reply is not JSON: $($_.Exception.Message)" }
+        catch { Write-UiError "bundle install reply is not JSON: $($_.Exception.Message)" }
         Add-DeviceLog "install $name -> FAILED: $msg"
         $hint = Get-ApkInstallHint -Text $result
         if ($hint) { Add-DeviceLog "install $name -> причина: $hint"; Set-Status $hint }
@@ -2323,7 +2340,7 @@ function Show-CreateDialog {
     $countText = $dlg.FindName('CountText')
     $dlg.FindName('CountMinus').Add_Click({ if ([int]$dlg.Tag -gt 1) { $dlg.Tag = [int]$dlg.Tag - 1; $countText.Text = [string]$dlg.Tag } })
     $dlg.FindName('CountPlus').Add_Click({ if ([int]$dlg.Tag -lt 10) { $dlg.Tag = [int]$dlg.Tag + 1; $countText.Text = [string]$dlg.Tag } })
-    $dlg.FindName('DlgHeader').Add_MouseLeftButtonDown({ try { $dlg.DragMove() } catch { Write-Debug "drag move failed: $($_.Exception.Message)" } })
+    $dlg.FindName('DlgHeader').Add_MouseLeftButtonDown({ try { $dlg.DragMove() } catch { Write-UiError "drag move failed: $($_.Exception.Message)" } })
     $dlg.FindName('DlgClose').Add_Click({ $dlg.Tag = $null; $dlg.Close() })
     $dlg.FindName('DlgCancel').Add_Click({ $dlg.Tag = $null; $dlg.Close() })
     $dlg.FindName('DlgCreate').Add_Click({
@@ -2351,7 +2368,7 @@ function Get-SettingsMap {
             $m = [regex]::Match($line.TrimEnd("`r"), '^\s*"([^"]+)"\s*:\s*"(.*)",?$')
             if ($m.Success) {$map[$m.Groups[1].Value] = $m.Groups[2].Value }
         }
-    } catch { Write-Debug "settings read failed:$($_.Exception.Message)" }
+    } catch { Write-UiError "settings read failed:$($_.Exception.Message)" }
     return $map
 }
 
@@ -2365,7 +2382,7 @@ function Save-SettingValue {
         $back = (& $script:Mgr setting -v $script:SettingsIndex -k $Key 2>$null | Out-String).Trim()
         if ($back -match '"([^"]+)"\s*:\s*"(.*)"') { $now = $Matches[2] }
         elseif ($back -match '^\s*"?([^"\s]+)"?\s*$') { $now = $Matches[1] }
-    } catch { Write-Debug "read back failed: $($_.Exception.Message)" }
+    } catch { Write-UiError "read back failed: $($_.Exception.Message)" }
     $notWritable = ($out -match 'key not writable') -or ($out -match '"errcode"\s*:\s*-101')
     $ok = ("$now" -eq "$Value") -and -not $notWritable
     Add-DeviceLog ("setting {0} {1} = {2} -> {3}{4}" -f $script:SettingsIndex, $Key, $Value, $now, $(if ($out) { " | $out" } else { '' }))
@@ -2515,7 +2532,7 @@ function Get-InstanceFolder {
             $file = $Thumb -replace '\\{2,}', '\'
             $dir = Split-Path -Parent (Split-Path -Parent $file)
             if ($dir -and (Test-Path -LiteralPath $dir)) { return $dir }
-        } catch { Write-Debug "thumbnail path failed: $($_.Exception.Message)" }
+        } catch { Write-UiError "thumbnail path failed: $($_.Exception.Message)" }
     }
     $vms = ''
     if ($script:Mgr) { $vms = Join-Path (Split-Path -Parent (Split-Path -Parent $script:Mgr)) 'vms' }
@@ -2524,7 +2541,7 @@ function Get-InstanceFolder {
             $hit = Get-ChildItem -LiteralPath $vms -Directory -ErrorAction SilentlyContinue |
                 Where-Object { $_.Name -match ('-' + [regex]::Escape($Index) + '$') } | Select-Object -First 1
             if ($hit) { return $hit.FullName }
-        } catch { Write-Debug "vms scan failed: $($_.Exception.Message)" }
+        } catch { Write-UiError "vms scan failed: $($_.Exception.Message)" }
     }
     return ''
 }
@@ -2536,7 +2553,7 @@ function Get-DeviceDisk {
         try {
             $raw = (& $script:Mgr info -v $Index 2>$null | Out-String)
             if ($raw -match '"disk_size_bytes"\s*:\s*(\d+)') { $used = [double]$Matches[1] }
-        } catch { Write-Debug "disk size failed: $($_.Exception.Message)" }
+        } catch { Write-UiError "disk size failed: $($_.Exception.Message)" }
     }
     $path = Get-InstanceFolder -Index $Index -Thumb $Thumb
     $free = 0.0
@@ -2547,7 +2564,7 @@ function Get-DeviceDisk {
             $di = [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot($root))
             $free = $di.AvailableFreeSpace
             $drive = $di.Name.TrimEnd('\')
-        } catch { Write-Debug "free space failed: $($_.Exception.Message)" }
+        } catch { Write-UiError "free space failed: $($_.Exception.Message)" }
     }
     return [pscustomobject]@{ Used = $used; Free = $free; Drive = $drive; Path = $path }
 }
@@ -3115,7 +3132,7 @@ function Show-AboutWindow {
                 & $showLog $lines
                 & $setState 'Что нового и исправления' $null
             } catch {
-                try { Add-DeviceLog ('Show release notes failed: ' + $_.Exception.Message) } catch { Write-Debug 'release notes log failed' }
+                try { Add-DeviceLog ('Show release notes failed: ' + $_.Exception.Message) } catch { Write-UiError 'release notes log failed' }
             }
         }
         # Add_Click keeps $showNotes alive for the button. Do NOT store it on
@@ -3205,7 +3222,7 @@ function Show-AboutWindow {
     }
 
     $dlg.FindName('AboutHeader').Add_MouseLeftButtonDown({
-            try { $dlg.DragMove() } catch { Write-Debug "about drag failed: $($_.Exception.Message)" }
+            try { $dlg.DragMove() } catch { Write-UiError "about drag failed: $($_.Exception.Message)" }
         })
     $dlg.FindName('AboutClose').Add_Click({ $dlg.Close() })
 
@@ -3260,7 +3277,7 @@ function Show-AboutWindow {
             $updaterArgs = $step.Args
             try {
                 $proc = Start-Process -FilePath $exe -ArgumentList $updaterArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
-            try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { Write-Debug ("priority set failed: " + $_.Exception.Message) }
+            try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { Write-UiError ("priority set failed: " + $_.Exception.Message) }
             } catch {
                 Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
             }
@@ -3307,7 +3324,7 @@ function Show-AboutWindow {
                         # report the outcome instead of spinning on "Проверяю...".
                         if ($elapsed -ge 300 -and -not $dlg.Tag.TimedOut) {
                             $dlg.Tag.TimedOut = $true
-                            try { $proc.Kill() } catch { Write-Debug ("kill failed: " + $_.Exception.Message) }
+                            try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
                             return
                         }
                         # Show that the run is alive: elapsed seconds, then the
@@ -3323,7 +3340,7 @@ function Show-AboutWindow {
                                     }
                                 }
                             }
-                        } catch { Write-Debug ("about progress read failed: " + $_.Exception.Message) }
+                        } catch { Write-UiError ("about progress read failed: " + $_.Exception.Message) }
                         & $showLog $tailLines
                         if ($total -gt 0) {
                             $pct = [int](100 * ($done - 1) / $total)
@@ -3383,7 +3400,7 @@ function Show-AboutWindow {
                                 $dlg.Tag.Timer.Start()
                                 return
                             }
-                        } catch { Write-Debug ("chain fallback failed: " + $_.Exception.Message) }
+                        } catch { Write-UiError ("chain fallback failed: " + $_.Exception.Message) }
                     }
                     if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
                     & $showVer
@@ -3412,7 +3429,7 @@ function Show-AboutWindow {
                         # loop so WPF actually renders the verdict before we close.
                         $pumpDeadline = (Get-Date).AddSeconds(3)
                         while ((Get-Date) -lt $pumpDeadline) {
-                            try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-Debug ("ui pump failed: " + $_.Exception.Message) }
+                            try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-UiError ("ui pump failed: " + $_.Exception.Message) }
                             Start-Sleep -Milliseconds 50
                         }
                         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
@@ -3421,19 +3438,19 @@ function Show-AboutWindow {
                         $window.Close()
                     }
                   } catch {
-                    try { Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("tick log failed: " + $_.Exception.Message) }
-                    try { if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() } } catch { Write-Debug ("timer stop failed: " + $_.Exception.Message) }
+                    try { Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-UiError ("tick log failed: " + $_.Exception.Message) }
+                    try { if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() } } catch { Write-UiError ("timer stop failed: " + $_.Exception.Message) }
                     # Silence is the one outcome that must not happen: name it.
-                    try { & $setProgress -1 } catch { Write-Debug ("progress reset failed: " + $_.Exception.Message) }
-                    try { & $setState 'Ошибка обновления (см. журнал)' 'Повторить' } catch { Write-Debug ("status reset failed: " + $_.Exception.Message) }
+                    try { & $setProgress -1 } catch { Write-UiError ("progress reset failed: " + $_.Exception.Message) }
+                    try { & $setState 'Ошибка обновления (см. журнал)' 'Повторить' } catch { Write-UiError ("status reset failed: " + $_.Exception.Message) }
                   }
                 })
             $dlg.Tag.Timer = $timer
             $timer.Start()
           } catch {
-            try { Add-DeviceLog ("About update failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("about log failed: " + $_.Exception.Message) }
-            try { if ($dlg -and $dlg.Tag) { $dlg.Tag.Running = $false } } catch { Write-Debug ("about state failed: " + $_.Exception.Message) }
-            try { if ($link) { $link.IsEnabled = $true } } catch { Write-Debug ("about link failed: " + $_.Exception.Message) }
+            try { Add-DeviceLog ("About update failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-UiError ("about log failed: " + $_.Exception.Message) }
+            try { if ($dlg -and $dlg.Tag) { $dlg.Tag.Running = $false } } catch { Write-UiError ("about state failed: " + $_.Exception.Message) }
+            try { if ($link) { $link.IsEnabled = $true } } catch { Write-UiError ("about link failed: " + $_.Exception.Message) }
           }
         }
     $link.Add_Click($runUpdate)
@@ -3447,7 +3464,7 @@ function Show-AboutWindow {
                 if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
                 if ($dlg -and $dlg.Tag -and $dlg.Tag.KickTimer) { $dlg.Tag.KickTimer.Stop(); $dlg.Tag.KickTimer = $null }
                 if ($dlg -and $dlg.Tag) { $dlg.Tag.Proc = $null }
-            } catch { Write-Debug ("about closing failed: " + $_.Exception.Message) }
+            } catch { Write-UiError ("about closing failed: " + $_.Exception.Message) }
         }.GetNewClosure())
     if ($AutoCheck) {
         # One dispatcher turn of delay lets the dialog paint before the update
@@ -3460,16 +3477,16 @@ function Show-AboutWindow {
                     $kick.Add_Tick({
                         # Stop first, through the tag: a self-reference to $kick
                         # did not resolve here, so the timer kept firing.
-                        try { if ($dlg.Tag -and $dlg.Tag.KickTimer) { $dlg.Tag.KickTimer.Stop() } } catch { Write-Debug ("kick stop failed: " + $_.Exception.Message) }
+                        try { if ($dlg.Tag -and $dlg.Tag.KickTimer) { $dlg.Tag.KickTimer.Stop() } } catch { Write-UiError ("kick stop failed: " + $_.Exception.Message) }
                         try {
                             $ru = if ($dlg.Tag) { $dlg.Tag.RunUpdate } else { $null }
                             if ($ru) { & $ru }
                         } catch {
-                            try { Add-DeviceLog ("About kick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-Debug ("kick log failed: " + $_.Exception.Message) }
+                            try { Add-DeviceLog ("About kick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-UiError ("kick log failed: " + $_.Exception.Message) }
                         }
                     }.GetNewClosure())
                     $kick.Start()
-                } catch { Write-Debug ("kick start failed: " + $_.Exception.Message) }
+                } catch { Write-UiError ("kick start failed: " + $_.Exception.Message) }
             }.GetNewClosure())
     }
 
@@ -3671,7 +3688,7 @@ $ui.DeleteButton.Add_Click({
                 } else {
                     Set-Status 'Удаление не удалось — см. лог' }
             } catch {
-                Write-Debug ("Delete completed handler failed: " + $_.Exception.Message)
+                Write-UiError ("Delete completed handler failed: " + $_.Exception.Message)
                 Set-Status 'Удаление не удалось — см. лог'
             } finally {
                 $ui.DeleteButton.IsEnabled = $true
@@ -3709,7 +3726,7 @@ function Start-BatchWorker {
             if ($e.Error) { throw $e.Error }
             & $OnComplete $e.Result
         } catch {
-            Write-Debug ("Batch completed handler failed: " + $_.Exception.Message)
+            Write-UiError ("Batch completed handler failed: " + $_.Exception.Message)
             Set-Status 'Операция не удалась — см. лог'
         } finally {
             $ui.BatchLaunchButton.IsEnabled = $true
@@ -4101,7 +4118,7 @@ $window.Add_Loaded({
                     $res = [System.Windows.MessageBox]::Show(("Доступна новая версия {0} (установлена {1}). Открыть страницу обновлений?" -f $remote, $local), 'Обновление', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Information)
                     if ($res -eq 'Yes') { Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest' }
                 }
-            } catch { Write-Debug ("Silent update check failed: " + $_.Exception.Message) }
+            } catch { Write-UiError ("Silent update check failed: " + $_.Exception.Message) }
         }.GetNewClosure())
         $bw.RunWorkerAsync()
     })
@@ -4112,7 +4129,7 @@ $window.Add_Closing({
         if ($script:ViewRefreshJob) { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue; $script:ViewRefreshJob = $null }
     })
 
-$window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -Key 'LogUnhandledException' -Arguments @($e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
+$window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -Key 'LogUnhandledException' -Arguments @($e.Exception) } catch { Write-UiError ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
                      Load-UiSettings
                      Apply-Language
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
@@ -4121,9 +4138,9 @@ try {
     # called for a hidden window). Hide it first so a stray Show() earlier in
     # the run, or a re-entered launch, cannot abort startup with
     # "ShowDialog можно вызвать только для скрытых окон."
-    try { $window.Hide() } catch { Write-Debug ("window.Hide failed: " + $_.Exception.Message) }
+    try { $window.Hide() } catch { Write-UiError ("window.Hide failed: " + $_.Exception.Message) }
     [void]$window.ShowDialog()
 } catch {
-    try { Write-UiLog -Level 'ERROR' -Message ("ShowDialog failed: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) } catch { Write-Debug ("UiLog write failed: " + $_.Exception.Message) }
-    try { [System.Windows.MessageBox]::Show("Ошибка запуска UI: " + $_.Exception.Message, 'MuMu Manager', 'OK', 'Error') | Out-Null } catch { Write-Debug ("MessageBox show failed: " + $_.Exception.Message) }
+    try { Write-UiLog -Level 'ERROR' -Message ("ShowDialog failed: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) } catch { Write-UiError ("UiLog write failed: " + $_.Exception.Message) }
+    try { [System.Windows.MessageBox]::Show("Ошибка запуска UI: " + $_.Exception.Message, 'MuMu Manager', 'OK', 'Error') | Out-Null } catch { Write-UiError ("MessageBox show failed: " + $_.Exception.Message) }
 }
