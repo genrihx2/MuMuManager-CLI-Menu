@@ -3537,7 +3537,7 @@ $ui.DeleteButton.Add_Click({
         $ui.DeleteButton.IsEnabled = $false
         Set-Status $(if ($doBackup) { "Создаю резервную копию и удаляю устройство${i}..." } else { "Удаляю устройство${i}..." })
         $bw = New-Object System.ComponentModel.BackgroundWorker
-        $bw.DoWork += {
+        $bw.add_DoWork({
             param($s, $e)
             $res = [ordered]@{ BackupOk = $true; BackupText = ''; DeleteOk = $false; DeleteText = ''; StillThere = $false }
             try {
@@ -3555,8 +3555,8 @@ $ui.DeleteButton.Add_Click({
                 Start-Sleep -Seconds 1
             } catch { $res.DeleteText = $_.Exception.Message }
             $e.Result = $res
-        }.GetNewClosure()
-        $bw.RunWorkerCompleted += {
+        }.GetNewClosure())
+        $bw.add_RunWorkerCompleted({
             param($s, $e)
             try {
                 $r = $e.Result
@@ -3569,7 +3569,7 @@ $ui.DeleteButton.Add_Click({
                 else { Set-Status 'Удаление не удалось — см. лог' }
             } catch { Write-Debug ("Delete completed handler failed: " + $_.Exception.Message) }
             $ui.DeleteButton.IsEnabled = $true
-        }.GetNewClosure()
+        }.GetNewClosure())
         $bw.RunWorkerAsync()
     })
 
@@ -3793,11 +3793,11 @@ $window.Add_Loaded({
         Update-View
         # Silent update check in background.
         $bw = New-Object System.ComponentModel.BackgroundWorker
-        $bw.DoWork += {
+        $bw.add_DoWork({
             param($s, $e)
             try { $e.Result = (Invoke-RestMethod -Uri 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest' -TimeoutSec 10).tag_name } catch { $e.Result = $null }
-        }.GetNewClosure()
-        $bw.RunWorkerCompleted += {
+        }.GetNewClosure())
+        $bw.add_RunWorkerCompleted({
             param($s, $e)
             try {
                 $remote = $e.Result
@@ -3808,7 +3808,7 @@ $window.Add_Loaded({
                     if ($res -eq 'Yes') { Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest' }
                 }
             } catch { Write-Debug ("Silent update check failed: " + $_.Exception.Message) }
-        }.GetNewClosure()
+        }.GetNewClosure())
         $bw.RunWorkerAsync()
     })
 
