@@ -1370,6 +1370,7 @@ mumu-menu.cmd
   [OI] Offline installers (all versions, read-only)
   [U] Check for updates
   [UP] Update plan (dry-run)
+  [UC] Update channel (stable/beta)
   [F] Verify installation (files vs release tag)
   [ST] Install status (read-only)
   [J] Update journal
