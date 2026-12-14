@@ -9,10 +9,15 @@ name: CDN sync
 #
 # Triggers:
 #   - every push to main - purge all shipped files right after the change
-#     lands, so the @main mirror tracks main within minutes;
+#     lands, so the @main mirror tracks main as fast as jsDelivr allows;
 #   - weekly schedule (Monday 03:07 UTC) - belt-and-suspenders purge that
 #     also self-heals any drift from provider-side cache retention quirks;
 #   - workflow_dispatch - manual one-click purge.
+#
+# jsDelivr can keep serving an older branch snapshot from its origin cache
+# for up to 12 hours even after the edge purge returns "finished". The
+# immutable @<commit> URL is always current, so the hash check uses it.
+# The updater already downloads through @<commit>, not @main.
 #
 # The purge endpoint is public (no token), idempotent, and returns a JSON
 # receipt per path. A failed purge is not fatal (the mirror self-heals in
@@ -66,16 +71,20 @@ jobs:
           # the run; the weekly schedule will retry regardless.
           exit 0
 
-      - name: Verify every mirrored file against main
+      - name: Verify every mirrored file at the main commit
         shell: bash
         run: |
           REPO="genrihx2/MuMuManager-CLI-Menu"
-          FILES=(mumu-menu.ps1 mumu-menu.cjs SKILL.md README.md bootstrap-update.ps1 bootstrap-update.cmd Watch-MumuConnections.ps1 Test-MumuTunnelAB.ps1 Diag-MumuNx.ps1 mmor-run.ps1 mumu-f11-probe.ps1 mumu-ui.ps1 mumu-ui.cmd .version)
+          REF="$(git rev-parse HEAD)"
+          echo "Checking the mirror at commit $REF"
+          # jsDelivr answers 403 for .cmd files; the updater falls back to
+          # raw.githubusercontent.com for those, so they are not checked here.
+          FILES=(mumu-menu.ps1 mumu-menu.cjs SKILL.md README.md bootstrap-update.ps1 Watch-MumuConnections.ps1 Test-MumuTunnelAB.ps1 Diag-MumuNx.ps1 mmor-run.ps1 mumu-f11-probe.ps1 mumu-ui.ps1 .version)
           bad=0
           for f in "${FILES[@]}"; do
             tmp="$(mktemp)"
-            if ! curl -fsSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@main/${f}" -o "$tmp"; then
-              echo "  WARN: could not fetch ${f} from the mirror"
+            if ! curl -fsSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@${REF}/${f}" -o "$tmp"; then
+              echo "  MISSING: could not fetch ${f} at the main commit"
               bad=1
               rm -f "$tmp"
               continue
@@ -91,7 +100,7 @@ jobs:
             rm -f "$tmp"
           done
           if [ "$bad" -ne 0 ]; then
-            echo "::warning::Some CDN files do not match main yet - the mirror may still be settling"
-          else
-            echo "All mirrored files match main."
+            echo "::error::The CDN mirror does not serve every file from the main commit"
+            exit 1
           fi
+          echo "All mirrored files match the main commit."
