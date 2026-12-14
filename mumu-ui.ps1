@@ -1168,12 +1168,12 @@ function Add-DeviceLog {
     param(
         [string]$Text = '',
         [string]$Key = '',
-        [object[]]$Args = @()
+        [object[]]$Arguments = @()
     )
     if (-not $script:LogEntries) { $script:LogEntries = [System.Collections.Generic.List[object]]::new() }
     $time = (Get-Date).ToString('HH:mm:ss')
-    [void]$script:LogEntries.Add([pscustomobject]@{ Time = $time; Key = $Key; Args = $Args; Text = $Text })
-    $rendered = if ($Key) { try { (L $Key) -f $Args } catch { $Key } } else { $Text }
+    [void]$script:LogEntries.Add([pscustomobject]@{ Time = $time; Key = $Key; Args = $Arguments; Text = $Text })
+    $rendered = if ($Key) { try { (L $Key) -f $Arguments } catch { $Key } } else { $Text }
     try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $time, $rendered)) } catch { Write-Debug ("LogBox append failed: " + $_.Exception.Message) }
     try { $ui.LogBox.ScrollToEnd() } catch { Write-Debug ("LogBox scroll failed: " + $_.Exception.Message) }
     Write-UiLog -Level 'INFO' -Message $rendered
@@ -1187,7 +1187,7 @@ function Render-Log {
             $translated = if ($entry.Key) { try { (L $entry.Key) -f $entry.Args } catch { $entry.Key } } else { $entry.Text }
             try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $entry.Time, $translated)) } catch { $ui.LogBox.Text = $ui.LogBox.Text + ("[{0}] {1}`r`n" -f $entry.Time, $translated) }
         }
-        try { $ui.LogBox.ScrollToEnd() } catch { }
+        try { $ui.LogBox.ScrollToEnd() } catch { Write-Debug ("LogBox scroll failed: " + $_.Exception.Message) }
     } catch { Write-Debug ("Render-Log failed: " + $_.Exception.Message) }
 }
 
@@ -1793,8 +1793,8 @@ function Install-ApkFile {
     if ($ext -ieq '.apkm' -or $ext -ieq '.apks' -or $ext -ieq '.xapk' -or $ext -ieq '.zip') {
         return (Install-ApkmFile -Index $Index -Path $Path)
     }
-    if ($ext -ine '.apk') { Add-DeviceLog -Key 'LogSkipNotApk' -Args @($Path); return $false }
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog -Key 'LogApkNotFound' -Args @($Path); Set-Status 'APK не найден'; return $false }
+    if ($ext -ine '.apk') { Add-DeviceLog -Key 'LogSkipNotApk' -Arguments @($Path); return $false }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog -Key 'LogApkNotFound' -Arguments @($Path); Set-Status 'APK не найден'; return $false }
     if ($script:InstallBusy) { Set-Status 'Установка уже идёт'; return $false }
     $script:InstallBusy = $true
     try {
@@ -1847,7 +1847,7 @@ function Install-ApkFile {
     catch { Write-Debug "install reply is not JSON: $($_.Exception.Message)" }
     Add-DeviceLog "install $name -> FAILED: $msg"
     $hint = Get-ApkInstallHint -Text $result
-    if ($hint) { Add-DeviceLog -Key 'LogInstallReason' -Args @($name, (L $hint)); Set-Status (L $hint) }
+    if ($hint) { Add-DeviceLog -Key 'LogInstallReason' -Arguments @($name, (L $hint)); Set-Status (L $hint) }
     else { Set-Status "Установка $name не удалась - см. лог" }
     return $false
     } finally { $script:InstallBusy = $false }
@@ -1857,7 +1857,7 @@ function Install-ApkmFile {
     param([string]$Index, [string]$Path)
     $ext = [IO.Path]::GetExtension($Path)
     if ($ext -ine '.apkm' -and $ext -ine '.apks' -and $ext -ine '.xapk' -and $ext -ine '.zip') {
-        Add-DeviceLog -Key 'LogSkipNotApkm' -Args @($Path); return $false
+        Add-DeviceLog -Key 'LogSkipNotApkm' -Arguments @($Path); return $false
     }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Add-DeviceLog "Пакет не найден: $Path"; Set-Status 'Пакет не найден'; return $false }
     if ($script:InstallBusy) { Set-Status 'Установка уже идёт'; return $false }
@@ -1895,7 +1895,7 @@ function Install-ApkmFile {
             }
         } finally { $zip.Dispose() }
         $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
-        if ($apkFiles.Count -eq 0) { Add-DeviceLog -Key 'LogNoApkIn' -Args @($name); Set-Status ((L 'LogNoApkIn') -f $name); return $false }
+        if ($apkFiles.Count -eq 0) { Add-DeviceLog -Key 'LogNoApkIn' -Arguments @($name); Set-Status ((L 'LogNoApkIn') -f $name); return $false }
         Set-Status "Устанавливаю $name ($($apkFiles.Count) apk) в инстанс $Index..."
         $quoted = @($apkFiles | ForEach-Object { '"' + $_.FullName + '"' })
         $cmd = 'install-multiple ' + ($quoted -join ' ')
@@ -2021,7 +2021,7 @@ function Show-InputDialog {
 </Window>
 '@
     $dlg = [Windows.Markup.XamlReader]::Parse($inXaml.OuterXml)
-    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Args @('InputDialog'); return $null }
+    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Arguments @('InputDialog'); return $null }
     $dlg.Owner = $window
     $dlg.FindName('DlgHeader').Text = $Title
     $dlg.FindName('DlgLabel').Text = $Label
@@ -2188,7 +2188,7 @@ function Show-CreateDialog {
 '@
 
     $dlg = [Windows.Markup.XamlReader]::Parse($dlgXaml.OuterXml)
-    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Args @('CreateDialog'); return $null }
+    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Arguments @('CreateDialog'); return $null }
     $dlg.Owner = $window
     $dlg.Tag = 1   # device count
 
@@ -2783,7 +2783,7 @@ function Show-SettingsWindow {
 '@
 
     $win = [Windows.Markup.XamlReader]::Parse($setXaml.OuterXml)
-    if (-not $win) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Args @('SettingsWindow'); return $null }
+    if (-not $win) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Arguments @('SettingsWindow'); return $null }
     $win.Owner = $window
     $win.FindName('SetTitle').Text = 'Настройки устройства'
     $win.FindName('SetSub').Text = ("{0} · инстанс {1} · самые важные ключи MuMu" -f $DeviceName, $Index)
@@ -2982,7 +2982,7 @@ function Show-AboutWindow {
 </Window>
 '@
     $dlg = [Windows.Markup.XamlReader]::Parse($aboutXaml.OuterXml)
-    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Args @('AboutWindow'); return }
+    if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Arguments @('AboutWindow'); return }
     $dlg.Owner = $window
 
     $status = $dlg.FindName('AboutStatus')
@@ -3163,7 +3163,7 @@ function Show-AboutWindow {
                 $startErr = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { '' }
                 Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                 Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
-                Add-DeviceLog -Key 'LogUpdateStartFailed' -Args @($startErr)
+                Add-DeviceLog -Key 'LogUpdateStartFailed' -Arguments @($startErr)
                 & $setState 'Ошибка обновления' 'Повторить'
                 & $showLog (@($startErr -split "`r?`n"))
                 $dlg.Tag.Running = $false
@@ -3433,7 +3433,7 @@ $ui.CreateButton.Add_Click({
         } elseif ($r.Text -match '(?i)60014|android engine not installed') {
             $eng = Get-InstalledAndroidEngines
             $have = if ($eng.Known -and $eng.Versions.Count -gt 0) { (($eng.Versions | ForEach-Object { "Android {0}" -f $_ }) -join ', ') } else { 'нет установленных движков' }
-            Add-DeviceLog -Key 'LogEngineNotInstalled' -Args @($choice.Version, $have)
+            Add-DeviceLog -Key 'LogEngineNotInstalled' -Arguments @($choice.Version, $have)
             Set-Status ("Android {0}: движок не установлен - создание невозможно" -f $choice.Version)
         } else { Set-Status 'Создание не удалось — подробности в логе' }
     })
@@ -3568,12 +3568,12 @@ $ui.RepairButton.Add_Click({
         Start-Sleep -Seconds 2
         $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
         if ($still) {
-            Add-DeviceLog -Key 'LogDeviceStillInList' -Args @($i)
+            Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i)
             Set-Status "Удаление не удалось — устройство${i} на месте, см. лог"
             Update-View
             return
         }
-        Add-DeviceLog -Key 'LogDeviceRemoved' -Args @($i)
+        Add-DeviceLog -Key 'LogDeviceRemoved' -Arguments @($i)
         Set-Status "Создаю новое устройство Android ${ver}..."
         $create = Invoke-Mgr -Arguments @('create', '-ver', $ver) -Label "create -ver $ver"
         Update-View
@@ -3608,12 +3608,12 @@ $ui.CheckUpdatesButton.Add_Click({ Show-AboutWindow -AutoCheck })
 
 $ui.CliButton.Add_Click({
         $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
-        if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) { Add-DeviceLog -Key 'LogMenuNotFound' -Args @($menu); return }
+        if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) { Add-DeviceLog -Key 'LogMenuNotFound' -Arguments @($menu); return }
         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
         try {
             Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $menu) | Out-Null
             Add-DeviceLog -Key 'LogConsoleMenuOpened'
-        } catch { Add-DeviceLog -Key 'LogMenuOpenFailed' -Args @($_.Exception.Message) }
+        } catch { Add-DeviceLog -Key 'LogMenuOpenFailed' -Arguments @($_.Exception.Message) }
     })
 
 $ui.InstanceList.Add_SelectionChanged({
@@ -3769,7 +3769,7 @@ $window.Add_Closing({
         if ($script:ViewRefreshJob) { Stop-Job $script:ViewRefreshJob -ErrorAction SilentlyContinue; Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue; $script:ViewRefreshJob = $null }
     })
 
-$window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -Key 'LogUnhandledException' -Args @($e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
+$window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -Key 'LogUnhandledException' -Arguments @($e.Exception) } catch { Write-Debug ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
                      Load-UiSettings
                      Apply-Language
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
