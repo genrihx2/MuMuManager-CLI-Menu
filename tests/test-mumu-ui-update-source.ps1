@@ -152,12 +152,14 @@ Describe 'mumu-ui.ps1 update source handling' {
     It 'Save-UiSettings persists UpdateChannel and every existing key' {
         $settingsFile = Join-Path $script:tempRoot 'save-channel.json'
         $script:SettingsFile = $settingsFile
+        Set-Content -LiteralPath $settingsFile -Value '{"Language":"ru","MuMuPath":"C:/old","UpdateSource":"github","UpdateChannel":"stable","CustomKey":"keep-me"}' -Encoding UTF8 -NoNewline
         Save-UiSettings -Language 'en' -MuMuPath 'C:/y' -UpdateSource 'cdn' -UpdateChannel 'beta'
         $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
         $obj.Language | Should -Be 'en'
         $obj.MuMuPath | Should -Be 'C:/y'
         $obj.UpdateSource | Should -Be 'cdn'
         $obj.UpdateChannel | Should -Be 'beta'
+        $obj.CustomKey | Should -Be 'keep-me'
         Remove-Item -LiteralPath $settingsFile -Force -ErrorAction SilentlyContinue
     }
 

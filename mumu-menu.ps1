@@ -3188,7 +3188,6 @@ function Get-ReleaseInfo {
         [Parameter(Mandatory = $false)]
         [ref]$Failure
     )
-    $Channel = if ($Channel -eq 'beta') { 'beta' } else { 'stable' }
     $url = if ($Channel -eq 'beta') {
         "https://api.github.com/repos/$Repo/releases?per_page=1"
     } else {
@@ -3197,7 +3196,7 @@ function Get-ReleaseInfo {
 
     try {
         $rel = Invoke-GitHubGet $url 15 | ConvertFrom-Json
-        if ($rel -is [array]) { $rel = $rel | Select-Object -First 1 }
+        if ($rel -is [array]) { $rel = $rel[0] }
         if (-not $rel -or -not $rel.tag_name) {
             if ($Failure) {
                 $apiMsg = if ($rel -and $rel.message) { [string]$rel.message } else { '' }
@@ -4286,7 +4285,7 @@ function Get-UpdateChannelSetting {
         try {
             $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
             $ch = [string]$uiSettings.UpdateChannel
-            if ($ch -eq 'stable' -or $ch -eq 'beta') { $result = $ch }
+            if ($ch -in @('stable', 'beta')) { $result = $ch }
         } catch { Write-Debug "Update channel setting read failed: $($_.Exception.Message)" }
     }
     return $result
@@ -4297,7 +4296,7 @@ function Set-UpdateChannelSetting {
     # preserving every other key. Best-effort: a write failure is reported
     # but never throws, so a read-only install dir cannot crash the menu.
     param([string]$Channel, [string]$SettingsPath)
-    if ($Channel -ne 'stable' -and $Channel -ne 'beta') { return $false }
+    if ($Channel -notin @('stable', 'beta')) { return $false }
     if (-not $SettingsPath) {
         $base = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
         $SettingsPath = Join-Path $base 'mumu-ui.settings.json'

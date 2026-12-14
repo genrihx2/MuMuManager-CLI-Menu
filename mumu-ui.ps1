@@ -131,13 +131,23 @@ function Load-UiSettings {
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
         if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot' -or $obj.UpdateSource -eq 'gitflic')) { $script:UpdateSource = $obj.UpdateSource }
-        if ($obj.UpdateChannel -and ($obj.UpdateChannel -eq 'stable' -or $obj.UpdateChannel -eq 'beta')) { $script:UpdateChannel = $obj.UpdateChannel }
+        if ($obj.UpdateChannel -in @('stable', 'beta')) { $script:UpdateChannel = $obj.UpdateChannel }
     } catch { Write-Debug "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
     param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable')
     try {
-        $obj = @{ Language = $Language; MuMuPath = $MuMuPath; UpdateSource = $UpdateSource; UpdateChannel = $UpdateChannel }
+        $obj = [ordered]@{}
+        if (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf) {
+            try {
+                $existing = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
+                foreach ($p in $existing.PSObject.Properties) { $obj[$p.Name] = $p.Value }
+            } catch { }
+        }
+        $obj['Language'] = $Language
+        $obj['MuMuPath'] = $MuMuPath
+        $obj['UpdateSource'] = $UpdateSource
+        $obj['UpdateChannel'] = $UpdateChannel
         $json = $obj | ConvertTo-Json -Compress
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-Debug "Save-UiSettings failed: $($_.Exception.Message)" }
