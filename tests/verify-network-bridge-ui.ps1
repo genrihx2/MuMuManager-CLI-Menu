@@ -24,6 +24,10 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $uiPath = Join-Path $repoRoot 'mumu-ui.ps1'
 if (-not (Test-Path -LiteralPath $uiPath)) { throw "mumu-ui.ps1 not found" }
 
+$helperPath = Join-Path $PSScriptRoot 'bridge-ui-check-helpers.ps1'
+if (-not (Test-Path -LiteralPath $helperPath)) { throw "bridge-ui-check-helpers.ps1 not found" }
+. $helperPath
+
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -36,21 +40,6 @@ public class WinFind {
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 }
 '@
-
-function Get-InstanceIndices {
-    if ($All) {
-        $found = @()
-        $vms = Join-Path $MuMuRoot 'vms'
-        foreach ($dir in (Get-ChildItem -LiteralPath $vms -Directory -ErrorAction SilentlyContinue)) {
-            if ($dir.Name -match '-(\d+)$') { $found += $Matches[1] }
-        }
-        return ($found | Sort-Object -Unique)
-    }
-    if ($Instances) {
-        return ($Instances -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    }
-    return @($Index)
-}
 
 function Test-OneInstance {
     param([string]$InstanceIndex)
@@ -158,7 +147,7 @@ function Test-OneInstance {
     return $result
 }
 
-$indices = Get-InstanceIndices
+$indices = Get-BridgeInstanceIndices -All:$All -Instances $Instances -Index $Index -MuMuRoot $MuMuRoot
 $results = @()
 foreach ($idx in $indices) {
     Write-Host ("Checking instance $idx...")
@@ -166,17 +155,12 @@ foreach ($idx in $indices) {
 }
 
 Write-Host ''
-Write-Host 'Instance | Toggle UI | Toggle config | Adapter match | Result'
-Write-Host '-------- | --------- | ------------- | ------------- | ------'
-$allOk = $true
+foreach ($line in (Format-BridgeReport -Results $results)) { Write-Host $line }
 foreach ($r in $results) {
-    $adapterMatch = if ($r.UiCard -eq $r.CfgCard) { 'yes' } else { 'no' }
-    $status = if ($r.Ok) { 'OK' } else { 'FAIL' }
-    if (-not $r.Ok) { $allOk = $false }
-    Write-Host ("{0} | {1} | {2} | {3} | {4}" -f $r.Index, $r.UiOpened, $r.CfgOpened, $adapterMatch, $status)
     if ($r.Error) { Write-Host ("  reason: " + $r.Error) }
 }
 
+$allOk = (Get-BridgeExitCode -Results $results) -eq 0
 if ($allOk) {
     Write-Host ''
     Write-Host 'OK: all checked instances match config'

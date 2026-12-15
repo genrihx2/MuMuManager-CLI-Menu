@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.117 (2026-12-15)
+- Add Pester coverage for UI check report modes
+
 ## v10.4.116 (2026-12-15)
 - Add multi-instance report mode to UI check
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.106 (2026-12-14)
 - Fix depot.dev update source and ship the fixed bootstrap
-
-## v10.4.105 (2026-12-13)
-- Add stable/beta update channel
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
