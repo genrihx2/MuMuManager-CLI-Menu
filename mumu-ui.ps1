@@ -2414,6 +2414,24 @@ function Get-SettingsMap {
     return $map
 }
 
+function Sync-BridgeCardToCustomerConfig {
+    param([string]$Card)
+    try {
+        $folder = Get-InstanceFolder -Index $script:SettingsIndex -Thumb ''
+        if (-not $folder) { return }
+        $cfgPath = Join-Path $folder 'configs\customer_config.json'
+        if (-not (Test-Path -LiteralPath $cfgPath)) { return }
+        $raw = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false)))
+        $cfg = $raw | ConvertFrom-Json
+        if (-not $cfg.customer) {
+            $cfg | Add-Member -MemberType NoteProperty -Name customer -Value ([pscustomobject]@{}) -Force
+        }
+        $cfg.customer.network_current_bridge_card = $Card
+        $out = $cfg | ConvertTo-Json -Depth 12
+        [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Write-UiError "customer_config sync failed: $($_.Exception.Message)" }
+}
+
 function Save-SettingValue {
     param([string]$Key, [string]$Value)
     $out = (& $script:Mgr setting -v $script:SettingsIndex -k $Key -val $Value 2>&1 | Out-String).Trim()
@@ -2426,7 +2444,14 @@ function Save-SettingValue {
         elseif ($back -match '^\s*"?([^"\s]+)"?\s*$') { $now = $Matches[1] }
     } catch { Write-UiError "read back failed: $($_.Exception.Message)" }
     $notWritable = ($out -match 'key not writable') -or ($out -match '"errcode"\s*:\s*-101')
-    $ok = ("$now" -eq "$Value") -and -not $notWritable
+    $valueMatches = ("$now" -eq "$Value")
+    if (-not $valueMatches -and -not $notWritable) {
+        $nNow = 0.0; $nVal = 0.0
+        if ([double]::TryParse(("$now".Trim()), [ref]$nNow) -and [double]::TryParse(("$Value".Trim()), [ref]$nVal)) {
+            $valueMatches = ([Math]::Abs($nNow - $nVal) -lt 0.000001)
+        }
+    }
+    $ok = $valueMatches -and -not $notWritable
     Add-DeviceLog ("setting {0} {1} = {2} -> {3}{4}" -f $script:SettingsIndex, $Key, $Value, $now, $(if ($out) { " | $out" } else { '' }))
     if ($notWritable) {
         Set-SettingsStatus ("Это свойство недоступно для записи в MuMu Manager (требуется другой режим/права). Значение оставлено как есть." ) '#FFB347'
@@ -2436,6 +2461,11 @@ function Save-SettingValue {
         $shown = if ("$now" -eq '') { 'пусто' } else { "'$now'" }
         Set-SettingsStatus ("Не применилось: {0} = '{1}', менеджер отдаёт {2}" -f $Key, $Value, $shown) '#FF8A8A'
     }
+    # MuMu's own device screen reads the selected adapter from the instance's
+    # customer_config.json, so keep that field in sync with the manager value;
+    # otherwise the card is set in MuMuManager but "Режим сетевого моста"
+    # still shows as off in MuMu's UI.
+    if ($ok -and $Key -eq 'net_bridge_card') { Sync-BridgeCardToCustomerConfig -Card $Value }
     # A resolution change rewrites width/height/DPI, so only then is the
     # section rebuilt; anything else would just cost another round trip.
     if ($ok -and $Key -eq 'resolution_mode' -and $script:SettingsRefresh) { & $script:SettingsRefresh }
@@ -2710,8 +2740,8 @@ function Get-SettingSchema {
                 @{ K = 'performance_mode'; T = 'Настройки производительности'; D = 'Пресет CPU и RAM'; Type = 'choice'; Options = @(
                         @{ v = 'low'; l = 'Низкая (1 ядро, 1 ГБ)' }, @{ v = 'middle'; l = 'Средняя (4 ядра, 6 ГБ)' },
                         @{ v = 'high'; l = 'Высокая (6 ядер, 12 ГБ)' }, @{ v = 'custom'; l = 'Пользовательская' }) }
-                @{ K = 'vm_cpu'; T = 'Ядра CPU'; D = 'Сколько ядер видит Android'; Type = 'choice'; Options = @(1..12 | ForEach-Object { @{ v = [string]$_; l = ("$_ яд.") } }) }
-                @{ K = 'vm_mem'; T = 'Оперативная память'; D = 'ОЗУ устройства в гигабайтах'; Type = 'choice'; Options = @(0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16 | ForEach-Object { @{ v = ([string]$_); l = ("$_ ГБ") } }) }
+                @{ K = 'performance_cpu.custom'; T = 'Ядра CPU (пользовательский)'; D = 'Сколько ядер видит Android в пользовательском режиме'; Type = 'choice'; Options = @(1..12 | ForEach-Object { @{ v = [string]$_; l = ("$_ яд.") } }) }
+                @{ K = 'performance_mem.custom'; T = 'Оперативная память (пользовательская)'; D = 'ОЗУ устройства в гигабайтах в пользовательском режиме'; Type = 'choice'; Options = @(0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16 | ForEach-Object { @{ v = ([string]$_); l = ("$_ ГБ") } }) }
                 # Only vk and dx survive a write here (checked by reading back:
                 # gles/gl/opengl/directx/angle are silently ignored), so these
                 # are the two the dropdown offers.
@@ -2725,9 +2755,9 @@ function Get-SettingSchema {
         @{ Title = 'Дисплей'; Icon = [char]0xE7F4; Rows = @(
                 @{ K = 'max_frame_rate'; T = 'Максимальный FPS'; D = 'Тот же предел, что в «Настройки устройства → Дисплей»'; Type = 'choice'; Options =$fps }
                 @{ K = 'resolution_mode'; T = 'Разрешение'; D = 'Пресет экрана устройства'; Type = 'choice'; Options =$res }
-                @{ K = 'resolution_width'; T = 'Ширина, px'; D = 'Своё значение для пользовательского разрешения'; Type = 'text' }
-                @{ K = 'resolution_height'; T = 'Высота, px'; D = 'Своё значение для пользовательского разрешения'; Type = 'text' }
-                @{ K = 'resolution_dpi'; T = 'DPI'; D = 'Плотность точек экрана'; Type = 'text' }
+                @{ K = 'resolution_width.custom'; T = 'Ширина, px'; D = 'Своё значение для пользовательского разрешения'; Type = 'text' }
+                @{ K = 'resolution_height.custom'; T = 'Высота, px'; D = 'Своё значение для пользовательского разрешения'; Type = 'text' }
+                @{ K = 'resolution_dpi.custom'; T = 'DPI'; D = 'Плотность точек экрана'; Type = 'text' }
                 @{ K = 'screen_brightness'; T = 'Яркость'; D = 'От 0 до 100'; Type = 'text' }
                 @{ K = 'window_auto_rotate'; T = 'Поворот окна'; D = 'Поворачивать окно вместе с экраном'; Type = 'bool' }
             ) }
@@ -2743,12 +2773,13 @@ function Get-SettingSchema {
                 @{ K = 'disk_space'; T = 'Дисковое пространство'; D = 'Занято инстансом и свободно на диске MuMu'; Type = 'disk' }
             ) }
         @{ Title = 'Сеть'; Icon = [char]0xE968; Rows = @(
-                @{ K = 'net_bridge.enabled'; T = 'Мостовое соединение'; D = 'Сетевой мост вместо NAT'; Type = 'bool' }
                 @{ K = 'net_bridge_card'; T = 'Сетевая карта'; D = 'Адаптер для моста из списка MuMu'; Type = 'choice' }
                 @{ K = 'net_bridge_ip_mode'; T = 'Режим IP'; D = 'dhcp или static'; Type = 'choice'; Options = @(@{ v = 'dhcp'; l = 'DHCP' }, @{ v = 'static'; l = 'Вручную' }) }
                 @{ K = 'net_bridge_ip_addr'; T = 'IP-адрес'; D = 'Для ручного режима'; Type = 'text' }
                 @{ K = 'net_bridge_gateway'; T = 'Шлюз'; D = 'Для ручного режима'; Type = 'text' }
                 @{ K = 'net_bridge_dns1'; T = 'DNS 1'; D = 'Для ручного режима'; Type = 'text' }
+                @{ K = 'net_bridge_dns2'; T = 'DNS 2'; D = 'Для ручного режима'; Type = 'text' }
+                @{ K = 'net_bridge_subnet_mask'; T = 'Маска подсети'; D = 'Для ручного режима'; Type = 'text' }
             ) }
         @{ Title = 'Модель'; Icon = [char]0xE8B8; Rows = @(
                 @{ K = 'phone_model'; T = 'Модель устройства'; D = 'Готовый набор: бренд, модель и код сразу'; Type = 'preset'; Options = $models }
