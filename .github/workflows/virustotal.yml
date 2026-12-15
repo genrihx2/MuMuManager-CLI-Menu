@@ -192,6 +192,45 @@ jobs:
             exit 1
           fi
 
+          # Neutral status line for the step summary and release notes.
+          # Name the files with detections and the clean files instead of a
+          # blanket "do not use this release" alarm.
+          python3 - <<'PY' > vt-status.txt
+          files = []
+          with open("vt-results.md", encoding="utf-8") as fh:
+              for line in fh:
+                  if not line.startswith("| `"):
+                      continue
+                  cols = [c.strip() for c in line.strip().strip("|").split("|")]
+                  display = cols[0].strip("`")
+                  mal = int(cols[2])
+                  sus = int(cols[3])
+                  if display.endswith(".zip"):
+                      short = "ZIP"
+                  else:
+                      short = f"`{display.replace(' (from ZIP)', '')}`"
+                  files.append((short, mal, sus))
+
+          bad = [(name, mal + sus) for name, mal, sus in files if mal or sus]
+          clean = [name for name, mal, sus in files if not mal and not sus]
+          if not bad:
+              print("**Status: CLEAN** - 0 malicious / 0 suspicious")
+          else:
+              if len(bad) == 1:
+                  name, n = bad[0]
+                  left = f"{n} detection{'s' if n != 1 else ''} on {name} only"
+              else:
+                  left = ", ".join(f"{n} detection{'s' if n != 1 else ''} on {name}" for name, n in bad)
+              if clean:
+                  if len(clean) == 1:
+                      right = clean[0]
+                  else:
+                      right = ", ".join(clean[:-1]) + " and " + clean[-1]
+                  print(f"**Status: {left}; 0 malicious / 0 suspicious on {right}**")
+              else:
+                  print(f"**Status: {left}**")
+          PY
+
           if [ "$DETECTED" = "1" ]; then
             echo "detections=true" >> "$GITHUB_OUTPUT"
           fi
@@ -214,10 +253,12 @@ jobs:
               echo ""
             fi
             if [ "$STATUS" = "completed" ]; then
-              if [ "$DETECTIONS" = "true" ]; then
-                echo "**Status: DETECTIONS FOUND**"
+              if [ -f vt-status.txt ]; then
+                cat vt-status.txt
+              elif [ "$DETECTIONS" = "true" ]; then
+                echo "**Status: detections reported - check the verdict table and report links**"
               else
-                echo "**Status: CLEAN**"
+                echo "**Status: CLEAN** - 0 malicious / 0 suspicious"
               fi
             elif [ "$STATUS" = "skipped" ]; then
               echo ""
@@ -251,8 +292,10 @@ jobs:
           START='<!-- VIRUSTOTAL-VERDICTS:START -->'
           END='<!-- VIRUSTOTAL-VERDICTS:END -->'
 
-          if [ "$DETECTIONS" = "true" ]; then
-            VERDICT="**Status: DETECTIONS FOUND - do not use this release**"
+          if [ -f vt-status.txt ]; then
+            VERDICT=$(cat vt-status.txt)
+          elif [ "$DETECTIONS" = "true" ]; then
+            VERDICT="**Status: detections reported - check the verdict table and report links**"
           else
             VERDICT="**Status: CLEAN** - 0 malicious / 0 suspicious"
           fi
