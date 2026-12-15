@@ -1,0 +1,105 @@
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
+
+<#
+    Pester tests for the network bridge helpers in mumu-ui.ps1.
+
+    Scope
+      - Sync-BridgeCardToCustomerConfig writes the selected adapter into the
+        instance's customer_config.json (network_current_bridge_card), which
+        is what MuMu's own device screen reads for bridge mode.
+      - Test-SettingValueMatch is the numeric-aware comparison used by
+        Save-SettingValue, so a value like 320 is not reported as a failure
+        when MuMu reads it back as 320.000000.
+
+    Run locally:
+      pwsh -NoProfile -File tests/run-pester.ps1
+#>
+$ErrorActionPreference = 'Stop'
+
+Describe 'mumu-ui.ps1 network bridge helpers' {
+
+    BeforeAll {
+        $candidates = @()
+        if ($PSScriptRoot) { $candidates += (Join-Path (Split-Path -Parent $PSScriptRoot) 'mumu-ui.ps1') }
+        $candidates += (Join-Path (Get-Location).Path 'mumu-ui.ps1')
+
+        $script:uiPath = $null
+        foreach ($cand in $candidates) {
+            if ($cand -and (Test-Path -LiteralPath $cand)) {
+                $script:uiPath = (Resolve-Path -LiteralPath $cand).Path
+                break
+            }
+        }
+        if (-not $script:uiPath) { throw "mumu-ui.ps1 not found" }
+
+        $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
+        if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
+
+        foreach ($fname in @('Get-InstanceFolder', 'Sync-BridgeCardToCustomerConfig', 'Test-SettingValueMatch')) {
+            $fn = $ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
+            }, $true) | Select-Object -First 1
+            if (-not $fn) { throw "$fname function not found" }
+            . ([scriptblock]::Create($fn.Extent.Text))
+        }
+
+        $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) "mux-ui-net-$([guid]::NewGuid())"
+        New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
+        $script:vmsRoot = Join-Path $script:tempRoot 'vms'
+        New-Item -ItemType Directory -Path $script:vmsRoot -Force | Out-Null
+        $script:fakeMgr = Join-Path $script:tempRoot 'nx_main\MuMuManager.exe'
+        New-Item -ItemType Directory -Path (Split-Path -Parent $script:fakeMgr) -Force | Out-Null
+        Set-Content -LiteralPath $script:fakeMgr -Value 'fake' -Encoding UTF8
+    }
+
+    AfterAll {
+        Remove-Item -LiteralPath $script:tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    BeforeEach {
+        $script:Mgr = $null
+    }
+
+    It 'Test-SettingValueMatch returns true for identical strings' {
+        Test-SettingValueMatch -Now 'Realtek PCIe GbE Family Controller' -Value 'Realtek PCIe GbE Family Controller' | Should -BeTrue
+    }
+
+    It 'Test-SettingValueMatch treats 320 and 320.000000 as equal' {
+        Test-SettingValueMatch -Now '320.000000' -Value '320' | Should -BeTrue
+        Test-SettingValueMatch -Now '320' -Value '320.000000' | Should -BeTrue
+    }
+
+    It 'Test-SettingValueMatch returns false for different values' {
+        Test-SettingValueMatch -Now 'abc' -Value 'def' | Should -BeFalse
+        Test-SettingValueMatch -Now '' -Value '320' | Should -BeFalse
+    }
+
+    It 'Sync-BridgeCardToCustomerConfig writes the adapter for instance 1' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_current_bridge_card = ''
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $script:Mgr = $script:fakeMgr
+        $script:SettingsIndex = '1'
+
+        Sync-BridgeCardToCustomerConfig -Card 'Realtek PCIe GbE Family Controller'
+
+        $saved = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        $saved.customer.network_current_bridge_card | Should -Be 'Realtek PCIe GbE Family Controller'
+    }
+
+    It 'Sync-BridgeCardToCustomerConfig does nothing when the instance folder is missing' {
+        $script:Mgr = $script:fakeMgr
+        $script:SettingsIndex = '999'
+        { Sync-BridgeCardToCustomerConfig -Card 'Realtek PCIe GbE Family Controller' } | Should -Not -Throw
+    }
+}

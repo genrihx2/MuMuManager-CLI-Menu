@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.109 (2026-12-15)
+- Fix numeric setting comparison under non-invariant locales; add Pester tests for bridge sync
+
 ## v10.4.108 (2026-12-15)
 - Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.98 (2026-12-13)
 - О программе: ссылка «Что нового и исправления» открывает список исправлений
-
-## v10.4.97 (2026-12-13)
-- f11 probe: instance list reads the keyed info JSON (0 and 1 show up again)
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -2432,6 +2432,18 @@ function Sync-BridgeCardToCustomerConfig {
     } catch { Write-UiError "customer_config sync failed: $($_.Exception.Message)" }
 }
 
+function Test-SettingValueMatch {
+    param([string]$Now, [string]$Value)
+    if ("$Now" -eq "$Value") { return $true }
+    $nNow = 0.0; $nVal = 0.0
+    $ci = [System.Globalization.CultureInfo]::InvariantCulture
+    if ([double]::TryParse(("$Now".Trim()), [System.Globalization.NumberStyles]::Float, $ci, [ref]$nNow) -and
+        [double]::TryParse(("$Value".Trim()), [System.Globalization.NumberStyles]::Float, $ci, [ref]$nVal)) {
+        return ([Math]::Abs($nNow - $nVal) -lt 0.000001)
+    }
+    return $false
+}
+
 function Save-SettingValue {
     param([string]$Key, [string]$Value)
     $out = (& $script:Mgr setting -v $script:SettingsIndex -k $Key -val $Value 2>&1 | Out-String).Trim()
@@ -2444,13 +2456,7 @@ function Save-SettingValue {
         elseif ($back -match '^\s*"?([^"\s]+)"?\s*$') { $now = $Matches[1] }
     } catch { Write-UiError "read back failed: $($_.Exception.Message)" }
     $notWritable = ($out -match 'key not writable') -or ($out -match '"errcode"\s*:\s*-101')
-    $valueMatches = ("$now" -eq "$Value")
-    if (-not $valueMatches -and -not $notWritable) {
-        $nNow = 0.0; $nVal = 0.0
-        if ([double]::TryParse(("$now".Trim()), [ref]$nNow) -and [double]::TryParse(("$Value".Trim()), [ref]$nVal)) {
-            $valueMatches = ([Math]::Abs($nNow - $nVal) -lt 0.000001)
-        }
-    }
+    $valueMatches = Test-SettingValueMatch -Now $now -Value $Value
     $ok = $valueMatches -and -not $notWritable
     Add-DeviceLog ("setting {0} {1} = {2} -> {3}{4}" -f $script:SettingsIndex, $Key, $Value, $now, $(if ($out) { " | $out" } else { '' }))
     if ($notWritable) {
