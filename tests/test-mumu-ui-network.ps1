@@ -36,7 +36,7 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Test-SettingValueMatch', 'Write-UiError')) {
+        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Restore-CustomerConfigBackup', 'Test-SettingValueMatch', 'Write-UiError')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -212,5 +212,59 @@ if ($args -contains 'setting') {
         $script:Mgr = $script:fakeMgr
         $script:SettingsIndex = '999'
         { Sync-BridgeModeToCustomerConfig -Enabled $false } | Should -Not -Throw
+    }
+
+    It 'Sync-BridgeModeToCustomerConfig creates a .bak backup before writing' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_current_bridge_card = 'Old Adapter'
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+        $original = Get-Content -LiteralPath $cfgPath -Raw
+
+        $script:Mgr = $script:fakeMgrPs1
+        $script:SettingsIndex = '1'
+        $env:MUMU_FAKE_ENABLED = 'true'
+
+        Sync-BridgeModeToCustomerConfig -Enabled $true
+
+        $backupPath = $cfgPath + '.bak'
+        Test-Path -LiteralPath $backupPath | Should -BeTrue
+        (Get-Content -LiteralPath $backupPath -Raw) | Should -Be $original
+    }
+
+    It 'Restore-CustomerConfigBackup restores from .bak' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $backupPath = $cfgPath + '.bak'
+        $original = '{"customer":{"network_bridge_opened":"false"}}'
+        $original | Set-Content -LiteralPath $backupPath -Encoding UTF8
+        '{"customer":{"network_bridge_opened":"true"}}' | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $script:Mgr = $script:fakeMgr
+        $script:SettingsIndex = '1'
+        Restore-CustomerConfigBackup
+
+        (Get-Content -LiteralPath $cfgPath -Raw).Trim() | Should -Be $original.Trim()
+    }
+
+    It 'Restore-CustomerConfigBackup does nothing when no .bak exists' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-2'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        '{"customer":{"network_bridge_opened":"true"}}' | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $script:Mgr = $script:fakeMgr
+        $script:SettingsIndex = '2'
+        { Restore-CustomerConfigBackup } | Should -Not -Throw
+        (Get-Content -LiteralPath $cfgPath -Raw).Trim() | Should -Be '{"customer":{"network_bridge_opened":"true"}}'
     }
 }

@@ -2597,6 +2597,8 @@ function Sync-BridgeModeToCustomerConfig {
             }
             return
         }
+        $backupPath = $cfgPath + '.bak'
+        try { Copy-Item -LiteralPath $cfgPath -Destination $backupPath -Force } catch { Write-UiError "customer_config backup failed: $($_.Exception.Message)" }
         $raw = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false)))
         $cfg = $raw | ConvertFrom-Json
         if (-not $cfg.customer) {
@@ -2623,6 +2625,24 @@ function Sync-BridgeModeToCustomerConfig {
         $out = $cfg | ConvertTo-Json -Depth 12
         [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-UiError "customer_config bridge mode sync failed: $($_.Exception.Message)" }
+}
+
+function Restore-CustomerConfigBackup {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([string]$Index = $script:SettingsIndex, [switch]$DryRun)
+    try {
+        $folder = Get-InstanceFolder -Index $Index -Thumb ''
+        if (-not $folder) { return }
+        $cfgPath = Join-Path $folder 'configs\customer_config.json'
+        if (-not (Test-Path -LiteralPath $cfgPath)) { return }
+        $backupPath = $cfgPath + '.bak'
+        if (-not (Test-Path -LiteralPath $backupPath)) { return }
+        if ($DryRun -or -not $PSCmdlet.ShouldProcess($cfgPath, 'Restore customer_config.json from backup')) {
+            if ($DryRun) { Write-Host ("Dry run: would restore {0} from {1}" -f $cfgPath, $backupPath) }
+            return
+        }
+        Copy-Item -LiteralPath $backupPath -Destination $cfgPath -Force
+    } catch { Write-UiError "customer_config restore failed: $($_.Exception.Message)" }
 }
 
 function Test-SettingValueMatch {
