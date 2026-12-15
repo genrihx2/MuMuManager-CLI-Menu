@@ -148,6 +148,7 @@ $config.Run.Path = @(
     (Join-Path $PSScriptRoot 'test-mumu-ui-async.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-update-source.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings.ps1'),
+    (Join-Path $PSScriptRoot 'test-mumu-ui-localization.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-network.ps1'),
     (Join-Path $PSScriptRoot 'test-verify-network-bridge-ui.ps1')
 )
