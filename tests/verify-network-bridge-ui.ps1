@@ -81,7 +81,7 @@ public class WinFind {
     if (-not $cardEl) { throw 'bridge adapter control was not found in the settings window' }
     $uiCard = ''
     $selPattern = $null
-    try { $selPattern = $cardEl.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern) } catch { }
+    try { $selPattern = $cardEl.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern) } catch { Write-Host ("selection pattern unavailable: " + $_.Exception.Message) }
     if ($selPattern) {
         $sel = @($selPattern.Current.GetSelection())
         if ($sel.Count -gt 0) {
@@ -91,7 +91,7 @@ public class WinFind {
     }
     if (-not $uiCard) {
         $valuePattern = $null
-        try { $valuePattern = $cardEl.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern) } catch { }
+        try { $valuePattern = $cardEl.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern) } catch { Write-Host ("value pattern unavailable: " + $_.Exception.Message) }
         if ($valuePattern) { $uiCard = [string]$valuePattern.Current.Value }
     }
 
@@ -119,7 +119,7 @@ catch {
 }
 finally {
     if ($proc -and -not $proc.HasExited) {
-        try { $proc.Kill() } catch { }
+        try { $proc.Kill() } catch { Write-Host ("process kill failed: " + $_.Exception.Message) }
     }
     Remove-Item Env:\MUMU_OPEN_SETTINGS_INDEX -ErrorAction SilentlyContinue
     Remove-Item Env:\MUMU_OPEN_SETTINGS_NAME -ErrorAction SilentlyContinue
