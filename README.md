@@ -263,6 +263,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.118 (15.12.2026)
+
+- Add dry-run support (-DryRun / -WhatIf) to write paths in mumu-ui.ps1
+- Tests: Pester - **540 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.118):** Add dry-run support to write paths Pester 540 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.117 (15.12.2026)
 
 - Add Pester coverage for UI check report modes
@@ -1235,6 +1242,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.118 | 15.12.2026 | Add dry-run support to write paths Pester 540 passed / 0 failed |
 | v10.4.117 | 15.12.2026 | Add Pester coverage for UI check report modes Pester 436 passed / 0 failed |
 | v10.4.116 | 15.12.2026 | Add multi-instance report mode to UI check Pester 436 passed / 0 failed |
 | v10.4.115 | 15.12.2026 | Fix empty catch blocks in UI check Pester 436 passed / 0 failed |

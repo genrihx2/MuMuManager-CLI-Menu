@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.118 (2026-12-15)
+- Add dry-run support (-DryRun / -WhatIf) to write paths in mumu-ui.ps1
+
 ## v10.4.117 (2026-12-15)
 - Add Pester coverage for UI check report modes
 
@@ -339,7 +342,12 @@ function Load-UiSettings {
     } catch { Write-UiError "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
-    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable')
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable', [switch]$DryRun)
+    if ($DryRun -or -not $PSCmdlet.ShouldProcess($script:SettingsFile, 'Write UI settings')) {
+        if ($DryRun) { Write-Host "Dry run: would save UI settings to $script:SettingsFile" }
+        return
+    }
     try {
         $obj = [ordered]@{}
         if (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf) {
@@ -377,7 +385,12 @@ function Get-InstanceTags {
     return @()
 }
 function Save-InstanceMeta {
-    param([string]$Index, [string]$Note, [string[]]$Tags)
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([string]$Index, [string]$Note, [string[]]$Tags, [switch]$DryRun)
+    if ($DryRun -or -not $PSCmdlet.ShouldProcess($script:SettingsFile, 'Write instance metadata')) {
+        if ($DryRun) { Write-Host "Dry run: would save metadata for instance $Index to $script:SettingsFile" }
+        return
+    }
     try {
         $obj = [ordered]@{}
         if (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf) {
@@ -595,8 +608,13 @@ function Read-MuMuInstallChoice {
 }
 
 function Save-MuMuInstallChoice {
-    param([string]$ManagerPath)
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([string]$ManagerPath, [switch]$DryRun)
     if (-not $ManagerPath) { return $false }
+    if ($DryRun -or -not $PSCmdlet.ShouldProcess((Get-MuMuInstallChoicePath), 'Write install choice')) {
+        if ($DryRun) { Write-Host "Dry run: would save MuMu install choice to $(Get-MuMuInstallChoicePath)" }
+        return $false
+    }
     try {
         $enc = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText((Get-MuMuInstallChoicePath), $ManagerPath, $enc)
@@ -2432,12 +2450,17 @@ function Get-SettingsMap {
 }
 
 function Sync-BridgeCardToCustomerConfig {
-    param([string]$Card)
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([string]$Card, [switch]$DryRun)
     try {
         $folder = Get-InstanceFolder -Index $script:SettingsIndex -Thumb ''
         if (-not $folder) { return }
         $cfgPath = Join-Path $folder 'configs\customer_config.json'
         if (-not (Test-Path -LiteralPath $cfgPath)) { return }
+        if ($DryRun -or -not $PSCmdlet.ShouldProcess($cfgPath, 'Write customer_config.json')) {
+            if ($DryRun) { Write-Host "Dry run: would set network_current_bridge_card='$Card' in $cfgPath" }
+            return
+        }
         $raw = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false)))
         $cfg = $raw | ConvertFrom-Json
         if (-not $cfg.customer) {
@@ -2453,12 +2476,25 @@ function Sync-BridgeCardToCustomerConfig {
 }
 
 function Sync-BridgeModeToCustomerConfig {
-    param([bool]$Enabled)
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([bool]$Enabled, [switch]$DryRun)
     try {
         $folder = Get-InstanceFolder -Index $script:SettingsIndex -Thumb ''
         if (-not $folder) { return }
         $cfgPath = Join-Path $folder 'configs\customer_config.json'
         if (-not (Test-Path -LiteralPath $cfgPath)) { return }
+        $card = ''
+        try {
+            $cardOut = (& $script:Mgr setting -v $script:SettingsIndex -k net_bridge_card 2>$null | Out-String).Trim()
+            if ($cardOut -match '"net_bridge_card"\s*:\s*"([^"]*)"') { $card = $Matches[1] }
+        } catch { Write-UiError "bridge card read failed: $($_.Exception.Message)" }
+        if ($DryRun -or -not $PSCmdlet.ShouldProcess($cfgPath, 'Write customer_config.json')) {
+            if ($DryRun) {
+                Write-Host ("Dry run: would set network_bridge_opened='{0}', bridge_mode='{1}' in {2}" -f $(if ($Enabled) { 'true' } else { 'false' }), $(if ($Enabled) { '1' } else { '0' }), $cfgPath)
+                if ($card) { Write-Host ("Dry run: would set network_current_bridge_card='{0}'" -f $card) }
+            }
+            return
+        }
         $raw = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false)))
         $cfg = $raw | ConvertFrom-Json
         if (-not $cfg.customer) {
@@ -2481,23 +2517,7 @@ function Sync-BridgeModeToCustomerConfig {
             $cfg.nxdevice.network_setting | Add-Member -MemberType NoteProperty -Name bridge_mode -Value '' -Force
         }
         $cfg.nxdevice.network_setting.bridge_mode = if ($Enabled) { '1' } else { '0' }
-        if ($Enabled) {
-            $card = ''
-            try {
-                $cardOut = (& $script:Mgr setting -v $script:SettingsIndex -k net_bridge_card 2>$null | Out-String).Trim()
-                if ($cardOut -match '"net_bridge_card"\s*:\s*"([^"]*)"') { $card = $Matches[1] }
-            } catch { Write-UiError "bridge card read failed: $($_.Exception.Message)" }
-            if ($card) { $cfg.customer.network_current_bridge_card = $card }
-        } else {
-            # Keep the adapter selected in MuMu's device screen even when the
-            # bridge is off; only the open/closed flag changes here.
-            $card = ''
-            try {
-                $cardOut = (& $script:Mgr setting -v $script:SettingsIndex -k net_bridge_card 2>$null | Out-String).Trim()
-                if ($cardOut -match '"net_bridge_card"\s*:\s*"([^"]*)"') { $card = $Matches[1] }
-            } catch { Write-UiError "bridge card read failed: $($_.Exception.Message)" }
-            if ($card) { $cfg.customer.network_current_bridge_card = $card }
-        }
+        if ($card) { $cfg.customer.network_current_bridge_card = $card }
         $out = $cfg | ConvertTo-Json -Depth 12
         [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-UiError "customer_config bridge mode sync failed: $($_.Exception.Message)" }
@@ -2516,13 +2536,20 @@ function Test-SettingValueMatch {
 }
 
 function Save-SettingValue {
-    param([string]$Key, [string]$Value)
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([string]$Key, [string]$Value, [switch]$DryRun)
+
+    if ($DryRun -or -not $PSCmdlet.ShouldProcess($Key, 'Write setting')) {
+        if ($DryRun) { Write-Host "Dry run: would set $Key = $Value" }
+        return
+    }
+
     # net_bridge.enabled is read-only in MuMuManager, but MuMu's own device
     # screen reads bridge mode from customer_config.json. Handle the toggle
     # there so it actually switches on both sides.
     if ($Key -eq 'net_bridge.enabled') {
         $enabled = ($Value -eq 'true')
-        Sync-BridgeModeToCustomerConfig -Enabled $enabled
+        Sync-BridgeModeToCustomerConfig -Enabled $enabled -DryRun:$DryRun
         Set-SettingsStatus ("Сохранено: {0} = {1}" -f $Key, $Value) '#5BE39B'
         return
     }
