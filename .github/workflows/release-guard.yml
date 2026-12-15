@@ -154,8 +154,11 @@ jobs:
           while IFS=$'\t' read -r tag pub assets vt; do
             vt=${vt%$'\r'} # tolerate CRLF input
             ZIP="no"; SHA="no"
-            if printf '%s' "$assets" | grep -q '^MuMuManager-CLI-Menu-'"$tag"'\.zip;\?'; then ZIP="yes"; fi
-            if printf '%s' "$assets" | grep -q '\.zip\.sha256$'; then SHA="yes"; fi
+            # Assets are joined with ';' and checksums.sha256 now precedes the
+            # ZIP, so match the name anywhere in the list instead of only at
+            # the start (the old ^ anchor reported v10.4.105/106 as zip=no).
+            if printf '%s' "$assets" | grep -qE '(^|;)MuMuManager-CLI-Menu-'"$tag"'\.zip(;|$)'; then ZIP="yes"; fi
+            if printf '%s' "$assets" | grep -qE '(^|;)MuMuManager-CLI-Menu-'"$tag"'\.zip\.sha256(;|$)'; then SHA="yes"; fi
             echo "| \`$tag\` | ${pub%%T*} | $ZIP | $SHA | $vt |" >> report.md
             if [ "$ZIP" != "yes" ] || [ "$SHA" != "yes" ] || [ "$vt" != "yes" ]; then
               {
