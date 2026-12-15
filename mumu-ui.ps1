@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.111 (2026-12-15)
+- Make instance creation non-blocking
+
 ## v10.4.110 (2026-12-15)
 - Add network bridge on/off toggle synced to MuMu config
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.100 (2026-12-13)
 - О программе: клик по списку исправлений больше не падает (свойство ShowNotes убиралось в пустой Tag)
-
-## v10.4.99 (2026-12-13)
-- О программе: список исправлений читается из встроенных заметок, без браузера и интернета
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -3697,11 +3697,35 @@ $ui.CreateButton.Add_Click({
         if ($choice.Count -gt 1) {$createArgs += @('-n', [string]$choice.Count) }
         if ($choice.Mini) {$createArgs += '-m' }
         Set-Status ("Создаю устройство: Android {0}, количество {1}..." -f $choice.Version, $choice.Count)
+        $ui.CreateButton.IsEnabled = $false
         $before = @(Get-Instances).Count
-        $r = Invoke-Mgr -Arguments $createArgs -Label 'create'
+        $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-create-" + [Guid]::NewGuid().ToString('N') + ".log")
+        $errLog = "$log.err"
+        $proc = $null
+        $timedOut = $false
+        try { $proc = Start-Process -FilePath $script:Mgr -ArgumentList $createArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Write-UiError ("create start failed: " + $_.Exception.Message) }
+        if ($proc) {
+            $deadline = (Get-Date).AddSeconds(300)
+            $timedOut = $false
+            while (-not $proc.HasExited) {
+                if ((Get-Date) -gt $deadline) { $timedOut = $true; break }
+                if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) } }
+                Start-Sleep -Milliseconds 50
+            }
+            if ($timedOut) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+        }
+        $text = ''
+        try { if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) } } catch { Write-UiError ("create log read failed: " + $_.Exception.Message) }
+        try { if (Test-Path -LiteralPath $errLog) { $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8); if ($e) { $text = ($text + "`r`n" + $e).Trim() } } } catch { Write-UiError ("create err read failed: " + $_.Exception.Message) }
+        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+        $text = $text.Trim()
+        $exitCode = if ($proc) { $proc.ExitCode } else { 1 }
+        $r = [pscustomobject]@{ Ok = (-not $timedOut) -and ($exitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text }
+        Add-DeviceLog ("create -> " + $text)
         Start-Sleep -Milliseconds 800
         $after = @(Get-Instances).Count
         Update-View
+        $ui.CreateButton.IsEnabled = $true
         if ($r.Ok -or $after -gt $before) {
             # A manager error can still come back after the device folder was
             # made; the count from info is what the window shows, so trust it.

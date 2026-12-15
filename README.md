@@ -263,6 +263,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.111 (15.12.2026)
+
+- Make instance creation non-blocking
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.111):** Make instance creation non-blocking Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.110 (15.12.2026)
 
 - Add network bridge on/off toggle synced to MuMu config
@@ -1186,6 +1193,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.111 | 15.12.2026 | Make instance creation non-blocking Pester 436 passed / 0 failed |
 | v10.4.110 | 15.12.2026 | Add network bridge on/off toggle synced to MuMu config Pester 436 passed / 0 failed |
 | v10.4.109 | 15.12.2026 | Fix numeric setting comparison under non-invariant locales; add Pester tests for bridge sync Pester 436 passed / 0 failed |
 | v10.4.108 | 15.12.2026 | Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle Pester 436 passed / 0 failed |
