@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.113 (2026-12-15)
+- Add automated network bridge UI check
+
 ## v10.4.112 (2026-12-15)
 - Harden network bridge config sync and add tests
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.102 (2026-12-13)
 - О программе: чтение кода завершения через WaitForExit; окно держится 3 секунды после обновления, чтобы показать результат
-
-## v10.4.101 (2026-12-13)
-- О программе: список исправлений показывается в журнале окна, отдельное окно убрано
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -2411,6 +2411,23 @@ function Get-SettingsMap {
             if ($m.Success) {$map[$m.Groups[1].Value] = $m.Groups[2].Value }
         }
     } catch { Write-UiError "settings read failed:$($_.Exception.Message)" }
+    # MuMuManager reports net_bridge.enabled as a read-only VM flag, but the
+    # device screen and the config file use customer_config.json. Reflect the
+    # config value here so the UI toggle matches what MuMu actually shows.
+    try {
+        if ($map.Contains('net_bridge.enabled')) {
+            $folder = Get-InstanceFolder -Index $Index -Thumb ''
+            if ($folder) {
+                $cfgPath = Join-Path $folder 'configs\customer_config.json'
+                if (Test-Path -LiteralPath $cfgPath) {
+                    $cfg = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json
+                    if ($cfg.customer -and $cfg.customer.network_bridge_opened) {
+                        $map['net_bridge.enabled'] = [string]$cfg.customer.network_bridge_opened
+                    }
+                }
+            }
+        }
+    } catch { Write-UiError "settings bridge override failed:$($_.Exception.Message)" }
     return $map
 }
 
@@ -2472,7 +2489,14 @@ function Sync-BridgeModeToCustomerConfig {
             } catch { Write-UiError "bridge card read failed: $($_.Exception.Message)" }
             if ($card) { $cfg.customer.network_current_bridge_card = $card }
         } else {
-            $cfg.customer.network_current_bridge_card = ''
+            # Keep the adapter selected in MuMu's device screen even when the
+            # bridge is off; only the open/closed flag changes here.
+            $card = ''
+            try {
+                $cardOut = (& $script:Mgr setting -v $script:SettingsIndex -k net_bridge_card 2>$null | Out-String).Trim()
+                if ($cardOut -match '"net_bridge_card"\s*:\s*"([^"]*)"') { $card = $Matches[1] }
+            } catch { Write-UiError "bridge card read failed: $($_.Exception.Message)" }
+            if ($card) { $cfg.customer.network_current_bridge_card = $card }
         }
         $out = $cfg | ConvertTo-Json -Depth 12
         [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))
@@ -2554,6 +2578,7 @@ function New-SettingSwitch {
     $t = New-Object System.Windows.Controls.Primitives.ToggleButton
     $t.Style = $Win.Resources['Switch']
     $t.IsChecked = ($Value -eq 'true')
+    $t.SetValue([System.Windows.Automation.AutomationProperties]::AutomationIdProperty, $Key)
     $t.Cursor = [System.Windows.Input.Cursors]::Hand
     # GetNewClosure(): without it the handler runs after this function returned
     # and $Key/$t no longer resolve, so the write went out with an empty key.
@@ -2595,6 +2620,7 @@ function New-SettingChoice {
     param([string]$Key, [string]$Value,$Options, $Win)
     $c = New-Object System.Windows.Controls.ComboBox
     $c.Style = $Win.Resources['DarkCombo']
+    $c.SetValue([System.Windows.Automation.AutomationProperties]::AutomationIdProperty, $Key)
     $items = @()
     $known = @($Options | ForEach-Object { $_.v })
     if ($Value -and ($known -notcontains $Value)) {
@@ -3123,7 +3149,13 @@ function Show-SettingsWindow {
             $i = $nav.SelectedIndex
             if ($i -ge 0) { &$renderSection $schema[$i] }
         })
-    $nav.SelectedIndex = 0
+    $focusIndex = 0
+    if ($env:MUMU_OPEN_SETTINGS_FOCUS_KEY) {
+        for ($i = 0; $i -lt $schema.Count; $i++) {
+            if (@($schema[$i].Rows | Where-Object { $_.K -eq $env:MUMU_OPEN_SETTINGS_FOCUS_KEY }).Count -gt 0) { $focusIndex = $i; break }
+        }
+    }
+    $nav.SelectedIndex = $focusIndex
 
     try { $null = $win.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return $null }
     $script:SettingsRefresh = $null
@@ -4365,6 +4397,11 @@ try {
     # called for a hidden window). Hide it first so a stray Show() earlier in
     # the run, or a re-entered launch, cannot abort startup with
     # "ShowDialog можно вызвать только для скрытых окон."
+    if ($env:MUMU_OPEN_SETTINGS_INDEX) {
+        try { $window.Show() } catch { Write-UiError ("window.Show failed: " + $_.Exception.Message) }
+        Show-SettingsWindow -Index $env:MUMU_OPEN_SETTINGS_INDEX -DeviceName $(if ($env:MUMU_OPEN_SETTINGS_NAME) { $env:MUMU_OPEN_SETTINGS_NAME } else { "Instance $($env:MUMU_OPEN_SETTINGS_INDEX)" })
+        exit
+    }
     try { $window.Hide() } catch { Write-UiError ("window.Hide failed: " + $_.Exception.Message) }
     [void]$window.ShowDialog()
 } catch {

@@ -162,7 +162,7 @@ if ($args -contains 'setting') {
         $saved = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
         $saved.customer.network_bridge_opened | Should -Be 'false'
         $saved.nxdevice.network_setting.bridge_mode | Should -Be '0'
-        $saved.customer.network_current_bridge_card | Should -Be ''
+        $saved.customer.network_current_bridge_card | Should -Be 'Old Adapter'
     }
 
     It 'Sync-BridgeModeToCustomerConfig does nothing when the instance folder is missing' {
