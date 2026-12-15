@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.115 (2026-12-15)
+- Fix empty catch blocks in UI check
+
 ## v10.4.114 (2026-12-15)
 - Test fixes and release
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.104 (2026-12-13)
 - Post-update integrity check and auto-rollback on failure.
-
-## v10.4.103 (2026-12-13)
-- О программе: защита от «ShowDialog только для скрытых окон» при запуске
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
