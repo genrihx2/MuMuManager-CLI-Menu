@@ -36,7 +36,7 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-InstanceFolder', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Test-SettingValueMatch', 'Write-UiError')) {
+        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Test-SettingValueMatch', 'Write-UiError')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -59,7 +59,10 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $fakeMgrScript = @'
 param()
 if ($args -contains 'setting') {
-    '{"net_bridge_card":"Fake Adapter"}'
+    $enabled = $env:MUMU_FAKE_ENABLED
+    if (-not $enabled) { $enabled = 'false' }
+    '"net_bridge_card":"Fake Adapter"'
+    '"net_bridge.enabled":"' + $enabled + '"'
 }
 '@
         Set-Content -LiteralPath $script:fakeMgrPs1 -Value $fakeMgrScript -Encoding UTF8
@@ -163,6 +166,46 @@ if ($args -contains 'setting') {
         $saved.customer.network_bridge_opened | Should -Be 'false'
         $saved.nxdevice.network_setting.bridge_mode | Should -Be '0'
         $saved.customer.network_current_bridge_card | Should -Be 'Old Adapter'
+    }
+
+    It 'Get-SettingsMap reflects opened true from customer_config.json' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_bridge_opened = 'true'
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $env:MUMU_FAKE_ENABLED = 'false'
+        $script:Mgr = $script:fakeMgrPs1
+        $script:SettingsIndex = '1'
+
+        $map = Get-SettingsMap -Index '1'
+        $map['net_bridge.enabled'] | Should -Be 'true'
+    }
+
+    It 'Get-SettingsMap reflects opened false from customer_config.json' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_bridge_opened = 'false'
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $env:MUMU_FAKE_ENABLED = 'true'
+        $script:Mgr = $script:fakeMgrPs1
+        $script:SettingsIndex = '1'
+
+        $map = Get-SettingsMap -Index '1'
+        $map['net_bridge.enabled'] | Should -Be 'false'
     }
 
     It 'Sync-BridgeModeToCustomerConfig does nothing when the instance folder is missing' {
