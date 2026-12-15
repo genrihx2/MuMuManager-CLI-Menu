@@ -141,7 +141,9 @@ function runManager(manager, args, { json = false } = {}) {
   if (!json) return text;
   const start = text.indexOf('{');
   if (start < 0) throw new Error('MuMuManager returned no JSON for: ' + args.join(' '));
-  return JSON.parse(text.slice(start));
+  const end = text.lastIndexOf('}');
+  if (end < start) throw new Error('MuMuManager returned incomplete JSON for: ' + args.join(' '));
+  return JSON.parse(text.slice(start, end + 1));
 }
 
 function requireManager() {
@@ -240,6 +242,17 @@ function controlInstance(action, index) {
   out('MuMuManager control -v ' + i + ' ' + action + ' ...');
   const text = runManager(manager, ['control', '-v', i, action]);
   const trimmed = text.trim();
+  const jsonStart = trimmed.indexOf('{');
+  if (jsonStart >= 0) {
+    try {
+      const obj = JSON.parse(trimmed.slice(jsonStart, trimmed.lastIndexOf('}') + 1));
+      if (obj && typeof obj.errcode === 'number' && obj.errcode !== 0) {
+        die('MuMuManager error ' + obj.errcode + ': ' + (obj.errmsg || 'unknown'));
+      }
+    } catch {
+      /* not JSON: fall through */
+    }
+  }
   if (trimmed) out(trimmed);
   out('Done: ' + action + ' instance ' + i);
 }
@@ -340,7 +353,7 @@ function watcherTick(state, seed) {
       ' local=' + row.localAddress + ':' + row.localPort);
   }
 
-  const updaters = [...procs.entries()].filter(([, name]) => name.toLowerCase() === 'mumunxupdater');
+  const updaters = [...procs.entries()].filter(([, name]) => name.toLowerCase().replace(/\.exe$/, '') === 'mumunxupdater');
   for (const [pid, name] of updaters) {
     const launchKey = 'updater-launch|' + pid;
     if (!state.seen.has(launchKey)) {
@@ -441,11 +454,18 @@ function startWatcher({ logPath, intervalMs = 5000 } = {}) {
 function powershellExe() {
   const root = process.env.SystemRoot || 'C:\\Windows';
   const candidates = [
-    path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     'pwsh.exe',
+    path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
   ];
   for (const candidate of candidates) {
-    if (candidate.includes(path.sep) && fs.existsSync(candidate)) return candidate;
+    if (candidate.includes(path.sep)) {
+      if (fs.existsSync(candidate)) return candidate;
+    } else {
+      // Resolve a bare executable against PATH (spawnSync is sync and cheap).
+      const probe = spawnSync('where', [candidate], { encoding: 'utf8', windowsHide: true });
+      const found = String(probe.stdout || '').trim().split(/\r?\n/)[0];
+      if (found && fs.existsSync(found)) return found;
+    }
   }
   return 'powershell.exe';
 }
@@ -603,7 +623,8 @@ function main(argv) {
     }
   }
   if (has('--watch')) {
-    const interval = Number(valueAfter('--interval') || 5);
+    const rawInterval = valueAfter('--interval');
+    const interval = rawInterval === null ? 5 : Number(rawInterval);
     if (!Number.isFinite(interval) || interval < 1) die('--interval must be a number of seconds (>= 1)');
     startWatcher({ logPath: valueAfter('--log'), intervalMs: Math.round(interval * 1000) });
     return;

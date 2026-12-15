@@ -142,6 +142,19 @@ $script:LangStrings = @{
     Restore = 'Восстановить'
     Repair = 'Починить устройство'
     Delete = 'Удалить'
+    Note = 'Заметка'
+    NoteTitle = 'Заметка и теги'
+    NoteLabel = 'Заметка:'
+    TagsLabel = 'Теги (через запятую):'
+    NoteSaved = 'Заметка сохранена'
+    SelectAll = 'Выбрать все'
+    BatchLaunch = 'Запустить выбранные'
+    BatchStop = 'Остановить выбранные'
+    BatchBackup = 'Бэкап выбранных'
+    BatchDelete = 'Удалить выбранные'
+    SearchHint = 'Поиск по имени, тегам и заметкам'
+    SelectDeviceFirst = 'Сначала выберите устройство в списке.'
+    SelectCheckedFirst = 'Сначала отметьте устройства галочками в списке.'
     AppsRefresh = 'Обновить список'
     AppsInstall = 'Установить APK'
     SystemApps = 'Системные'
@@ -223,6 +236,19 @@ $script:LangStrings = @{
     Restore = 'Restore'
     Repair = 'Repair device'
     Delete = 'Delete'
+    Note = 'Note'
+    NoteTitle = 'Note and tags'
+    NoteLabel = 'Note:'
+    TagsLabel = 'Tags (comma-separated):'
+    NoteSaved = 'Note saved'
+    SelectAll = 'Select all'
+    BatchLaunch = 'Launch selected'
+    BatchStop = 'Stop selected'
+    BatchBackup = 'Backup selected'
+    BatchDelete = 'Delete selected'
+    SearchHint = 'Search by name, tags and notes'
+    SelectDeviceFirst = 'Select a device in the list first.'
+    SelectCheckedFirst = 'Check devices in the list first.'
     AppsRefresh = 'Refresh list'
     AppsInstall = 'Install APK'
     SystemApps = 'System'
@@ -761,7 +787,7 @@ function Set-DarkWindowFrame {
 [xml]$xaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
-        Title="MuMu Manager" Height="760" Width="1080" MinHeight="720" MinWidth="900"
+        Title="MuMu Manager" Height="800" Width="1180" MinHeight="720" MinWidth="900"
         Background="#0F1016" Foreground="#E8E9EE" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
@@ -771,7 +797,7 @@ function Set-DarkWindowFrame {
       <Setter Property="Background" Value="#2F7DF6"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="Padding" Value="10,4"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
@@ -852,6 +878,7 @@ function Set-DarkWindowFrame {
                           <ColumnDefinition Width="22"/>
                         </Grid.ColumnDefinitions>
                         <ContentPresenter Grid.Column="0" Margin="9,0,0,0" VerticalAlignment="Center"
+                                          TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                           Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                           ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
                         <Path Grid.Column="1" Data="M 0 0 L 4 4 L 8 0" Stroke="#8B8FA3" StrokeThickness="1.5"
@@ -889,7 +916,7 @@ function Set-DarkWindowFrame {
               <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
                   <Border x:Name="row" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="6">
-                    <ContentPresenter/>
+                    <ContentPresenter TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
                   </Border>
                   <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
@@ -950,7 +977,7 @@ function Set-DarkWindowFrame {
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TabItem">
-            <Border x:Name="tab" Background="Transparent" Padding="14,7" Margin="0,0,6,0" CornerRadius="8">
+            <Border x:Name="tab" Background="Transparent" Padding="10,5" Margin="0,0,6,0" CornerRadius="8">
               <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -966,18 +993,18 @@ function Set-DarkWindowFrame {
     </Style>
   </Window.Resources>
 
-  <Grid Margin="20">
+  <Grid Margin="16">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
-      <RowDefinition Height="150"/>
+      <RowDefinition Height="110"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
-    <Border Grid.Row="0" CornerRadius="14" Padding="20,16">
+    <Border Grid.Row="0" CornerRadius="14" Padding="16,10">
       <Border.Background>
         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
           <GradientStop Color="#16233A" Offset="0"/>
@@ -991,14 +1018,14 @@ function Set-DarkWindowFrame {
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <StackPanel Grid.Column="0" Orientation="Horizontal">
-          <Border Width="42" Height="42" CornerRadius="12" Background="#2F7DF6"
-                  VerticalAlignment="Center" Margin="0,0,14,0">
-            <TextBlock Text="M" FontSize="21" FontWeight="Bold" Foreground="#FFFFFF"
+          <Border Width="36" Height="36" CornerRadius="10" Background="#2F7DF6"
+                  VerticalAlignment="Center" Margin="0,0,10,0">
+            <TextBlock Text="M" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <StackPanel VerticalAlignment="Center">
-            <TextBlock x:Name="Header" Text="MuMu Manager" FontSize="26" FontWeight="Bold"
-                       Foreground="#F2F4F8" Margin="0,0,0,4"/>
+            <TextBlock x:Name="Header" Text="MuMu Manager" FontSize="22" FontWeight="Bold"
+                       Foreground="#F2F4F8" Margin="0,0,0,2"/>
             <TextBlock x:Name="SubHeader" Text="читаю устройства..." FontSize="12" Foreground="#B8BCC8"
                        TextTrimming="CharacterEllipsis"/>
           </StackPanel>
@@ -1024,19 +1051,19 @@ function Set-DarkWindowFrame {
 
     <TabControl x:Name="MainTabs" Grid.Row="1" Grid.RowSpan="3" Background="Transparent" BorderThickness="0" Padding="0">
       <TabItem x:Name="DevicesTab" Header="Устройства">
-        <Grid Margin="0,10,0,0">
+        <Grid Margin="0,6,0,0">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
 
-    <TextBox x:Name="SearchBox" Grid.Row="0" Height="30" FontSize="12" Margin="0,0,0,6"
+    <TextBox x:Name="SearchBox" Grid.Row="0" Height="28" FontSize="12" Margin="0,0,0,4"
              Background="#12131B" Foreground="#E3E6EE" BorderBrush="#2A2C38" BorderThickness="1"
              CaretBrush="#8CC4FF" Padding="8,5" VerticalContentAlignment="Center"
              ToolTip="Поиск по имени, тегам и заметкам"/>
 
-    <ListView x:Name="InstanceList" Grid.Row="1" Background="Transparent" BorderThickness="0" MinHeight="150"
+    <ListView x:Name="InstanceList" Grid.Row="1" Background="Transparent" BorderThickness="0"
               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListView.ItemTemplate>
         <DataTemplate>
@@ -1083,33 +1110,33 @@ function Set-DarkWindowFrame {
       </ListView.ItemTemplate>
     </ListView>
 
-    <Border Grid.Row="2" CornerRadius="12" Background="#14151D" Padding="12" Margin="0,6,0,0">
+    <Border Grid.Row="2" CornerRadius="12" Background="#14151D" Padding="8" Margin="0,4,0,0">
       <StackPanel>
-        <WrapPanel Margin="0,0,0,4">
-          <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="MuMuInstallButton" Content="Установка MuMu" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="CreateButton" Content="Создать устройство" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
-          <Button x:Name="SettingsButton" Content="Настройки устройства" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="LaunchButton" Content="Запустить" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
-          <Button x:Name="StopButton" Content="Остановить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="RestartButton" Content="Перезапустить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+        <WrapPanel Margin="0,0,0,2">
+          <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="MuMuInstallButton" Content="Установка MuMu" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="CreateButton" Content="Создать устройство" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
+          <Button x:Name="SettingsButton" Content="Настройки устройства" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="LaunchButton" Content="Запустить" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
+          <Button x:Name="StopButton" Content="Остановить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="RestartButton" Content="Перезапустить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         </WrapPanel>
         <WrapPanel>
-          <Button x:Name="CloneButton" Content="Копировать" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="RenameButton" Content="Переименовать" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="BackupButton" Content="Резервная копия" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="BackupAllButton" Content="Копия всех" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
-          <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
-          <Button x:Name="NoteButton" Content="Заметка" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
+          <Button x:Name="CloneButton" Content="Копировать" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="RenameButton" Content="Переименовать" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="BackupButton" Content="Резервная копия" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="BackupAllButton" Content="Копия всех" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
+          <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
+          <Button x:Name="NoteButton" Content="Заметка" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         </WrapPanel>
-        <WrapPanel Margin="8,4,0,0">
-          <CheckBox x:Name="SelectAllCheck" Content="Выбрать все" Foreground="#B8BCC8" VerticalAlignment="Center" Margin="0,0,12,4"/>
-          <Button x:Name="BatchLaunchButton" Content="Запустить выбранные" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
-          <Button x:Name="BatchStopButton" Content="Остановить выбранные" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="BatchBackupButton" Content="Бэкап выбранных" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-          <Button x:Name="BatchDeleteButton" Content="Удалить выбранные" Style="{StaticResource Danger}" Margin="0,0,8,4"/>
+        <WrapPanel Margin="6,2,0,0">
+          <CheckBox x:Name="SelectAllCheck" Content="Выбрать все" Foreground="#B8BCC8" VerticalAlignment="Center" Margin="0,0,10,3"/>
+          <Button x:Name="BatchLaunchButton" Content="Запустить выбранные" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
+          <Button x:Name="BatchStopButton" Content="Остановить выбранные" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="BatchBackupButton" Content="Бэкап выбранных" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+          <Button x:Name="BatchDeleteButton" Content="Удалить выбранные" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
         </WrapPanel>
       </StackPanel>
     </Border>
@@ -1182,36 +1209,36 @@ function Set-DarkWindowFrame {
       </TabItem>
     </TabControl>
 
-    <Border Grid.Row="4" CornerRadius="12" Background="#14151D" Padding="12" Margin="0,8,0,0">
+    <Border Grid.Row="4" CornerRadius="12" Background="#14151D" Padding="8" Margin="0,4,0,0">
       <WrapPanel>
         <TextBlock x:Name="FpsLabel" Text="Максимальный FPS" VerticalAlignment="Center" Foreground="#B8BCC8"
                     Margin="2,0,10,4" FontSize="12"/>
-        <TextBox x:Name="FpsBox" Width="86" Height="32" Margin="0,0,8,4" FontSize="13"
+        <TextBox x:Name="FpsBox" Width="86" Height="28" Margin="0,0,8,3" FontSize="13"
                  Background="#12131B" Foreground="#E3E6EE" BorderBrush="#2A2C38" BorderThickness="1"
                  CaretBrush="#8CC4FF" Padding="8,6" VerticalContentAlignment="Center"/>
-        <Button x:Name="ApplyFpsButton" Content="Применить" Style="{StaticResource Accent}" Margin="0,0,8,4"/>
-        <Button x:Name="UpdateButton" Content="О программе" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-        <Button x:Name="CheckUpdatesButton" Content="Обновления" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-        <Button x:Name="CliButton" Content="Консоль" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-        <Button x:Name="JournalButton" Content="Журнал" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-        <ComboBox x:Name="LanguageBox" Width="96" Height="32" Margin="0,0,8,4" VerticalContentAlignment="Center"
+        <Button x:Name="ApplyFpsButton" Content="Применить" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
+        <Button x:Name="UpdateButton" Content="О программе" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="CheckUpdatesButton" Content="Обновления" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="CliButton" Content="Консоль" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="JournalButton" Content="Журнал" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <ComboBox x:Name="LanguageBox" Width="96" Height="28" Margin="0,0,6,3" VerticalContentAlignment="Center"
                   Style="{StaticResource DarkCombo}">
           <ComboBoxItem Content="Русский" IsSelected="True"/>
           <ComboBoxItem Content="English"/>
         </ComboBox>
-        <Button x:Name="AppSettingsButton" Content="Настройки" Style="{StaticResource Ghost}" Margin="0,0,8,4"/>
-        <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,4"/>
+        <Button x:Name="AppSettingsButton" Content="Настройки" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,3"/>
       </WrapPanel>
     </Border>
 
     <Border Grid.Row="5" CornerRadius="12" Background="#0C0D12" BorderBrush="#1E1F29"
             BorderThickness="1" Margin="0,8,0,0" Padding="2">
-      <TextBox x:Name="LogBox" Background="Transparent" BorderThickness="0"
+      <TextBox x:Name="LogBox" Background="Transparent" Foreground="#C9CAD3" BorderThickness="0"
                 FontFamily="Consolas" FontSize="13" IsReadOnly="True" Padding="10,8"
                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
     </Border>
 
-    <TextBlock x:Name="StatusText" Grid.Row="6" Margin="4,10,0,0" FontSize="12"
+    <TextBlock x:Name="StatusText" Grid.Row="6" Margin="4,4,0,0" FontSize="12"
                 Text="Готово"/>
   </Grid>
 </Window>
@@ -1318,6 +1345,13 @@ function Apply-Language {
     Set-UiValue $ui.RestoreButton (L 'Restore')
     Set-UiValue $ui.RepairButton (L 'Repair')
     Set-UiValue $ui.DeleteButton (L 'Delete')
+    Set-UiValue $ui.NoteButton (L 'Note')
+    Set-UiValue $ui.BatchLaunchButton (L 'BatchLaunch')
+    Set-UiValue $ui.BatchStopButton (L 'BatchStop')
+    Set-UiValue $ui.BatchBackupButton (L 'BatchBackup')
+    Set-UiValue $ui.BatchDeleteButton (L 'BatchDelete')
+    Set-UiValue $ui.SelectAllCheck (L 'SelectAll')
+    Set-UiValue $ui.SearchBox (L 'SearchHint') 'ToolTip'
     Set-UiValue $ui.AppsRefreshButton (L 'AppsRefresh')
     Set-UiValue $ui.AppsInstallButton (L 'AppsInstall')
     Set-UiValue $ui.AppsSystemCheck (L 'SystemApps')
@@ -1500,7 +1534,8 @@ function Set-FpsField {
 function Apply-InstanceRows {
     param($Rows)
     if (-not (Get-Command L -ErrorAction SilentlyContinue)) { function L { param($Key) $Key } }
-    $rows = @($Rows)
+    $allRows = @($Rows)
+    $rows = $allRows
     $q = [string]$script:SearchText
     if ($q) {
         $ql = $q.ToLowerInvariant()
@@ -1519,8 +1554,15 @@ function Apply-InstanceRows {
     }
     foreach ($r in $rows) { if ($prevSelected.ContainsKey([string]$r.Index)) { $r.Selected = $true } }
     $ui.InstanceList.ItemsSource = $rows
-    $ui.StatTotal.Text = [string]$rows.Count
-    $ui.StatRunning.Text = [string](@($rows | Where-Object { $_.StateKey -eq 'running' }).Count)
+    if ($ui.SelectAllCheck) {
+        $allChecked = ($rows.Count -gt 0) -and (@($rows | Where-Object { -not $_.Selected }).Count -eq 0)
+        if ([bool]$ui.SelectAllCheck.IsChecked -ne $allChecked) {
+            $script:SyncingSelectAll = $true
+            try { $ui.SelectAllCheck.IsChecked = $allChecked } finally { $script:SyncingSelectAll = $false }
+        }
+    }
+    $ui.StatTotal.Text = [string]$allRows.Count
+    $ui.StatRunning.Text = [string](@($allRows | Where-Object { $_.StateKey -eq 'running' }).Count)
     if (-not $script:Mgr) {
         $ui.SubHeader.Text = L 'MgrNotFound'
     } else {
@@ -1603,7 +1645,7 @@ function Update-View {
 function Get-SelectedIndex {
     $sel = $ui.InstanceList.SelectedItem
     if (-not $sel) {
-        [void][System.Windows.MessageBox]::Show('Сначала выберите устройство в списке.', 'MuMu Manager',
+        [void][System.Windows.MessageBox]::Show((L 'SelectDeviceFirst'), 'MuMu Manager',
             [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
         return ''
     }
@@ -1618,7 +1660,7 @@ function Get-SelectedIndices {
 function Test-HasSelection {
     $sel = Get-SelectedIndices
     if (-not $sel -or $sel.Count -eq 0) {
-        [void][System.Windows.MessageBox]::Show('Сначала отметьте устройства галочками в списке.', 'MuMu Manager',
+        [void][System.Windows.MessageBox]::Show((L 'SelectCheckedFirst'), 'MuMu Manager',
             [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
         return $false
     }
@@ -2772,6 +2814,7 @@ function Show-SettingsWindow {
             <Grid>
               <Border x:Name="bd" CornerRadius="8" Background="#1B1C26" BorderBrush="#2A2C38" BorderThickness="1"/>
               <ContentPresenter Margin="10,0,28,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                TextElement.Foreground="{TemplateBinding Foreground}"
                                 Content="{TemplateBinding SelectionBoxItem}"
                                 ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                 ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
@@ -2807,7 +2850,7 @@ function Show-SettingsWindow {
         <Setter.Value>
           <ControlTemplate TargetType="ComboBoxItem">
             <Border x:Name="ib" Background="Transparent" CornerRadius="6" Padding="10,7" Margin="4,2">
-              <ContentPresenter/>
+              <ContentPresenter TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ib" Property="Background" Value="#222435"/></Trigger>
@@ -3643,6 +3686,47 @@ $ui.RestoreButton.Add_Click({
         Set-Status $(if ($r.Ok) { 'Устройство восстановлено' } else { 'Импорт не удался — см. лог' })
     })
 
+# Runs a script block in a background job and calls the handlers on the UI
+# thread. A BackgroundWorker cannot run a PowerShell script block on its
+# worker thread: that thread has no runspace, so DoWork always failed.
+function Start-UiBackgroundJob {
+    param(
+        [scriptblock]$Body,
+        [object[]]$Arguments = @(),
+        [scriptblock]$OnComplete,
+        [scriptblock]$OnFail,
+        [scriptblock]$OnFinally
+    )
+    if ($Arguments -and $Arguments.Count -gt 0) {
+        $job = Start-Job -ScriptBlock $Body -ArgumentList $Arguments
+    } else {
+        $job = Start-Job -ScriptBlock $Body
+    }
+    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(150)
+    $timer.Add_Tick({
+        $st = [string]$job.State
+        if ($st -eq 'Running' -or $st -eq 'NotStarted') { return }
+        $timer.Stop()
+        try {
+            if ($st -ne 'Completed') {
+                $reason = (($job.ChildJobs | ForEach-Object { $_.JobStateInfo.Reason.Message }) -join '; ')
+                if (-not $reason) { $reason = $st }
+                throw $reason
+            }
+            $result = Receive-Job -Job $job -ErrorAction Stop
+            if ($OnComplete) { & $OnComplete $result }
+        } catch {
+            Write-UiError ("background job failed: " + $_.Exception.Message)
+            if ($OnFail) { try { & $OnFail $_.Exception.Message } catch { Write-UiError ("background job failure handler failed: " + $_.Exception.Message) } }
+        } finally {
+            Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+            if ($OnFinally) { try { & $OnFinally } catch { Write-UiError ("background job cleanup handler failed: " + $_.Exception.Message) } }
+        }
+    }.GetNewClosure())
+    $timer.Start()
+}
+
 $ui.DeleteButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         $sel = $ui.InstanceList.SelectedItem
@@ -3654,55 +3738,51 @@ $ui.DeleteButton.Add_Click({
         $doBackup = ($answer -eq [System.Windows.MessageBoxResult]::Yes)
         $ui.DeleteButton.IsEnabled = $false
         Set-Status $(if ($doBackup) { "Создаю резервную копию и удаляю устройство${i}..." } else { "Удаляю устройство${i}..." })
-        $bw = New-Object System.ComponentModel.BackgroundWorker
-        $bw.add_DoWork({
-            param($s, $e)
-            $res = [ordered]@{ BackupText = ''; DeleteOk = $false; DeleteText = '' }
+        $body = {
+            param($mgr, $settingsFile, $index, $safeName, $createdBackup)
+            $res = [pscustomobject]@{ BackupText = ''; DeleteOk = $false; DeleteText = '' }
             try {
-                if ($doBackup) {
-                    $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
+                if ($createdBackup) {
+                    $backupDir = Join-Path (Split-Path -Parent $settingsFile) 'backups'
                     if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
-                    $backupName = ("{0}_predelete_{1}" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))
-                    $out = @(& $script:Mgr 'export' '-v' $i '-d' $backupDir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
+                    $backupName = ("{0}_predelete_{1}" -f $safeName, (Get-Date -Format 'yyyyMMdd_HHmmss'))
+                    $out = @(& $mgr 'export' '-v' $index '-d' $backupDir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
                     $res.BackupText = ($out -join "`n").Trim()
                 }
-                $out2 = @(& $script:Mgr 'delete' '-v' $i 2>&1 | ForEach-Object { "$_" })
+                $out2 = @(& $mgr 'delete' '-v' $index 2>&1 | ForEach-Object { "$_" })
                 $res.DeleteText = ($out2 -join "`n").Trim()
                 $res.DeleteOk = ($LASTEXITCODE -eq 0)
                 Start-Sleep -Seconds 1
             } catch { $res.DeleteText = $_.Exception.Message }
-            $e.Result = $res
-        }.GetNewClosure())
-        $bw.add_RunWorkerCompleted({
-            param($s, $e)
-            try {
-                if ($e.Error) { throw $e.Error }
-                $r = $e.Result
-                if ($doBackup) { Add-DeviceLog ("auto-backup {0} -> {1}" -f $i, $r.BackupText) }
-                Add-DeviceLog ("delete {0} -> {1}" -f $i, $r.DeleteText)
-                if ($r.DeleteOk) {
-                    $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
-                    Update-View
-                    if ($still) { Set-Status "Устройство${i} всё ещё в списке — см. лог" }
-                    else { Set-Status "Устройство${i} удалено" }
-                } else {
-                    Set-Status 'Удаление не удалось — см. лог' }
-            } catch {
-                Write-UiError ("Delete completed handler failed: " + $_.Exception.Message)
-                Set-Status 'Удаление не удалось — см. лог'
-            } finally {
-                $ui.DeleteButton.IsEnabled = $true
-            }
-        }.GetNewClosure())
-        $bw.RunWorkerAsync()
+            $res
+        }
+        $done = {
+            param($r)
+            $res = @($r)[0]
+            if ($doBackup) { Add-DeviceLog ("auto-backup {0} -> {1}" -f $i, $res.BackupText) }
+            Add-DeviceLog ("delete {0} -> {1}" -f $i, $res.DeleteText)
+            if ($res.DeleteOk) {
+                $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
+                Update-View
+                if ($still) { Set-Status "Устройство${i} всё ещё в списке — см. лог" }
+                else { Set-Status "Устройство${i} удалено" }
+            } else {
+                Set-Status 'Удаление не удалось — см. лог' }
+        }.GetNewClosure()
+        $fail = { Set-Status 'Удаление не удалось — см. лог' }.GetNewClosure()
+        $finish = { $ui.DeleteButton.IsEnabled = $true }.GetNewClosure()
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $script:SettingsFile, $i, $safe, [bool]$doBackup) -OnComplete $done -OnFail $fail -OnFinally $finish
     })
 
 # --- batch actions over checked instances ------------------------------------
+$script:SyncingSelectAll = $false
 $ui.SelectAllCheck.Add_Checked({
+        if ($script:SyncingSelectAll) { return }
         foreach ($r in @($ui.InstanceList.ItemsSource)) { $r.Selected = $true }
         if ($ui.InstanceList) { $ui.InstanceList.Items.Refresh() }
     })
 $ui.SelectAllCheck.Add_Unchecked({
+        if ($script:SyncingSelectAll) { return }
         foreach ($r in @($ui.InstanceList.ItemsSource)) { $r.Selected = $false }
         if ($ui.InstanceList) { $ui.InstanceList.Items.Refresh() }
     })
@@ -3710,7 +3790,8 @@ $ui.SelectAllCheck.Add_Unchecked({
 function Start-BatchWorker {
     param(
         [string]$Label,
-        [scriptblock]$DoWorkBody,
+        [scriptblock]$Body,
+        [object[]]$Arguments = @(),
         [scriptblock]$OnComplete
     )
     $ui.BatchLaunchButton.IsEnabled = $false
@@ -3718,67 +3799,59 @@ function Start-BatchWorker {
     $ui.BatchBackupButton.IsEnabled = $false
     $ui.BatchDeleteButton.IsEnabled = $false
     Set-Status $Label
-    $bw = New-Object System.ComponentModel.BackgroundWorker
-    $bw.add_DoWork($DoWorkBody)
-    $bw.add_RunWorkerCompleted({
-        param($s, $e)
-        try {
-            if ($e.Error) { throw $e.Error }
-            & $OnComplete $e.Result
-        } catch {
-            Write-UiError ("Batch completed handler failed: " + $_.Exception.Message)
-            Set-Status 'Операция не удалась — см. лог'
-        } finally {
-            $ui.BatchLaunchButton.IsEnabled = $true
-            $ui.BatchStopButton.IsEnabled = $true
-            $ui.BatchBackupButton.IsEnabled = $true
-            $ui.BatchDeleteButton.IsEnabled = $true
-            Update-View
-        }
-    }.GetNewClosure())
-    $bw.RunWorkerAsync()
+    $fail = { Set-Status 'Операция не удалась — см. лог' }.GetNewClosure()
+    $finish = {
+        $ui.BatchLaunchButton.IsEnabled = $true
+        $ui.BatchStopButton.IsEnabled = $true
+        $ui.BatchBackupButton.IsEnabled = $true
+        $ui.BatchDeleteButton.IsEnabled = $true
+        Update-View
+    }.GetNewClosure()
+    Start-UiBackgroundJob -Body $Body -Arguments $Arguments -OnComplete $OnComplete -OnFail $fail -OnFinally $finish
 }
 
 $ui.BatchLaunchButton.Add_Click({
         if (-not (Test-HasSelection)) { return }
         $idx = Get-SelectedIndices
         $body = {
-            param($s, $e)
+            param($mgr, $indices)
             $res = @()
-            foreach ($i in $idx) {
-                $out = @(& $script:Mgr 'control' '-v' $i 'launch' 2>&1 | ForEach-Object { "$_" })
+            foreach ($i in $indices) {
+                $out = @(& $mgr 'control' '-v' $i 'launch' 2>&1 | ForEach-Object { "$_" })
                 $res += [pscustomobject]@{ Index = $i; Ok = ($LASTEXITCODE -eq 0); Text = ($out -join "`n").Trim() }
             }
-            $e.Result = $res
-        }.GetNewClosure()
+            $res
+        }
         $done = {
             param($r)
-            foreach ($x in $r) { Add-DeviceLog ("batch launch {0} -> {1}" -f $x.Index, $x.Text) }
-            $ok = @($r | Where-Object { $_.Ok }).Count
-            Set-Status ("Запущено: {0} из {1}" -f $ok, $r.Count)
+            $rows = @($r)
+            foreach ($x in $rows) { Add-DeviceLog ("batch launch {0} -> {1}" -f $x.Index, $x.Text) }
+            $ok = @($rows | Where-Object { $_.Ok }).Count
+            Set-Status ("Запущено: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
-        Start-BatchWorker -Label ("Запускаю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
+        Start-BatchWorker -Label ("Запускаю {0} устройств..." -f $idx.Count) -Body $body -Arguments @($script:Mgr, @($idx)) -OnComplete $done
     })
 
 $ui.BatchStopButton.Add_Click({
         if (-not (Test-HasSelection)) { return }
         $idx = Get-SelectedIndices
         $body = {
-            param($s, $e)
+            param($mgr, $indices)
             $res = @()
-            foreach ($i in $idx) {
-                $out = @(& $script:Mgr 'control' '-v' $i 'shutdown' 2>&1 | ForEach-Object { "$_" })
+            foreach ($i in $indices) {
+                $out = @(& $mgr 'control' '-v' $i 'shutdown' 2>&1 | ForEach-Object { "$_" })
                 $res += [pscustomobject]@{ Index = $i; Ok = ($LASTEXITCODE -eq 0); Text = ($out -join "`n").Trim() }
             }
-            $e.Result = $res
-        }.GetNewClosure()
+            $res
+        }
         $done = {
             param($r)
-            foreach ($x in $r) { Add-DeviceLog ("batch stop {0} -> {1}" -f $x.Index, $x.Text) }
-            $ok = @($r | Where-Object { $_.Ok }).Count
-            Set-Status ("Остановлено: {0} из {1}" -f $ok, $r.Count)
+            $rows = @($r)
+            foreach ($x in $rows) { Add-DeviceLog ("batch stop {0} -> {1}" -f $x.Index, $x.Text) }
+            $ok = @($rows | Where-Object { $_.Ok }).Count
+            Set-Status ("Остановлено: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
-        Start-BatchWorker -Label ("Останавливаю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
+        Start-BatchWorker -Label ("Останавливаю {0} устройств..." -f $idx.Count) -Body $body -Arguments @($script:Mgr, @($idx)) -OnComplete $done
     })
 
 $ui.BatchBackupButton.Add_Click({
@@ -3787,23 +3860,24 @@ $ui.BatchBackupButton.Add_Click({
         $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
         if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
         $body = {
-            param($s, $e)
+            param($mgr, $indices, $dir)
             $res = @()
-            foreach ($i in $idx) {
+            foreach ($i in $indices) {
                 $safe = "device_$i"
                 $backupName = ("{0}_batch_{1}" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))
-                $out = @(& $script:Mgr 'export' '-v' $i '-d' $backupDir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
+                $out = @(& $mgr 'export' '-v' $i '-d' $dir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
                 $res += [pscustomobject]@{ Index = $i; Ok = ($LASTEXITCODE -eq 0); Text = ($out -join "`n").Trim() }
             }
-            $e.Result = $res
-        }.GetNewClosure()
+            $res
+        }
         $done = {
             param($r)
-            foreach ($x in $r) { Add-DeviceLog ("batch backup {0} -> {1}" -f $x.Index, $x.Text) }
-            $ok = @($r | Where-Object { $_.Ok }).Count
-            Set-Status ("Бэкап: {0} из {1}" -f $ok, $r.Count)
+            $rows = @($r)
+            foreach ($x in $rows) { Add-DeviceLog ("batch backup {0} -> {1}" -f $x.Index, $x.Text) }
+            $ok = @($rows | Where-Object { $_.Ok }).Count
+            Set-Status ("Бэкап: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
-        Start-BatchWorker -Label ("Бэкаплю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
+        Start-BatchWorker -Label ("Бэкаплю {0} устройств..." -f $idx.Count) -Body $body -Arguments @($script:Mgr, @($idx), $backupDir) -OnComplete $done
     })
 
 $ui.BatchDeleteButton.Add_Click({
@@ -3817,62 +3891,70 @@ $ui.BatchDeleteButton.Add_Click({
         $backupDir = Join-Path (Split-Path -Parent $script:SettingsFile) 'backups'
         if ($doBackup -and -not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
         $body = {
-            param($s, $e)
+            param($mgr, $indices, $dir, $createdBackup)
             $res = @()
-            foreach ($i in $idx) {
+            foreach ($i in $indices) {
                 $backupText = ''
-                if ($doBackup) {
+                if ($createdBackup) {
                     $backupName = ("device_{0}_batchdel_{1}" -f $i, (Get-Date -Format 'yyyyMMdd_HHmmss'))
-                    $out = @(& $script:Mgr 'export' '-v' $i '-d' $backupDir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
+                    $out = @(& $mgr 'export' '-v' $i '-d' $dir '-n' $backupName '-z' 2>&1 | ForEach-Object { "$_" })
                     $backupText = ($out -join "`n").Trim()
                 }
-                $out2 = @(& $script:Mgr 'delete' '-v' $i 2>&1 | ForEach-Object { "$_" })
+                $out2 = @(& $mgr 'delete' '-v' $i 2>&1 | ForEach-Object { "$_" })
                 $res += [pscustomobject]@{ Index = $i; BackupText = $backupText; DeleteOk = ($LASTEXITCODE -eq 0); DeleteText = ($out2 -join "`n").Trim() }
             }
-            $e.Result = $res
-        }.GetNewClosure()
+            $res
+        }
         $done = {
             param($r)
-            foreach ($x in $r) {
+            $rows = @($r)
+            foreach ($x in $rows) {
                 if ($doBackup) { Add-DeviceLog ("batch auto-backup {0} -> {1}" -f $x.Index, $x.BackupText) }
                 Add-DeviceLog ("batch delete {0} -> {1}" -f $x.Index, $x.DeleteText)
             }
-            $ok = @($r | Where-Object { $_.DeleteOk }).Count
-            Set-Status ("Удалено: {0} из {1}" -f $ok, $r.Count)
+            $ok = @($rows | Where-Object { $_.DeleteOk }).Count
+            Set-Status ("Удалено: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
-        Start-BatchWorker -Label ("Удаляю {0} устройств..." -f $idx.Count) -DoWorkBody $body -OnComplete $done
+        Start-BatchWorker -Label ("Удаляю {0} устройств..." -f $idx.Count) -Body $body -Arguments @($script:Mgr, @($idx), $backupDir, [bool]$doBackup) -OnComplete $done
     })
 
+$script:SearchDebounceTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:SearchDebounceTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+$script:SearchDebounceTimer.Add_Tick({
+    $script:SearchDebounceTimer.Stop()
+    Update-View
+})
 $ui.SearchBox.Add_TextChanged({
-        $script:SearchText = $ui.SearchBox.Text
-        Update-View
-    })
+    $script:SearchText = $ui.SearchBox.Text
+    $script:SearchDebounceTimer.Stop()
+    $script:SearchDebounceTimer.Start()
+})
 
 $ui.NoteButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         $curNote = Get-InstanceNote -Index $i
         $curTags = (Get-InstanceTags -Index $i) -join ', '
         $dlg = New-Object System.Windows.Window
-        $dlg.Title = 'Заметка и теги'
-        $dlg.Width = 420; $dlg.Height = 260
+        $dlg.Title = (L 'NoteTitle')
+        $dlg.Width = 440; $dlg.SizeToContent = 'Height'
         $dlg.WindowStartupLocation = 'CenterOwner'
         $dlg.Owner = $window
         $dlg.Background = (Get-Brush '#12131B')
         $sp = New-Object System.Windows.Controls.StackPanel
         $sp.Margin = '14'
-        $l1 = New-Object System.Windows.Controls.TextBlock; $l1.Text = 'Заметка:'; $l1.Foreground = (Get-Brush '#B8BCC8'); $l1.Margin = '0,0,0,4'
+        $l1 = New-Object System.Windows.Controls.TextBlock; $l1.Text = (L 'NoteLabel'); $l1.Foreground = (Get-Brush '#B8BCC8'); $l1.Margin = '0,0,0,4'
         $tb = New-Object System.Windows.Controls.TextBox; $tb.Text = $curNote; $tb.Height = 80; $tb.TextWrapping = 'Wrap'; $tb.AcceptsReturn = $true
         $tb.Background = (Get-Brush '#1A1B25'); $tb.Foreground = (Get-Brush '#E3E6EE'); $tb.BorderBrush = (Get-Brush '#2A2C38')
-        $l2 = New-Object System.Windows.Controls.TextBlock; $l2.Text = 'Теги (через запятую):'; $l2.Foreground = (Get-Brush '#B8BCC8'); $l2.Margin = '10,0,0,4'
+        $l2 = New-Object System.Windows.Controls.TextBlock; $l2.Text = (L 'TagsLabel'); $l2.Foreground = (Get-Brush '#B8BCC8'); $l2.Margin = '10,0,0,4'
         $tb2 = New-Object System.Windows.Controls.TextBox; $tb2.Text = $curTags; $tb2.Height = 26
         $tb2.Background = (Get-Brush '#1A1B25'); $tb2.Foreground = (Get-Brush '#E3E6EE'); $tb2.BorderBrush = (Get-Brush '#2A2C38')
-        $btn = New-Object System.Windows.Controls.Button; $btn.Content = 'Сохранить'; $btn.Style = $window.FindResource('Accent'); $btn.Margin = '0,12,0,0'; $btn.HorizontalAlignment = 'Right'
+        $btn = New-Object System.Windows.Controls.Button; $btn.Content = (L 'Save'); $btn.Style = $window.FindResource('Accent'); $btn.Margin = '0,12,0,0'; $btn.HorizontalAlignment = 'Right'
         $btn.Add_Click({
             $tags = @($tb2.Text -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
             Save-InstanceMeta -Index $i -Note $tb.Text -Tags $tags
             $dlg.Close()
             Update-View
-            Set-Status 'Заметка сохранена'
+            Set-Status (L 'NoteSaved')
         }.GetNewClosure())
         $sp.Children.Add($l1) | Out-Null
         $sp.Children.Add($tb) | Out-Null
@@ -4102,16 +4184,13 @@ $window.Add_Loaded({
         if ($script:Mgr) { Add-DeviceLog "MuMuManager: $script:Mgr" } else { Add-DeviceLog -Key 'MgrNotFoundShort' }
         Update-View
         # Silent update check in background.
-        $bw = New-Object System.ComponentModel.BackgroundWorker
-        $bw.add_DoWork({
-            param($s, $e)
-            try { $e.Result = (Invoke-RestMethod -Uri 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest' -TimeoutSec 10).tag_name } catch { $e.Result = $null }
-        }.GetNewClosure())
-        $bw.add_RunWorkerCompleted({
-            param($s, $e)
+        $body = {
+            try { (Invoke-RestMethod -Uri 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest' -TimeoutSec 10).tag_name } catch { $null }
+        }
+        $done = {
+            param($r)
             try {
-                if ($e.Error) { throw $e.Error }
-                $remote = $e.Result
+                $remote = [string](@($r)[0])
                 $verFile = Join-Path $PSScriptRoot '.version'
                 $local = if (Test-Path $verFile) { (Get-Content -LiteralPath $verFile -Raw).Trim() } else { '' }
                 if ($remote -and $remote -ne $local) {
@@ -4119,8 +4198,9 @@ $window.Add_Loaded({
                     if ($res -eq 'Yes') { Start-Process 'https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest' }
                 }
             } catch { Write-UiError ("Silent update check failed: " + $_.Exception.Message) }
-        }.GetNewClosure())
-        $bw.RunWorkerAsync()
+        }.GetNewClosure()
+        $fail = { param($m) Write-UiError ("Silent update check failed: " + $m) }.GetNewClosure()
+        Start-UiBackgroundJob -Body $body -OnComplete $done -OnFail $fail
     })
 
 $window.Add_Closing({

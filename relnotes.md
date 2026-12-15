@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.106 | 2026-12-14 | Latest |
+| v10.4.107 | 2026-12-15 | Latest |
+| v10.4.106 | 2026-12-14 | - |
 | v10.4.105 | 2026-12-13 | - |
 | v10.4.104 | 2026-12-13 | - |
 | v10.4.103 | 2026-12-13 | - |
@@ -126,6 +127,11 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.107 (2026-12-15)
+
+- MuMu Manager window: device list is no longer clipped on short screens; compact header and button panel; language selector and log text stay readable in the dark theme
+- Tests: Pester - 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.106 (2026-12-14)
 

@@ -37,13 +37,47 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
+      # init stays: it installs the CodeQL CLI and creates the database, and it
+      # works on Depot CI. analyze and upload-sarif do not: both look up the
+      # workflow run by GITHUB_RUN_ID, and a Depot CI run has no GitHub Actions
+      # run, so the API answers 404. The CLI calls below do the same work.
       - name: Initialize CodeQL
+        id: init
         uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
         with:
           languages: actions
           build-mode: none
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
-        with:
-          category: "/language:actions"
+        env:
+          CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
+        run: |
+          set -euo pipefail
+          # init creates the database cluster under $RUNNER_TEMP/codeql_databases
+          # with one subdirectory per language, but it does not extract or
+          # finalize the database: the analyze action does that. Do the same
+          # three steps here, or database analyze fails on an unfinalized DB.
+          DB="$RUNNER_TEMP/codeql_databases/actions"
+          "$CODEQL_PATH" database trace-command --use-build-mode \
+            --working-dir "$GITHUB_WORKSPACE" "$DB"
+          "$CODEQL_PATH" database finalize --finalize-dataset "$DB"
+          "$CODEQL_PATH" database analyze "$DB" codeql/actions-queries \
+            --download \
+            --format=sarif-latest \
+            --output=results.sarif \
+            --sarif-category=/language:actions
+
+      - name: Upload CodeQL results
+        # A fork PR token has no security-events: write, so the upload would
+        # fail there; the analyze action skipped it the same way.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          "$CODEQL_PATH" github upload-results \
+            --repository="$GITHUB_REPOSITORY" \
+            --ref="$GITHUB_REF" \
+            --commit="$GITHUB_SHA" \
+            --sarif=results.sarif

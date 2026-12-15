@@ -281,3 +281,64 @@ Describe 'mumu-ui.ps1 update source handling' {
         $chain[0].Source | Should -Be 'cdn'
     }
 }
+
+
+Describe 'mumu-ui.ps1 Save-InstanceMeta round-trip' {
+
+    BeforeAll {
+        $candidates = @()
+        if ($PSScriptRoot) { $candidates += (Join-Path (Split-Path -Parent $PSScriptRoot) 'mumu-ui.ps1') }
+        $candidates += (Join-Path (Get-Location).Path 'mumu-ui.ps1')
+        $script:uiPath = $null
+        foreach ($cand in $candidates) {
+            if ($cand -and (Test-Path -LiteralPath $cand)) {
+                $script:uiPath = (Resolve-Path -LiteralPath $cand).Path
+                break
+            }
+        }
+        if (-not $script:uiPath) { throw "mumu-ui.ps1 not found" }
+
+        $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
+        if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
+
+        foreach ($fname in @('Write-UiError', 'Get-InstanceNote', 'Get-InstanceTags', 'Save-InstanceMeta')) {
+            $fn = $ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
+            }, $true) | Select-Object -First 1
+            if (-not $fn) { throw "$fname function not found" }
+            . ([scriptblock]::Create($fn.Extent.Text))
+        }
+
+        $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("mux-meta-" + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
+        $script:SettingsFile = Join-Path $script:tempRoot 'mumu-ui.settings.json'
+    }
+
+    AfterAll {
+        Remove-Item -LiteralPath $script:tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'does not throw and persists values when settings contain PSCustomObject Notes/Tags' {
+        $json = '{"Language":"ru","Notes":{"0":"old note"},"Tags":{"0":["x"]}}'
+        [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+        { Save-InstanceMeta -Index '0' -Note 'new note' -Tags @('a','b') } | Should -Not -Throw
+        (Get-InstanceNote -Index '0') | Should -Be 'new note'
+        @(Get-InstanceTags -Index '0') | Should -Be @('a','b')
+    }
+
+    It 'does not throw when Notes and Tags are null in settings' {
+        $json = '{"Language":"ru","Notes":null,"Tags":null}'
+        [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+        { Save-InstanceMeta -Index '1' -Note 'n1' -Tags @('t1') } | Should -Not -Throw
+        (Get-InstanceNote -Index '1') | Should -Be 'n1'
+        @(Get-InstanceTags -Index '1') | Should -Be @('t1')
+    }
+
+    It 'does not throw when settings file is missing' {
+        Remove-Item -LiteralPath $script:SettingsFile -Force -ErrorAction SilentlyContinue
+        { Save-InstanceMeta -Index '2' -Note 'n2' -Tags @() } | Should -Not -Throw
+        (Get-InstanceNote -Index '2') | Should -Be 'n2'
+    }
+}
