@@ -31,6 +31,7 @@ jobs:
       - name: Audit mirrors and sync secrets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPOT_TOKEN: ${{ secrets.DEPOT_TOKEN }}
           REPO: ${{ github.repository }}
         shell: bash
         run: |
@@ -95,7 +96,14 @@ jobs:
             fi
           }
 
-          check_mirror 'Depot' 'https://26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu' 'refs/heads/main'
+          # Depot requires a token even for a read-only ls-remote
+          # (unauthenticated requests get HTTP 401 "metadata API credential
+          # required"). Use the same token form as sync-depot.yml.
+          DEPOT_URL='https://26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu'
+          if [ -n "${DEPOT_TOKEN:-}" ]; then
+            DEPOT_URL="https://x-token:${DEPOT_TOKEN}@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu"
+          fi
+          check_mirror 'Depot' "$DEPOT_URL" 'refs/heads/main'
           check_mirror 'GitFlic' 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git' 'refs/heads/master'
           check_sync_secret 'sync-depot.yml' 'Depot'
           check_sync_secret 'sync-gitflic.yml' 'GitFlic'
