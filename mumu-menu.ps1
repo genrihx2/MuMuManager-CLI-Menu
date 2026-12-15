@@ -13185,6 +13185,8 @@ function Set-FrameRate {
     # --- write config ---
     try {
         $cfg.setting.frame_setting.desired_framerate = [string]$newFps
+        $backupPath = $cfgPath + '.bak'
+        try { Copy-Item -LiteralPath $cfgPath -Destination $backupPath -Force } catch { Write-Debug "customer_config backup failed: $_" }
         $cfg | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $cfgPath -Encoding UTF8
         Write-Host "  Set desired_framerate = $newFps in customer_config.json" -ForegroundColor Green
     } catch {
@@ -13220,6 +13222,21 @@ function Set-FrameRate {
     } else {
         Write-Host '  Restart manually for FPS to take effect.' -ForegroundColor DarkGray
     }
+}
+
+function Restore-CustomerConfigBackup {
+    # Restore an instance's customer_config.json from its .bak copy.
+    param([string]$InstanceDir = '', [string]$Index = '')
+    if (-not $InstanceDir -and $Index) {
+        $vmsRoot = Get-MuMuVmsRoot
+        $dirs = @(Get-MuMuInstanceDir -Index $Index -VmsRoot $vmsRoot)
+        $InstanceDir = if ($dirs.Count) { $dirs[0] } else { '' }
+    }
+    if (-not $InstanceDir) { return }
+    $cfgPath = Join-Path (Join-Path $InstanceDir 'configs') 'customer_config.json'
+    $backupPath = $cfgPath + '.bak'
+    if (-not (Test-Path -LiteralPath $backupPath)) { return }
+    try { Copy-Item -LiteralPath $backupPath -Destination $cfgPath -Force } catch { Write-Debug "customer_config restore failed: $_" }
 }
 
 function Install-APK {

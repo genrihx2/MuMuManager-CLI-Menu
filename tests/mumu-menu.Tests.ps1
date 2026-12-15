@@ -1141,6 +1141,19 @@ Describe '[FPS] frame rate setting (wiring)' {
         # Reads back after a settle pause to detect player revert.
         $t | Should -Match 'Start-Sleep -Seconds'
         $t | Should -Match 'player reverted'
+        # Backs up customer_config.json before writing.
+        $t | Should -Match "\.bak"
+        $t | Should -Match 'Copy-Item'
+    }
+
+    It 'Restore-CustomerConfigBackup restores from .bak' {
+        $f = $script:ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Restore-CustomerConfigBackup'
+        }, $true) | Select-Object -First 1
+        $t = $f.Extent.Text
+        $t | Should -Match 'Copy-Item'
+        $t | Should -Match "\.bak"
     }
 
     It 'the menu wires [FPS] to Set-FrameRate and documents it' {
