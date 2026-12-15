@@ -35,6 +35,7 @@ public class WinFind {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 }
 '@
 
@@ -44,9 +45,14 @@ public class WinFind {
         $cb = {
             param($h, $l)
             if (-not [WinFind]::IsWindowVisible($h)) { return $true }
+            $procId = 0
+            [WinFind]::GetWindowThreadProcessId($h, [ref]$procId) | Out-Null
+            if ($procId -ne $proc.Id) { return $true }
             $r = New-Object WinFind+RECT
             [WinFind]::GetWindowRect($h, [ref]$r) | Out-Null
-            if (($r.Right - $r.Left) -eq 1020 -and ($r.Bottom - $r.Top) -eq 760) {
+            $w = $r.Right - $r.Left
+            $hei = $r.Bottom - $r.Top
+            if ($w -ge 900 -and $hei -ge 600) {
                 $script:hwnd = $h
                 return $false
             }
@@ -66,16 +72,14 @@ public class WinFind {
 
     $toggleCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'net_bridge.enabled')
     $toggleEl = $rootEl.FindFirst($scope, $toggleCond)
-    if (-not $toggleEl) { throw 'bridge toggle not found in the window' }
+    if (-not $toggleEl) { throw 'bridge toggle control was not found in the settings window' }
     $togglePattern = $toggleEl.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
     $uiOpened = ($togglePattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
 
     $cardCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'net_bridge_card')
     $cardEl = $rootEl.FindFirst($scope, $cardCond)
-    if (-not $cardEl) { throw 'bridge adapter picker not found in the window' }
+    if (-not $cardEl) { throw 'bridge adapter control was not found in the settings window' }
     $uiCard = ''
-    $valuePattern = $null
-    try { $valuePattern = $cardEl.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern) } catch { }
     $selPattern = $null
     try { $selPattern = $cardEl.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern) } catch { }
     if ($selPattern) {
@@ -85,26 +89,33 @@ public class WinFind {
             if ($raw -match 'Value\s*=\s*(.*?)(?:;|$)') { $uiCard = $Matches[1].Trim() } else { $uiCard = $raw }
         }
     }
-    else {
-        $selPattern = $cardEl.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
-        $sel = @($selPattern.Current.GetSelection())
-        if ($sel.Count -gt 0) { $uiCard = [string]$sel[0].Current.Name }
+    if (-not $uiCard) {
+        $valuePattern = $null
+        try { $valuePattern = $cardEl.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern) } catch { }
+        if ($valuePattern) { $uiCard = [string]$valuePattern.Current.Value }
     }
 
     $vms = Join-Path $MuMuRoot 'vms'
     $instanceDir = Get-ChildItem -LiteralPath $vms -Directory | Where-Object { $_.Name -match ('-' + [regex]::Escape($Index) + '$') } | Select-Object -First 1
-    if (-not $instanceDir) { throw "instance folder for index $Index not found" }
+    if (-not $instanceDir) { throw "instance folder for index $Index was not found" }
     $cfgPath = Join-Path $instanceDir.FullName 'configs\customer_config.json'
+    if (-not (Test-Path -LiteralPath $cfgPath)) { throw "customer_config.json was not found for instance $Index" }
     $cfg = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json
     $cfgOpened = ([string]$cfg.customer.network_bridge_opened -eq 'true')
     $cfgCard = [string]$cfg.customer.network_current_bridge_card
 
-    $ok = ($uiOpened -eq $cfgOpened) -and ($uiCard -eq $cfgCard)
     Write-Host ("UI toggle: {0}; config opened: {1}" -f $uiOpened, $cfgOpened)
     Write-Host ("UI adapter: {0}; config adapter: {1}" -f $uiCard, $cfgCard)
-    if (-not $ok) { throw 'network bridge UI does not match customer_config.json' }
+
+    if ($uiOpened -ne $cfgOpened) { throw "bridge toggle mismatch: UI=$uiOpened, config=$cfgOpened" }
+    if ($uiCard -ne $cfgCard) { throw "bridge adapter mismatch: UI='$uiCard', config='$cfgCard'" }
+
     Write-Host 'OK: network bridge UI matches config'
     exit 0
+}
+catch {
+    Write-Host ("FAIL: " + $_.Exception.Message)
+    exit 1
 }
 finally {
     if ($proc -and -not $proc.HasExited) {
@@ -112,4 +123,5 @@ finally {
     }
     Remove-Item Env:\MUMU_OPEN_SETTINGS_INDEX -ErrorAction SilentlyContinue
     Remove-Item Env:\MUMU_OPEN_SETTINGS_NAME -ErrorAction SilentlyContinue
+    Remove-Item Env:\MUMU_OPEN_SETTINGS_FOCUS_KEY -ErrorAction SilentlyContinue
 }
