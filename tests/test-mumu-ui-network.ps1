@@ -111,6 +111,29 @@ if ($args -contains 'setting') {
         $saved.customer.network_current_bridge_card | Should -Be 'Realtek PCIe GbE Family Controller'
     }
 
+    It 'Sync-BridgeCardToCustomerConfig creates a .bak backup before writing' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_current_bridge_card = 'Old Adapter'
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+        $original = Get-Content -LiteralPath $cfgPath -Raw
+
+        $script:Mgr = $script:fakeMgr
+        $script:SettingsIndex = '1'
+
+        Sync-BridgeCardToCustomerConfig -Card 'Realtek PCIe GbE Family Controller'
+
+        $backupPath = $cfgPath + '.bak'
+        Test-Path -LiteralPath $backupPath | Should -BeTrue
+        (Get-Content -LiteralPath $backupPath -Raw) | Should -Be $original
+    }
+
     It 'Sync-BridgeCardToCustomerConfig does nothing when the instance folder is missing' {
         $script:Mgr = $script:fakeMgr
         $script:SettingsIndex = '999'

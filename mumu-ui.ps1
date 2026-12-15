@@ -2563,6 +2563,8 @@ function Sync-BridgeCardToCustomerConfig {
             if ($DryRun) { Write-Host "Dry run: would set network_current_bridge_card='$Card' in $cfgPath" }
             return
         }
+        $backupPath = $cfgPath + '.bak'
+        try { Copy-Item -LiteralPath $cfgPath -Destination $backupPath -Force } catch { Write-UiError "customer_config backup failed: $($_.Exception.Message)" }
         $raw = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false)))
         $cfg = $raw | ConvertFrom-Json
         if (-not $cfg.customer) {
