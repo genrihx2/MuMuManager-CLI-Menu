@@ -263,6 +263,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.108 (15.12.2026)
+
+- Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.108):** Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.107 (15.12.2026)
 
 - MuMu Manager window: device list is no longer clipped on short screens; compact header and button panel; language selector and log text stay readable in the dark theme
@@ -1165,6 +1172,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.108 | 15.12.2026 | Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle Pester 436 passed / 0 failed |
 | v10.4.107 | 15.12.2026 | Fixed MuMu Manager layout on short screens (device list no longer clipped); readable language selector and log in the dark theme |
 | v10.4.106 | 14.12.2026 | Fix depot.dev update source and ship the fixed bootstrap Pester 436 passed / 0 failed |
 | v10.4.105 | 13.12.2026 | Add stable/beta update channel Pester 436 passed / 0 failed |

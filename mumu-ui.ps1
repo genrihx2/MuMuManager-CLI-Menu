@@ -80,6 +80,12 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.108 (2026-12-15)
+- Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle
+
+## v10.4.107 (2026-12-15)
+- MuMu Manager window: device list is no longer clipped on short screens; compact header and button panel; language selector and log text stay readable in the dark theme
+
 ## v10.4.106 (2026-12-14)
 - Fix depot.dev update source and ship the fixed bootstrap
 
@@ -109,12 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.97 (2026-12-13)
 - f11 probe: instance list reads the keyed info JSON (0 and 1 show up again)
-
-## v10.4.96 (2026-12-13)
-- update: CDN mirror first when the GitHub API quota is used up; no curl 403 flood
-
-## v10.4.95 (2026-12-13)
-- bootstrap: token probe runs after the saved token loads (no 401 noise)
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
