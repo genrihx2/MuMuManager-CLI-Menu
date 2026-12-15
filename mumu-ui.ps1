@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.116 (2026-12-15)
+- Add multi-instance report mode to UI check
+
 ## v10.4.115 (2026-12-15)
 - Fix empty catch blocks in UI check
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.105 (2026-12-13)
 - Add stable/beta update channel
-
-## v10.4.104 (2026-12-13)
-- Post-update integrity check and auto-rollback on failure.
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
