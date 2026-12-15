@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.110 (2026-12-15)
+- Add network bridge on/off toggle synced to MuMu config
+
 ## v10.4.109 (2026-12-15)
 - Fix numeric setting comparison under non-invariant locales; add Pester tests for bridge sync
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.99 (2026-12-13)
 - О программе: список исправлений читается из встроенных заметок, без браузера и интернета
-
-## v10.4.98 (2026-12-13)
-- О программе: ссылка «Что нового и исправления» открывает список исправлений
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -2432,6 +2432,41 @@ function Sync-BridgeCardToCustomerConfig {
     } catch { Write-UiError "customer_config sync failed: $($_.Exception.Message)" }
 }
 
+function Sync-BridgeModeToCustomerConfig {
+    param([bool]$Enabled)
+    try {
+        $folder = Get-InstanceFolder -Index $script:SettingsIndex -Thumb ''
+        if (-not $folder) { return }
+        $cfgPath = Join-Path $folder 'configs\customer_config.json'
+        if (-not (Test-Path -LiteralPath $cfgPath)) { return }
+        $raw = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false)))
+        $cfg = $raw | ConvertFrom-Json
+        if (-not $cfg.customer) {
+            $cfg | Add-Member -MemberType NoteProperty -Name customer -Value ([pscustomobject]@{}) -Force
+        }
+        $cfg.customer.network_bridge_opened = if ($Enabled) { 'true' } else { 'false' }
+        if (-not $cfg.nxdevice) {
+            $cfg | Add-Member -MemberType NoteProperty -Name nxdevice -Value ([pscustomobject]@{}) -Force
+        }
+        if (-not $cfg.nxdevice.network_setting) {
+            $cfg.nxdevice | Add-Member -MemberType NoteProperty -Name network_setting -Value ([pscustomobject]@{}) -Force
+        }
+        $cfg.nxdevice.network_setting.bridge_mode = if ($Enabled) { '1' } else { '0' }
+        if ($Enabled) {
+            $card = ''
+            try {
+                $cardOut = (& $script:Mgr setting -v $script:SettingsIndex -k net_bridge_card 2>$null | Out-String).Trim()
+                if ($cardOut -match '"net_bridge_card"\s*:\s*"([^"]*)"') { $card = $Matches[1] }
+            } catch { Write-UiError "bridge card read failed: $($_.Exception.Message)" }
+            if ($card) { $cfg.customer.network_current_bridge_card = $card }
+        } else {
+            $cfg.customer.network_current_bridge_card = ''
+        }
+        $out = $cfg | ConvertTo-Json -Depth 12
+        [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Write-UiError "customer_config bridge mode sync failed: $($_.Exception.Message)" }
+}
+
 function Test-SettingValueMatch {
     param([string]$Now, [string]$Value)
     if ("$Now" -eq "$Value") { return $true }
@@ -2446,6 +2481,15 @@ function Test-SettingValueMatch {
 
 function Save-SettingValue {
     param([string]$Key, [string]$Value)
+    # net_bridge.enabled is read-only in MuMuManager, but MuMu's own device
+    # screen reads bridge mode from customer_config.json. Handle the toggle
+    # there so it actually switches on both sides.
+    if ($Key -eq 'net_bridge.enabled') {
+        $enabled = ($Value -eq 'true')
+        Sync-BridgeModeToCustomerConfig -Enabled $enabled
+        Set-SettingsStatus ("Сохранено: {0} = {1}" -f $Key, $Value) '#5BE39B'
+        return
+    }
     $out = (& $script:Mgr setting -v $script:SettingsIndex -k $Key -val $Value 2>&1 | Out-String).Trim()
     # Read back only the key that changed: the full `setting -a` map costs
     # another process spawn per edit and made the window feel sluggish.
@@ -2471,7 +2515,7 @@ function Save-SettingValue {
     # customer_config.json, so keep that field in sync with the manager value;
     # otherwise the card is set in MuMuManager but "Режим сетевого моста"
     # still shows as off in MuMu's UI.
-    if ($ok -and $Key -eq 'net_bridge_card') { Sync-BridgeCardToCustomerConfig -Card $Value }
+    if ($ok -and $Key -eq 'net_bridge_card') { Sync-BridgeCardToCustomerConfig -Card $Value; Sync-BridgeModeToCustomerConfig -Enabled $true }
     # A resolution change rewrites width/height/DPI, so only then is the
     # section rebuilt; anything else would just cost another round trip.
     if ($ok -and $Key -eq 'resolution_mode' -and $script:SettingsRefresh) { & $script:SettingsRefresh }
@@ -2779,6 +2823,7 @@ function Get-SettingSchema {
                 @{ K = 'disk_space'; T = 'Дисковое пространство'; D = 'Занято инстансом и свободно на диске MuMu'; Type = 'disk' }
             ) }
         @{ Title = 'Сеть'; Icon = [char]0xE968; Rows = @(
+                @{ K = 'net_bridge.enabled'; T = 'Мостовое соединение'; D = 'Сетевой мост вместо NAT'; Type = 'bool' }
                 @{ K = 'net_bridge_card'; T = 'Сетевая карта'; D = 'Адаптер для моста из списка MuMu'; Type = 'choice' }
                 @{ K = 'net_bridge_ip_mode'; T = 'Режим IP'; D = 'dhcp или static'; Type = 'choice'; Options = @(@{ v = 'dhcp'; l = 'DHCP' }, @{ v = 'static'; l = 'Вручную' }) }
                 @{ K = 'net_bridge_ip_addr'; T = 'IP-адрес'; D = 'Для ручного режима'; Type = 'text' }
