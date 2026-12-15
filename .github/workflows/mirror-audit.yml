@@ -83,7 +83,10 @@ jobs:
               notes+=("$name: no recent sync run found")
               return
             fi
-            log="$(gh run view "$run_id" --repo "$REPO" --log 2>/dev/null || true)"
+            # GitHub logs include the echoed workflow script, so the literal
+            # echo line contains the warning text even on a successful run.
+            # Keep only runtime output: drop script lines with `echo "`.
+            log="$(gh run view "$run_id" --repo "$REPO" --log 2>/dev/null | grep -vF 'echo "' || true)"
             if printf '%s' "$log" | grep -q 'secret is not set; skipping sync'; then
               problems+=("$name sync secret is missing (latest run $run_id)")
               notes+=("$name: latest sync run reported a missing secret")
