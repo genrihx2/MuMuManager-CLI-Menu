@@ -193,6 +193,16 @@ $script:LangStrings = @{
     UpdateSource = 'Источник обновлений:'
     UpdateChannel = 'Канал обновлений:'
     Save = 'Сохранить'
+    Cancel = 'Отмена'
+    Browse = 'Обзор...'
+    PathEmpty = 'Путь не указан'
+    PathNotFound = 'Файл не найден'
+    PathWrongName = 'Нужен MuMuManager.exe'
+    PathOk = 'Путь корректен'
+    UpdateSourceGithubHint = 'Обновление с GitHub (основной источник)'
+    UpdateSourceCdnHint = 'Обновление через CDN jsDelivr (быстрее при блокировках)'
+    UpdateSourceDepotHint = 'Обновление через depot.dev (CI-артефакты)'
+    UpdateSourceGitflicHint = 'Обновление через gitflic.ru (зеркало)'
     LogRefreshTimeout = 'Обновление списка устройств: таймаут 15 с, список пуст'
     LogSkipNotApk = 'пропуск (не .apk/.apkm): {0}'
     LogSkipNotApkm = 'пропуск (не .apkm/.apks/.xapk): {0}'
@@ -287,6 +297,16 @@ $script:LangStrings = @{
     UpdateSource = 'Update source:'
     UpdateChannel = 'Update channel:'
     Save = 'Save'
+    Cancel = 'Cancel'
+    Browse = 'Browse...'
+    PathEmpty = 'Path is empty'
+    PathNotFound = 'File not found'
+    PathWrongName = 'Must be MuMuManager.exe'
+    PathOk = 'Path is valid'
+    UpdateSourceGithubHint = 'Update from GitHub (primary source)'
+    UpdateSourceCdnHint = 'Update via jsDelivr CDN (faster when blocked)'
+    UpdateSourceDepotHint = 'Update via depot.dev (CI artifacts)'
+    UpdateSourceGitflicHint = 'Update via gitflic.ru (mirror)'
     LogRefreshTimeout = 'Device list update: 15 s timeout, list empty'
     LogSkipNotApk = 'skip (not .apk/.apkm): {0}'
     LogSkipNotApkm = 'skip (not .apkm/.apks/.xapk): {0}'
@@ -464,53 +484,153 @@ function Get-UpdateFallbackChain {
 function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
     $w.Title = L 'SettingsTitle'
-    $w.Width = 420
-    $w.Height = 300
+    $w.Width = 520
+    $w.Height = 420
     $w.WindowStartupLocation = 'CenterOwner'
     $w.Owner = $window
-    $sp = New-Object System.Windows.Controls.StackPanel
-    $sp.Margin = '12'
-    $lbl = New-Object System.Windows.Controls.TextBlock
-    $lbl.Text = L 'Language'
-    $sp.Children.Add($lbl) | Out-Null
+    $w.ResizeMode = 'NoResize'
+
+    $root = New-Object System.Windows.Controls.Grid
+    $root.Margin = '16'
+    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
+    $c0 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = 'Auto' }
+    $c1 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' }
+    $root.ColumnDefinitions.Add($c0) | Out-Null
+    $root.ColumnDefinitions.Add($c1) | Out-Null
+
+    $mkLabel = {
+        param([string]$Text, [int]$Row)
+        $l = New-Object System.Windows.Controls.TextBlock
+        $l.Text = $Text
+        $l.VerticalAlignment = 'Center'
+        $l.Margin = '0,6,12,6'
+        [System.Windows.Controls.Grid]::SetRow($l, $Row)
+        [System.Windows.Controls.Grid]::SetColumn($l, 0)
+        $root.Children.Add($l) | Out-Null
+        return $l
+    }
+
+    & $mkLabel (L 'Language') 0
     $cb = New-Object System.Windows.Controls.ComboBox
     $cb.Items.Add('Русский') | Out-Null
     $cb.Items.Add('English') | Out-Null
     $cb.SelectedIndex = if ($script:CurrentLang -eq 'en') { 1 } else { 0 }
-    $sp.Children.Add($cb) | Out-Null
-    $lbl2 = New-Object System.Windows.Controls.TextBlock
-    $lbl2.Text = L 'ManagerPath'
-    $lbl2.Margin = '0,8,0,0'
-    $sp.Children.Add($lbl2) | Out-Null
+    [System.Windows.Controls.Grid]::SetRow($cb, 0)
+    [System.Windows.Controls.Grid]::SetColumn($cb, 1)
+    $cb.Margin = '0,6'
+    $root.Children.Add($cb) | Out-Null
+
+    & $mkLabel (L 'ManagerPath') 1
+    $pathPanel = New-Object System.Windows.Controls.Grid
+    $pathPanel.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' })) | Out-Null
+    $pathPanel.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = 'Auto' })) | Out-Null
     $tb = New-Object System.Windows.Controls.TextBox
     $tb.Text = $script:Mgr
-    $sp.Children.Add($tb) | Out-Null
-    $lbl3 = New-Object System.Windows.Controls.TextBlock
-    $lbl3.Text = L 'UpdateSource'
-    $lbl3.Margin = '0,8,0,0'
-    $sp.Children.Add($lbl3) | Out-Null
+    $tb.Margin = '0,6,6,6'
+    [System.Windows.Controls.Grid]::SetColumn($tb, 0)
+    $pathPanel.Children.Add($tb) | Out-Null
+    $browse = New-Object System.Windows.Controls.Button
+    $browse.Content = (L 'Browse')
+    $browse.Padding = '10,2'
+    $browse.Margin = '0,6,0,6'
+    [System.Windows.Controls.Grid]::SetColumn($browse, 1)
+    $pathPanel.Children.Add($browse) | Out-Null
+    [System.Windows.Controls.Grid]::SetRow($pathPanel, 1)
+    [System.Windows.Controls.Grid]::SetColumn($pathPanel, 1)
+    $root.Children.Add($pathPanel) | Out-Null
+
+    $pathStatus = New-Object System.Windows.Controls.TextBlock
+    $pathStatus.FontSize = 11
+    $pathStatus.Margin = '0,0,0,6'
+    [System.Windows.Controls.Grid]::SetRow($pathStatus, 2)
+    [System.Windows.Controls.Grid]::SetColumn($pathStatus, 1)
+    $root.Children.Add($pathStatus) | Out-Null
+
+    $validatePath = {
+        $p = $tb.Text.Trim().Trim('"')
+        if (-not $p) { $pathStatus.Text = (L 'PathEmpty'); $pathStatus.Foreground = Get-Brush '#E06C6C'; return $false }
+        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { $pathStatus.Text = (L 'PathNotFound'); $pathStatus.Foreground = Get-Brush '#E06C6C'; return $false }
+        if ([System.IO.Path]::GetFileName($p) -ne 'MuMuManager.exe') { $pathStatus.Text = (L 'PathWrongName'); $pathStatus.Foreground = Get-Brush '#E06C6C'; return $false }
+        $pathStatus.Text = (L 'PathOk')
+        $pathStatus.Foreground = Get-Brush '#6FCF6F'
+        return $true
+    }
+    $tb.Add_TextChanged({ & $validatePath | Out-Null })
+    & $validatePath | Out-Null
+
+    $browse.Add_Click({
+        $ofd = New-Object Microsoft.Win32.OpenFileDialog
+        $ofd.Filter = 'MuMuManager.exe|MuMuManager.exe|Executable|*.exe'
+        $ofd.Title = (L 'ManagerPath')
+        if ($ofd.ShowDialog($w)) {
+            $tb.Text = $ofd.FileName
+        }
+    })
+
+    & $mkLabel (L 'UpdateSource') 3
     $cbSrc = New-Object System.Windows.Controls.ComboBox
     $cbSrc.Items.Add('GitHub') | Out-Null
     $cbSrc.Items.Add('CDN (jsDelivr)') | Out-Null
     $cbSrc.Items.Add('depot.dev') | Out-Null
     $cbSrc.Items.Add('gitflic.ru') | Out-Null
     $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } elseif ($script:UpdateSource -eq 'gitflic') { 3 } else { 0 }
-    $sp.Children.Add($cbSrc) | Out-Null
-    $lbl4 = New-Object System.Windows.Controls.TextBlock
-    $lbl4.Text = L 'UpdateChannel'
-    $lbl4.Margin = '0,8,0,0'
-    $sp.Children.Add($lbl4) | Out-Null
+    [System.Windows.Controls.Grid]::SetRow($cbSrc, 3)
+    [System.Windows.Controls.Grid]::SetColumn($cbSrc, 1)
+    $cbSrc.Margin = '0,6'
+    $root.Children.Add($cbSrc) | Out-Null
+
+    $srcHint = New-Object System.Windows.Controls.TextBlock
+    $srcHint.FontSize = 11
+    $srcHint.Foreground = Get-Brush '#9A9A9A'
+    $srcHint.TextWrapping = 'Wrap'
+    $srcHint.Margin = '0,0,0,6'
+    [System.Windows.Controls.Grid]::SetRow($srcHint, 4)
+    [System.Windows.Controls.Grid]::SetColumn($srcHint, 1)
+    $root.Children.Add($srcHint) | Out-Null
+    $updateSourceDesc = {
+        $srcHint.Text = switch ($cbSrc.SelectedIndex) {
+            1 { L 'UpdateSourceCdnHint' }
+            2 { L 'UpdateSourceDepotHint' }
+            3 { L 'UpdateSourceGitflicHint' }
+            default { L 'UpdateSourceGithubHint' }
+        }
+    }
+    $cbSrc.Add_SelectionChanged({ & $updateSourceDesc })
+    & $updateSourceDesc
+
+    & $mkLabel (L 'UpdateChannel') 5
     $cbCh = New-Object System.Windows.Controls.ComboBox
     $cbCh.Items.Add('Stable') | Out-Null
     $cbCh.Items.Add('Beta') | Out-Null
     $cbCh.SelectedIndex = if ($script:UpdateChannel -eq 'beta') { 1 } else { 0 }
-    $sp.Children.Add($cbCh) | Out-Null
-    $btn = New-Object System.Windows.Controls.Button
-    $btn.Content = L 'Save'
-    $btn.Margin = '0,8,0,0'
-    $btn.Add_Click({
+    [System.Windows.Controls.Grid]::SetRow($cbCh, 5)
+    [System.Windows.Controls.Grid]::SetColumn($cbCh, 1)
+    $cbCh.Margin = '0,6'
+    $root.Children.Add($cbCh) | Out-Null
+
+    $btnPanel = New-Object System.Windows.Controls.StackPanel
+    $btnPanel.Orientation = 'Horizontal'
+    $btnPanel.HorizontalAlignment = 'Right'
+    $btnPanel.Margin = '0,12,0,0'
+    $saveBtn = New-Object System.Windows.Controls.Button
+    $saveBtn.Content = L 'Save'
+    $saveBtn.Padding = '16,4'
+    $saveBtn.Margin = '0,0,8,0'
+    $saveBtn.IsDefault = $true
+    $cancelBtn = New-Object System.Windows.Controls.Button
+    $cancelBtn.Content = (L 'Cancel')
+    $cancelBtn.Padding = '16,4'
+    $cancelBtn.IsCancel = $true
+    $btnPanel.Children.Add($saveBtn) | Out-Null
+    $btnPanel.Children.Add($cancelBtn) | Out-Null
+    [System.Windows.Controls.Grid]::SetRow($btnPanel, 6)
+    [System.Windows.Controls.Grid]::SetColumn($btnPanel, 1)
+    $root.Children.Add($btnPanel) | Out-Null
+
+    $saveBtn.Add_Click({
+        if (-not (& $validatePath)) { return }
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
-        $script:Mgr = $tb.Text
+        $script:Mgr = $tb.Text.Trim().Trim('"')
         $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitflic' } else { 'github' }
         $script:UpdateChannel = if ($cbCh.SelectedIndex -eq 1) { 'beta' } else { 'stable' }
         Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel
@@ -518,8 +638,9 @@ function Show-AppSettingsWindow {
         Update-View
         $w.Close()
     })
-    $sp.Children.Add($btn) | Out-Null
-    $w.Content = $sp
+    $cancelBtn.Add_Click({ $w.Close() })
+
+    $w.Content = $root
     [void]$w.ShowDialog()
 }
 function Expand-XamlNamespace {

@@ -139,6 +139,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.118 (2026-12-15)
+
+- Add dry-run support to all write paths in mumu-ui.ps1
+- Tests: Pester - 540 passed / 0 failed; PSScriptAnalyzer - 0 findings.
+
 ## v10.4.117 (2026-12-15)
 
 - Add Pester coverage for UI check report modes
