@@ -263,6 +263,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.114 (15.12.2026)
+
+- Test fixes and release
+- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
+
+**EN summary (v10.4.114):** Test fixes and release Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+
 ### v10.4.113 (15.12.2026)
 
 - Add automated network bridge UI check
@@ -1207,6 +1214,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.114 | 15.12.2026 | Test fixes and release Pester 436 passed / 0 failed |
 | v10.4.113 | 15.12.2026 | Add automated network bridge UI check Pester 436 passed / 0 failed |
 | v10.4.112 | 15.12.2026 | Harden network bridge config sync and add tests Pester 436 passed / 0 failed |
 | v10.4.111 | 15.12.2026 | Make instance creation non-blocking Pester 436 passed / 0 failed |

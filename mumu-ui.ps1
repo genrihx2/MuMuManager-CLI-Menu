@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.114 (2026-12-15)
+- Test fixes and release
+
 ## v10.4.113 (2026-12-15)
 - Add automated network bridge UI check
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.103 (2026-12-13)
 - О программе: защита от «ShowDialog только для скрытых окон» при запуске
-
-## v10.4.102 (2026-12-13)
-- О программе: чтение кода завершения через WaitForExit; окно держится 3 секунды после обновления, чтобы показать результат
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
