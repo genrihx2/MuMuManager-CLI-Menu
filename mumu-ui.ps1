@@ -485,14 +485,14 @@ function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
     $w.Title = L 'SettingsTitle'
     $w.Width = 520
-    $w.Height = 420
+    $w.Height = 360
     $w.WindowStartupLocation = 'CenterOwner'
     $w.Owner = $window
     $w.ResizeMode = 'NoResize'
 
     $root = New-Object System.Windows.Controls.Grid
     $root.Margin = '16'
-    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
+    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
     $c0 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = 'Auto' }
     $c1 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' }
     $root.ColumnDefinitions.Add($c0) | Out-Null
@@ -579,31 +579,12 @@ function Show-AppSettingsWindow {
     $cbSrc.Margin = '0,6'
     $root.Children.Add($cbSrc) | Out-Null
 
-    $srcHint = New-Object System.Windows.Controls.TextBlock
-    $srcHint.FontSize = 11
-    $srcHint.Foreground = Get-Brush '#9A9A9A'
-    $srcHint.TextWrapping = 'Wrap'
-    $srcHint.Margin = '0,0,0,6'
-    [System.Windows.Controls.Grid]::SetRow($srcHint, 4)
-    [System.Windows.Controls.Grid]::SetColumn($srcHint, 1)
-    $root.Children.Add($srcHint) | Out-Null
-    $updateSourceDesc = {
-        $srcHint.Text = switch ($cbSrc.SelectedIndex) {
-            1 { L 'UpdateSourceCdnHint' }
-            2 { L 'UpdateSourceDepotHint' }
-            3 { L 'UpdateSourceGitflicHint' }
-            default { L 'UpdateSourceGithubHint' }
-        }
-    }
-    $cbSrc.Add_SelectionChanged({ & $updateSourceDesc })
-    & $updateSourceDesc
-
-    & $mkLabel (L 'UpdateChannel') 5
+    & $mkLabel (L 'UpdateChannel') 4
     $cbCh = New-Object System.Windows.Controls.ComboBox
     $cbCh.Items.Add('Stable') | Out-Null
     $cbCh.Items.Add('Beta') | Out-Null
     $cbCh.SelectedIndex = if ($script:UpdateChannel -eq 'beta') { 1 } else { 0 }
-    [System.Windows.Controls.Grid]::SetRow($cbCh, 5)
+    [System.Windows.Controls.Grid]::SetRow($cbCh, 4)
     [System.Windows.Controls.Grid]::SetColumn($cbCh, 1)
     $cbCh.Margin = '0,6'
     $root.Children.Add($cbCh) | Out-Null
@@ -623,7 +604,7 @@ function Show-AppSettingsWindow {
     $cancelBtn.IsCancel = $true
     $btnPanel.Children.Add($saveBtn) | Out-Null
     $btnPanel.Children.Add($cancelBtn) | Out-Null
-    [System.Windows.Controls.Grid]::SetRow($btnPanel, 6)
+    [System.Windows.Controls.Grid]::SetRow($btnPanel, 5)
     [System.Windows.Controls.Grid]::SetColumn($btnPanel, 1)
     $root.Children.Add($btnPanel) | Out-Null
 
