@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Serialize syncs to Depot so two pushes never race each other.
+concurrency:
+  group: sync-depot-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest

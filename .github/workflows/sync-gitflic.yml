@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Serialize syncs to GitFlic so two pushes never race each other.
+concurrency:
+  group: sync-gitflic-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest

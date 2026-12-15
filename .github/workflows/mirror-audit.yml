@@ -14,11 +14,24 @@ on:
   schedule:
     - cron: '23 */6 * * *'
   workflow_dispatch:
+  # Re-check mirrors as soon as a sync finishes, so a mid-sync state is
+  # never mistaken for a mirror lag.
+  workflow_run:
+    workflows:
+      - 'Sync main to Depot'
+      - 'Sync main to GitFlic'
+    types:
+      - completed
 
 permissions:
   contents: read
   issues: write
   actions: read
+
+# Only one audit at a time: issue create/edit/close must not overlap.
+concurrency:
+  group: mirror-audit
+  cancel-in-progress: false
 
 jobs:
   audit:
