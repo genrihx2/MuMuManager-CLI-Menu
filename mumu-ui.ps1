@@ -2472,6 +2472,33 @@ function New-SettingSwitch {
     return $t
 }
 
+# MuMuManager returns list keys as bracketed text, e.g.
+# net_bridge_card.list = "[Realtek PCIe GbE Family Controller]".
+function ConvertFrom-SettingList {
+    param([string]$Text)
+    $s = ([string]$Text).Trim()
+    if (-not $s) { return @() }
+    $m = [regex]::Match($s, '^\[(.*?)\]')
+    if (-not $m.Success) { return @() }
+    $inner = $m.Groups[1].Value.Trim()
+    if (-not $inner) { return @() }
+    return @($inner -split ',' | ForEach-Object { $_.Trim().Trim('"') } | Where-Object { $_ } | Select-Object -Unique)
+}
+
+# The bridge adapter picker uses the list MuMu itself reports. If an older
+# manager has no list key, fall back to the real Windows adapters.
+function Get-NetworkCardOptions {
+    param($Map)
+    $names = @(ConvertFrom-SettingList ([string]$Map['net_bridge_card.list']))
+    if (-not $names.Count) {
+        try {
+            $names = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription } |
+                Select-Object -ExpandProperty InterfaceDescription -Unique | Sort-Object)
+        } catch { Write-UiError "adapter list failed:$($_.Exception.Message)"; $names = @() }
+    }
+    return @($names | Where-Object { $_ } | ForEach-Object { @{ v = [string]$_; l = [string]$_ } })
+}
+
 function New-SettingChoice {
     param([string]$Key, [string]$Value,$Options, $Win)
     $c = New-Object System.Windows.Controls.ComboBox
@@ -2717,7 +2744,7 @@ function Get-SettingSchema {
             ) }
         @{ Title = 'Сеть'; Icon = [char]0xE968; Rows = @(
                 @{ K = 'net_bridge.enabled'; T = 'Мостовое соединение'; D = 'Сетевой мост вместо NAT'; Type = 'bool' }
-                @{ K = 'net_bridge_card'; T = 'Сетевая карта'; D = 'Имя адаптера для моста'; Type = 'text' }
+                @{ K = 'net_bridge_card'; T = 'Сетевая карта'; D = 'Адаптер для моста из списка MuMu'; Type = 'choice' }
                 @{ K = 'net_bridge_ip_mode'; T = 'Режим IP'; D = 'dhcp или static'; Type = 'choice'; Options = @(@{ v = 'dhcp'; l = 'DHCP' }, @{ v = 'static'; l = 'Вручную' }) }
                 @{ K = 'net_bridge_ip_addr'; T = 'IP-адрес'; D = 'Для ручного режима'; Type = 'text' }
                 @{ K = 'net_bridge_gateway'; T = 'Шлюз'; D = 'Для ручного режима'; Type = 'text' }
@@ -2978,9 +3005,11 @@ function Show-SettingsWindow {
             $card.FindName('Ico').Background = (Get-Brush $(if ($section.Accent) { $section.Accent } else { '#2F7DF6' }))
             $card.FindName('Title').Text = $row.T
             $card.FindName('Desc').Text = ("{0}  ·  {1}" -f $row.D, $row.K)
+            $options = $row.Options
+            if ($row.K -eq 'net_bridge_card') { $options = @(Get-NetworkCardOptions -Map $mapNow) }
             $control = switch ($row.Type) {
                 'bool' { New-SettingSwitch -Key $row.K -Value $value -Win $win }
-                'choice' { New-SettingChoice -Key $row.K -Value $value -Options $row.Options -Win $win }
+                'choice' { New-SettingChoice -Key $row.K -Value $value -Options $options -Win $win }
                 'preset' { New-SettingPreset -Options $row.Options -Win $win -Current $mapNow }
                 'disk' { New-SettingDisk -Key $row.K -Label $row.Label -Win $win -Disk $disk }
                 default { New-SettingText -Key $row.K -Value $value -Win $win }
