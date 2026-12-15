@@ -80,6 +80,9 @@ $script:UpdateChannel = 'stable'
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.112 (2026-12-15)
+- Harden network bridge config sync and add tests
+
 ## v10.4.111 (2026-12-15)
 - Make instance creation non-blocking
 
@@ -112,9 +115,6 @@ $script:ChangelogText = @'
 
 ## v10.4.101 (2026-12-13)
 - О программе: список исправлений показывается в журнале окна, отдельное окно убрано
-
-## v10.4.100 (2026-12-13)
-- О программе: клик по списку исправлений больше не падает (свойство ShowNotes убиралось в пустой Tag)
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
@@ -2426,6 +2426,9 @@ function Sync-BridgeCardToCustomerConfig {
         if (-not $cfg.customer) {
             $cfg | Add-Member -MemberType NoteProperty -Name customer -Value ([pscustomobject]@{}) -Force
         }
+        if (-not ($cfg.customer.PSObject.Properties.Name -contains 'network_current_bridge_card')) {
+            $cfg.customer | Add-Member -MemberType NoteProperty -Name network_current_bridge_card -Value '' -Force
+        }
         $cfg.customer.network_current_bridge_card = $Card
         $out = $cfg | ConvertTo-Json -Depth 12
         [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))
@@ -2444,12 +2447,21 @@ function Sync-BridgeModeToCustomerConfig {
         if (-not $cfg.customer) {
             $cfg | Add-Member -MemberType NoteProperty -Name customer -Value ([pscustomobject]@{}) -Force
         }
+        if (-not ($cfg.customer.PSObject.Properties.Name -contains 'network_bridge_opened')) {
+            $cfg.customer | Add-Member -MemberType NoteProperty -Name network_bridge_opened -Value '' -Force
+        }
+        if (-not ($cfg.customer.PSObject.Properties.Name -contains 'network_current_bridge_card')) {
+            $cfg.customer | Add-Member -MemberType NoteProperty -Name network_current_bridge_card -Value '' -Force
+        }
         $cfg.customer.network_bridge_opened = if ($Enabled) { 'true' } else { 'false' }
         if (-not $cfg.nxdevice) {
             $cfg | Add-Member -MemberType NoteProperty -Name nxdevice -Value ([pscustomobject]@{}) -Force
         }
         if (-not $cfg.nxdevice.network_setting) {
             $cfg.nxdevice | Add-Member -MemberType NoteProperty -Name network_setting -Value ([pscustomobject]@{}) -Force
+        }
+        if (-not ($cfg.nxdevice.network_setting.PSObject.Properties.Name -contains 'bridge_mode')) {
+            $cfg.nxdevice.network_setting | Add-Member -MemberType NoteProperty -Name bridge_mode -Value '' -Force
         }
         $cfg.nxdevice.network_setting.bridge_mode = if ($Enabled) { '1' } else { '0' }
         if ($Enabled) {

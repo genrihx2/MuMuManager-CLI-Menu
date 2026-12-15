@@ -36,7 +36,7 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-InstanceFolder', 'Sync-BridgeCardToCustomerConfig', 'Test-SettingValueMatch')) {
+        foreach ($fname in @('Get-InstanceFolder', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Test-SettingValueMatch', 'Write-UiError')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -52,6 +52,17 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $script:fakeMgr = Join-Path $script:tempRoot 'nx_main\MuMuManager.exe'
         New-Item -ItemType Directory -Path (Split-Path -Parent $script:fakeMgr) -Force | Out-Null
         Set-Content -LiteralPath $script:fakeMgr -Value 'fake' -Encoding UTF8
+
+        # A runnable fake manager for Sync-BridgeModeToCustomerConfig's enabled
+        # path, which reads net_bridge_card from MuMuManager.
+        $script:fakeMgrPs1 = Join-Path $script:tempRoot 'nx_main\MuMuManager.ps1'
+        $fakeMgrScript = @'
+param()
+if ($args -contains 'setting') {
+    '{"net_bridge_card":"Fake Adapter"}'
+}
+'@
+        Set-Content -LiteralPath $script:fakeMgrPs1 -Value $fakeMgrScript -Encoding UTF8
     }
 
     AfterAll {
@@ -101,5 +112,62 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $script:Mgr = $script:fakeMgr
         $script:SettingsIndex = '999'
         { Sync-BridgeCardToCustomerConfig -Card 'Realtek PCIe GbE Family Controller' } | Should -Not -Throw
+    }
+
+    It 'Sync-BridgeModeToCustomerConfig enables bridge mode for instance 1' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_current_bridge_card = 'Old Adapter'
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $script:Mgr = $script:fakeMgrPs1
+        $script:SettingsIndex = '1'
+
+        Sync-BridgeModeToCustomerConfig -Enabled $true
+
+        $saved = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        $saved.customer.network_bridge_opened | Should -Be 'true'
+        $saved.nxdevice.network_setting.bridge_mode | Should -Be '1'
+        $saved.customer.network_current_bridge_card | Should -Be 'Fake Adapter'
+    }
+
+    It 'Sync-BridgeModeToCustomerConfig disables bridge mode for instance 1' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_current_bridge_card = 'Old Adapter'
+            }
+            nxdevice = [ordered]@{
+                network_setting = [ordered]@{
+                    bridge_mode = '1'
+                }
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $script:Mgr = $script:fakeMgr
+        $script:SettingsIndex = '1'
+
+        Sync-BridgeModeToCustomerConfig -Enabled $false
+
+        $saved = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        $saved.customer.network_bridge_opened | Should -Be 'false'
+        $saved.nxdevice.network_setting.bridge_mode | Should -Be '0'
+        $saved.customer.network_current_bridge_card | Should -Be ''
+    }
+
+    It 'Sync-BridgeModeToCustomerConfig does nothing when the instance folder is missing' {
+        $script:Mgr = $script:fakeMgr
+        $script:SettingsIndex = '999'
+        { Sync-BridgeModeToCustomerConfig -Enabled $false } | Should -Not -Throw
     }
 }
