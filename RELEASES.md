@@ -12,6 +12,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 <!-- RELEASES:AUTO:START -->
 | Тег | Дата тега | Опубликован | SHA-256 ZIP |
 |---|---|---|---|
+| [v10.4.107](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.107) | 2026-12-15 | 2026-12-15 | `28cdcea40b991535c0f73a5d05adedcaa5e12689244c7c2f698b96677b868463` |
 | [v10.4.106](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.106) | 2026-12-14 | 2026-12-14 | `5bd9bef3f5cdf44aee4ece2743f80ec284c990b2f108e6eb9dd6d0ed45315ec2` |
 | [v10.4.105](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.105) | 2026-12-14 | 2026-12-14 | `0811572114f78edc622b8e1092cad0560dee0124ac1da2dca2e5b14b591144d1` |
 | [v10.4.104](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.104) | 2026-12-13 | 2026-12-13 | `18b757e77b259b7e42f721480414f0406546535f86c070698c1aecbf83f4ef88` |
@@ -114,7 +115,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 | [v10.4.6](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.6) | 2026-10-29 | 2026-10-29 | `b50c251c1a2287943394cee4b02c4d940953053b2f1edccce8b30a6a5c20a222` |
 | [v10.4.5](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.5) | 2026-10-29 | 2026-10-29 | `307eb872c3313f63500d01ba1f4d5f16abf0a1de73fbf2131a888e4bd054057e` |
 | [v10.4.4](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.4) | 2026-10-29 | 2026-10-29 | `3e3914e081884f358d7bda5c01593e6454020579a81dc526966a7661432a9448` |
-| [v10.4.3](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.3) | 2026-10-29 | 2026-10-29 | `dfb41e3fb37d73a93d428c983ff5a95cfaf1571a361e2411b56c62d17c547340` |
+| v10.4.3 | 2026-10-29 | — | — |
 | v10.4.2 | 2026-10-29 | — | — |
 | v10.4.1 | 2026-10-25 | — | — |
 | v10.4.0 | 2026-10-24 | — | — |
@@ -123,7 +124,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 | v10.3.3 | 2026-10-21 | — | — |
 | v10.0.0 | 2026-10-15 | — | — |
 
-Итого: 110 тегов, 99 опубликованных релизов.
+Итого: 111 тегов, 99 опубликованных релизов.
 <!-- RELEASES:AUTO:END -->
 
 ## Особые случаи
