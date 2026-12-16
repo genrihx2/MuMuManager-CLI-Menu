@@ -6831,6 +6831,29 @@ function Invoke-AutoRollbackOnIntegrityFailure {
         return [pscustomobject]@{ RolledBack = $false; Reason = 'no-backup' }
     }
     $backup = $backups[0]
+    # Guard against a no-op rollback: if the newest backup is the same version
+    # as (or newer than) the current marker, restoring it cannot revert a bad
+    # update - it would only rewrite identical files. This is what made a
+    # second, identical update roll the install back to itself. Only roll back
+    # when the backup is strictly older than the current marker.
+    $backupVer = ''
+    try {
+        $bt = [System.IO.File]::ReadAllText((Join-Path $backup.Path 'mumu-menu.ps1'))
+        foreach ($line in ($bt -split "`n" | Select-Object -First 320)) {
+            if ($line -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $backupVer = $Matches[1]; break }
+        }
+    } catch { Write-Debug "backup version read failed: $($_.Exception.Message)" }
+    $curVer = ($ic.MarkerActual -replace '^v', '')
+    try {
+        if ($backupVer -and $curVer) {
+            $bv = [version]$backupVer
+            $cv = [version]$curVer
+            if ($bv -ge $cv) {
+                Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic.MarkerActual -To '' -Detail "newest backup is not older than current marker (backup=$backupVer, current=$curVer); integrity failed: $($ic.Detail)"
+                return [pscustomobject]@{ RolledBack = $false; Reason = 'already-at-backup' }
+            }
+        }
+    } catch { Write-Debug "version compare failed: $($_.Exception.Message)" }
     $plan = Build-RollbackPlan -BackupDir $backup.Path -InstallDir $InstallDir
     if (-not $plan.Ok) {
         Write-UpdateJournal -EventType 'auto-rollback-skipped' -From $ic.MarkerActual -To '' -Detail "newest backup invalid ($($plan.Reason)); integrity failed: $($ic.Detail)"
