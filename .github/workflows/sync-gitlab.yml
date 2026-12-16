@@ -50,13 +50,13 @@ jobs:
 
           if [ "$REMOTE_MAIN" != "$LOCAL_MAIN" ]; then
             echo "Pushing main ($LOCAL_MAIN) to GitLab..."
-            $GIT push gitlab main:main
+            $GIT push gitlab main:main --force
           else
             echo "GitLab already has main at $LOCAL_MAIN"
           fi
 
           echo "Pushing tags to GitLab..."
-          $GIT push gitlab 'refs/tags/*:refs/tags/*'
+          $GIT push gitlab 'refs/tags/*:refs/tags/*' --force
 
           rm -rf "$TMP"
           echo "GitLab sync complete."
