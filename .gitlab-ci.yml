@@ -1,0 +1,30 @@
+stages:
+  - release
+
+# GitLab Release for every version tag (vX.Y.Z).
+# The GitHub workflow release.yml stays the source of the release ZIP and its
+# SHA-256 sidecar. This job publishes the same tag on GitLab with links to
+# the GitLab source archives, relnotes.md and the GitHub release.
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+  script:
+    - echo "Creating GitLab release $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: "MuMuManager CLI Menu $CI_COMMIT_TAG"
+    description: |
+      Release $CI_COMMIT_TAG of MuMuManager CLI Menu.
+
+      - Release notes: $CI_PROJECT_URL/-/blob/$CI_COMMIT_TAG/relnotes.md
+      - Release ZIP and SHA-256: https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/$CI_COMMIT_TAG
+    assets:
+      links:
+        - name: "MuMuManager-CLI-Menu-$CI_COMMIT_TAG.zip"
+          url: "$CI_PROJECT_URL/-/archive/$CI_COMMIT_TAG/$CI_PROJECT_NAME-$CI_COMMIT_TAG.zip"
+          link_type: package
+        - name: "MuMuManager-CLI-Menu-$CI_COMMIT_TAG.tar.gz"
+          url: "$CI_PROJECT_URL/-/archive/$CI_COMMIT_TAG/$CI_PROJECT_NAME-$CI_COMMIT_TAG.tar.gz"
+          link_type: package

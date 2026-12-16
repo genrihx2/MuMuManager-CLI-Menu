@@ -10519,6 +10519,50 @@ function Update-Token {
     }  # end while
 }
 
+function Get-GitLabRepoDownloadSettings {
+    # Reads the self-hosted GitLab repository download settings from the UI
+    # settings file: URL (https only, http only for loopback), project path,
+    # token and git proxy. Invalid values come back as empty strings.
+    param([string]$SettingsPath)
+    $result = [pscustomobject]@{ BaseUrl = 'https://gitlab.com'; Project = 'genrihx2/mumu-manager-cli-menu'; Token = ''; ProxyUrl = '' }
+    if (-not $SettingsPath) {
+        $base = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+        $SettingsPath = Join-Path $base 'mumu-ui.settings.json'
+    }
+    if (-not (Test-Path -LiteralPath $SettingsPath -PathType Leaf)) { return $result }
+    try {
+        $sj = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
+        $b = ([string]$sj.GitLabUrl).Trim().TrimEnd('/')
+        if ($b) {
+            if ($b -match '^https://[^\s''"<>]+$' -or $b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { $result.BaseUrl = $b }
+            else { $result.BaseUrl = '' }
+        }
+        $p = ([string]$sj.GitLabProject).Trim().Trim('/')
+        if ($p) {
+            if ($p -match '^[A-Za-z0-9][A-Za-z0-9_.\-]*(/[A-Za-z0-9_.\-]+)*$') { $result.Project = $p }
+            else { $result.Project = '' }
+        }
+        $result.Token = ([string]$sj.GitLabToken).Trim()
+        $px = ([string]$sj.ProxyUrl).Trim()
+        if ($px -match '^(https?|socks5h?)://[^\s''"<>]+$') { $result.ProxyUrl = $px }
+    } catch { Write-Debug "GitLab download settings read failed: $($_.Exception.Message)" }
+    return $result
+}
+
+function Get-GitLabGitAuthEnv {
+    # Process environment variables that add the GitLab token as an HTTP
+    # header to this git call only: no global git config change and no token
+    # in the command line. GitLab accepts the OAuth2 token as user 'oauth2'.
+    param([string]$Token)
+    if (-not $Token) { return @{} }
+    $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("oauth2:$Token"))
+    return @{
+        'GIT_CONFIG_COUNT' = '1'
+        'GIT_CONFIG_KEY_0' = 'http.extraHeader'
+        'GIT_CONFIG_VALUE_0' = "Authorization: Basic $b64"
+    }
+}
+
 function Download-Repository {
     Write-Host ''
     Write-Host '=== Download Repository ===' -ForegroundColor Cyan
@@ -10567,7 +10611,7 @@ function Download-Repository {
 
     # 1. Choose download method
     Write-Host 'Download method:' -ForegroundColor Yellow
-    Write-Host '  [1] Git clone (full repo with history; GitHub or GitFlic mirror)' -ForegroundColor White
+    Write-Host '  [1] Git clone (full repo with history; GitHub, GitFlic mirror or GitLab)' -ForegroundColor White
     Write-Host '  [2] Download release ZIP (specific version)' -ForegroundColor White
     Write-Host '  [3] Download latest release ZIP' -ForegroundColor White
     Write-Host '  [4] Update from GitHub (pull latest changes)' -ForegroundColor White
@@ -10580,16 +10624,45 @@ function Download-Repository {
         $targetDir = Get-TargetPath 'Clone to'
         if (-not $targetDir) { return }
 
-        # Source selection: GitHub (default) or the GitFlic mirror.
-        $srcChoice = (Read-Host 'Source (G=GitHub, F=GitFlic mirror, Enter=G)').Trim().ToUpper()
+        # Source selection: GitHub (default), the GitFlic mirror, or self-hosted GitLab.
+        $srcChoice = (Read-Host 'Source (G=GitHub, F=GitFlic mirror, L=GitLab self-hosted, Enter=G)').Trim().ToUpper()
         $useGitFlic = ($srcChoice -eq 'F')
-        $cloneBaseUrl = if ($useGitFlic) { 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git' } else { "https://github.com/$GitHubRepo.git" }
+        $useGitLab = ($srcChoice -eq 'L')
+        $repoSettings = Get-GitLabRepoDownloadSettings
+        if ($useGitLab) {
+            if (-not $repoSettings.BaseUrl) {
+                Write-Host '  GitLab URL is missing or not https (http is allowed only for localhost) - fill it in the settings window.' -ForegroundColor Red
+                return
+            }
+            if (-not $repoSettings.Project) {
+                Write-Host '  GitLab project is not set - fill it in the settings window.' -ForegroundColor Red
+                return
+            }
+        }
+        $gitLabLabel = if ($useGitLab) { "$($repoSettings.BaseUrl)/$($repoSettings.Project)" } else { '' }
+        $cloneBaseUrl = if ($useGitFlic) { 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git' }
+                        elseif ($useGitLab) { "$gitLabLabel.git" }
+                        else { "https://github.com/$GitHubRepo.git" }
+        # One proxy for both ls-remote and clone (never written to global git config).
+        $cloneProxyArgs = @()
+        if ($repoSettings.ProxyUrl) { $cloneProxyArgs = @('-c', ("http.proxy=" + $repoSettings.ProxyUrl)) }
+        $gitAuthEnv = if ($useGitLab) { Get-GitLabGitAuthEnv -Token $repoSettings.Token } else { @{} }
 
-        # Fetch available branches
+        # Fetch available branches. GitLab and GitFlic use ls-remote; the GitLab
+        # token travels in the git HTTP header from the environment.
         Write-Host ''
         Write-Host 'Fetching branches...' -ForegroundColor DarkGray
-        if ($useGitFlic) {
-            $lsOut = & git ls-remote --heads $cloneBaseUrl 2>$null
+        if ($useGitFlic -or $useGitLab) {
+            $savedEnv = @{}
+            foreach ($k in $gitAuthEnv.Keys) {
+                $savedEnv[$k] = [Environment]::GetEnvironmentVariable($k)
+                [Environment]::SetEnvironmentVariable($k, [string]$gitAuthEnv[$k])
+            }
+            try {
+                $lsOut = & git @cloneProxyArgs ls-remote --heads $cloneBaseUrl 2>$null
+            } finally {
+                foreach ($k in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $savedEnv[$k]) }
+            }
             $branches = @()
             foreach ($line in $lsOut) {
                 if ($line -match 'refs/heads/(.+)$') { $branches += [pscustomobject]@{ name = $Matches[1] } }
@@ -10609,7 +10682,7 @@ function Download-Repository {
         $branch = (Read-Host "Branch (Enter=main)").Trim()
         if (-not $branch) { $branch = 'main' }
 
-        $repoName = ($GitHubRepo -split '/')[-1]
+        $repoName = if ($useGitLab) { ($repoSettings.Project -split '/')[-1] } else { ($GitHubRepo -split '/')[-1] }
         # If target dir already ends with repo name, don't double-nest
         if ($targetDir.TrimEnd('\','/') -ieq (Join-Path (Split-Path $targetDir -Parent) $repoName).TrimEnd('\','/')) {
             $clonePath = $targetDir
@@ -10625,9 +10698,10 @@ function Download-Repository {
         }
 
         Write-Host ''
-        Write-Host "Cloning $GitHubRepo ($branch)..." -ForegroundColor Cyan
+        $cloneLabel = if ($useGitLab) { $gitLabLabel } else { $GitHubRepo }
+        Write-Host "Cloning $cloneLabel ($branch)..." -ForegroundColor Cyan
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        if ($useGitFlic) {
+        if ($useGitFlic -or $useGitLab) {
             $cloneUrl = $cloneBaseUrl
         } else {
             $cloneUrl = "https://github.com/$GitHubRepo.git"
@@ -10635,16 +10709,16 @@ function Download-Repository {
                 $cloneUrl = "https://$($GitHubToken)@github.com/$GitHubRepo.git"
             }
         }
-        # Git mirror proxy from the settings window (never written to global git config).
-        $cloneProxyArgs = @()
+        $savedEnv = @{}
+        foreach ($k in $gitAuthEnv.Keys) {
+            $savedEnv[$k] = [Environment]::GetEnvironmentVariable($k)
+            [Environment]::SetEnvironmentVariable($k, [string]$gitAuthEnv[$k])
+        }
         try {
-            $uiSetPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
-            if (Test-Path -LiteralPath $uiSetPath -PathType Leaf) {
-                $pm = [string](Get-Content -LiteralPath $uiSetPath -Raw | ConvertFrom-Json).ProxyUrl
-                if ($pm -and ($pm.Trim() -match '^(https?|socks5h?)://[^\s''"<>]+$')) { $cloneProxyArgs = @('-c', ("http.proxy=" + $pm.Trim())) }
-            }
-        } catch { Write-Debug "Proxy setting read failed: $($_.Exception.Message)" }
-        $cloneOutput = & git @cloneProxyArgs clone -b $branch $cloneUrl $clonePath 2>&1 | Out-String
+            $cloneOutput = & git @cloneProxyArgs clone -b $branch $cloneUrl $clonePath 2>&1 | Out-String
+        } finally {
+            foreach ($k in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $savedEnv[$k]) }
+        }
         $progressMatch = [regex]::Matches($cloneOutput, 'Receiving objects.*?\d+%')
         if ($progressMatch.Count -gt 0) {
             Write-Host "  $($progressMatch[$progressMatch.Count - 1].Value)" -ForegroundColor DarkGray
