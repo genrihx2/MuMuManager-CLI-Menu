@@ -120,6 +120,36 @@ jobs:
           check_mirror 'GitFlic' 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git' 'refs/heads/master'
           check_sync_secret 'sync-depot.yml' 'Depot'
           check_sync_secret 'sync-gitflic.yml' 'GitFlic'
+          check_sync_secret 'sync-gitlab.yml' 'GitLab'
+
+          # GitLab stores objects in SHA-256 format, so its commit SHA cannot
+          # be compared to GitHub's SHA-1 main. Compare the tag set and the
+          # .version file content instead.
+          GL_TAGS="$(git ls-remote 'https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git' 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
+          GH_TAGS="$(git ls-remote origin 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
+          if [ -z "$GL_TAGS" ]; then
+            problems+=("GitLab mirror is unreachable")
+            notes+=("GitLab: git ls-remote failed")
+          elif [ "$GL_TAGS" != "$GH_TAGS" ]; then
+            problems+=("GitLab tag set differs from GitHub")
+            notes+=("GitLab: $(printf '%s\n' "$GL_TAGS" | grep -c .) tags; GitHub: $(printf '%s\n' "$GH_TAGS" | grep -c .) tags")
+          else
+            notes+=("GitLab: tag set matches GitHub ($(printf '%s\n' "$GH_TAGS" | grep -c .) tags)")
+          fi
+
+          GL_VERSION="$(curl -4 -fsSL --connect-timeout 10 --max-time 15 'https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu/-/raw/main/.version' 2>/dev/null | tr -d '\r\n' || true)"
+          LOCAL_VERSION="$(tr -d '\r\n' < .version 2>/dev/null || true)"
+          if [ -n "$GL_VERSION" ] && [ "$GL_VERSION" != "$LOCAL_VERSION" ]; then
+            if [ "$MAIN_AGE" -lt "$GRACE_SECONDS" ]; then
+              notes+=("GitLab .version is $GL_VERSION; local is $LOCAL_VERSION (within the grace period)")
+            else
+              problems+=("GitLab .version ($GL_VERSION) differs from GitHub ($LOCAL_VERSION)")
+            fi
+          elif [ -n "$GL_VERSION" ]; then
+            notes+=("GitLab: .version matches ($LOCAL_VERSION)")
+          else
+            notes+=("GitLab: could not fetch .version")
+          fi
 
           # jsDelivr refuses .cmd files (403); the updater uses the raw GitHub
           # fallback for those. Everything else must match at the exact commit.
