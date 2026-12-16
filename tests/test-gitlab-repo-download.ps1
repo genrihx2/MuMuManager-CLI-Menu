@@ -215,7 +215,7 @@ Describe 'Download-Repository [DL] git clone source L with a fake git' {
     }
 
     It 'stops before git when the GitLab URL is missing or not https' {
-        [System.IO.File]::WriteAllText($script:settingsFile, '{"GitLabUrl":"http://gitlab.example.com","GitLabProject":"group/repo"}')
+        [System.IO.File]::WriteAllText($script:settingsFile, '{"GitLabUrl":"http://gitlab.example.com","GitLabProject":"group/repo"}') # DevSkim: ignore DS137138
         foreach ($r in @('1', $script:targetDir, 'L')) { $global:readHostQueue.Enqueue($r) }
         $out = (Download-Repository 6>&1 | Out-String)
         $out | Should -Match 'GitLab URL is missing or not https'

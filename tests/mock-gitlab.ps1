@@ -50,7 +50,7 @@ $listener.Start()
 try {
     $actualPort = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
     if ($PortFile) { [System.IO.File]::WriteAllText($PortFile, [string]$actualPort) }
-    Write-Host "mock-gitlab listening on http://127.0.0.1:$actualPort"
+    Write-Host "mock-gitlab listening on http://127.0.0.1:$actualPort" # DevSkim: ignore DS162092
     $served = 0
     while ($true) {
         $client = $listener.AcceptTcpClient()

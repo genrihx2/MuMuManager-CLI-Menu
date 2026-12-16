@@ -59,13 +59,13 @@ Describe 'mumu-ui.ps1 GitLab source and proxy settings' {
     It 'Save-UiSettings persists GitLab fields and proxy' {
         $settingsFile = Join-Path $script:tempRoot 'save-gl.json'
         $script:SettingsFile = $settingsFile
-        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gitlab.example.com' -GitLabProject 'group/project' -GitLabToken 'tok' -ProxyUrl 'http://proxy:3128'
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gitlab.example.com' -GitLabProject 'group/project' -GitLabToken 'tok' -ProxyUrl 'http://proxy:3128' # DevSkim: ignore DS137138
         $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
         $obj.UpdateSource | Should -Be 'gitlab'
         $obj.GitLabUrl | Should -Be 'https://gitlab.example.com'
         $obj.GitLabProject | Should -Be 'group/project'
         $obj.GitLabToken | Should -Be 'tok'
-        $obj.ProxyUrl | Should -Be 'http://proxy:3128'
+        $obj.ProxyUrl | Should -Be 'http://proxy:3128' # DevSkim: ignore DS137138
     }
 
     It 'Load-UiSettings reads GitLab fields and proxy' {
@@ -73,13 +73,13 @@ Describe 'mumu-ui.ps1 GitLab source and proxy settings' {
         $script:SettingsFile = $settingsFile
         $script:CurrentLang = 'ru'; $script:Mgr = 'C:/old'; $script:UpdateSource = 'github'
         $script:UpdateChannel = 'stable'; $script:GitLabUrl = ''; $script:GitLabProject = ''; $script:GitLabToken = ''; $script:ProxyUrl = ''
-        Set-Content -LiteralPath $settingsFile -Value '{"UpdateSource":"gitlab","GitLabUrl":"https://gl.local","GitLabProject":"a/b","GitLabToken":"t","ProxyUrl":"http://p:1"}' -Encoding UTF8 -NoNewline
+        Set-Content -LiteralPath $settingsFile -Value '{"UpdateSource":"gitlab","GitLabUrl":"https://gl.local","GitLabProject":"a/b","GitLabToken":"t","ProxyUrl":"http://p:1"}' -Encoding UTF8 -NoNewline # DevSkim: ignore DS137138
         Load-UiSettings
         $script:UpdateSource | Should -Be 'gitlab'
         $script:GitLabUrl | Should -Be 'https://gl.local'
         $script:GitLabProject | Should -Be 'a/b'
         $script:GitLabToken | Should -Be 't'
-        $script:ProxyUrl | Should -Be 'http://p:1'
+        $script:ProxyUrl | Should -Be 'http://p:1' # DevSkim: ignore DS137138
     }
 
     It 'settings window has GitLab and proxy fields' {
@@ -101,14 +101,14 @@ Describe 'mumu-ui.ps1 GitLab source and proxy settings' {
     It 'Save-UiSettings keeps GitLab and proxy values on a partial save and always writes the keys' {
         $settingsFile = Join-Path $script:tempRoot 'keep-gl.json'
         $script:SettingsFile = $settingsFile
-        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gl.example.com' -GitLabProject 'g/p' -GitLabToken 'tok' -ProxyUrl 'http://p:1'
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gl.example.com' -GitLabProject 'g/p' -GitLabToken 'tok' -ProxyUrl 'http://p:1' # DevSkim: ignore DS137138
         Save-UiSettings -Language 'en' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -UpdateChannel 'stable'
         $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
         $obj.Language | Should -Be 'en'
         $obj.GitLabUrl | Should -Be 'https://gl.example.com'
         $obj.GitLabProject | Should -Be 'g/p'
         $obj.GitLabToken | Should -Be 'tok'
-        $obj.ProxyUrl | Should -Be 'http://p:1'
+        $obj.ProxyUrl | Should -Be 'http://p:1' # DevSkim: ignore DS137138
         $fresh = Join-Path $script:tempRoot 'fresh-gl.json'
         $script:SettingsFile = $fresh
         Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'github'
