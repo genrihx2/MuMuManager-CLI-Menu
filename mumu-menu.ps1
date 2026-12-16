@@ -4245,7 +4245,7 @@ function Restart-MenuProcess {
 
 function Get-UpdateSourceSetting {
     # Reads the update source chosen in the settings window (mumu-ui.ps1).
-    # Returns 'github', 'cdn', 'depot' or 'gitflic'; defaults to 'github' when
+    # Returns 'github', 'cdn', 'depot', 'gitflic' or 'gitlab'; defaults to 'github' when
     # settings file is missing, unreadable or carries an unknown value, so a
     # corrupt settings file can never silently switch the source.
     param([string]$SettingsPath)
@@ -4257,7 +4257,7 @@ function Get-UpdateSourceSetting {
         try {
             $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
             $src = [string]$uiSettings.UpdateSource
-            if ($src -eq 'cdn' -or $src -eq 'depot' -or $src -eq 'gitflic' -or $src -eq 'github') { $result = $src }
+            if ($src -eq 'cdn' -or $src -eq 'depot' -or $src -eq 'gitflic' -or $src -eq 'gitlab' -or $src -eq 'github') { $result = $src }
         } catch { Write-Debug "Update source setting read failed: $($_.Exception.Message)" }
     }
     return $result
@@ -10635,7 +10635,16 @@ function Download-Repository {
                 $cloneUrl = "https://$($GitHubToken)@github.com/$GitHubRepo.git"
             }
         }
-        $cloneOutput = & git clone -b $branch $cloneUrl $clonePath 2>&1 | Out-String
+        # Git mirror proxy from the settings window (never written to global git config).
+        $cloneProxyArgs = @()
+        try {
+            $uiSetPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
+            if (Test-Path -LiteralPath $uiSetPath -PathType Leaf) {
+                $pm = [string](Get-Content -LiteralPath $uiSetPath -Raw | ConvertFrom-Json).ProxyUrl
+                if ($pm -and ($pm.Trim() -match '^(https?|socks5h?)://[^\s''"<>]+$')) { $cloneProxyArgs = @('-c', ("http.proxy=" + $pm.Trim())) }
+            }
+        } catch { Write-Debug "Proxy setting read failed: $($_.Exception.Message)" }
+        $cloneOutput = & git @cloneProxyArgs clone -b $branch $cloneUrl $clonePath 2>&1 | Out-String
         $progressMatch = [regex]::Matches($cloneOutput, 'Receiving objects.*?\d+%')
         if ($progressMatch.Count -gt 0) {
             Write-Host "  $($progressMatch[$progressMatch.Count - 1].Value)" -ForegroundColor DarkGray

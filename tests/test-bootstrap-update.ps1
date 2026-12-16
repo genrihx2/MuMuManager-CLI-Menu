@@ -924,7 +924,8 @@ try {
     Assert-True -Name 'unknown latest tag is not behind' -Condition (-not (Test-MirrorIsBehind -MirrorTag 'v10.4.106' -LatestTag '')) -Detail 'empty latest tag was treated as behind'
     Assert-True -Name 'Depot checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$depotBundle\.Version -LatestTag \$latestTag') -Detail 'Depot freshness check missing'
     Assert-True -Name 'GitFlic checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$gitflicBundle\.Version -LatestTag \$latestTag') -Detail 'GitFlic freshness check missing'
-    Assert-True -Name 'both mirrors fall back with the same refusal text' -Condition (([regex]::Matches($bRaw, 'Refusing to install an older version - using GitHub instead\.')).Count -eq 2) -Detail 'refusal text is missing from one mirror path'
+    Assert-True -Name 'GitLab checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$gitlabBundle\.Version -LatestTag \$latestTag') -Detail 'GitLab freshness check missing'
+    Assert-True -Name 'all mirrors fall back with the same refusal text' -Condition (([regex]::Matches($bRaw, 'Refusing to install an older version - using GitHub instead\.')).Count -eq 3) -Detail 'refusal text is missing from one mirror path'
 
     $passCount = 0
     if ($script:failures -eq 0) { $passCount = 1 }

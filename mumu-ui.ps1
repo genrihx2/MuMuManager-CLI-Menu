@@ -74,6 +74,10 @@ $script:UiLogFile = Join-Path $PSScriptRoot 'mumu-ui.log'
 $script:SettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
 $script:UpdateSource = 'github'
 $script:UpdateChannel = 'stable'
+$script:GitLabUrl = ''
+$script:GitLabProject = ''
+$script:GitLabToken = ''
+$script:ProxyUrl = ''
 # Offline release notes, newest first. scripts/bump-version.ps1 rewrites the
 # block between the markers from relnotes.md at every release. The About
 # window reads it, so the fix list works with no network and no extra file in
@@ -206,6 +210,11 @@ $script:LangStrings = @{
     UpdateSourceCdnHint = 'Обновление через CDN jsDelivr (быстрее при блокировках)'
     UpdateSourceDepotHint = 'Обновление через depot.dev (CI-артефакты)'
     UpdateSourceGitflicHint = 'Обновление через gitflic.ru (зеркало)'
+    UpdateSourceGitlabHint = 'Обновление с self-hosted GitLab (GitLab API)'
+    GitLabUrlLabel = 'GitLab URL:'
+    GitLabProjectLabel = 'Проект GitLab:'
+    GitLabTokenLabel = 'Токен GitLab:'
+    ProxyLabel = 'Прокси для Git-зеркал:'
     LogRefreshTimeout = 'Обновление списка устройств: таймаут 15 с, список пуст'
     LogSkipNotApk = 'пропуск (не .apk/.apkm): {0}'
     LogSkipNotApkm = 'пропуск (не .apkm/.apks/.xapk): {0}'
@@ -313,6 +322,11 @@ $script:LangStrings = @{
     UpdateSourceCdnHint = 'Update via jsDelivr CDN (faster when blocked)'
     UpdateSourceDepotHint = 'Update via depot.dev (CI artifacts)'
     UpdateSourceGitflicHint = 'Update via gitflic.ru (mirror)'
+    UpdateSourceGitlabHint = 'Update from self-hosted GitLab (GitLab API)'
+    GitLabUrlLabel = 'GitLab URL:'
+    GitLabProjectLabel = 'GitLab project:'
+    GitLabTokenLabel = 'GitLab token:'
+    ProxyLabel = 'Git mirror proxy:'
     LogRefreshTimeout = 'Device list update: 15 s timeout, list empty'
     LogSkipNotApk = 'skip (not .apk/.apkm): {0}'
     LogSkipNotApkm = 'skip (not .apkm/.apks/.xapk): {0}'
@@ -363,13 +377,17 @@ function Load-UiSettings {
         $obj = $raw | ConvertFrom-Json
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
-        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot' -or $obj.UpdateSource -eq 'gitflic')) { $script:UpdateSource = $obj.UpdateSource }
+        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot' -or $obj.UpdateSource -eq 'gitflic' -or $obj.UpdateSource -eq 'gitlab')) { $script:UpdateSource = $obj.UpdateSource }
         if ($obj.UpdateChannel -in @('stable', 'beta')) { $script:UpdateChannel = $obj.UpdateChannel }
+        if ($obj.GitLabUrl) { $script:GitLabUrl = [string]$obj.GitLabUrl }
+        if ($obj.GitLabProject) { $script:GitLabProject = [string]$obj.GitLabProject }
+        if ($obj.GitLabToken) { $script:GitLabToken = [string]$obj.GitLabToken }
+        if ($obj.ProxyUrl) { $script:ProxyUrl = [string]$obj.ProxyUrl }
     } catch { Write-UiError "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable', [switch]$DryRun)
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable', [string]$GitLabUrl = '', [string]$GitLabProject = '', [string]$GitLabToken = '', [string]$ProxyUrl = '', [switch]$DryRun)
     if ($DryRun -or -not $PSCmdlet.ShouldProcess($script:SettingsFile, 'Write UI settings')) {
         if ($DryRun) { Write-Host "Dry run: would save UI settings to $script:SettingsFile" }
         return
@@ -386,6 +404,10 @@ function Save-UiSettings {
         $obj['MuMuPath'] = $MuMuPath
         $obj['UpdateSource'] = $UpdateSource
         $obj['UpdateChannel'] = $UpdateChannel
+        $obj['GitLabUrl'] = $GitLabUrl
+        $obj['GitLabProject'] = $GitLabProject
+        $obj['GitLabToken'] = $GitLabToken
+        $obj['ProxyUrl'] = $ProxyUrl
         $json = $obj | ConvertTo-Json -Compress
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-UiError "Save-UiSettings failed: $($_.Exception.Message)" }
@@ -457,6 +479,10 @@ function Get-UpdateCommand {
         $updater = $BootstrapPath
         $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitflic', '-Force')
     }
+    if ($UpdateSource -eq 'gitlab' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $updater = $BootstrapPath
+        $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitlab', '-Force')
+    }
     return [pscustomobject]@{ Updater = $updater; Args = $updaterArgs }
 }
 function Get-UpdateFallbackChain {
@@ -470,6 +496,9 @@ function Get-UpdateFallbackChain {
     }
     if ($UpdateSource -eq 'gitflic' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
         $chain += [pscustomobject]@{ Source = 'gitflic'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitflic', '-Force') }
+    }
+    if ($UpdateSource -eq 'gitlab' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $chain += [pscustomobject]@{ Source = 'gitlab'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitlab', '-Force') }
     }
     $chain += [pscustomobject]@{ Source = 'cdn'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'cdn') }
     $chain += [pscustomobject]@{ Source = 'github'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'github') }
@@ -490,15 +519,15 @@ function Get-UpdateFallbackChain {
 function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
     $w.Title = L 'SettingsTitle'
-    $w.Width = 520
-    $w.Height = 360
+    $w.Width = 580
+    $w.Height = 620
     $w.WindowStartupLocation = 'CenterOwner'
     $w.Owner = $window
     $w.ResizeMode = 'NoResize'
 
     $root = New-Object System.Windows.Controls.Grid
     $root.Margin = '16'
-    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
+    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
     $c0 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = 'Auto' }
     $c1 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' }
     $root.ColumnDefinitions.Add($c0) | Out-Null
@@ -579,7 +608,8 @@ function Show-AppSettingsWindow {
     $cbSrc.Items.Add('CDN (jsDelivr)') | Out-Null
     $cbSrc.Items.Add('depot.dev') | Out-Null
     $cbSrc.Items.Add('gitflic.ru') | Out-Null
-    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } elseif ($script:UpdateSource -eq 'gitflic') { 3 } else { 0 }
+    $cbSrc.Items.Add('GitLab (self-hosted)') | Out-Null
+    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } elseif ($script:UpdateSource -eq 'gitflic') { 3 } elseif ($script:UpdateSource -eq 'gitlab') { 4 } else { 0 }
     [System.Windows.Controls.Grid]::SetRow($cbSrc, 3)
     [System.Windows.Controls.Grid]::SetColumn($cbSrc, 1)
     $cbSrc.Margin = '0,6'
@@ -594,6 +624,39 @@ function Show-AppSettingsWindow {
     [System.Windows.Controls.Grid]::SetColumn($cbCh, 1)
     $cbCh.Margin = '0,6'
     $root.Children.Add($cbCh) | Out-Null
+
+    & $mkLabel (L 'GitLabUrlLabel') 5
+    $tbGlUrl = New-Object System.Windows.Controls.TextBox
+    $tbGlUrl.Text = $script:GitLabUrl
+    $tbGlUrl.Margin = '0,6'
+    $tbGlUrl.ToolTip = (L 'UpdateSourceGitlabHint')
+    [System.Windows.Controls.Grid]::SetRow($tbGlUrl, 5)
+    [System.Windows.Controls.Grid]::SetColumn($tbGlUrl, 1)
+    $root.Children.Add($tbGlUrl) | Out-Null
+
+    & $mkLabel (L 'GitLabProjectLabel') 6
+    $tbGlProj = New-Object System.Windows.Controls.TextBox
+    $tbGlProj.Text = $script:GitLabProject
+    $tbGlProj.Margin = '0,6'
+    [System.Windows.Controls.Grid]::SetRow($tbGlProj, 6)
+    [System.Windows.Controls.Grid]::SetColumn($tbGlProj, 1)
+    $root.Children.Add($tbGlProj) | Out-Null
+
+    & $mkLabel (L 'GitLabTokenLabel') 7
+    $tbGlToken = New-Object System.Windows.Controls.PasswordBox
+    $tbGlToken.Password = $script:GitLabToken
+    $tbGlToken.Margin = '0,6'
+    [System.Windows.Controls.Grid]::SetRow($tbGlToken, 7)
+    [System.Windows.Controls.Grid]::SetColumn($tbGlToken, 1)
+    $root.Children.Add($tbGlToken) | Out-Null
+
+    & $mkLabel (L 'ProxyLabel') 8
+    $tbProxy = New-Object System.Windows.Controls.TextBox
+    $tbProxy.Text = $script:ProxyUrl
+    $tbProxy.Margin = '0,6'
+    [System.Windows.Controls.Grid]::SetRow($tbProxy, 8)
+    [System.Windows.Controls.Grid]::SetColumn($tbProxy, 1)
+    $root.Children.Add($tbProxy) | Out-Null
 
     $btnPanel = New-Object System.Windows.Controls.StackPanel
     $btnPanel.Orientation = 'Horizontal'
@@ -610,7 +673,7 @@ function Show-AppSettingsWindow {
     $cancelBtn.IsCancel = $true
     $btnPanel.Children.Add($saveBtn) | Out-Null
     $btnPanel.Children.Add($cancelBtn) | Out-Null
-    [System.Windows.Controls.Grid]::SetRow($btnPanel, 5)
+    [System.Windows.Controls.Grid]::SetRow($btnPanel, 9)
     [System.Windows.Controls.Grid]::SetColumn($btnPanel, 1)
     $root.Children.Add($btnPanel) | Out-Null
 
@@ -618,9 +681,13 @@ function Show-AppSettingsWindow {
         if (-not (& $validatePath)) { return }
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
         $script:Mgr = $tb.Text.Trim().Trim('"')
-        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitflic' } else { 'github' }
+        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitflic' } elseif ($cbSrc.SelectedIndex -eq 4) { 'gitlab' } else { 'github' }
         $script:UpdateChannel = if ($cbCh.SelectedIndex -eq 1) { 'beta' } else { 'stable' }
-        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel
+        $script:GitLabUrl = $tbGlUrl.Text.Trim()
+        $script:GitLabProject = $tbGlProj.Text.Trim()
+        $script:GitLabToken = $tbGlToken.Password.Trim()
+        $script:ProxyUrl = $tbProxy.Text.Trim()
+        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -ProxyUrl $script:ProxyUrl
         Apply-Language
         Update-View
         $w.Close()
@@ -3387,6 +3454,33 @@ function Show-AboutWindow {
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="12,7"/>
     </Style>
+    <Style x:Key="PrimaryButton" TargetType="Button">
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="#2E7CF6"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="18,8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bg" Property="Background" Value="#4A90F8"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Bg" Property="Background" Value="#2B3A52"/>
+                <Setter Property="Foreground" Value="#8A94A6"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
 
   <Border CornerRadius="16" Background="#202020" BorderBrush="#383838" BorderThickness="1">
@@ -3459,10 +3553,11 @@ function Show-AboutWindow {
         <ProgressBar x:Name="AboutProgress" Width="360" Height="5" Minimum="0" Maximum="100"
                      Visibility="Collapsed" Background="#3A3A3A" Foreground="#2E7CF6"
                      BorderThickness="0" HorizontalAlignment="Center" Margin="0,0,0,12"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+        <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
           <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#D6D6D6"
-                     VerticalAlignment="Center"/>
-          <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource Link}" Margin="8,0,0,0"/>
+                     HorizontalAlignment="Center" Margin="0,0,0,10"/>
+          <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource PrimaryButton}"
+                  HorizontalAlignment="Center" MinWidth="180"/>
         </StackPanel>
         <Border x:Name="AboutLogBox" Margin="0,14,0,0" Padding="10,8"
                 Background="#1B1B1B" BorderBrush="#333333" BorderThickness="1" CornerRadius="8"
@@ -3548,7 +3643,7 @@ function Show-AboutWindow {
     }
     $showSource = {
         if (-not $sourceText) { return }
-        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } elseif ($script:UpdateSource -eq 'depot') { 'depot.dev' } elseif ($script:UpdateSource -eq 'gitflic') { 'gitflic.ru' } else { 'GitHub' }
+        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } elseif ($script:UpdateSource -eq 'depot') { 'depot.dev' } elseif ($script:UpdateSource -eq 'gitflic') { 'gitflic.ru' } elseif ($script:UpdateSource -eq 'gitlab') { $glName = 'GitLab'; try { if ($script:GitLabUrl) { $glName = 'GitLab: ' + ([uri]$script:GitLabUrl).Host } } catch { Write-Debug "GitLab URL parse failed: $($_.Exception.Message)" }; $glName } else { 'GitHub' }
         $sourceText.Text = "Источник: $src"
     }
     & $showVer
@@ -3786,7 +3881,7 @@ function Show-AboutWindow {
                     # silently. A run that installed files used to close the
                     # dialog right away, so the message never painted and the
                     # window just vanished.
-                    $restart = $applied -and (($uiAfter -ne $uiBefore) -or ($out -match 'source: gitflic\.ru|source: Depot CI'))
+                    $restart = $applied -and (($uiAfter -ne $uiBefore) -or ($out -match 'source: gitflic\.ru|source: Depot CI|source: GitLab'))
                     $verdict = if ($restart) { 'Обновление установлено, перезапускаю...' }
                                elseif ($applied) { 'Обновление установлено' }
                                elseif ($dlg.Tag.TimedOut) { 'Превышено время ожидания' }

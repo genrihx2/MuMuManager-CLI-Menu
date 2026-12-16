@@ -55,12 +55,22 @@ param(
     [switch]$NoAuth,
     [switch]$Diagnose,
     [string]$Source = "",
+    [string]$GitLabUrl = '',
+    [string]$GitLabProject = '',
+    [string]$GitLabToken = '',
+    [string]$Proxy = '',
     [switch]$WhatIf
 )
 
 if (-not $TargetDir) { $TargetDir = $PWD.Path }
 
 $ErrorActionPreference = 'Stop'
+# Self-hosted GitLab and git-mirror proxy settings: parameters first, then
+# environment variables, then mumu-ui.settings.json.
+$script:GitLabBaseUrl = ''
+$script:GitLabProjectId = ''
+$script:GitLabToken = ''
+$script:GitProxyUrl = ''
 if (-not $Source) {
     $settingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
     if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
@@ -69,10 +79,23 @@ if (-not $Source) {
             if ($sj.UpdateSource -eq 'cdn') { $Source = 'cdn' }
             elseif ($sj.UpdateSource -eq 'depot') { $Source = 'depot' }
             elseif ($sj.UpdateSource -eq 'gitflic') { $Source = 'gitflic' }
+            elseif ($sj.UpdateSource -eq 'gitlab') { $Source = 'gitlab' }
             else { $Source = 'github' }
+            if ($sj.GitLabUrl) { $script:GitLabBaseUrl = ([string]$sj.GitLabUrl).Trim() }
+            if ($sj.GitLabProject) { $script:GitLabProjectId = ([string]$sj.GitLabProject).Trim() }
+            if ($sj.GitLabToken) { $script:GitLabToken = ([string]$sj.GitLabToken).Trim() }
+            if ($sj.ProxyUrl) { $script:GitProxyUrl = ([string]$sj.ProxyUrl).Trim() }
         } catch { $Source = 'github' }
     } else { $Source = 'github' }
 }
+if ($GitLabUrl) { $script:GitLabBaseUrl = $GitLabUrl.Trim() }
+if ($GitLabProject) { $script:GitLabProjectId = $GitLabProject.Trim() }
+if ($GitLabToken) { $script:GitLabToken = $GitLabToken.Trim() }
+if ($Proxy) { $script:GitProxyUrl = $Proxy.Trim() }
+if ($env:GITLAB_URL) { $script:GitLabBaseUrl = $env:GITLAB_URL.Trim() }
+if ($env:GITLAB_PROJECT) { $script:GitLabProjectId = $env:GITLAB_PROJECT.Trim() }
+if ($env:GITLAB_TOKEN) { $script:GitLabToken = $env:GITLAB_TOKEN.Trim() }
+if ($env:GIT_PROXY) { $script:GitProxyUrl = $env:GIT_PROXY.Trim() }
 $script:PreferredSource = $Source
 # Resolve the curl executable once: Windows ships curl.exe (Schannel), Linux
 # runners (Depot CI) only have `curl`. Production stays on curl.exe because
@@ -1336,6 +1359,149 @@ function Find-GitExe {
     return ''
 }
 
+# ── Proxy and self-hosted GitLab helpers ─────────────────────────────
+# One proxy URL serves both kinds of mirror: git clone gets it as a
+# command-line git config (never written to the user's global git config),
+# curl gets --proxy. Only http(s)/socks URLs without spaces are accepted.
+function Get-GitProxyUrl {
+    param([string]$ProxyUrl = $script:GitProxyUrl)
+    if (-not $ProxyUrl) { return '' }
+    $p = $ProxyUrl.Trim()
+    if ($p -notmatch '^(https?|socks5h?)://[^\s''"<>]+$') { return '' }
+    return $p
+}
+function Get-CurlProxyArgs {
+    param([string]$ProxyUrl = $script:GitProxyUrl)
+    $p = Get-GitProxyUrl -ProxyUrl $ProxyUrl
+    if (-not $p) { return @() }
+    return @('--proxy', $p)
+}
+function Get-GitProxyArgs {
+    param([string]$ProxyUrl = $script:GitProxyUrl)
+    $p = Get-GitProxyUrl -ProxyUrl $ProxyUrl
+    if (-not $p) { return @() }
+    return @('-c', "http.proxy=$p")
+}
+function Get-GitLabApiBase {
+    # https for any host; plain http only for loopback (local emulation).
+    param([string]$BaseUrl = $script:GitLabBaseUrl)
+    if (-not $BaseUrl) { return '' }
+    $b = $BaseUrl.Trim().TrimEnd('/')
+    if ($b -match '^https://[^\s''"<>]+$') { return $b }
+    if ($b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { return $b }
+    return ''
+}
+function Invoke-GitLabApiGet {
+    # GET a GitLab API URL with curl. The token travels in a header, never in
+    # the URL. Returns @{ Code; Out }.
+    param([string]$ApiUrl, [string]$Token = $script:GitLabToken, [string]$ProxyUrl = $script:GitProxyUrl, [string]$OutFile = '')
+    $curlArgs = @('-sS', '--fail', '--connect-timeout', '10', '--max-time', '30') + @($script:CurlRetryArgs) + @(Get-CurlProxyArgs -ProxyUrl $ProxyUrl)
+    if ($ApiUrl -match '^https://') { $curlArgs += @('--proto', '=https', '--proto-redir', '=https') }
+    if ($Token) { $curlArgs += @('--header', "PRIVATE-TOKEN: $Token") }
+    if ($OutFile) { $curlArgs += @('-o', $OutFile) }
+    $out = & $script:CurlExe @curlArgs -- $ApiUrl
+    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = (($out | Out-String).Trim()) }
+}
+
+# Downloads the release file set through the GitLab API (repository tags +
+# raw files) of any self-hosted GitLab. Returns @{ Dir; Version } or $null.
+function Get-GitLabUpdateBundle {
+    param([string[]]$Files, [string]$BaseUrl = $script:GitLabBaseUrl, [string]$Project = $script:GitLabProjectId, [string]$Token = $script:GitLabToken, [string]$ProxyUrl = $script:GitProxyUrl)
+    $base = Get-GitLabApiBase -BaseUrl $BaseUrl
+    if (-not $base) {
+        Write-Host '  GitLab URL is missing or not https (http is allowed only for localhost) - rejected.' -ForegroundColor Yellow
+        return $null
+    }
+    if (-not $Project) {
+        Write-Host '  GitLab project is not set - fill it in the settings window.' -ForegroundColor Yellow
+        return $null
+    }
+    $proj = [uri]::EscapeDataString($Project.Trim('/'))
+    $api = "$base/api/v4/projects/$proj"
+    $ref = ''
+    $tags = Invoke-GitLabApiGet -ApiUrl "$api/repository/tags?per_page=1&order_by=updated&sort=desc" -Token $Token -ProxyUrl $ProxyUrl
+    if ($tags.Code -eq 0 -and $tags.Out) {
+        try {
+            $parsed = $tags.Out | ConvertFrom-Json
+            $first = @($parsed) | Select-Object -First 1
+            if ($first -and $first.name) { $ref = [string]$first.name }
+        } catch { Write-Debug "GitLab tags parse failed: $($_.Exception.Message)" }
+    }
+    if (-not $ref) {
+        $projInfo = Invoke-GitLabApiGet -ApiUrl $api -Token $Token -ProxyUrl $ProxyUrl
+        if ($projInfo.Code -eq 0 -and $projInfo.Out) {
+            try {
+                $pi = $projInfo.Out | ConvertFrom-Json
+                if ($pi.default_branch) { $ref = [string]$pi.default_branch }
+            } catch { Write-Debug "GitLab project parse failed: $($_.Exception.Message)" }
+        }
+    }
+    if (-not $ref) {
+        Write-Host '  GitLab API gave no tag and no default branch - check URL, project and token.' -ForegroundColor Yellow
+        return $null
+    }
+    $workDir = Join-Path $env:TEMP ('mumu-gitlab-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+    try {
+        Write-Host "  Downloading from GitLab ($base, project $Project, ref $ref) ..." -ForegroundColor DarkGray
+        $wanted = @($Files) + @('.version', 'update-bundle.sha256')
+        foreach ($f in $wanted) {
+            $dest = Join-Path $workDir $f
+            $encFile = [uri]::EscapeDataString($f)
+            $rawUrl = "$api/repository/files/$encFile/raw?ref=" + [uri]::EscapeDataString($ref)
+            $r = Invoke-GitLabApiGet -ApiUrl $rawUrl -Token $Token -ProxyUrl $ProxyUrl -OutFile $dest
+            if ($r.Code -ne 0) { Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue }
+        }
+        $missing = @($Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $workDir $_) -PathType Leaf) })
+        if ($missing.Count -gt 0) {
+            Write-Host ('  GitLab bundle incomplete (missing: ' + ($missing -join ', ') + ') - rejected.') -ForegroundColor Yellow
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $ver = ''
+        if (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf) {
+            $ver = (Get-Content -LiteralPath (Join-Path $workDir '.version') -Raw).Trim()
+        }
+        if ($ver -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            Write-Host "  GitLab .version is malformed ('$ver') - rejected." -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $menuText = [System.IO.File]::ReadAllText((Join-Path $workDir 'mumu-menu.ps1'))
+        $cloneVer = ''
+        foreach ($line in ($menuText -split "`n" | Select-Object -First 320)) {
+            if ($line -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $cloneVer = $Matches[1]; break }
+        }
+        if (-not $cloneVer -or (('v' + $cloneVer) -ne $ver)) {
+            Write-Host "  GitLab content version ($cloneVer) does not match its .version marker ($ver) - rejected." -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $manifest = Join-Path $workDir 'update-bundle.sha256'
+        if (Test-Path -LiteralPath $manifest -PathType Leaf) {
+            $expected = @{}
+            foreach ($line in (Get-Content -LiteralPath $manifest)) {
+                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$matches[2].Trim()] = $matches[1].ToLowerInvariant() }
+            }
+            $bad = @()
+            foreach ($f in @($Files) + @('.version')) {
+                if (-not $expected.ContainsKey($f)) { $bad += "$f not in manifest"; continue }
+                if ((Get-FileSha256 -Path (Join-Path $workDir $f)) -ne $expected[$f]) { $bad += "$f hash mismatch" }
+            }
+            if ($bad.Count -gt 0) {
+                Write-Host ('  GitLab bundle rejected: ' + ($bad -join ', ')) -ForegroundColor Red
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                return $null
+            }
+        }
+        return @{ Dir = $workDir; Version = $ver }
+    } catch {
+        Write-Host "  GitLab bundle fetch failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+        return $null
+    }
+}
+
 function Get-GitFlicTokenForUpdate {
     # Deploy-token rescue credential (see the GitFlic source note above).
     # Env first (CI / one-off runs), then the built-in [GF] DPAPI store in
@@ -1372,7 +1538,9 @@ function Get-GitFlicUpdateBundle {
     $workDir = Join-Path $env:TEMP ('mumu-gitflic-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     try {
         Write-Host '  Cloning the GitFlic repository (gitflic.ru) ...' -ForegroundColor DarkGray
-        $null = & $gitExe clone --depth 1 --branch master --quiet -- $gitUrl $workDir
+        $proxyArgs = @(Get-GitProxyArgs)
+        if ($proxyArgs.Count -gt 1) { Write-Host '  Using the configured proxy for git.' -ForegroundColor DarkGray }
+        $null = & $gitExe @proxyArgs clone --depth 1 --branch master --quiet -- $gitUrl $workDir
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf)) {
             # Rescue attempt ONLY: anonymous stays the default, so a missing
             # or rejected token can never break the update.
@@ -1386,7 +1554,7 @@ function Get-GitFlicUpdateBundle {
                 # for the username: GITFLIC_TOKEN_USER.
                 $gfUser = if ($env:GITFLIC_TOKEN_USER) { $env:GITFLIC_TOKEN_USER } elseif ($env:GITFLIC_USERNAME) { $env:GITFLIC_USERNAME } else { 'kinfe331' }
                 $tokenUrl = 'https://' + $gfUser + ':' + $gfToken + '@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git'
-                $null = & $gitExe clone --depth 1 --branch master --quiet -- $tokenUrl $workDir
+                $null = & $gitExe @proxyArgs clone --depth 1 --branch master --quiet -- $tokenUrl $workDir
             }
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf)) {
                 Write-Host '  GitFlic clone failed or the repository has no .version yet - rejected.' -ForegroundColor Yellow
@@ -1512,6 +1680,82 @@ if ($PreferredSource -eq 'depot') {
         } finally {
             Remove-UpdateLock -Dir $TargetDir
             Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        exit 0
+    }
+}
+
+if ($PreferredSource -eq 'gitlab') {
+    $versionPath = Join-Path $TargetDir '.version'
+    $localVerEarly = ''
+    if (Test-Path -LiteralPath $versionPath -PathType Leaf) {
+        try { $localVerEarly = (Get-Content -LiteralPath $versionPath -Raw).Trim() } catch { Write-Debug "Version file read failed: $($_.Exception.Message)" }
+    }
+    $gitlabBundle = $null
+    if ($NoVerify) {
+        Write-Host '  -NoVerify does not apply to the GitLab source (API download + version check is the check) - using GitHub.' -ForegroundColor Yellow
+    } else {
+        $gitlabBundle = Get-GitLabUpdateBundle -Files $files
+    }
+    if ($gitlabBundle) {
+        $latestTag = Get-LatestGitHubTag
+        if (-not $latestTag) {
+            Write-Host '  Could not check the latest GitHub release - installing the GitLab bundle without a freshness check.' -ForegroundColor Yellow
+        } elseif (Test-MirrorIsBehind -MirrorTag $gitlabBundle.Version -LatestTag $latestTag) {
+            Write-Host "  GitLab bundle is $($gitlabBundle.Version), but the latest GitHub release is $latestTag." -ForegroundColor Yellow
+            Write-Host '  Refusing to install an older version - using GitHub instead.' -ForegroundColor Yellow
+            Remove-Item -LiteralPath $gitlabBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            $gitlabBundle = $null
+        }
+    }
+    if (-not $gitlabBundle) {
+        Write-Host '  GitLab source unavailable - using GitHub instead.' -ForegroundColor Yellow
+    } else {
+        $gitlabTag = $gitlabBundle.Version
+        $gitlabMissing = @($files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $TargetDir $_) -PathType Leaf) })
+        if ($WhatIf) {
+            Write-Host ''
+            Write-Host '=== Dry-run: GitLab update plan (nothing was downloaded or changed) ===' -ForegroundColor Cyan
+            Write-Host "  Action:    $localVerEarly -> $gitlabTag" -ForegroundColor White
+            Write-Host "  Target:    $TargetDir"
+            Write-Host "  Files:     $($files -join ', ')"
+            Write-Host "  Source:    GitLab API ($script:GitLabBaseUrl, project $script:GitLabProjectId), completeness + version consistency checked" -ForegroundColor DarkGray
+            Write-Host "  .version:  would be set to $gitlabTag" -ForegroundColor DarkGray
+            Write-Host ''
+            Write-Host 'Run without -WhatIf to apply.' -ForegroundColor Green
+            Remove-Item -LiteralPath $gitlabBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            exit 0
+        }
+        if ($gitlabTag -eq $localVerEarly -and -not $Force -and $gitlabMissing.Count -eq 0) {
+            Write-Host "  Up to date ($localVerEarly) - nothing to download." -ForegroundColor Green
+            Write-Host '  Use -Force to re-download anyway.' -ForegroundColor DarkGray
+            Remove-Item -LiteralPath $gitlabBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            exit 0
+        }
+        if (-not (New-UpdateLock -Dir $TargetDir)) { exit 1 }
+        try {
+            $null = Backup-UpdateFiles -UpdateFiles $files -TargetDir $TargetDir
+            Write-Host "  Local:  $localVerEarly" -ForegroundColor DarkGray
+            Write-Host "  GitLab: $gitlabTag" -ForegroundColor Green
+            $gitlabOk = 0
+            foreach ($f in $files) {
+                $null = Install-UpdateFile -Source (Join-Path $gitlabBundle.Dir $f) -Name $f -TargetDir $TargetDir
+                Write-Host "  $f" -ForegroundColor Yellow -NoNewline
+                Write-Host '  OK  (GitLab API verified)' -ForegroundColor Green
+                $gitlabOk++
+            }
+            [System.IO.File]::WriteAllText($versionPath, $gitlabTag, (New-Object System.Text.UTF8Encoding($false)))
+            Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $gitlabTag -Detail "$gitlabOk file(s) from the GitLab API ($script:GitLabBaseUrl)"
+            if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $gitlabTag) {
+                Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $gitlabTag." -ForegroundColor Green
+            } elseif (Test-Path -LiteralPath (Join-Path $TargetDir 'bootstrap-update.ps1.new')) {
+                Write-Host '  Updater .new saved (file busy) - the menu will apply it at startup.' -ForegroundColor Yellow
+            }
+            Write-Host "Done: $gitlabOk file(s) updated to $gitlabTag (source: GitLab)" -ForegroundColor Green
+            Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
+        } finally {
+            Remove-UpdateLock -Dir $TargetDir
+            Remove-Item -LiteralPath $gitlabBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
         }
         exit 0
     }
