@@ -6560,6 +6560,67 @@ Describe 'Built-in Depot/Archil token managers (no companion files)' {
     }
 }
 
+Describe 'Built-in GitLab token manager (DPAPI)' {
+    BeforeAll {
+        foreach ($n in @('Protect-GitLabBytes', 'Unprotect-GitLabBytes', 'Show-GitLabTokenMenu', 'Get-GitLabTokenStorePath', 'Save-GitLabTokenStore', 'Load-GitLabTokenStore', 'Store-GitLabToken', 'Get-GitLabToken', 'Test-GitLabToken', 'Remove-GitLabToken', 'Mask-GitLabToken', 'Test-GitLabTokenValue', 'Get-GitLabTokenApiBase')) {
+            $f = $script:ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $n }, $true) | Select-Object -First 1
+            $f | Should -Not -BeNullOrEmpty -Because "built-in GitLab manager must define $n"
+            . ([scriptblock]::Create($f.Extent.Text))
+        }
+        foreach ($assign in $script:ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+            if ($assign.Left.Extent.Text -match 'GitLabTokenMetadata') { & ([ScriptBlock]::Create($assign.Extent.Text)) }
+        }
+        $script:ScriptDir = Join-Path $TestDrive 'gldir'
+        New-Item -ItemType Directory -Path $script:ScriptDir -Force | Out-Null
+    }
+
+    It 'store path is .gitlab-tokens\\tokens.dpapi next to the script' {
+        Get-GitLabTokenStorePath | Should -Match '\.gitlab-tokens[\\/]+tokens\.dpapi$'
+    }
+
+    It 'round-trip: save then read back the same value, no plaintext on disk' {
+        $dir = Join-Path $env:TEMP ('mumu-gitlab-test-' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        try {
+            $path = Join-Path $dir 'tokens.dpapi'
+            $cipher = Protect-GitLabBytes -Data ([System.Text.Encoding]::UTF8.GetBytes('glpat-test-value'))
+            Save-GitLabTokenStore -TokensByKey @{ 'api-token' = @{ Label = 'GitLab access token'; Cipher = $cipher } } -Path $path
+            $loaded = Load-GitLabTokenStore -Path $path
+            [System.Text.Encoding]::UTF8.GetString((Unprotect-GitLabBytes -Data $loaded['api-token'].Cipher)) | Should -Be 'glpat-test-value'
+            $rawText = [System.IO.File]::ReadAllBytes($path) -join ','
+            $rawText | Should -Not -Match 'glpat-test-value'
+        } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'masks a token without showing the full value' {
+        (Mask-GitLabToken 'glpat-1234567890') | Should -Be 'glpa****7890'
+        (Mask-GitLabToken 'short') | Should -Be '****'
+        (Mask-GitLabToken '') | Should -Be ''
+    }
+
+    It 'menu has [GL] and key gl wired to Show-GitLabTokenMenu' {
+        $raw = [System.IO.File]::ReadAllText($script:menuPath)
+        $raw | Should -Match '\[GL\] GitLab token manager \(DPAPI\)'
+        $raw | Should -Match "'gl' \{ Show-GitLabTokenMenu \}"
+    }
+
+    It 'validates the token through GitLab /api/v4/user with the PRIVATE-TOKEN header' {
+        $f = $script:ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-GitLabTokenValue' }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match '/api/v4/user'
+        $f.Extent.Text | Should -Match 'PRIVATE-TOKEN'
+        $f.Extent.Text | Should -Not -Match 'X-Private-Token|\?private_token='
+    }
+
+    It 'bootstrap reads the [GL] DPAPI store as a token fallback' {
+        $bootstrapPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'bootstrap-update.ps1'
+        $bRaw = [System.IO.File]::ReadAllText($bootstrapPath)
+        $bRaw | Should -Match 'function Get-GitLabTokenForUpdate'
+        $bRaw | Should -Match "Get-GitLabToken -Type 'api-token'"
+        $bRaw | Should -Match 'GitLabTokenMetadata'
+    }
+}
+
 Describe 'Spoofing consent guards' {
     # Every spoofing entry point must gate on Confirm-SpoofConsent so a
     # single policy covers all identifier-spoofing actions. Set-MacAddress

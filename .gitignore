@@ -23,6 +23,9 @@ node_modules/
 # GitFlic (gitflic.ru) token store (DPAPI-encrypted)
 .gitflic-tokens/
 
+# GitLab token store (DPAPI-encrypted)
+.gitlab-tokens/
+
 # Screenshots (large files)
 screenshots/*.png
 

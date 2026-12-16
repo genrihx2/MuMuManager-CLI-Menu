@@ -190,8 +190,8 @@ if ($ScriptDir -match '^file:///') {
 }
 $ScriptDir = $ScriptDir.TrimEnd('\', '/')
 # Token managers are built into this script: [DT] Depot, [AT] Archil,
-# [GF] GitFlic (see their sections below). No companion files are needed,
-# so a single-file copy of mumu-menu.ps1 keeps working menu keys.
+# [GF] GitFlic, [GL] GitLab (see their sections below). No companion files
+# are needed, so a single-file copy of mumu-menu.ps1 keeps working menu keys.
 $script:TokenLoadFailures = @()
 # GitFlic token manager: built-in function below (menu entry [GF]).
 # No companion file is needed, so [GF] works in a single-file copy too.
@@ -1833,6 +1833,270 @@ function Show-GitFlicTokenMenu {
                 Show-GitFlicTokens
             }
             'e' { Set-GitFlicEphemeralToken }
+            '0' { return }
+            default { Write-Host "Unknown choice '$choice'." -ForegroundColor Yellow }
+        }
+    }
+}
+
+# =========================================================================
+# GitLab token manager - built-in (menu entry [GL], DPAPI CurrentUser)
+# Tokens live encrypted in .gitlab-tokens\tokens.dpapi next to this script.
+# Plaintext is never written to disk and never printed. No companion file
+# is needed for [GL] to work.
+# =========================================================================
+$script:GitLabTokenMetadata = @{
+    'api-token' = @{
+        Label = 'GitLab access token'
+        Hint  = 'Personal, project or group access token with api/read_api scope from GitLab User Settings -> Access tokens. Also used for git clone and updates.'
+    }
+}
+
+function Get-GitLabTokenStorePath {
+    $baseDir = $ScriptDir
+    if ([string]::IsNullOrEmpty($baseDir)) { $baseDir = $PSScriptRoot }
+    if ([string]::IsNullOrEmpty($baseDir)) { $baseDir = (Get-Location).Path }
+    return [System.IO.Path]::Combine($baseDir, '.gitlab-tokens', 'tokens.dpapi')
+}
+
+function Protect-GitLabBytes {
+    param([byte[]]$Data)
+    $null = [Reflection.Assembly]::LoadWithPartialName('System.Security')
+    return [System.Security.Cryptography.ProtectedData]::Protect($Data, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+}
+
+function Unprotect-GitLabBytes {
+    param([byte[]]$Data)
+    try {
+        return [System.Security.Cryptography.ProtectedData]::Unprotect($Data, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    } catch {
+        throw "Cannot decrypt the GitLab token store. This is a CurrentUser DPAPI blob and is not portable between machines/users. Re-create the token with [S] from the [GL] menu instead of trying to read this file by hand."
+    }
+}
+
+function Save-GitLabTokenStore {
+    param([hashtable]$TokensByKey, [string]$Path = (Get-GitLabTokenStorePath))
+    $out = @{}
+    foreach ($k in $TokensByKey.Keys | Sort-Object) {
+        $out[$k] = @{ Label = $script:GitLabTokenMetadata[$k].Label; Cipher = [System.Convert]::ToBase64String($TokensByKey[$k].Cipher) }
+    }
+    $json = ConvertTo-Json -InputObject $out -Depth 6 -Compress
+    $protected = Protect-GitLabBytes -Data ([System.Text.Encoding]::UTF8.GetBytes($json))
+    $dir = [System.IO.Path]::GetDirectoryName($Path)
+    if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    [System.IO.File]::WriteAllBytes($Path, $protected)
+}
+
+function Load-GitLabTokenStore {
+    param([string]$Path = (Get-GitLabTokenStorePath))
+    if (-not (Test-Path $Path)) { return @{} }
+    $plain = Unprotect-GitLabBytes -Data ([System.IO.File]::ReadAllBytes($Path))
+    $decoded = ([System.Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json)
+    $out = @{}
+    foreach ($k in $decoded.PSObject.Properties.Name) {
+        $meta = $script:GitLabTokenMetadata[$k]
+        if ($null -eq $meta) { continue }
+        $out[$k] = @{ Label = $meta.Label; Cipher = [System.Convert]::FromBase64String($decoded.($k).Cipher) }
+    }
+    return $out
+}
+
+function Store-GitLabToken {
+    param(
+        [ValidateSet('api-token')]
+        [Parameter(Position = 0, Mandatory = $true)][string]$Type,
+        [switch]$Force
+    )
+    $existing = (Load-GitLabTokenStore)[$Type]
+    if ($null -ne $existing -and -not $Force) {
+        Write-Host "A $($script:GitLabTokenMetadata[$Type].Label) is already stored."
+        Write-Host "Remove it first with [3], then store again."
+        return
+    }
+    Write-Host "Storing $($script:GitLabTokenMetadata[$Type].Label)."
+    Write-Host "  Hint: $($script:GitLabTokenMetadata[$Type].Hint)"
+    $label = $script:GitLabTokenMetadata[$Type].Label
+    $value = Read-Host "Paste the $label (it will be encrypted immediately)"
+    if ([string]::IsNullOrWhiteSpace($value)) { Write-Host "Empty input. Nothing stored."; return }
+    $cipher = Protect-GitLabBytes -Data ([System.Text.Encoding]::UTF8.GetBytes($value))
+    $store = Load-GitLabTokenStore
+    $store[$Type] = @{ Label = $label; Cipher = $cipher }
+    Save-GitLabTokenStore -TokensByKey $store
+    Write-Host "Stored $label encrypted under DPAPI (CurrentUser)."
+}
+
+function Get-GitLabToken {
+    param(
+        [ValidateSet('api-token')]
+        [Parameter(Mandatory = $true)][string]$Type
+    )
+    $entry = (Load-GitLabTokenStore)[$Type]
+    if ($null -eq $entry) { Write-Warning "No stored $($script:GitLabTokenMetadata[$Type].Label)."; return $null }
+    try { return [System.Text.Encoding]::UTF8.GetString((Unprotect-GitLabBytes -Data $entry.Cipher)) }
+    catch { Write-Error "Decryption failed for the stored $($script:GitLabTokenMetadata[$Type].Label): $_"; return $null }
+}
+
+function Test-GitLabToken {
+    param(
+        [ValidateSet('api-token')]
+        [Parameter(Mandatory = $true)][string]$Type
+    )
+    $null -ne (Load-GitLabTokenStore)[$Type]
+}
+
+function Remove-GitLabToken {
+    param(
+        [ValidateSet('api-token')]
+        [Parameter(Position = 0, Mandatory = $true)][string]$Type
+    )
+    $storePath = Get-GitLabTokenStorePath
+    $store = Load-GitLabTokenStore
+    if ($null -eq $store -or $null -eq $store[$Type]) { Write-Host "No stored $($script:GitLabTokenMetadata[$Type].Label) to remove."; return }
+    $store.Remove($Type)
+    if ($store.Count -gt 0) { Save-GitLabTokenStore -TokensByKey $store }
+    else {
+        if (Test-Path $storePath) { Remove-Item -LiteralPath $storePath -Force }
+        $dir = [System.IO.Path]::GetDirectoryName($storePath)
+        if ($dir -and (Test-Path $dir) -and -not (Get-ChildItem $dir -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $dir -Force }
+    }
+    Write-Host "Removed $($script:GitLabTokenMetadata[$Type].Label) from the encrypted store."
+}
+
+function Show-GitLabTokens {
+    $store = Load-GitLabTokenStore
+    if ($store.Count -eq 0) { Write-Host "No GitLab tokens stored."; return }
+    foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
+}
+
+$script:GitLabSessionToken = ''
+
+function Mask-GitLabToken {
+    param([string]$Plain)
+    if ([string]::IsNullOrEmpty($Plain)) { return '' }
+    if ($Plain.Length -gt 8) { return $Plain.Substring(0, 4) + '****' + $Plain.Substring($Plain.Length - 4) }
+    return '****'
+}
+
+function Get-GitLabTokenApiBase {
+    # Server used for token validation: GitLabUrl from mumu-ui.settings.json
+    # (https only, http only for loopback), gitlab.com otherwise.
+    $base = 'https://gitlab.com'
+    try {
+        $dir = $ScriptDir
+        if ([string]::IsNullOrEmpty($dir)) { $dir = $PSScriptRoot }
+        if ([string]::IsNullOrEmpty($dir)) { $dir = (Get-Location).Path }
+        $settingsPath = Join-Path $dir 'mumu-ui.settings.json'
+        if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
+            $sj = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+            $b = ([string]$sj.GitLabUrl).Trim().TrimEnd('/')
+            if ($b -match '^https://[^\s''"<>]+$' -or $b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { $base = $b }
+        }
+    } catch { Write-Debug "GitLab token API base read failed: $($_.Exception.Message)" }
+    return $base
+}
+
+function Test-GitLabTokenValue {
+    # True when GitLab accepts the token. GET /api/v4/user with the token in
+    # the PRIVATE-TOKEN header; the token is never put in the URL or logged.
+    param([string]$Plain, [string]$BaseUrl = '')
+    if ([string]::IsNullOrWhiteSpace($Plain)) { return $null }
+    $base = $BaseUrl
+    if (-not $base) { $base = Get-GitLabTokenApiBase }
+    try {
+        $resp = Invoke-RestMethod -Uri "$base/api/v4/user" -Method Get -Headers @{ 'PRIVATE-TOKEN' = $Plain } -TimeoutSec 20 -ErrorAction Stop
+        if ($resp -and ($resp.username -or $resp.name -or $resp.id)) { return $resp }
+        return $null
+    } catch { return $null }
+}
+
+function Set-GitLabEphemeralToken {
+    # Session-only token: validate, keep in memory only, never write to disk.
+    Write-Host ''
+    Write-Host 'Enter GitLab token (session only, not saved):' -ForegroundColor DarkCyan
+    $sec = Read-Host -AsSecureString
+    $plain = ConvertFrom-SecureToken $sec
+    if ([string]::IsNullOrWhiteSpace($plain)) { Write-Host 'Cancelled (empty input).' -ForegroundColor Yellow; return }
+    Write-Host 'Testing...' -ForegroundColor Yellow
+    $user = Test-GitLabTokenValue -Plain $plain
+    if ($user) {
+        $script:GitLabSessionToken = $plain
+        Write-Host ("  Ephemeral token active: " + (Mask-GitLabToken $plain)) -ForegroundColor DarkCyan
+        if ($user.username) { Write-Host "  User: $($user.username)" -ForegroundColor DarkCyan }
+        Write-Host '  Token will be lost when the menu exits (not saved to disk).' -ForegroundColor DarkCyan
+    } else {
+        Write-Host 'Token rejected by GitLab.' -ForegroundColor Red
+    }
+}
+
+function Show-GitLabTokenMenu {
+    while ($true) {
+        Write-Host ""
+        Write-Host "======================================" -ForegroundColor Cyan
+        Write-Host "    GitLab Token Manager (DPAPI)" -ForegroundColor Cyan
+        Write-Host "======================================" -ForegroundColor Cyan
+        Write-Host ""
+        $store = Load-GitLabTokenStore
+        $user = $null
+        $plain = $null
+        if ($script:GitLabSessionToken) {
+            $plain = $script:GitLabSessionToken
+            Write-Host ("  Ephemeral token: " + (Mask-GitLabToken $plain) + " (session only, not saved)") -ForegroundColor DarkCyan
+        } else {
+            $stored = $null
+            try { $stored = Get-GitLabToken -Type 'api-token' -ErrorAction SilentlyContinue } catch { $stored = $null }
+            if ($stored) { $plain = $stored }
+        }
+        if ($plain) {
+            Write-Host "  Token:   " -NoNewline
+            Write-Host (Mask-GitLabToken $plain) -ForegroundColor Green
+            if (-not $user) { try { $user = Test-GitLabTokenValue -Plain $plain } catch { $user = $null } }
+            if ($user) {
+                if ($user.username) { Write-Host "  User:    $($user.username)" -ForegroundColor Green }
+            } else {
+                Write-Host "  Token:   (INVALID or no answer from GitLab)" -ForegroundColor Red
+            }
+        } else {
+            Write-Host "No tokens stored." -ForegroundColor Yellow
+        }
+        if ($store.Count -gt 0) {
+            Write-Host ""
+            foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
+        }
+        Write-Host ""
+        Write-Host "  [1] Update token" -ForegroundColor Yellow
+        Write-Host "  [2] Test token" -ForegroundColor Yellow
+        Write-Host "  [3] Remove token (public repo)" -ForegroundColor Yellow
+        Write-Host "  [S] Show stored token" -ForegroundColor Yellow
+        Write-Host "  [E] Use token for this session only (not saved)" -ForegroundColor DarkCyan
+        Write-Host "  [0] Cancel" -ForegroundColor Yellow
+        Write-Host ""
+        $choice = (Read-Host "Select option").Trim().ToLowerInvariant()
+        switch ($choice) {
+            '1' { Store-GitLabToken -Type 'api-token' -Force }
+            '2' {
+                if ($plain) {
+                    $u2 = Test-GitLabTokenValue -Plain $plain
+                    if ($u2) {
+                        if ($u2.username) { Write-Host "Token is valid for user: $($u2.username)" -ForegroundColor Green } else { Write-Host "Token is valid." -ForegroundColor Green }
+                    } else { Write-Host 'Token is invalid or expired!' -ForegroundColor Red }
+                } else { Write-Host "No token stored." -ForegroundColor Yellow }
+            }
+            '3' {
+                if ($store.Count -eq 0 -and -not $script:GitLabSessionToken) { Write-Host "No token stored." -ForegroundColor Yellow }
+                else {
+                    if ($store.ContainsKey('api-token')) { Remove-GitLabToken -Type 'api-token' }
+                    $script:GitLabSessionToken = ''
+                    Write-Host 'Token removed! Public repo access works without a token.' -ForegroundColor Green
+                }
+            }
+            's' {
+                if ($plain) {
+                    Write-Host ("  Stored token (api-token): " + (Mask-GitLabToken $plain)) -ForegroundColor Yellow
+                    Write-Host "  Full value is not printed." -ForegroundColor DarkGray
+                } else { Write-Host "No token stored." -ForegroundColor Yellow }
+                Show-GitLabTokens
+            }
+            'e' { Set-GitLabEphemeralToken }
             '0' { return }
             default { Write-Host "Unknown choice '$choice'." -ForegroundColor Yellow }
         }
@@ -7360,6 +7624,7 @@ function Show-Menu {
                 '[DT] Depot token manager (DPAPI)'
                 '[AT] Archil token manager (DPAPI)'
                 '[GF] GitFlic token manager (DPAPI)'
+                '[GL] GitLab token manager (DPAPI)'
                 '[VK] Set VirusTotal API key'
                 '[CRT] Create/sign certificate'
                 '[Z] Security audit (disabled)'
@@ -10546,6 +10811,12 @@ function Get-GitLabRepoDownloadSettings {
         $px = ([string]$sj.ProxyUrl).Trim()
         if ($px -match '^(https?|socks5h?)://[^\s''"<>]+$') { $result.ProxyUrl = $px }
     } catch { Write-Debug "GitLab download settings read failed: $($_.Exception.Message)" }
+    if (-not $result.Token -and (Get-Command Get-GitLabToken -ErrorAction SilentlyContinue)) {
+        try {
+            $storedToken = Get-GitLabToken -Type 'api-token' -ErrorAction SilentlyContinue
+            if ($storedToken) { $result.Token = [string]$storedToken }
+        } catch { Write-Debug "GitLab token store read failed: $($_.Exception.Message)" }
+    }
     return $result
 }
 
@@ -17077,6 +17348,7 @@ do {
         'dt' { Show-DepotTokenMenu }
         'at' { Show-ArchilTokenMenu }
         'gf' { Show-GitFlicTokenMenu }
+        'gl' { Show-GitLabTokenMenu }
         'vk' { Set-VTApiKeyMenu }
         'z' { Test-Security }
         'tc' { Test-EmulatorConnection }

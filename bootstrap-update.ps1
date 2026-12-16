@@ -1406,10 +1406,40 @@ function Invoke-GitLabApiGet {
     return [pscustomobject]@{ Code = $LASTEXITCODE; Out = (($out | Out-String).Trim()) }
 }
 
+function Get-GitLabTokenForUpdate {
+    # Saved GitLab token from the built-in [GL] DPAPI store in mumu-menu.ps1
+    # (AST extraction, like the GitFlic rescue path). Env and settings are
+    # already checked by the caller; nothing is written to disk or logged.
+    if ($env:GITLAB_TOKEN) { return $env:GITLAB_TOKEN }
+    $menuFile = Join-Path $PSScriptRoot 'mumu-menu.ps1'
+    if (-not (Test-Path -LiteralPath $menuFile -PathType Leaf)) { return '' }
+    try {
+        $tokens = $null; $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($menuFile, [ref]$tokens, [ref]$errs)
+        $names = @('Get-GitLabTokenStorePath', 'Protect-GitLabBytes', 'Unprotect-GitLabBytes', 'Save-GitLabTokenStore', 'Load-GitLabTokenStore', 'Get-GitLabToken')
+        foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            if ($names -contains $fn.Name) { & ([ScriptBlock]::Create($fn.Extent.Text)) }
+        }
+        foreach ($assign in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+            if ($assign.Left.Extent.Text -match 'GitLabTokenMetadata') { & ([ScriptBlock]::Create($assign.Extent.Text)) }
+        }
+        $t = Get-GitLabToken -Type 'api-token' -ErrorAction SilentlyContinue
+        if ($t) { return $t }
+    } catch { Write-Debug "GitLab token store read failed: $($_.Exception.Message)" }
+    return ''
+}
+
 # Downloads the release file set through the GitLab API (repository tags +
 # raw files) of any self-hosted GitLab. Returns @{ Dir; Version } or $null.
 function Get-GitLabUpdateBundle {
     param([string[]]$Files, [string]$BaseUrl = $script:GitLabBaseUrl, [string]$Project = $script:GitLabProjectId, [string]$Token = $script:GitLabToken, [string]$ProxyUrl = $script:GitProxyUrl)
+    if (-not $Token) {
+        $Token = $script:GitLabToken
+        if (-not $Token -and (Get-Command Get-GitLabTokenForUpdate -ErrorAction SilentlyContinue)) {
+            $storedToken = Get-GitLabTokenForUpdate
+            if ($storedToken) { $Token = $storedToken }
+        }
+    }
     $base = Get-GitLabApiBase -BaseUrl $BaseUrl
     if (-not $base) {
         Write-Host '  GitLab URL is missing or not https (http is allowed only for localhost) - rejected.' -ForegroundColor Yellow
