@@ -387,7 +387,7 @@ function Load-UiSettings {
 }
 function Save-UiSettings {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable', [string]$GitLabUrl = '', [string]$GitLabProject = '', [string]$GitLabToken = '', [string]$ProxyUrl = '', [switch]$DryRun)
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [string]$ProxyUrl, [switch]$DryRun)
     if ($DryRun -or -not $PSCmdlet.ShouldProcess($script:SettingsFile, 'Write UI settings')) {
         if ($DryRun) { Write-Host "Dry run: would save UI settings to $script:SettingsFile" }
         return
@@ -404,10 +404,13 @@ function Save-UiSettings {
         $obj['MuMuPath'] = $MuMuPath
         $obj['UpdateSource'] = $UpdateSource
         $obj['UpdateChannel'] = $UpdateChannel
-        $obj['GitLabUrl'] = $GitLabUrl
-        $obj['GitLabProject'] = $GitLabProject
-        $obj['GitLabToken'] = $GitLabToken
-        $obj['ProxyUrl'] = $ProxyUrl
+        # GitLab and proxy values are only replaced when the caller passes them:
+        # a partial save (language change) must not wipe them. They are always
+        # written to the file, empty string when never set.
+        foreach ($key in @('GitLabUrl', 'GitLabProject', 'GitLabToken', 'ProxyUrl')) {
+            if ($PSBoundParameters.ContainsKey($key)) { $obj[$key] = [string]$PSBoundParameters[$key] }
+            elseif (-not $obj.Contains($key)) { $obj[$key] = '' }
+        }
         $json = $obj | ConvertTo-Json -Compress
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-UiError "Save-UiSettings failed: $($_.Exception.Message)" }
@@ -661,6 +664,7 @@ function Show-AppSettingsWindow {
     $btnPanel = New-Object System.Windows.Controls.StackPanel
     $btnPanel.Orientation = 'Horizontal'
     $btnPanel.HorizontalAlignment = 'Right'
+    $btnPanel.VerticalAlignment = 'Bottom'
     $btnPanel.Margin = '0,12,0,0'
     $saveBtn = New-Object System.Windows.Controls.Button
     $saveBtn.Content = L 'Save'
@@ -4617,7 +4621,7 @@ $ui.LanguageBox.Add_SelectionChanged({
     $newLang = if ($ui.LanguageBox.SelectedIndex -eq 1) { 'en' } else { 'ru' }
     if ($script:ApplyingLanguage -or $newLang -eq $script:CurrentLang) { return }
     $script:CurrentLang = $newLang
-    Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel
+    Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -ProxyUrl $script:ProxyUrl
     Apply-Language
     Update-View
 })

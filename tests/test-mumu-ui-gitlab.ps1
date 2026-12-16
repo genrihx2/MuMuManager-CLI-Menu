@@ -97,4 +97,35 @@ Describe 'mumu-ui.ps1 GitLab source and proxy settings' {
         $raw | Should -Match 'PrimaryButton'
         $raw | Should -Match 'AboutLink" Content="Обновить" Style="\{StaticResource PrimaryButton\}"'
     }
+
+    It 'Save-UiSettings keeps GitLab and proxy values on a partial save and always writes the keys' {
+        $settingsFile = Join-Path $script:tempRoot 'keep-gl.json'
+        $script:SettingsFile = $settingsFile
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gl.example.com' -GitLabProject 'g/p' -GitLabToken 'tok' -ProxyUrl 'http://p:1'
+        Save-UiSettings -Language 'en' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -UpdateChannel 'stable'
+        $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
+        $obj.Language | Should -Be 'en'
+        $obj.GitLabUrl | Should -Be 'https://gl.example.com'
+        $obj.GitLabProject | Should -Be 'g/p'
+        $obj.GitLabToken | Should -Be 'tok'
+        $obj.ProxyUrl | Should -Be 'http://p:1'
+        $fresh = Join-Path $script:tempRoot 'fresh-gl.json'
+        $script:SettingsFile = $fresh
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'github'
+        $f = Get-Content -LiteralPath $fresh -Raw | ConvertFrom-Json
+        foreach ($k in @('GitLabUrl', 'GitLabProject', 'GitLabToken', 'ProxyUrl')) {
+            $f.PSObject.Properties.Name | Should -Contain $k
+        }
+    }
+
+    It 'language change saves every GitLab and proxy setting too' {
+        $raw = [System.IO.File]::ReadAllText($script:uiPath)
+        $raw | Should -Match "Apply-Language"
+        $m = [regex]::Match($raw, '\$ui\.LanguageBox\.Add_SelectionChanged\(\{[\s\S]*?\}\)')
+        $m.Success | Should -BeTrue
+        $m.Value | Should -Match '-GitLabUrl'
+        $m.Value | Should -Match '-GitLabProject'
+        $m.Value | Should -Match '-GitLabToken'
+        $m.Value | Should -Match '-ProxyUrl'
+    }
 }
