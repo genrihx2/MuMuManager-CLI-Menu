@@ -9,7 +9,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 
-Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
+Describe 'bootstrap-update.ps1 GitLab source' {
 
     BeforeAll {
         $root = Split-Path -Parent $PSScriptRoot
@@ -20,7 +20,7 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:bootstrapPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "bootstrap-update.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-GitProxyUrl', 'Get-CurlProxyArgs', 'Get-GitProxyArgs', 'Get-GitLabApiBase', 'Invoke-GitLabApiGet', 'Get-GitLabUpdateBundle', 'Get-FileSha256')) {
+        foreach ($fname in @('Get-GitLabApiBase', 'Invoke-GitLabApiGet', 'Get-GitLabUpdateBundle', 'Get-FileSha256')) {
             $fn = $ast.FindAll({
                     param($node)
                     $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -31,7 +31,6 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
 
         $script:CurlExe = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' } elseif (Get-Command curl -CommandType Application -ErrorAction SilentlyContinue) { 'curl' } else { throw 'curl not found' }
         $script:CurlRetryArgs = @('--retry', '1', '--retry-delay', '1')
-        $script:GitProxyUrl = ''
         $script:GitLabToken = ''
 
         # Fake repository content served by the mock GitLab API.
@@ -64,7 +63,7 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
         $script:glPort = [int](Get-Content -LiteralPath $script:portFile -Raw).Trim()
         $script:glBase = "http://127.0.0.1:$($script:glPort)"
         $script:bundle = $null
-        $script:bundle = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1', 'notes.txt') -BaseUrl $script:glBase -Project 'group/project' -Token $script:glToken -ProxyUrl ''
+        $script:bundle = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1', 'notes.txt') -BaseUrl $script:glBase -Project 'group/project' -Token $script:glToken
     }
 
     AfterAll {
@@ -83,13 +82,6 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
         Get-GitLabApiBase -BaseUrl '' | Should -Be ''
     }
 
-    It 'builds git and curl proxy arguments, rejects bad proxy values' {
-        (Get-GitProxyArgs -ProxyUrl 'http://proxy.local:3128') -join ' ' | Should -Be '-c http.proxy=http://proxy.local:3128' # DevSkim: ignore DS137138
-        (Get-CurlProxyArgs -ProxyUrl 'socks5://127.0.0.1:1080') -join ' ' | Should -Be '--proxy socks5://127.0.0.1:1080' # DevSkim: ignore DS162092
-        (Get-GitProxyArgs -ProxyUrl 'not a proxy') | Should -BeNullOrEmpty
-        (Get-CurlProxyArgs -ProxyUrl '') | Should -BeNullOrEmpty
-    }
-
     It 'downloads a verified bundle from the GitLab API' {
         $script:bundle | Should -Not -BeNullOrEmpty
         $script:bundle.Version | Should -Be 'v1.2.3'
@@ -98,17 +90,17 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
     }
 
     It 'rejects a wrong token' {
-        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1', 'notes.txt') -BaseUrl $script:glBase -Project 'group/project' -Token 'wrong' -ProxyUrl ''
+        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1', 'notes.txt') -BaseUrl $script:glBase -Project 'group/project' -Token 'wrong'
         $r | Should -BeNullOrEmpty
     }
 
     It 'rejects an incomplete bundle' {
-        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1', 'missing.txt') -BaseUrl $script:glBase -Project 'group/project' -Token $script:glToken -ProxyUrl ''
+        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1', 'missing.txt') -BaseUrl $script:glBase -Project 'group/project' -Token $script:glToken
         $r | Should -BeNullOrEmpty
     }
 
     It 'rejects a non-https remote URL without calling the network' {
-        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1') -BaseUrl 'http://gitlab.example.com' -Project 'group/project' -Token '' -ProxyUrl '' # DevSkim: ignore DS137138
+        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1') -BaseUrl 'http://gitlab.example.com' -Project 'group/project' -Token '' # DevSkim: ignore DS137138
         $r | Should -BeNullOrEmpty
     }
 
@@ -116,7 +108,6 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
         $raw = [System.IO.File]::ReadAllText($script:bootstrapPath)
         $raw | Should -Match "UpdateSource -eq 'gitlab'"
         $raw | Should -Match '\$sj\.GitLabUrl'
-        $raw | Should -Match '\$sj\.ProxyUrl'
         $raw | Should -Match "PreferredSource -eq 'gitlab'"
         $raw | Should -Match "https://gitlab\.com"
         $raw | Should -Match 'mumumanager-cli/mumu-manager-cli-menu'

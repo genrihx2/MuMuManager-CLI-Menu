@@ -36,27 +36,24 @@ Describe 'mumu-menu.ps1 GitLab repository download' {
         Remove-Item -LiteralPath $script:tempRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    It 'reads GitLab URL, project, token and proxy from the settings file' {
-        [System.IO.File]::WriteAllText($script:settingsFile, '{"UpdateSource":"gitlab","GitLabUrl":"https://gitlab.example.com/","GitLabProject":"group/sub/repo","GitLabToken":"tok","ProxyUrl":"http://proxy:3128"}')
+    It 'reads GitLab URL, project and token from the settings file' {
+        [System.IO.File]::WriteAllText($script:settingsFile, '{"UpdateSource":"gitlab","GitLabUrl":"https://gitlab.example.com/","GitLabProject":"group/sub/repo","GitLabToken":"tok"}')
         $cfg = Get-GitLabRepoDownloadSettings -SettingsPath $script:settingsFile
         $cfg.BaseUrl | Should -Be 'https://gitlab.example.com'
         $cfg.Project | Should -Be 'group/sub/repo'
         $cfg.Token | Should -Be 'tok'
-        $cfg.ProxyUrl | Should -Be 'http://proxy:3128'
     }
 
-    It 'accepts loopback http and rejects remote http, ftp, bad project and bad proxy' {
-        [System.IO.File]::WriteAllText($script:settingsFile, '{"GitLabUrl":"http://127.0.0.1:8080","GitLabProject":"a/b","ProxyUrl":"socks5://127.0.0.1:1080"}')
+    It 'accepts loopback http and rejects remote http, ftp and bad project' {
+        [System.IO.File]::WriteAllText($script:settingsFile, '{"GitLabUrl":"http://127.0.0.1:8080","GitLabProject":"a/b"}')
         $ok = Get-GitLabRepoDownloadSettings -SettingsPath $script:settingsFile
         $ok.BaseUrl | Should -Be 'http://127.0.0.1:8080'
         $ok.Project | Should -Be 'a/b'
-        $ok.ProxyUrl | Should -Be 'socks5://127.0.0.1:1080'
 
-        [System.IO.File]::WriteAllText($script:settingsFile, '{"GitLabUrl":"http://gitlab.example.com","GitLabProject":"../evil","ProxyUrl":"not a proxy"}')
+        [System.IO.File]::WriteAllText($script:settingsFile, '{"GitLabUrl":"http://gitlab.example.com","GitLabProject":"../evil"}')
         $bad = Get-GitLabRepoDownloadSettings -SettingsPath $script:settingsFile
         $bad.BaseUrl | Should -Be ''
         $bad.Project | Should -Be ''
-        $bad.ProxyUrl | Should -Be ''
     }
 
     It 'uses the project GitLab mirror when the file or fields are missing' {
@@ -80,7 +77,7 @@ Describe 'mumu-menu.ps1 GitLab repository download' {
         (Get-GitLabGitAuthEnv -Token '').Count | Should -Be 0
     }
 
-    It 'Download-Repository offers the GitLab source and uses the shared proxy and auth' {
+    It 'Download-Repository offers the GitLab source and uses auth' {
         $raw = [System.IO.File]::ReadAllText($script:menuPath)
         $start = $raw.IndexOf('function Download-Repository')
         $end = $raw.IndexOf('function Fix-ReleaseEncoding', $start)
@@ -177,24 +174,21 @@ Describe 'Download-Repository [DL] git clone source L with a fake git' {
         Pop-Location
     }
 
-    It 'clones from GitLab with proxy, selected branch and token only in git env' {
+    It 'clones from GitLab with selected branch and token only in git env' {
         $token = 'secret-token-123'
-        [System.IO.File]::WriteAllText($script:settingsFile, '{"UpdateSource":"gitlab","GitLabUrl":"https://gitlab.example.com","GitLabProject":"group/sub/repo","GitLabToken":"' + $token + '","ProxyUrl":"http://proxy:3128"}')
+        [System.IO.File]::WriteAllText($script:settingsFile, '{"UpdateSource":"gitlab","GitLabUrl":"https://gitlab.example.com","GitLabProject":"group/sub/repo","GitLabToken":"' + $token + '"}')
         foreach ($r in @('1', $script:targetDir, 'L', 'dev')) { $global:readHostQueue.Enqueue($r) }
 
         $out = (Download-Repository 6>&1 | Out-String)
 
         $cloneUrl = 'https://gitlab.example.com/group/sub/repo.git'
-        $proxyArg = 'http.proxy=http://proxy:3128'
         $clonePath = Join-Path $script:targetDir 'repo'
 
         $global:gitCalls.Count | Should -Be 2
         $lsArgs = $global:gitCalls[0] -join ' '
-        $lsArgs | Should -Match '-c http\.proxy=http://proxy:3128'
         $lsArgs | Should -Match 'ls-remote --heads https://gitlab\.example\.com/group/sub/repo\.git'
 
         $cloneArgs = $global:gitCalls[1] -join ' '
-        $cloneArgs | Should -Match '-c http\.proxy=http://proxy:3128'
         $cloneArgs | Should -Match ('clone -b dev ' + [regex]::Escape($cloneUrl) + ' ' + [regex]::Escape($clonePath))
         $global:gitCalls | ForEach-Object { ($_ -join ' ') | Should -Not -Match [regex]::Escape($token) }
 

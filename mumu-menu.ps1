@@ -10789,7 +10789,7 @@ function Get-GitLabRepoDownloadSettings {
     # settings file: URL (https only, http only for loopback), project path,
     # token and git proxy. Invalid values come back as empty strings.
     param([string]$SettingsPath)
-    $result = [pscustomobject]@{ BaseUrl = 'https://gitlab.com'; Project = 'mumumanager-cli/mumu-manager-cli-menu'; Token = ''; ProxyUrl = '' }
+    $result = [pscustomobject]@{ BaseUrl = 'https://gitlab.com'; Project = 'mumumanager-cli/mumu-manager-cli-menu'; Token = '' }
     if (-not $SettingsPath) {
         $base = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
         $SettingsPath = Join-Path $base 'mumu-ui.settings.json'
@@ -10808,8 +10808,6 @@ function Get-GitLabRepoDownloadSettings {
             else { $result.Project = '' }
         }
         $result.Token = ([string]$sj.GitLabToken).Trim()
-        $px = ([string]$sj.ProxyUrl).Trim()
-        if ($px -match '^(https?|socks5h?)://[^\s''"<>]+$') { $result.ProxyUrl = $px }
     } catch { Write-Debug "GitLab download settings read failed: $($_.Exception.Message)" }
     if (-not $result.Token -and (Get-Command Get-GitLabToken -ErrorAction SilentlyContinue)) {
         try {
@@ -10914,9 +10912,6 @@ function Download-Repository {
         $cloneBaseUrl = if ($useGitFlic) { 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git' }
                         elseif ($useGitLab) { "$gitLabLabel.git" }
                         else { "https://github.com/$GitHubRepo.git" }
-        # One proxy for both ls-remote and clone (never written to global git config).
-        $cloneProxyArgs = @()
-        if ($repoSettings.ProxyUrl) { $cloneProxyArgs = @('-c', ("http.proxy=" + $repoSettings.ProxyUrl)) }
         $gitAuthEnv = if ($useGitLab) { Get-GitLabGitAuthEnv -Token $repoSettings.Token } else { @{} }
 
         # Fetch available branches. GitLab and GitFlic use ls-remote; the GitLab
@@ -10930,7 +10925,7 @@ function Download-Repository {
                 [Environment]::SetEnvironmentVariable($k, [string]$gitAuthEnv[$k])
             }
             try {
-                $lsOut = & git @cloneProxyArgs ls-remote --heads $cloneBaseUrl 2>$null
+                $lsOut = & git ls-remote --heads $cloneBaseUrl 2>$null
             } finally {
                 foreach ($k in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $savedEnv[$k]) }
             }
@@ -10986,7 +10981,7 @@ function Download-Repository {
             [Environment]::SetEnvironmentVariable($k, [string]$gitAuthEnv[$k])
         }
         try {
-            $cloneOutput = & git @cloneProxyArgs clone -b $branch $cloneUrl $clonePath 2>&1 | Out-String
+            $cloneOutput = & git clone -b $branch $cloneUrl $clonePath 2>&1 | Out-String
         } finally {
             foreach ($k in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $savedEnv[$k]) }
         }

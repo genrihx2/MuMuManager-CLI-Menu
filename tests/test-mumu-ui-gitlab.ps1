@@ -1,12 +1,12 @@
 ﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
 
 <#
-    Pester tests for the self-hosted GitLab update source and git proxy
+    Pester tests for the self-hosted GitLab update source
     settings in mumu-ui.ps1 (settings window, update chain, About window).
 #>
 $ErrorActionPreference = 'Stop'
 
-Describe 'mumu-ui.ps1 GitLab source and proxy settings' {
+Describe 'mumu-ui.ps1 GitLab source settings' {
 
     BeforeAll {
         $candidates = @()
@@ -56,39 +56,36 @@ Describe 'mumu-ui.ps1 GitLab source and proxy settings' {
         ($chain | ForEach-Object { $_.Source }) | Should -Contain 'github'
     }
 
-    It 'Save-UiSettings persists GitLab fields and proxy' {
+    It 'Save-UiSettings persists GitLab fields' {
         $settingsFile = Join-Path $script:tempRoot 'save-gl.json'
         $script:SettingsFile = $settingsFile
-        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gitlab.example.com' -GitLabProject 'group/project' -GitLabToken 'tok' -ProxyUrl 'http://proxy:3128' # DevSkim: ignore DS137138
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gitlab.example.com' -GitLabProject 'group/project' -GitLabToken 'tok'
         $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
         $obj.UpdateSource | Should -Be 'gitlab'
         $obj.GitLabUrl | Should -Be 'https://gitlab.example.com'
         $obj.GitLabProject | Should -Be 'group/project'
         $obj.GitLabToken | Should -Be 'tok'
-        $obj.ProxyUrl | Should -Be 'http://proxy:3128' # DevSkim: ignore DS137138
     }
 
-    It 'Load-UiSettings reads GitLab fields and proxy' {
+    It 'Load-UiSettings reads GitLab fields' {
         $settingsFile = Join-Path $script:tempRoot 'load-gl.json'
         $script:SettingsFile = $settingsFile
         $script:CurrentLang = 'ru'; $script:Mgr = 'C:/old'; $script:UpdateSource = 'github'
-        $script:UpdateChannel = 'stable'; $script:GitLabUrl = ''; $script:GitLabProject = ''; $script:GitLabToken = ''; $script:ProxyUrl = ''
-        Set-Content -LiteralPath $settingsFile -Value '{"UpdateSource":"gitlab","GitLabUrl":"https://gl.local","GitLabProject":"a/b","GitLabToken":"t","ProxyUrl":"http://p:1"}' -Encoding UTF8 -NoNewline # DevSkim: ignore DS137138
+        $script:UpdateChannel = 'stable'; $script:GitLabUrl = ''; $script:GitLabProject = ''; $script:GitLabToken = ''
+        Set-Content -LiteralPath $settingsFile -Value '{"UpdateSource":"gitlab","GitLabUrl":"https://gl.local","GitLabProject":"a/b","GitLabToken":"t"}' -Encoding UTF8 -NoNewline
         Load-UiSettings
         $script:UpdateSource | Should -Be 'gitlab'
         $script:GitLabUrl | Should -Be 'https://gl.local'
         $script:GitLabProject | Should -Be 'a/b'
         $script:GitLabToken | Should -Be 't'
-        $script:ProxyUrl | Should -Be 'http://p:1' # DevSkim: ignore DS137138
     }
 
-    It 'settings window has GitLab and proxy fields' {
+    It 'settings window has GitLab fields' {
         $raw = [System.IO.File]::ReadAllText($script:uiPath)
         $raw | Should -Match 'GitLab \(self-hosted\)'
         $raw | Should -Match 'tbGlUrl'
         $raw | Should -Match 'tbGlProj'
         $raw | Should -Match 'tbGlToken'
-        $raw | Should -Match 'tbProxy'
     }
 
     It 'About window shows the GitLab source and has a primary update button' {
@@ -98,27 +95,26 @@ Describe 'mumu-ui.ps1 GitLab source and proxy settings' {
         $raw | Should -Match 'AboutLink" Content="Обновить" Style="\{StaticResource PrimaryButton\}"'
     }
 
-    It 'Save-UiSettings keeps GitLab and proxy values on a partial save and always writes the keys' {
+    It 'Save-UiSettings keeps GitLab values on a partial save and always writes the keys' {
         $settingsFile = Join-Path $script:tempRoot 'keep-gl.json'
         $script:SettingsFile = $settingsFile
-        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gl.example.com' -GitLabProject 'g/p' -GitLabToken 'tok' -ProxyUrl 'http://p:1' # DevSkim: ignore DS137138
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -GitLabUrl 'https://gl.example.com' -GitLabProject 'g/p' -GitLabToken 'tok'
         Save-UiSettings -Language 'en' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitlab' -UpdateChannel 'stable'
         $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
         $obj.Language | Should -Be 'en'
         $obj.GitLabUrl | Should -Be 'https://gl.example.com'
         $obj.GitLabProject | Should -Be 'g/p'
         $obj.GitLabToken | Should -Be 'tok'
-        $obj.ProxyUrl | Should -Be 'http://p:1' # DevSkim: ignore DS137138
         $fresh = Join-Path $script:tempRoot 'fresh-gl.json'
         $script:SettingsFile = $fresh
         Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'github'
         $f = Get-Content -LiteralPath $fresh -Raw | ConvertFrom-Json
-        foreach ($k in @('GitLabUrl', 'GitLabProject', 'GitLabToken', 'ProxyUrl')) {
+        foreach ($k in @('GitLabUrl', 'GitLabProject', 'GitLabToken')) {
             $f.PSObject.Properties.Name | Should -Contain $k
         }
     }
 
-    It 'language change saves every GitLab and proxy setting too' {
+    It 'language change saves every GitLab setting too' {
         $raw = [System.IO.File]::ReadAllText($script:uiPath)
         $raw | Should -Match "Apply-Language"
         $m = [regex]::Match($raw, '\$ui\.LanguageBox\.Add_SelectionChanged\(\{[\s\S]*?\}\)')
@@ -126,6 +122,5 @@ Describe 'mumu-ui.ps1 GitLab source and proxy settings' {
         $m.Value | Should -Match '-GitLabUrl'
         $m.Value | Should -Match '-GitLabProject'
         $m.Value | Should -Match '-GitLabToken'
-        $m.Value | Should -Match '-ProxyUrl'
     }
 }

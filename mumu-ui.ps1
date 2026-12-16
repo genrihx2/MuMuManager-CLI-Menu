@@ -77,7 +77,6 @@ $script:UpdateChannel = 'stable'
 $script:GitLabUrl = 'https://gitlab.com'
 $script:GitLabProject = 'mumumanager-cli/mumu-manager-cli-menu'
 $script:GitLabToken = ''
-$script:ProxyUrl = ''
 # Offline release notes, newest first. scripts/bump-version.ps1 rewrites the
 # block between the markers from relnotes.md at every release. The About
 # window reads it, so the fix list works with no network and no extra file in
@@ -382,12 +381,11 @@ function Load-UiSettings {
         if ($obj.GitLabUrl) { $script:GitLabUrl = [string]$obj.GitLabUrl }
         if ($obj.GitLabProject) { $script:GitLabProject = [string]$obj.GitLabProject }
         if ($obj.GitLabToken) { $script:GitLabToken = [string]$obj.GitLabToken }
-        if ($obj.ProxyUrl) { $script:ProxyUrl = [string]$obj.ProxyUrl }
     } catch { Write-UiError "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [string]$ProxyUrl, [switch]$DryRun)
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [switch]$DryRun)
     if ($DryRun -or -not $PSCmdlet.ShouldProcess($script:SettingsFile, 'Write UI settings')) {
         if ($DryRun) { Write-Host "Dry run: would save UI settings to $script:SettingsFile" }
         return
@@ -404,10 +402,10 @@ function Save-UiSettings {
         $obj['MuMuPath'] = $MuMuPath
         $obj['UpdateSource'] = $UpdateSource
         $obj['UpdateChannel'] = $UpdateChannel
-        # GitLab and proxy values are only replaced when the caller passes them:
+        # GitLab values are only replaced when the caller passes them:
         # a partial save (language change) must not wipe them. They are always
         # written to the file, empty string when never set.
-        foreach ($key in @('GitLabUrl', 'GitLabProject', 'GitLabToken', 'ProxyUrl')) {
+        foreach ($key in @('GitLabUrl', 'GitLabProject', 'GitLabToken')) {
             if ($PSBoundParameters.ContainsKey($key)) { $obj[$key] = [string]$PSBoundParameters[$key] }
             elseif (-not $obj.Contains($key)) { $obj[$key] = '' }
         }
@@ -530,7 +528,7 @@ function Show-AppSettingsWindow {
 
     $root = New-Object System.Windows.Controls.Grid
     $root.Margin = '16'
-    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
+    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
     $c0 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = 'Auto' }
     $c1 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' }
     $root.ColumnDefinitions.Add($c0) | Out-Null
@@ -653,14 +651,6 @@ function Show-AppSettingsWindow {
     [System.Windows.Controls.Grid]::SetColumn($tbGlToken, 1)
     $root.Children.Add($tbGlToken) | Out-Null
 
-    & $mkLabel (L 'ProxyLabel') 8
-    $tbProxy = New-Object System.Windows.Controls.TextBox
-    $tbProxy.Text = $script:ProxyUrl
-    $tbProxy.Margin = '0,6'
-    [System.Windows.Controls.Grid]::SetRow($tbProxy, 8)
-    [System.Windows.Controls.Grid]::SetColumn($tbProxy, 1)
-    $root.Children.Add($tbProxy) | Out-Null
-
     $btnPanel = New-Object System.Windows.Controls.StackPanel
     $btnPanel.Orientation = 'Horizontal'
     $btnPanel.HorizontalAlignment = 'Right'
@@ -677,7 +667,7 @@ function Show-AppSettingsWindow {
     $cancelBtn.IsCancel = $true
     $btnPanel.Children.Add($saveBtn) | Out-Null
     $btnPanel.Children.Add($cancelBtn) | Out-Null
-    [System.Windows.Controls.Grid]::SetRow($btnPanel, 9)
+    [System.Windows.Controls.Grid]::SetRow($btnPanel, 8)
     [System.Windows.Controls.Grid]::SetColumn($btnPanel, 1)
     $root.Children.Add($btnPanel) | Out-Null
 
@@ -690,8 +680,7 @@ function Show-AppSettingsWindow {
         $script:GitLabUrl = $tbGlUrl.Text.Trim()
         $script:GitLabProject = $tbGlProj.Text.Trim()
         $script:GitLabToken = $tbGlToken.Password.Trim()
-        $script:ProxyUrl = $tbProxy.Text.Trim()
-        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -ProxyUrl $script:ProxyUrl
+        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken
         Apply-Language
         Update-View
         $w.Close()
@@ -4621,7 +4610,7 @@ $ui.LanguageBox.Add_SelectionChanged({
     $newLang = if ($ui.LanguageBox.SelectedIndex -eq 1) { 'en' } else { 'ru' }
     if ($script:ApplyingLanguage -or $newLang -eq $script:CurrentLang) { return }
     $script:CurrentLang = $newLang
-    Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -ProxyUrl $script:ProxyUrl
+    Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken
     Apply-Language
     Update-View
 })

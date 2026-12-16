@@ -58,7 +58,6 @@ param(
     [string]$GitLabUrl = '',
     [string]$GitLabProject = '',
     [string]$GitLabToken = '',
-    [string]$Proxy = '',
     [switch]$WhatIf
 )
 
@@ -70,7 +69,6 @@ $ErrorActionPreference = 'Stop'
 $script:GitLabBaseUrl = ''
 $script:GitLabProjectId = ''
 $script:GitLabToken = ''
-$script:GitProxyUrl = ''
 if (-not $Source) {
     $settingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
     if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
@@ -84,18 +82,15 @@ if (-not $Source) {
             if ($sj.GitLabUrl) { $script:GitLabBaseUrl = ([string]$sj.GitLabUrl).Trim() }
             if ($sj.GitLabProject) { $script:GitLabProjectId = ([string]$sj.GitLabProject).Trim() }
             if ($sj.GitLabToken) { $script:GitLabToken = ([string]$sj.GitLabToken).Trim() }
-            if ($sj.ProxyUrl) { $script:GitProxyUrl = ([string]$sj.ProxyUrl).Trim() }
         } catch { $Source = 'github' }
     } else { $Source = 'github' }
 }
 if ($GitLabUrl) { $script:GitLabBaseUrl = $GitLabUrl.Trim() }
 if ($GitLabProject) { $script:GitLabProjectId = $GitLabProject.Trim() }
 if ($GitLabToken) { $script:GitLabToken = $GitLabToken.Trim() }
-if ($Proxy) { $script:GitProxyUrl = $Proxy.Trim() }
 if ($env:GITLAB_URL) { $script:GitLabBaseUrl = $env:GITLAB_URL.Trim() }
 if ($env:GITLAB_PROJECT) { $script:GitLabProjectId = $env:GITLAB_PROJECT.Trim() }
 if ($env:GITLAB_TOKEN) { $script:GitLabToken = $env:GITLAB_TOKEN.Trim() }
-if ($env:GIT_PROXY) { $script:GitProxyUrl = $env:GIT_PROXY.Trim() }
 # Default GitLab repository (the project's GitLab mirror) when nothing is set.
 if (-not $script:GitLabBaseUrl) { $script:GitLabBaseUrl = 'https://gitlab.com' }
 if (-not $script:GitLabProjectId) { $script:GitLabProjectId = 'mumumanager-cli/mumu-manager-cli-menu' }
@@ -1362,29 +1357,7 @@ function Find-GitExe {
     return ''
 }
 
-# ── Proxy and self-hosted GitLab helpers ─────────────────────────────
-# One proxy URL serves both kinds of mirror: git clone gets it as a
-# command-line git config (never written to the user's global git config),
-# curl gets --proxy. Only http(s)/socks URLs without spaces are accepted.
-function Get-GitProxyUrl {
-    param([string]$ProxyUrl = $script:GitProxyUrl)
-    if (-not $ProxyUrl) { return '' }
-    $p = $ProxyUrl.Trim()
-    if ($p -notmatch '^(https?|socks5h?)://[^\s''"<>]+$') { return '' }
-    return $p
-}
-function Get-CurlProxyArgs {
-    param([string]$ProxyUrl = $script:GitProxyUrl)
-    $p = Get-GitProxyUrl -ProxyUrl $ProxyUrl
-    if (-not $p) { return @() }
-    return @('--proxy', $p)
-}
-function Get-GitProxyArgs {
-    param([string]$ProxyUrl = $script:GitProxyUrl)
-    $p = Get-GitProxyUrl -ProxyUrl $ProxyUrl
-    if (-not $p) { return @() }
-    return @('-c', "http.proxy=$p")
-}
+# ── Self-hosted GitLab helpers ──────────────────────────────────────
 function Get-GitLabApiBase {
     # https for any host; plain http only for loopback (local emulation).
     param([string]$BaseUrl = $script:GitLabBaseUrl)
@@ -1397,8 +1370,8 @@ function Get-GitLabApiBase {
 function Invoke-GitLabApiGet {
     # GET a GitLab API URL with curl. The token travels in a header, never in
     # the URL. Returns @{ Code; Out }.
-    param([string]$ApiUrl, [string]$Token = $script:GitLabToken, [string]$ProxyUrl = $script:GitProxyUrl, [string]$OutFile = '')
-    $curlArgs = @('-sS', '--fail', '--connect-timeout', '10', '--max-time', '30') + @($script:CurlRetryArgs) + @(Get-CurlProxyArgs -ProxyUrl $ProxyUrl)
+    param([string]$ApiUrl, [string]$Token = $script:GitLabToken, [string]$OutFile = '')
+    $curlArgs = @('-sS', '--fail', '--connect-timeout', '10', '--max-time', '30') + @($script:CurlRetryArgs)
     if ($ApiUrl -match '^https://') { $curlArgs += @('--proto', '=https', '--proto-redir', '=https') }
     if ($Token) { $curlArgs += @('--header', "PRIVATE-TOKEN: $Token") }
     if ($OutFile) { $curlArgs += @('-o', $OutFile) }
@@ -1432,7 +1405,7 @@ function Get-GitLabTokenForUpdate {
 # Downloads the release file set through the GitLab API (repository tags +
 # raw files) of any self-hosted GitLab. Returns @{ Dir; Version } or $null.
 function Get-GitLabUpdateBundle {
-    param([string[]]$Files, [string]$BaseUrl = $script:GitLabBaseUrl, [string]$Project = $script:GitLabProjectId, [string]$Token = $script:GitLabToken, [string]$ProxyUrl = $script:GitProxyUrl)
+    param([string[]]$Files, [string]$BaseUrl = $script:GitLabBaseUrl, [string]$Project = $script:GitLabProjectId, [string]$Token = $script:GitLabToken)
     if (-not $Token) {
         $Token = $script:GitLabToken
         if (-not $Token -and (Get-Command Get-GitLabTokenForUpdate -ErrorAction SilentlyContinue)) {
@@ -1452,7 +1425,7 @@ function Get-GitLabUpdateBundle {
     $proj = [uri]::EscapeDataString($Project.Trim('/'))
     $api = "$base/api/v4/projects/$proj"
     $ref = ''
-    $tags = Invoke-GitLabApiGet -ApiUrl "$api/repository/tags?per_page=1&order_by=updated&sort=desc" -Token $Token -ProxyUrl $ProxyUrl
+    $tags = Invoke-GitLabApiGet -ApiUrl "$api/repository/tags?per_page=1&order_by=updated&sort=desc" -Token $Token
     if ($tags.Code -eq 0 -and $tags.Out) {
         try {
             $parsed = $tags.Out | ConvertFrom-Json
@@ -1461,7 +1434,7 @@ function Get-GitLabUpdateBundle {
         } catch { Write-Debug "GitLab tags parse failed: $($_.Exception.Message)" }
     }
     if (-not $ref) {
-        $projInfo = Invoke-GitLabApiGet -ApiUrl $api -Token $Token -ProxyUrl $ProxyUrl
+        $projInfo = Invoke-GitLabApiGet -ApiUrl $api -Token $Token
         if ($projInfo.Code -eq 0 -and $projInfo.Out) {
             try {
                 $pi = $projInfo.Out | ConvertFrom-Json
@@ -1482,7 +1455,7 @@ function Get-GitLabUpdateBundle {
             $dest = Join-Path $workDir $f
             $encFile = [uri]::EscapeDataString($f)
             $rawUrl = "$api/repository/files/$encFile/raw?ref=" + [uri]::EscapeDataString($ref)
-            $r = Invoke-GitLabApiGet -ApiUrl $rawUrl -Token $Token -ProxyUrl $ProxyUrl -OutFile $dest
+            $r = Invoke-GitLabApiGet -ApiUrl $rawUrl -Token $Token -OutFile $dest
             if ($r.Code -ne 0) { Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue }
         }
         $missing = @($Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $workDir $_) -PathType Leaf) })
