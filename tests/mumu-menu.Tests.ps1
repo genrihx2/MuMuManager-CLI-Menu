@@ -2779,6 +2779,24 @@ Describe 'Auto-rollback on integrity failure' {
         $r.RolledBack | Should -BeFalse
         $r.Reason | Should -Be 'no-backup'
     }
+
+    It 'skips when the newest backup is the same version as the current marker' {
+        $d = Join-Path $TestDrive "ar_samever_$(Get-Random)"
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        # Integrity fails because a shipped file is missing, while the marker
+        # still matches the content's claimed version.
+        foreach ($f in $script:BackupFileSet) { if ($f -ne 'SKILL.md') { Set-Content -LiteralPath (Join-Path $d $f) -Value 'x' } }
+        Set-Content -LiteralPath (Join-Path $d 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v1.20.9' -NoNewline
+        $b = Join-Path (Join-Path $d 'backup') '20260915_120000'
+        New-Item -ItemType Directory -Path $b -Force | Out-Null
+        foreach ($f in $script:BackupFileSet) { Set-Content -LiteralPath (Join-Path $b $f) -Value 'x' }
+        Set-Content -LiteralPath (Join-Path $b 'mumu-menu.ps1') -Value "`$scriptVer = '1.20.9'"
+        $r = Invoke-AutoRollbackOnIntegrityFailure -InstallDir $d
+        $r.RolledBack | Should -BeFalse
+        $r.Reason | Should -Be 'already-at-backup'
+        (Get-Content -LiteralPath (Join-Path $d '.version') -Raw).Trim() | Should -Be 'v1.20.9'
+    }
 }
 
 Describe 'Get-ReleaseChecksums (release checksums.sha256 parsing)' {
