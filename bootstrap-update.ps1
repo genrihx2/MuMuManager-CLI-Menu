@@ -98,7 +98,7 @@ if ($env:GITLAB_TOKEN) { $script:GitLabToken = $env:GITLAB_TOKEN.Trim() }
 if ($env:GIT_PROXY) { $script:GitProxyUrl = $env:GIT_PROXY.Trim() }
 # Default GitLab repository (the project's GitLab mirror) when nothing is set.
 if (-not $script:GitLabBaseUrl) { $script:GitLabBaseUrl = 'https://gitlab.com' }
-if (-not $script:GitLabProjectId) { $script:GitLabProjectId = 'genrihx2/mumu-manager-cli-menu' }
+if (-not $script:GitLabProjectId) { $script:GitLabProjectId = 'mumumanager-cli/mumu-manager-cli-menu' }
 $script:PreferredSource = $Source
 # Resolve the curl executable once: Windows ships curl.exe (Schannel), Linux
 # runners (Depot CI) only have `curl`. Production stays on curl.exe because

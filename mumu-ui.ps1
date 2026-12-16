@@ -75,7 +75,7 @@ $script:SettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
 $script:UpdateSource = 'github'
 $script:UpdateChannel = 'stable'
 $script:GitLabUrl = 'https://gitlab.com'
-$script:GitLabProject = 'genrihx2/mumu-manager-cli-menu'
+$script:GitLabProject = 'mumumanager-cli/mumu-manager-cli-menu'
 $script:GitLabToken = ''
 $script:ProxyUrl = ''
 # Offline release notes, newest first. scripts/bump-version.ps1 rewrites the

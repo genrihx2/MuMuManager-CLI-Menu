@@ -41,7 +41,7 @@
 - 🛡️ Менеджер depot-токена (DPAPI-шифрование) — встроен в `mumu-menu.ps1` (`Show-DepotTokenMenu`, клавиша меню `[DT]`, без companion-файлов): токены depot.dev (`org-token`, `project-token`, `pull-token`) хранятся зашифрованными через DPAPI (CurrentUser) в `.depot-tokens/`. Прочитать токен в память из меню: `$env:DEPOT_TOKEN = Get-DepotToken -Type org-token`.
 - 🛡️ Менеджер GitFlic-токена (DPAPI-шифрование) — встроенная функция `Show-GitFlicTokenMenu` в `mumu-menu.ps1`: личный API-токен gitflic.ru хранится зашифрованным через DPAPI (CurrentUser) в `.gitflic-tokens/`. Пункт меню `[GF]` работает и без отдельного файла рядом. Прочитать токен в память: `$token = Get-GitFlicToken -Type api-token` (функция тоже встроена).
 - 🛡️ Менеджер GitLab-токена (DPAPI-шифрование) — встроенная функция `Show-GitLabTokenMenu` в `mumu-menu.ps1`: токен GitLab (личный, проектный или групповой access token с правом `api`/`read_api`) хранится зашифрованным через DPAPI (CurrentUser) в `.gitlab-tokens/`. Пункт меню `[GL]` работает без отдельного файла рядом; токен используется для клона из GitLab и как запасной вариант для источника обновлений, если поле «Токен GitLab» в настройках пустое. Прочитать токен в память: `$token = Get-GitLabToken -Type api-token`.
-- ⚙️ Depot CI — `.depot/workflows/`: быстрые Linux-проверки (`lint.yml` — actionlint + shellcheck, `repo-hygiene.yml` — orphan-files) идут на Depot, а Windows-задачи и релизы остаются в GitHub Actions. Обновить копии: `depot ci migrate workflows --yes --overwrite`; прогнать локально: `depot ci run --workflow .depot/workflows/lint.yml`. `update-bundle.yml` собирает ZIP со всеми файлами обновления и `update-bundle.sha256`, поэтому в настройках появился третий источник обновлений — **depot.dev**: `bootstrap-update.ps1 -Source depot` скачивает этот артефакт через Depot CLI и проверяет каждый файл по SHA-256 (нужны Depot CLI и org-token, иначе тихий откат на GitHub). Четвёртый источник — **gitflic.ru** (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu): `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и проверяет клон перед установкой — все файлы на месте, `.version` корректен и совпадает с `$scriptVer` в `mumu-menu.ps1`, а если в репозитории лежит `update-bundle.sha256`, каждый файл сверяется с ним байт-в-байт; анонимный клон идёт первым, сохранённый GitFlic-токен ([GF]) — только спасательная попытка, неполный репозиторий откатывается на GitHub. Пятый источник — **GitLab** (https://gitlab.com/genrihx2/mumu-manager-cli-menu): `bootstrap-update.ps1 -Source gitlab` получает последний тег (или ветку по умолчанию) и файлы через GitLab API v4; адрес, проект и токен задаются в окне настроек (`GitLabUrl`, `GitLabProject`, `GitLabToken`), токен передаётся только в заголовке `PRIVATE-TOKEN`, запросы и git идут через необязательный прокси из `ProxyUrl`; перед установкой проверяются полнота набора файлов, версия и `update-bundle.sha256`, при сбое — откат на GitHub. По умолчанию указано зеркало `gitlab.com/genrihx2/mumu-manager-cli-menu`.
+- ⚙️ Depot CI — `.depot/workflows/`: быстрые Linux-проверки (`lint.yml` — actionlint + shellcheck, `repo-hygiene.yml` — orphan-files) идут на Depot, а Windows-задачи и релизы остаются в GitHub Actions. Обновить копии: `depot ci migrate workflows --yes --overwrite`; прогнать локально: `depot ci run --workflow .depot/workflows/lint.yml`. `update-bundle.yml` собирает ZIP со всеми файлами обновления и `update-bundle.sha256`, поэтому в настройках появился третий источник обновлений — **depot.dev**: `bootstrap-update.ps1 -Source depot` скачивает этот артефакт через Depot CLI и проверяет каждый файл по SHA-256 (нужны Depot CLI и org-token, иначе тихий откат на GitHub). Четвёртый источник — **gitflic.ru** (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu): `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и проверяет клон перед установкой — все файлы на месте, `.version` корректен и совпадает с `$scriptVer` в `mumu-menu.ps1`, а если в репозитории лежит `update-bundle.sha256`, каждый файл сверяется с ним байт-в-байт; анонимный клон идёт первым, сохранённый GitFlic-токен ([GF]) — только спасательная попытка, неполный репозиторий откатывается на GitHub. Пятый источник — **GitLab** (https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu): `bootstrap-update.ps1 -Source gitlab` получает последний тег (или ветку по умолчанию) и файлы через GitLab API v4; адрес, проект и токен задаются в окне настроек (`GitLabUrl`, `GitLabProject`, `GitLabToken`), токен передаётся только в заголовке `PRIVATE-TOKEN`, запросы и git идут через необязательный прокси из `ProxyUrl`; перед установкой проверяются полнота набора файлов, версия и `update-bundle.sha256`, при сбое — откат на GitHub. По умолчанию указано зеркало `gitlab.com/mumumanager-cli/mumu-manager-cli-menu`.
 - 📊 Информация о версиях
 - ⚡ Автообновление из GitHub
 - 🗄️ Загрузка репозитория (git clone, ZIP, отдельный файл)
@@ -93,11 +93,11 @@ cd .\mumumanager-cli-menu                     # папка ниже регист
 .\mumu-menu.ps1
 ```
 
-Зеркало на GitLab (https://gitlab.com/genrihx2/mumu-manager-cli-menu, ветка `main`):
+Зеркало на GitLab (https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu, ветка `main`):
 
 ```powershell
 cd C:\test                                    # любая папка: git clone создаст в ней подпапку
-git clone https://gitlab.com/genrihx2/mumu-manager-cli-menu.git
+git clone https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git
 cd .\mumu-manager-cli-menu                    # скрипт лежит здесь, а не в C:\test
 .\mumu-menu.ps1
 ```
@@ -148,11 +148,11 @@ irm https://raw.githubusercontent.com/genrihx2/MuMuManager-CLI-Menu/main/mumu-me
    git clone https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git   # появится C:\test\mumumanager-cli-menu (нижний регистр)
    ```
 
-   Зеркало на GitLab (https://gitlab.com/genrihx2/mumu-manager-cli-menu) — тот же набор файлов:
+   Зеркало на GitLab (https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu) — тот же набор файлов:
 
    ```powershell
    cd C:\test
-   git clone https://gitlab.com/genrihx2/mumu-manager-cli-menu.git   # появится C:\test\mumu-manager-cli-menu
+   git clone https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git   # появится C:\test\mumu-manager-cli-menu
    ```
 
    либо скачайте ZIP последнего релиза (`MuMuManager-CLI-Menu-v<версия>.zip`) со страницы Releases (https://github.com/genrihx2/MuMuManager-CLI-Menu/releases) и распакуйте содержимое архива прямо в `C:\test`. Git нужен только для клона: если его нет — установите с https://git-scm.com/install/windows; для ZIP он не требуется.

@@ -10789,7 +10789,7 @@ function Get-GitLabRepoDownloadSettings {
     # settings file: URL (https only, http only for loopback), project path,
     # token and git proxy. Invalid values come back as empty strings.
     param([string]$SettingsPath)
-    $result = [pscustomobject]@{ BaseUrl = 'https://gitlab.com'; Project = 'genrihx2/mumu-manager-cli-menu'; Token = ''; ProxyUrl = '' }
+    $result = [pscustomobject]@{ BaseUrl = 'https://gitlab.com'; Project = 'mumumanager-cli/mumu-manager-cli-menu'; Token = ''; ProxyUrl = '' }
     if (-not $SettingsPath) {
         $base = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
         $SettingsPath = Join-Path $base 'mumu-ui.settings.json'

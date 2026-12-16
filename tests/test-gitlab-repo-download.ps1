@@ -61,12 +61,12 @@ Describe 'mumu-menu.ps1 GitLab repository download' {
     It 'uses the project GitLab mirror when the file or fields are missing' {
         $cfg = Get-GitLabRepoDownloadSettings -SettingsPath (Join-Path $script:tempRoot 'missing.json')
         $cfg.BaseUrl | Should -Be 'https://gitlab.com'
-        $cfg.Project | Should -Be 'genrihx2/mumu-manager-cli-menu'
+        $cfg.Project | Should -Be 'mumumanager-cli/mumu-manager-cli-menu'
         $cfg.Token | Should -Be ''
         [System.IO.File]::WriteAllText($script:settingsFile, '{"GitLabUrl":"","GitLabProject":""}')
         $empty = Get-GitLabRepoDownloadSettings -SettingsPath $script:settingsFile
         $empty.BaseUrl | Should -Be 'https://gitlab.com'
-        $empty.Project | Should -Be 'genrihx2/mumu-manager-cli-menu'
+        $empty.Project | Should -Be 'mumumanager-cli/mumu-manager-cli-menu'
     }
 
     It 'passes the token to git through process environment, not the command line' {

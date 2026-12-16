@@ -119,6 +119,6 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
         $raw | Should -Match '\$sj\.ProxyUrl'
         $raw | Should -Match "PreferredSource -eq 'gitlab'"
         $raw | Should -Match "https://gitlab\.com"
-        $raw | Should -Match 'genrihx2/mumu-manager-cli-menu'
+        $raw | Should -Match 'mumumanager-cli/mumu-manager-cli-menu'
     }
 }
