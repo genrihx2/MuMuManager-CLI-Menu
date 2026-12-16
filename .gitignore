@@ -25,6 +25,7 @@ node_modules/
 
 # GitLab token store (DPAPI-encrypted)
 .gitlab-tokens/
+mumu-ui.settings.json
 
 # Screenshots (large files)
 screenshots/*.png
