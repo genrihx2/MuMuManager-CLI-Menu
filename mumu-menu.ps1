@@ -7318,6 +7318,7 @@ function Show-Menu {
                 '[RT] Enable / disable root (instance)'
                 '[VE] Virtual environment (enable/disable/remove)'
                 '[FPS] Set frame rate (30/60/90/120/144/240/uncapped)'
+                '[RC] Restore customer_config.json from .bak'
                 '[8] Install APK'
                 '[AK] Install APKM (split bundle)'
                 '[9] Uninstall app'
@@ -13239,6 +13240,25 @@ function Restore-CustomerConfigBackup {
     try { Copy-Item -LiteralPath $backupPath -Destination $cfgPath -Force } catch { Write-Debug "customer_config restore failed: $_" }
 }
 
+function Restore-CustomerConfigBackupMenu {
+    $index = Get-InstanceIndex 'Select instance to restore customer_config.json'
+    if (-not $index) { return }
+    $vmsRoot = Get-MuMuVmsRoot
+    $dirs = @(Get-MuMuInstanceDir -Index $index -VmsRoot $vmsRoot)
+    $instDir = if ($dirs.Count) { $dirs[0] } else { '' }
+    if (-not $instDir) {
+        Write-Host "  Instance #$index directory not found." -ForegroundColor Red
+        return
+    }
+    $cfgPath = Join-Path (Join-Path $instDir 'configs') 'customer_config.json'
+    if (-not (Test-Path -LiteralPath ($cfgPath + '.bak'))) {
+        Write-Host "  No backup found: $cfgPath.bak" -ForegroundColor Yellow
+        return
+    }
+    Restore-CustomerConfigBackup -InstanceDir $instDir
+    Write-Host "  Restored customer_config.json from backup." -ForegroundColor Green
+}
+
 function Install-APK {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
@@ -16961,6 +16981,7 @@ do {
         'rt' { Set-RootPermission }
         've' { Show-VirtualEnv }
         'fps' { Set-FrameRate }
+        'rc' { Restore-CustomerConfigBackupMenu }
         '8' { Install-APK }
         'ak' { Install-APKM }
         '9' { Uninstall-App }

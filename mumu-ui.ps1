@@ -199,6 +199,9 @@ $script:LangStrings = @{
     PathNotFound = 'Файл не найден'
     PathWrongName = 'Нужен MuMuManager.exe'
     PathOk = 'Путь корректен'
+    RestoreConfig = 'Восстановить customer_config'
+    RestoreConfigDone = 'customer_config.json восстановлен из .bak'
+    RestoreConfigMissing = 'Резервная копия .bak не найдена'
     UpdateSourceGithubHint = 'Обновление с GitHub (основной источник)'
     UpdateSourceCdnHint = 'Обновление через CDN jsDelivr (быстрее при блокировках)'
     UpdateSourceDepotHint = 'Обновление через depot.dev (CI-артефакты)'
@@ -303,6 +306,9 @@ $script:LangStrings = @{
     PathNotFound = 'File not found'
     PathWrongName = 'Must be MuMuManager.exe'
     PathOk = 'Path is valid'
+    RestoreConfig = 'Restore customer_config'
+    RestoreConfigDone = 'customer_config.json restored from .bak'
+    RestoreConfigMissing = 'No .bak backup found'
     UpdateSourceGithubHint = 'Update from GitHub (primary source)'
     UpdateSourceCdnHint = 'Update via jsDelivr CDN (faster when blocked)'
     UpdateSourceDepotHint = 'Update via depot.dev (CI artifacts)'
@@ -3241,6 +3247,8 @@ function Show-SettingsWindow {
 
     <TextBlock x:Name="SetStatus" Grid.Row="2" Margin="4,10,0,0" FontSize="12" Foreground="#B8BCC8"
                 Text="Изменения сохраняются сразу и проверяются чтением обратно"/>
+    <Button x:Name="SetRestoreCfg" Grid.Row="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Content="Восстановить customer_config" Style="{StaticResource RowBtn}" Padding="12,4" Margin="0,6,0,0"/>
   </Grid>
 </Window>
 '@
@@ -3250,6 +3258,20 @@ function Show-SettingsWindow {
     $win.Owner = $window
     $win.FindName('SetTitle').Text = 'Настройки устройства'
     $win.FindName('SetSub').Text = ("{0} · инстанс {1} · самые важные ключи MuMu" -f $DeviceName, $Index)
+    $restoreCfgBtn = $win.FindName('SetRestoreCfg')
+    if ($restoreCfgBtn) {
+        $restoreCfgBtn.Content = (L 'RestoreConfig')
+        $restoreCfgBtn.Add_Click({
+            $folder = Get-InstanceFolder -Index $script:SettingsIndex -Thumb ''
+            $cfgPath = if ($folder) { Join-Path $folder 'configs\customer_config.json' } else { '' }
+            if (-not ($cfgPath -and (Test-Path -LiteralPath ($cfgPath + '.bak')))) {
+                Set-SettingsStatus (L 'RestoreConfigMissing') '#E0B34C'
+                return
+            }
+            Restore-CustomerConfigBackup -Index $script:SettingsIndex
+            Set-SettingsStatus (L 'RestoreConfigDone') '#5BE39B'
+        })
+    }
 
     $script:SettingsIndex = $Index
     $script:SettingsStatusText = $win.FindName('SetStatus')

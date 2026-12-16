@@ -1156,6 +1156,18 @@ Describe '[FPS] frame rate setting (wiring)' {
         $t | Should -Match "\.bak"
     }
 
+    It 'the menu wires [RC] to Restore-CustomerConfigBackupMenu' {
+        $src = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw
+        ($src -match "'rc' \{ Restore-CustomerConfigBackupMenu \}") | Should -Be $true
+        ($src -match '\[RC\] Restore customer_config\.json') | Should -Be $true
+        $f = $script:ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Restore-CustomerConfigBackupMenu'
+        }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        $f.Extent.Text | Should -Match 'Restore-CustomerConfigBackup'
+    }
+
     It 'the menu wires [FPS] to Set-FrameRate and documents it' {
         $src = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw
         ($src -match "'fps' \{ Set-FrameRate \}") | Should -Be $true

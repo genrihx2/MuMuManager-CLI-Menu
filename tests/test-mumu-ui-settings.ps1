@@ -64,4 +64,11 @@ Describe 'mumu-ui.ps1 Show-AppSettingsWindow' {
         $script:region | Should -Match 'IsDefault\s*=\s*\$true'
         $script:region | Should -Match 'IsCancel\s*=\s*\$true'
     }
+
+    It 'device settings window has a restore customer_config button' {
+        $raw = [System.IO.File]::ReadAllText($script:uiPath)
+        $raw | Should -Match 'SetRestoreCfg'
+        $raw | Should -Match 'Restore-CustomerConfigBackup'
+        $raw | Should -Match 'RestoreConfig'
+    }
 }
