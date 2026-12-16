@@ -9,6 +9,7 @@
         'PSUseDeclaredVarsMoreThanAssignments'
         'PSUseApprovedVerbs'
         'PSAvoidUsingPositionalParameters'
+        'PSAvoidGlobalVars'
     )
 
     # Compatibility gate: the project ships as "PowerShell 5.1+" (README
