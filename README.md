@@ -1410,6 +1410,7 @@ mumu-menu.cmd
   [RT] Enable / disable root (instance)
   [VE] Virtual environment (enable/disable/remove)
   [FPS] Set frame rate (30/60/90/120/144/240/uncapped)
+  [RC] Restore customer_config.json from .bak
   [8] Install APK
   [AK] Install APKM (split bundle)
   [9] Uninstall app
