@@ -3245,10 +3245,16 @@ function Show-SettingsWindow {
       </ScrollViewer>
     </Grid>
 
-    <TextBlock x:Name="SetStatus" Grid.Row="2" Margin="4,10,0,0" FontSize="12" Foreground="#B8BCC8"
+    <Grid Grid.Row="2" Margin="0,10,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock x:Name="SetStatus" Grid.Column="0" VerticalAlignment="Center" Margin="4,0,8,0" FontSize="12" Foreground="#B8BCC8" TextWrapping="Wrap"
                 Text="Изменения сохраняются сразу и проверяются чтением обратно"/>
-    <Button x:Name="SetRestoreCfg" Grid.Row="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-            Content="Восстановить customer_config" Style="{StaticResource RowBtn}" Padding="12,4" Margin="0,6,0,0"/>
+      <Button x:Name="SetRestoreCfg" Grid.Column="1" VerticalAlignment="Center"
+            Content="Восстановить customer_config" Style="{StaticResource RowBtn}" Padding="12,4"/>
+    </Grid>
   </Grid>
 </Window>
 '@
