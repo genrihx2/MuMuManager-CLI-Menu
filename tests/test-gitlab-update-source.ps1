@@ -85,7 +85,7 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
 
     It 'builds git and curl proxy arguments, rejects bad proxy values' {
         (Get-GitProxyArgs -ProxyUrl 'http://proxy.local:3128') -join ' ' | Should -Be '-c http.proxy=http://proxy.local:3128'
-        (Get-CurlProxyArgs -ProxyUrl 'socks5://127.0.0.1:1080') -join ' ' | Should -Be '--proxy socks5://127.0.0.1:1080'
+        (Get-CurlProxyArgs -ProxyUrl 'socks5://127.0.0.1:1080') -join ' ' | Should -Be '--proxy socks5://127.0.0.1:1080' # DevSkim: ignore DS162092
         (Get-GitProxyArgs -ProxyUrl 'not a proxy') | Should -BeNullOrEmpty
         (Get-CurlProxyArgs -ProxyUrl '') | Should -BeNullOrEmpty
     }
@@ -108,7 +108,7 @@ Describe 'bootstrap-update.ps1 GitLab source and git proxy' {
     }
 
     It 'rejects a non-https remote URL without calling the network' {
-        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1') -BaseUrl 'http://gitlab.example.com' -Project 'group/project' -Token '' -ProxyUrl ''
+        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1') -BaseUrl 'http://gitlab.example.com' -Project 'group/project' -Token '' -ProxyUrl '' # DevSkim: ignore DS137138
         $r | Should -BeNullOrEmpty
     }
 

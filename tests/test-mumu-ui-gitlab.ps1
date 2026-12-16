@@ -1,4 +1,4 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
 
 <#
     Pester tests for the self-hosted GitLab update source and git proxy

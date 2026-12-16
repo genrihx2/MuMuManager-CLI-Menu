@@ -1391,7 +1391,7 @@ function Get-GitLabApiBase {
     if (-not $BaseUrl) { return '' }
     $b = $BaseUrl.Trim().TrimEnd('/')
     if ($b -match '^https://[^\s''"<>]+$') { return $b }
-    if ($b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { return $b }
+    if ($b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { return $b } # DevSkim: ignore DS137138,DS162092
     return ''
 }
 function Invoke-GitLabApiGet {
@@ -1442,7 +1442,7 @@ function Get-GitLabUpdateBundle {
     }
     $base = Get-GitLabApiBase -BaseUrl $BaseUrl
     if (-not $base) {
-        Write-Host '  GitLab URL is missing or not https (http is allowed only for localhost) - rejected.' -ForegroundColor Yellow
+        Write-Host '  GitLab URL is missing or not https (http is allowed only for localhost) - rejected.' -ForegroundColor Yellow # DevSkim: ignore DS162092
         return $null
     }
     if (-not $Project) {

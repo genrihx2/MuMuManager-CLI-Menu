@@ -1989,7 +1989,7 @@ function Get-GitLabTokenApiBase {
         if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
             $sj = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
             $b = ([string]$sj.GitLabUrl).Trim().TrimEnd('/')
-            if ($b -match '^https://[^\s''"<>]+$' -or $b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { $base = $b }
+            if ($b -match '^https://[^\s''"<>]+$' -or $b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { $base = $b } # DevSkim: ignore DS137138,DS162092
         }
     } catch { Write-Debug "GitLab token API base read failed: $($_.Exception.Message)" }
     return $base
@@ -10799,7 +10799,7 @@ function Get-GitLabRepoDownloadSettings {
         $sj = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
         $b = ([string]$sj.GitLabUrl).Trim().TrimEnd('/')
         if ($b) {
-            if ($b -match '^https://[^\s''"<>]+$' -or $b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { $result.BaseUrl = $b }
+            if ($b -match '^https://[^\s''"<>]+$' -or $b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$') { $result.BaseUrl = $b } # DevSkim: ignore DS137138,DS162092
             else { $result.BaseUrl = '' }
         }
         $p = ([string]$sj.GitLabProject).Trim().Trim('/')
@@ -10902,7 +10902,7 @@ function Download-Repository {
         $repoSettings = Get-GitLabRepoDownloadSettings
         if ($useGitLab) {
             if (-not $repoSettings.BaseUrl) {
-                Write-Host '  GitLab URL is missing or not https (http is allowed only for localhost) - fill it in the settings window.' -ForegroundColor Red
+                Write-Host '  GitLab URL is missing or not https (http is allowed only for localhost) - fill it in the settings window.' -ForegroundColor Red # DevSkim: ignore DS162092
                 return
             }
             if (-not $repoSettings.Project) {

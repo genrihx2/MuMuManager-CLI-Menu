@@ -1,3 +1,4 @@
+# PSScriptAnalyzer -Disable PSAvoidGlobalVars
 #requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
 
 <#
