@@ -1705,17 +1705,19 @@ function Convert-InstanceRows {
         # state check, or a player state that reports an error/crash.
         $broken = $false
         $reason = ''
+        $hasAndroidProp = $inst.PSObject.Properties.Name -contains 'is_android_started'
+        $hasProcessProp = $inst.PSObject.Properties.Name -contains 'is_process_started'
         if ([string]::IsNullOrWhiteSpace([string]$inst.android_version)) {
             $broken = $true; $reason = 'отсутствует версия Android'
         } elseif ([string]$inst.player_state -match '(?i)error|crash|abnormal|fail') {
             $broken = $true; $reason = ("ошибка player_state: {0}" -f $inst.player_state)
-        } elseif ($state -in @('running','start_finished','starting') -and $inst.is_android_started -ne $true) {
+        } elseif ($hasAndroidProp -and $state -in @('running','start_finished','starting') -and $inst.is_android_started -ne $true) {
             $broken = $true; $reason = 'Android не запущен (проверка состояния не удалась)'
-        } elseif ($state -in @('starting','start_finished') -and $inst.is_process_started -ne $true) {
+        } elseif ($hasProcessProp -and $state -in @('starting','start_finished') -and $inst.is_process_started -ne $true) {
             $broken = $true; $reason = 'процесс не запущен (проверка состояния не удалась)'
         } elseif ($state -notin @('running','starting','start_finished','stopped','shutting_down','shutting')) {
             $broken = $true; $reason = ("неизвестное состояние: {0}" -f $state)
-        } elseif ($inst.is_android_started -eq $true -and $state -eq 'stopped') {
+        } elseif ($hasAndroidProp -and $inst.is_android_started -eq $true -and $state -eq 'stopped') {
             $broken = $true; $reason = 'несовпадение состояния: Android работает, но состояние stopped'
         }
         $rows += [pscustomobject]@{
