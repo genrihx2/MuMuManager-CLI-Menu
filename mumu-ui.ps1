@@ -375,7 +375,10 @@ function Load-UiSettings {
     try {
         if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return }
         $raw = [System.IO.File]::ReadAllText($script:SettingsFile)
-        $obj = $raw | ConvertFrom-Json
+        try { $obj = $raw | ConvertFrom-Json } catch {
+            $repaired = $raw -replace '\\([^"\\/bfnrtu])', '\\$1'
+            $obj = $repaired | ConvertFrom-Json
+        }
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
         if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot' -or $obj.UpdateSource -eq 'gitflic' -or $obj.UpdateSource -eq 'gitlab')) { $script:UpdateSource = $obj.UpdateSource }
@@ -420,8 +423,14 @@ function Get-InstanceNote {
     try {
         if (-not $script:SettingsFile) { return '' }
         if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return '' }
-        $obj = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
-        if ($obj.Notes -and $obj.Notes.PSObject.Properties.Name -contains $Index) { return [string]$obj.Notes.$Index }
+        $raw = [System.IO.File]::ReadAllText($script:SettingsFile)
+        $obj = $raw | ConvertFrom-Json
+        $notes = $obj.Notes
+        if ($notes -is [System.Collections.IDictionary]) {
+            if ($notes.Contains($Index)) { return [string]$notes[$Index] }
+        } elseif ($notes -is [System.Management.Automation.PSObject]) {
+            if ($notes.PSObject.Properties.Name -contains $Index) { return [string]$notes.$Index }
+        }
     } catch { Write-UiError "Get-InstanceNote failed: $($_.Exception.Message)" }
     return ''
 }
@@ -430,8 +439,14 @@ function Get-InstanceTags {
     try {
         if (-not $script:SettingsFile) { return @() }
         if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return @() }
-        $obj = [System.IO.File]::ReadAllText($script:SettingsFile) | ConvertFrom-Json
-        if ($obj.Tags -and $obj.Tags.PSObject.Properties.Name -contains $Index) { return @($obj.Tags.$Index) }
+        $raw = [System.IO.File]::ReadAllText($script:SettingsFile)
+        $obj = $raw | ConvertFrom-Json
+        $tags = $obj.Tags
+        if ($tags -is [System.Collections.IDictionary]) {
+            if ($tags.Contains($Index)) { return @($tags[$Index]) }
+        } elseif ($tags -is [System.Management.Automation.PSObject]) {
+            if ($tags.PSObject.Properties.Name -contains $Index) { return @($tags.$Index) }
+        }
     } catch { Write-UiError "Get-InstanceTags failed: $($_.Exception.Message)" }
     return @()
 }
@@ -449,17 +464,18 @@ function Save-InstanceMeta {
         }
         if (-not $obj.Contains('Notes') -or $null -eq $obj['Notes']) { $obj['Notes'] = [ordered]@{} }
         if (-not $obj.Contains('Tags') -or $null -eq $obj['Tags']) { $obj['Tags'] = [ordered]@{} }
-        # Convert PSCustomObject to hashtable if needed
-        if ($obj['Notes'] -is [System.Management.Automation.PSCustomObject]) {
+        # Normalize Notes/Tags to hashtables regardless of what was on disk (PSCustomObject,
+        # array, scalar or null all become an empty dictionary so indexing never throws).
+        foreach ($key in @('Notes', 'Tags')) {
+            $val = $obj[$key]
+            if ($val -is [System.Collections.IDictionary]) { continue }
             $ht = [ordered]@{}
-            foreach ($p in $obj['Notes'].PSObject.Properties) { $ht[$p.Name] = $p.Value }
-            $obj['Notes'] = $ht
+            if ($val -is [System.Management.Automation.PSObject]) {
+                foreach ($p in $val.PSObject.Properties) { $ht[[string]$p.Name] = $p.Value }
+            }
+            $obj[$key] = $ht
         }
-        if ($obj['Tags'] -is [System.Management.Automation.PSCustomObject]) {
-            $ht = [ordered]@{}
-            foreach ($p in $obj['Tags'].PSObject.Properties) { $ht[$p.Name] = $p.Value }
-            $obj['Tags'] = $ht
-        }
+        if ([string]::IsNullOrWhiteSpace($Index)) { return }
         $obj['Notes'][$Index] = $Note
         $obj['Tags'][$Index] = @($Tags)
         $json = $obj | ConvertTo-Json -Compress -Depth 5
@@ -1640,7 +1656,13 @@ function Convert-InstanceRows {
     param($InfoJson, $FpsJson)
     if (-not (Get-Command L -ErrorAction SilentlyContinue)) { function L { param($Key) $Key } }
     $json = $null
-    try { $json = $InfoJson | ConvertFrom-Json } catch { Write-UiError "instance info is not JSON: $($_.Exception.Message)" }
+    $txt = [string]$InfoJson
+    if ([string]::IsNullOrWhiteSpace($txt)) { return @() }
+    try { $json = $txt | ConvertFrom-Json } catch {
+        if ($txt.TrimStart().StartsWith('{') -or $txt.TrimStart().StartsWith('[')) {
+            Write-UiError "instance info is not JSON: $($_.Exception.Message)"
+        }
+    }
     if (-not $json) { return @() }
     $fpsMap = @{}
     $fpsFlat = $null
@@ -2635,7 +2657,7 @@ function Sync-BridgeCardToCustomerConfig {
         try { Copy-Item -LiteralPath $cfgPath -Destination $backupPath -Force } catch { Write-UiError "customer_config backup failed: $($_.Exception.Message)" }
         $raw = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false)))
         $cfg = $raw | ConvertFrom-Json
-        if (-not $cfg.customer) {
+        if (-not ($cfg.customer -is [System.Management.Automation.PSObject]) -or ($cfg.customer -is [string]) -or ($cfg.customer -is [System.Collections.IEnumerable] -and -not ($cfg.customer -is [System.Collections.IDictionary]))) {
             $cfg | Add-Member -MemberType NoteProperty -Name customer -Value ([pscustomobject]@{}) -Force
         }
         if (-not ($cfg.customer.PSObject.Properties.Name -contains 'network_current_bridge_card')) {
@@ -2659,7 +2681,11 @@ function Sync-BridgeModeToCustomerConfig {
         try {
             $cardOut = (& $script:Mgr setting -v $script:SettingsIndex -k net_bridge_card 2>$null | Out-String).Trim()
             if ($cardOut -match '"net_bridge_card"\s*:\s*"([^"]*)"') { $card = $Matches[1] }
-        } catch { Write-UiError "bridge card read failed: $($_.Exception.Message)" }
+        } catch {
+            # MuMuManager may be unavailable or the wrong architecture for this
+            # host; the bridge card is optional, so swallow the failure quietly.
+            Write-Debug "bridge card read failed: $($_.Exception.Message)"
+        }
         if ($DryRun -or -not $PSCmdlet.ShouldProcess($cfgPath, 'Write customer_config.json')) {
             if ($DryRun) {
                 Write-Host ("Dry run: would set network_bridge_opened='{0}', bridge_mode='{1}' in {2}" -f $(if ($Enabled) { 'true' } else { 'false' }), $(if ($Enabled) { '1' } else { '0' }), $cfgPath)
@@ -2671,7 +2697,7 @@ function Sync-BridgeModeToCustomerConfig {
         try { Copy-Item -LiteralPath $cfgPath -Destination $backupPath -Force } catch { Write-UiError "customer_config backup failed: $($_.Exception.Message)" }
         $raw = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false)))
         $cfg = $raw | ConvertFrom-Json
-        if (-not $cfg.customer) {
+        if (-not ($cfg.customer -is [System.Management.Automation.PSObject]) -or ($cfg.customer -is [string]) -or ($cfg.customer -is [System.Collections.IEnumerable] -and -not ($cfg.customer -is [System.Collections.IDictionary]))) {
             $cfg | Add-Member -MemberType NoteProperty -Name customer -Value ([pscustomobject]@{}) -Force
         }
         if (-not ($cfg.customer.PSObject.Properties.Name -contains 'network_bridge_opened')) {
@@ -2681,10 +2707,10 @@ function Sync-BridgeModeToCustomerConfig {
             $cfg.customer | Add-Member -MemberType NoteProperty -Name network_current_bridge_card -Value '' -Force
         }
         $cfg.customer.network_bridge_opened = if ($Enabled) { 'true' } else { 'false' }
-        if (-not $cfg.nxdevice) {
+        if (-not ($cfg.nxdevice -is [System.Management.Automation.PSObject]) -or ($cfg.nxdevice -is [string]) -or ($cfg.nxdevice -is [System.Collections.IEnumerable] -and -not ($cfg.nxdevice -is [System.Collections.IDictionary]))) {
             $cfg | Add-Member -MemberType NoteProperty -Name nxdevice -Value ([pscustomobject]@{}) -Force
         }
-        if (-not $cfg.nxdevice.network_setting) {
+        if (-not ($cfg.nxdevice.network_setting -is [System.Management.Automation.PSObject]) -or ($cfg.nxdevice.network_setting -is [string]) -or ($cfg.nxdevice.network_setting -is [System.Collections.IEnumerable] -and -not ($cfg.nxdevice.network_setting -is [System.Collections.IDictionary]))) {
             $cfg.nxdevice | Add-Member -MemberType NoteProperty -Name network_setting -Value ([pscustomobject]@{}) -Force
         }
         if (-not ($cfg.nxdevice.network_setting.PSObject.Properties.Name -contains 'bridge_mode')) {
