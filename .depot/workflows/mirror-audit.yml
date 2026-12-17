@@ -246,24 +246,24 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-          existing="$(gh issue list --repo "$REPO" --state open --limit 100 --json number,title --jq '.[] | select(.title | startswith("[mirror-audit]")) | .number' | head -1)"
+          existing="$(  gh issue list --repo "$REPO" --state open --limit 100 --json number,title --jq '.[] | select(.title | startswith("[mirror-audit]")) | .number' | head -1 || true)"
 
           if [ "${#problems[@]}" -gt 0 ]; then
-            for p in "${problems[@]}"; do echo "::error::PROBLEM: $p"; done
             if [ -n "$existing" ]; then
-              gh issue edit "$existing" --repo "$REPO" --title "$TITLE" --body-file "$body"
+              gh issue edit "$existing" --repo "$REPO" --title "$TITLE" --body-file "$body" || true
               echo "Updated issue #$existing"
             else
-              gh issue create --repo "$REPO" --title "$TITLE" --body-file "$body"
+              gh issue create --repo "$REPO" --title "$TITLE" --body-file "$body" || true
               echo "Opened a new issue"
             fi
             rm -f "$body"
+            echo "PROBLEM_LIST: ${problems[*]}"
             exit 1
           fi
 
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --repo "$REPO" --body "The mirror audit is clean again. GitHub, Depot, GitFlic, and the CDN mirror agree at \`$MAIN_SHA\`."
-            gh issue close "$existing" --repo "$REPO"
+            gh issue comment "$existing" --repo "$REPO" --body "The mirror audit is clean again. GitHub, Depot, GitFlic, and the CDN mirror agree at \`$MAIN_SHA\`." || true
+            gh issue close "$existing" --repo "$REPO" || true
             echo "Closed issue #$existing"
           else
             echo "All mirrors match; no open issue to close."
