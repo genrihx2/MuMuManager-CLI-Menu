@@ -79,7 +79,12 @@ try {
     Get-ChildItem -LiteralPath $fixture | ForEach-Object { Write-Host "  $($_.Name)" }
 
     # --- 2. Run the same suite on the requested engines --------------------
-    $engines = if ($Engine -eq 'pwsh') { @('pwsh.exe') } else { @('powershell.exe', 'pwsh.exe') }
+    if ($Engine -eq 'pwsh') {
+        $engines = @('pwsh.exe', 'pwsh') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
+    } else {
+        $engines = @('powershell.exe', 'pwsh.exe', 'pwsh') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
+        if (-not $engines) { $engines = @('pwsh') }
+    }
     $failed = @()
     foreach ($exe in $engines) {
         Write-Host ""
