@@ -59,7 +59,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.118'
+$scriptVer = '10.4.119'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -3761,7 +3761,7 @@ function Test-InstallationIntegrity {
             }
         }
 
-        $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+        $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
         $verFile = Join-Path $ScriptDir '.version'
         $localTag = ''
         if (Test-Path -LiteralPath $verFile) {
@@ -3896,7 +3896,7 @@ function Test-ReleaseZip {
         [Parameter(Mandatory = $true)] [string]$ExpectedTag,
         [string]$SidecarPath = "$ZipPath.sha256"
     )
-    $expectedFiles = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', '.version', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+    $expectedFiles = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', '.version', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
     $checks = @()
     $ok = $true
     $zipVer = ''
@@ -4069,7 +4069,7 @@ function Show-InstallVerify {
 function Repair-Installation {
     param([string]$Tag, [string[]]$BadFiles)
     # Whitelist: repair never writes a file the release itself ships.
-    $bad = @($BadFiles | Where-Object { $_ -match '^(mumu-menu\.ps1|SKILL\.md|README\.md|bootstrap-update\.ps1|Watch-MumuConnections\.ps1|Test-MumuTunnelAB\.ps1|Diag-MumuNx\.ps1|mmor-run\.ps1|\.version)$' })
+    $bad = @($BadFiles | Where-Object { $_ -match '^(mumu-menu\.ps1|SKILL\.md|README\.md|bootstrap-update\.ps1|Watch-MumuConnections\.ps1|Test-MumuTunnelAB\.ps1|Diag-MumuNx\.ps1|mmor-run\.ps1|mumu-token-manager\.ps1|\.version)$' })
     if (-not $Tag -or $bad.Count -eq 0) {
         Write-Host '  Repair: nothing to repair (no recognized files requested).' -ForegroundColor DarkGray
         return $false
@@ -4226,7 +4226,7 @@ function Show-UpdatePlan {
         [AllowEmptyString()] [string]$LocalTag
     )
 
-    $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+    $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
     $present = 0
     $updateSize = 0
     foreach ($f in $files) {
@@ -4630,7 +4630,7 @@ function Update-FromGitHub {
     # joined in v10.3.0), so [U] can
     # deliver files introduced after v1.22.45 (diagnostics trio) to existing
     # installs. .version is written by the updater itself after a verified run.
-    $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+    $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
 
     # Updates are sourced ONLY from tagged GitHub Releases, never from the
     # mutable main branch. Get-RemoteFile closes over the resolved tag.
@@ -6663,7 +6663,7 @@ function Get-ProblemFindings {
 # The shipped file set: what update deploys, what a backup holds, what a
 # rollback restores. One literal, so the three can never drift apart.
 # $script: scope - the helpers read it after dot-sourcing.
-$script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+$script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
 
 function Get-BackupFolders {
     # Lists rollback candidates: backup\YYYYMMDD_HHMMSS directories, newest

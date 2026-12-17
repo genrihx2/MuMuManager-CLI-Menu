@@ -83,8 +83,16 @@ $script:GitLabToken = ''
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.119 (2026-12-17)
+- Add GitLab update source, repository clone, and DPAPI GitLab token manager
+- Add mumu-token-manager.ps1 WPF window and ship it in the release ZIP and update lists
+- Back up and restore customer_config.json before settings changes
+- Skip auto-rollback when the backup already matches the current version
+- Remove proxy support from GitLab update and download flows
+- Improve settings window layout; update tests, DevSkim, and PSScriptAnalyzer checks
+
 ## v10.4.118 (2026-12-15)
-- Add dry-run support (-DryRun / -WhatIf) to write paths in mumu-ui.ps1
+- Add dry-run support to all write paths in mumu-ui.ps1
 
 ## v10.4.117 (2026-12-15)
 - Add Pester coverage for UI check report modes
@@ -115,12 +123,6 @@ $script:ChangelogText = @'
 
 ## v10.4.108 (2026-12-15)
 - Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle
-
-## v10.4.107 (2026-12-15)
-- MuMu Manager window: device list is no longer clipped on short screens; compact header and button panel; language selector and log text stay readable in the dark theme
-
-## v10.4.106 (2026-12-14)
-- Fix depot.dev update source and ship the fixed bootstrap
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'

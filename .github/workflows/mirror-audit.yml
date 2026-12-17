@@ -153,7 +153,7 @@ jobs:
 
           # jsDelivr refuses .cmd files (403); the updater uses the raw GitHub
           # fallback for those. Everything else must match at the exact commit.
-          CDN_FILES=(mumu-menu.ps1 mumu-menu.cjs SKILL.md README.md bootstrap-update.ps1 Watch-MumuConnections.ps1 Test-MumuTunnelAB.ps1 Diag-MumuNx.ps1 mmor-run.ps1 mumu-f11-probe.ps1 mumu-ui.ps1 .version)
+          CDN_FILES=(mumu-menu.ps1 mumu-menu.cjs SKILL.md README.md bootstrap-update.ps1 Watch-MumuConnections.ps1 Test-MumuTunnelAB.ps1 Diag-MumuNx.ps1 mmor-run.ps1 mumu-f11-probe.ps1 mumu-token-manager.ps1 mumu-ui.ps1 .version)
           cdn_bad=0
           cdn_fail_streak=0
           for f in "${CDN_FILES[@]}"; do

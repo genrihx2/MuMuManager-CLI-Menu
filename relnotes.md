@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.118 | 2026-12-15 | Latest |
+| v10.4.119 | 2026-12-17 | Latest |
+| v10.4.118 | 2026-12-15 | - |
 | v10.4.117 | 2026-12-15 | - |
 | v10.4.116 | 2026-12-15 | - |
 | v10.4.115 | 2026-12-15 | - |
@@ -138,6 +139,16 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.119 (2026-12-17)
+
+- Add GitLab update source, repository clone, and DPAPI GitLab token manager
+- Add `mumu-token-manager.ps1` WPF window and ship it in the release ZIP and update lists
+- Back up and restore `customer_config.json` before settings changes
+- Skip auto-rollback when the backup already matches the current version
+- Remove proxy support from GitLab update and download flows
+- Improve settings window layout; update tests, DevSkim, and PSScriptAnalyzer checks
+- Tests: Pester and PSScriptAnalyzer checks pass in CI.
 
 ## v10.4.118 (2026-12-15)
 

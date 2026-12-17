@@ -383,6 +383,7 @@ try {
         'Diag-MumuNx.ps1'           = "# diag`n"
         'mmor-run.ps1'         = "# mmor`n"
         'mumu-f11-probe.ps1'   = "# f11`n"
+                'mumu-token-manager.ps1' = "# tokens`n"
         'mumu-ui.ps1'          = "# ui`n"
         'mumu-ui.cmd'          = "launcher`n"
         'bootstrap-update.cmd' = "launcher`n"
@@ -414,6 +415,7 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $vDir 'Diag-MumuNx.ps1'), "# diag`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir 'mmor-run.ps1'), "# mmor`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir 'mumu-f11-probe.ps1'), "# f11`n", $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $vDir 'mumu-token-manager.ps1'), "# tokens`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir 'mumu-ui.ps1'), "# ui`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir 'mumu-ui.cmd'), "launcher`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir 'bootstrap-update.cmd'), "launcher`n", $utf8NoBom)
@@ -489,6 +491,7 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $vDir2 'Diag-MumuNx.ps1'), "# diag`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir2 'mmor-run.ps1'), "# mmor`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir2 'mumu-f11-probe.ps1'), "# f11`n", $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $vDir2 'mumu-token-manager.ps1'), "# tokens`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir2 'mumu-ui.ps1'), "# ui`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir2 'mumu-ui.cmd'), "launcher`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $vDir2 'bootstrap-update.cmd'), "launcher`n", $utf8NoBom)
@@ -531,6 +534,7 @@ try {
                 'Diag-MumuNx.ps1'      = "# diag`n"
                 'mmor-run.ps1'         = "# mmor`n"
                 'mumu-f11-probe.ps1'   = "# f11`n"
+                'mumu-token-manager.ps1' = "# tokens`n"
                 'mumu-ui.ps1'          = "# ui`n"
                 'mumu-ui.cmd'          = "launcher`n"
                 'bootstrap-update.cmd' = "launcher`n"
@@ -560,7 +564,7 @@ try {
     $r1 = Test-ReleaseZip -ZipPath $zipOk -ExpectedTag 'v1.19.6'
     Assert-True -Name 'correct ZIP passes all checks' -Condition ($r1.Ok) -Detail ($r1.Checks -join ' // ')
     Assert-True -Name 'sidecar sha256 matched exactly' -Condition ($r1.ZipHash -eq $r1.SidecarHash) -Detail ($r1.Checks -join ' // ')
-    Assert-True -Name 'file set check present and OK' -Condition (@($r1.Checks) -contains 'file set: OK (14 files)') -Detail ($r1.Checks -join ' // ')
+    Assert-True -Name 'file set check present and OK' -Condition (@($r1.Checks) -contains 'file set: OK (15 files)') -Detail ($r1.Checks -join ' // ')
     Assert-True -Name 'scriptVer read from archive matches tag' -Condition ($r1.ZipVersion -eq '1.19.6') -Detail ($r1.Checks -join ' // ')
 
     # Case 2: tampered archive (byte flip after sidecar) -> sha256 must fail

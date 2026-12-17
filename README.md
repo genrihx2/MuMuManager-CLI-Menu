@@ -41,6 +41,7 @@
 - 🛡️ Менеджер depot-токена (DPAPI-шифрование) — встроен в `mumu-menu.ps1` (`Show-DepotTokenMenu`, клавиша меню `[DT]`, без companion-файлов): токены depot.dev (`org-token`, `project-token`, `pull-token`) хранятся зашифрованными через DPAPI (CurrentUser) в `.depot-tokens/`. Прочитать токен в память из меню: `$env:DEPOT_TOKEN = Get-DepotToken -Type org-token`.
 - 🛡️ Менеджер GitFlic-токена (DPAPI-шифрование) — встроенная функция `Show-GitFlicTokenMenu` в `mumu-menu.ps1`: личный API-токен gitflic.ru хранится зашифрованным через DPAPI (CurrentUser) в `.gitflic-tokens/`. Пункт меню `[GF]` работает и без отдельного файла рядом. Прочитать токен в память: `$token = Get-GitFlicToken -Type api-token` (функция тоже встроена).
 - 🛡️ Менеджер GitLab-токена (DPAPI-шифрование) — встроенная функция `Show-GitLabTokenMenu` в `mumu-menu.ps1`: токен GitLab (личный, проектный или групповой access token с правом `api`/`read_api`) хранится зашифрованным через DPAPI (CurrentUser) в `.gitlab-tokens/`. Пункт меню `[GL]` работает без отдельного файла рядом; токен используется для клона из GitLab и как запасной вариант для источника обновлений, если поле «Токен GitLab» в настройках пустое. Прочитать токен в память: `$token = Get-GitLabToken -Type api-token`.
+- 🛡️ Отдельное окно менеджера токенов — `mumu-token-manager.ps1` (WPF, входит в релизный ZIP): запуск `pwsh -NoProfile -STA -File mumu-token-manager.ps1`. Показывает, сохраняет и удаляет токены GitHub, GitLab, Depot (`org-token`, `project-token`, `pull-token`) и Archil (`api-key`, `mount-token`) в тех же DPAPI-хранилищах, что и `mumu-menu.ps1`; plaintext на диск не пишется.
 - ⚙️ Depot CI — `.depot/workflows/`: быстрые Linux-проверки (`lint.yml` — actionlint + shellcheck, `repo-hygiene.yml` — orphan-files) идут на Depot, а Windows-задачи и релизы остаются в GitHub Actions. Обновить копии: `depot ci migrate workflows --yes --overwrite`; прогнать локально: `depot ci run --workflow .depot/workflows/lint.yml`. `update-bundle.yml` собирает ZIP со всеми файлами обновления и `update-bundle.sha256`, поэтому в настройках появился третий источник обновлений — **depot.dev**: `bootstrap-update.ps1 -Source depot` скачивает этот артефакт через Depot CLI и проверяет каждый файл по SHA-256 (нужны Depot CLI и org-token, иначе тихий откат на GitHub). Четвёртый источник — **gitflic.ru** (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu): `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и проверяет клон перед установкой — все файлы на месте, `.version` корректен и совпадает с `$scriptVer` в `mumu-menu.ps1`, а если в репозитории лежит `update-bundle.sha256`, каждый файл сверяется с ним байт-в-байт; анонимный клон идёт первым, сохранённый GitFlic-токен ([GF]) — только спасательная попытка, неполный репозиторий откатывается на GitHub. Пятый источник — **GitLab** (https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu): `bootstrap-update.ps1 -Source gitlab` получает последний тег (или ветку по умолчанию) и файлы через GitLab API v4; адрес, проект и токен задаются в окне настроек (`GitLabUrl`, `GitLabProject`, `GitLabToken`), токен передаётся только в заголовке `PRIVATE-TOKEN`, запросы и git идут через необязательный прокси из `ProxyUrl`; перед установкой проверяются полнота набора файлов, версия и `update-bundle.sha256`, при сбое — откат на GitHub. По умолчанию указано зеркало `gitlab.com/mumumanager-cli/mumu-manager-cli-menu`.
 - 📊 Информация о версиях
 - ⚡ Автообновление из GitHub
@@ -103,6 +104,8 @@ cd .\mumu-manager-cli-menu                    # скрипт лежит здес
 ```
 
 Клавиши меню `[DT]` (менеджер токенов Depot), `[AT]` (менеджер токенов Archil) и `[GF]` (GitFlic token manager) встроены прямо в `mumu-menu.ps1` и работают даже в однофайловой копии — companion-файлы не нужны.
+
+Для управления всеми токенами в одном окне `mumu-token-manager.ps1` входит в релизный ZIP и лежит рядом с меню — отдельное WPF-окно: `pwsh -NoProfile -STA -File mumu-token-manager.ps1`. Оно читает и пишет те же DPAPI-хранилища (`.github-token.dpapi`, `.gitlab-tokens/`, `.depot-tokens/`, `.archil-tokens/`), что и `mumu-menu.ps1`.
 
 `git clone` без второго аргумента создаёт папку с именем репозитория, поэтому в папке, куда вы клонировали, скрипта нет: `cd C:\test` и затем `.\mumu-menu.ps1` дадут «не является внутренней или внешней командой». Либо перейдите в созданную подпапку (как выше), либо задайте имя сразу: `git clone https://github.com/genrihx2/MuMuManager-CLI-Menu.git C:\test\MuMuMenu`, затем `cd C:\test\MuMuMenu`.
 
@@ -279,6 +282,18 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.119 (17.12.2026)
+
+- Add GitLab update source, repository clone, and DPAPI GitLab token manager
+- Add `mumu-token-manager.ps1` WPF window and ship it in the release ZIP and update lists
+- Back up and restore `customer_config.json` before settings changes
+- Skip auto-rollback when the backup already matches the current version
+- Remove proxy support from GitLab update and download flows
+- Improve settings window layout; update tests, DevSkim, and PSScriptAnalyzer checks
+- Tests: Pester and PSScriptAnalyzer checks pass in CI.
+
+**EN summary (v10.4.119):** Add GitLab update source and token manager; ship WPF token manager in release ZIP; skip auto-rollback at backup; remove GitLab proxy. Tests: CI green.
 
 ### v10.4.118 (15.12.2026)
 
@@ -1259,6 +1274,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.119 | 17.12.2026 | Add GitLab source and token manager; ship it in release ZIP |
 | v10.4.118 | 15.12.2026 | Add dry-run support to write paths Pester 540 passed / 0 failed |
 | v10.4.117 | 15.12.2026 | Add Pester coverage for UI check report modes Pester 436 passed / 0 failed |
 | v10.4.116 | 15.12.2026 | Add multi-instance report mode to UI check Pester 436 passed / 0 failed |

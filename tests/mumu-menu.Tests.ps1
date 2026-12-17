@@ -64,7 +64,7 @@ BeforeAll {
     # Production wires this right after the writer is defined (line ~332);
     # replicate it so the extracted writer targets the test directory.
     $script:JournalFile = Join-Path $script:ScriptDir 'update-journal.log'
-    $script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+    $script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
 }
 
 Describe 'Get-ContentHash (SHA-256 helper)' {
@@ -295,6 +295,7 @@ Describe 'Test-ReleaseZip (ZIP self-test)' {
                     'Diag-MumuNx.ps1'           = "# diag`n"
                     'mmor-run.ps1'         = "# mmor`n"
                     'mumu-f11-probe.ps1'   = "# f11`n"
+                    'mumu-token-manager.ps1' = "# tokens`n"
                     'mumu-ui.ps1'          = "# ui`n"
                     'mumu-ui.cmd'          = "launcher`n"
                     'bootstrap-update.cmd' = "launcher`n"
@@ -322,7 +323,7 @@ Describe 'Test-ReleaseZip (ZIP self-test)' {
     # fixture never carries it, so this guard test is excluded there.
     It 'release file set matches release-files.txt (installed-smoke regression, commit cdcd7d3)' -Tag 'RepoFiles' {
         # release.yml builds the ZIP from release-files.txt, but Test-ReleaseZip
-        # verifies against the hard-coded 14-file list in bootstrap-update.ps1
+        # verifies against the hard-coded 15-file list in bootstrap-update.ps1
         # and mumu-menu.ps1. When cdcd7d3 added gitflic-token.ps1 to
         # release-files.txt only, installed-smoke failed with 3 failures:
         # 'file set: MISMATCH (unexpected: gitflic-token.ps1)'.
@@ -346,7 +347,7 @@ Describe 'Test-ReleaseZip (ZIP self-test)' {
         $r.Ok | Should -BeTrue
         $r.ZipHash | Should -Be $r.SidecarHash
         $r.ZipVersion | Should -Be '1.20.0'
-        @($r.Checks) | Should -Contain 'file set: OK (14 files)'
+        @($r.Checks) | Should -Contain 'file set: OK (15 files)'
     }
 
     It 'fails a tampered ZIP on the sha256 check' {
@@ -620,7 +621,7 @@ Describe 'Update-FromGitHub: tag pinning for downloads and fingerprints (stale-C
         # downloader stayed on the pre-trio 4-file list, so new files never
         # reached existing installs via [U].
         $src = Get-Content -Raw $script:menuPath
-        $expected = "`$files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')"
+        $expected = "`$files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')"
         ($src -match [regex]::Escape($expected)) | Should -Be $true
         # Rollback defaults cover the same set (no stale 4-file defaults left).
         ($src -match [regex]::Escape("`$FileSet = @('mumu-menu.ps1', 'SKILL.md', 'README.md', 'bootstrap-update.ps1')")) | Should -Be $false
@@ -2532,7 +2533,7 @@ Describe 'Rollback from backup (issue #27)' {
             }
             return $b
         }
-        $script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
+        $script:BackupFileSet = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
         $script:rbFileSet = $script:BackupFileSet
         $script:rbMenuPath = { param($d) Join-Path $d 'mumu-menu.ps1' }
         $script:rbVerPath = { param($d) Join-Path $d '.version' }
@@ -2556,7 +2557,7 @@ Describe 'Rollback from backup (issue #27)' {
         $b = New-RbBackup -InstallDir $d -Ver '1.20.9'
         $plan = Build-RollbackPlan -BackupDir $b -InstallDir $d
         $plan.Ok | Should -BeTrue
-        $plan.Files.Count | Should -Be 13   # deployed set minus .version (written from content)
+        $plan.Files.Count | Should -Be 14   # deployed set minus .version (written from content)
         $plan.MarkerWrite | Should -BeTrue
         $plan.MarkerTo | Should -Be 'v1.20.9'
         $bad = Build-RollbackPlan -BackupDir (Join-Path $d 'backup\nope') -InstallDir $d
@@ -4710,7 +4711,7 @@ Describe 'Repair-Installation ([F] auto-repair, v10.2.0)' {
     It 'whitelists the release file set, rejects JSON metadata, never redirects native stderr' {
         $t = $script:repairFn.Extent.Text
         # Whitelist: every shipped file, plus .version - nothing else can pass.
-        foreach ($name in @('mumu-menu\.ps1', 'SKILL\.md', 'README\.md', 'bootstrap-update\.ps1', 'Watch-MumuConnections\.ps1', 'Test-MumuTunnelAB\.ps1', 'Diag-MumuNx\.ps1', 'mmor-run\.ps1', '\.version')) {
+        foreach ($name in @('mumu-menu\.ps1', 'SKILL\.md', 'README\.md', 'bootstrap-update\.ps1', 'Watch-MumuConnections\.ps1', 'Test-MumuTunnelAB\.ps1', 'Diag-MumuNx\.ps1', 'mmor-run\.ps1', 'mumu-token-manager\.ps1', '\.version')) {
             $t.Contains($name) | Should -Be $true -Because "whitelist must contain $name"
         }
         ($t -match 'JSON metadata instead of raw content') | Should -Be $true

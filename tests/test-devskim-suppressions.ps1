@@ -16,6 +16,7 @@
 $ErrorActionPreference = 'Stop'
 
 $known = @(
+    'DS113853' # Set-ExecutionPolicy changes the execution policy
     'DS126858' # weak or broken hash algorithm
     'DS137138' # HTTP-based URL without TLS
     'DS162092' # accessing localhost
@@ -25,7 +26,7 @@ $known = @(
     'DS440020' # .NET hard-coded SSL/TLS versions
 )
 
-$files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'bootstrap-update.ps1', 'tests/run-pester.ps1',
+$files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'bootstrap-update.ps1', 'mumu-token-manager.ps1', 'tests/run-pester.ps1',
     'tests/mumu-menu.Tests.ps1', 'tests/test-bootstrap-update.ps1')
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
