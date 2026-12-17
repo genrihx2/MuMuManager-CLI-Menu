@@ -249,7 +249,7 @@ jobs:
           existing="$(gh issue list --repo "$REPO" --state open --limit 100 --json number,title --jq '.[] | select(.title | startswith("[mirror-audit]")) | .number' | head -1)"
 
           if [ "${#problems[@]}" -gt 0 ]; then
-            printf 'PROBLEM: %s\n' "${problems[@]}" >&2
+            for p in "${problems[@]}"; do echo "::error::PROBLEM: $p"; done
             if [ -n "$existing" ]; then
               gh issue edit "$existing" --repo "$REPO" --title "$TITLE" --body-file "$body"
               echo "Updated issue #$existing"
