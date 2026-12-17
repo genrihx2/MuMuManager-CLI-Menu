@@ -194,7 +194,8 @@ if (-not $Apply) {
 
 # Administrator rights are only needed for the real hosts file. A -HostsPath
 # fixture (tests) is a user-owned TEMP file and needs none.
-$isRealHosts = ($HostsPath -eq (Join-Path $env:WINDIR 'System32\drivers\etc\hosts'))
+$realHostsPath = if ($env:WINDIR) { Join-Path $env:WINDIR 'System32\drivers\etc\hosts' } else { $null }
+$isRealHosts = ($null -ne $realHostsPath -and $HostsPath -eq $realHostsPath)
 if ($isRealHosts) {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object Security.Principal.WindowsPrincipal($identity)
