@@ -983,6 +983,194 @@ exit /b 0
         if ($bundleDir) { Remove-Item -LiteralPath $bundleDir -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
+    # ── T20: end-to-end bootstrap update against a local test release ──
+    # Runs the real bootstrap-update.ps1 as a child process against a loopback
+    # HTTP server that serves one release. Only the GitHub API base URL is
+    # swapped in the temp copy; the update, backup, hash, .version, journal and
+    # self-refresh code is the real script. Covers fresh install, repair of a
+    # missing file, and rejection of a tampered file by SHA-256.
+    Write-Host 'T20: bootstrap-update.ps1 full update against a local test release' -ForegroundColor Cyan
+    $localReleaseServerScript = {
+        param($listener, $fixtures, $tamperFile)
+        try {
+            while ($true) {
+                $client = $listener.AcceptTcpClient()
+                try {
+                    $stream = $client.GetStream()
+                    $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::ASCII, $false, 1024, $true)
+                    $requestLine = $reader.ReadLine()
+                    $accept = ''
+                    while ($true) {
+                        $line = $reader.ReadLine()
+                        if (-not $line) { break }
+                        if ($line -match '^Accept:\s*(.*)$') { $accept = $Matches[1].Trim() }
+                    }
+                    $status = '200 OK'
+                    $ctype = 'application/json; charset=utf-8'
+                    $body = '{}'
+                    if ($requestLine -and $requestLine -match '^GET\s+(\S+)') {
+                        $target = $Matches[1]
+                        $path = ($target -split '\?')[0]
+                        if ($path -eq '/rate_limit') {
+                            $body = '{"rate":{"remaining":100}}'
+                        } elseif ($path -eq '/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest') {
+                            $body = '{"tag_name":"v1.2.3","body":"local test release"}'
+                        } elseif ($path -match '/git/ref/tags/') {
+                            $body = '{"object":{"sha":"0123456789abcdef0123456789abcdef01234567","type":"commit"}}'
+                        } elseif ($path -match '/contents/([^/]+)$') {
+                            $name = [uri]::UnescapeDataString($Matches[1])
+                            if ($fixtures.ContainsKey($name)) {
+                                $body = [string]$fixtures[$name]
+                                if ($tamperFile -and ($name -eq $tamperFile) -and ($accept -match 'vnd\.github\.v3\.raw')) {
+                                    $body = "# tampered test content`n"
+                                }
+                                $ctype = 'application/octet-stream'
+                            } else {
+                                $status = '404 Not Found'
+                                $body = '{"message":"Not Found"}'
+                            }
+                        } else {
+                            $status = '404 Not Found'
+                            $body = '{"message":"Not Found"}'
+                        }
+                    }
+                    $bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($body)
+                    $header = "HTTP/1.1 $status`r`nContent-Type: $ctype`r`nContent-Length: $($bodyBytes.Length)`r`nConnection: close`r`n`r`n"
+                    $headerBytes = [System.Text.Encoding]::ASCII.GetBytes($header)
+                    $stream.Write($headerBytes, 0, $headerBytes.Length)
+                    if ($bodyBytes.Length -gt 0) { $stream.Write($bodyBytes, 0, $bodyBytes.Length) }
+                    $stream.Flush()
+                } finally {
+                    $client.Close()
+                }
+            }
+        } catch {
+            Write-Verbose 'local release server stopped'
+        }
+    }
+    function Start-LocalReleaseServer {
+        param([hashtable]$Fixtures, [string]$TamperFile = '')
+        $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
+        $shell = [System.Management.Automation.PowerShell]::Create()
+        $null = $shell.AddScript($localReleaseServerScript).AddArgument($listener).AddArgument($Fixtures).AddArgument($TamperFile)
+        $handle = $shell.BeginInvoke()
+        return [pscustomobject]@{ Listener = $listener; Port = $port; Shell = $shell; Handle = $handle }
+    }
+    function Stop-LocalReleaseServer {
+        param($Server)
+        if (-not $Server) { return }
+        try { $Server.Listener.Stop() } catch { Write-Verbose 'local release server already stopped' }
+        try { $null = $Server.Handle.AsyncWaitHandle.WaitOne(5000) } catch { Write-Verbose 'local release server wait failed' }
+        try { $Server.Shell.Dispose() } catch { Write-Verbose 'local release server already disposed' }
+    }
+    function New-LocalBootstrapCopy {
+        param([string]$SourcePath, [int]$Port, [string]$DestPath)
+        $text = [System.IO.File]::ReadAllText($SourcePath)
+        $text = $text.Replace('https://api.github.com', "http://127.0.0.1:$Port") # DevSkim: ignore DS162092,DS137138 - loopback-only local release server in tests
+        [System.IO.File]::WriteAllText($DestPath, $text, (New-Object System.Text.UTF8Encoding($true)))
+    }
+
+    $bootFileArrays = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ArrayLiteralAst] }, $true) | Where-Object {
+            ($_.Elements.Value -contains 'mumu-menu.ps1') -and ($_.Elements.Value -contains 'bootstrap-update.ps1')
+        })
+    $releaseFiles = if ($bootFileArrays.Count -gt 0) { @($bootFileArrays[0].Elements | ForEach-Object { [string]$_.Value }) } else { @() }
+    Assert-True -Name 'release file list found for local test release' -Condition ($releaseFiles.Count -ge 2) -Detail 'no release file array found in bootstrap-update.ps1'
+    if ($releaseFiles.Count -ge 2) {
+        $releaseFixtures = @{}
+        foreach ($f in $releaseFiles) {
+            if ($f -eq 'mumu-menu.ps1') {
+                $releaseFixtures[$f] = "# local test release`n`$scriptVer = '1.2.3'`n"
+            } elseif ($f -eq 'bootstrap-update.ps1') {
+                $releaseFixtures[$f] = "# local test release updater v1.2.3`n"
+            } else {
+                $releaseFixtures[$f] = "# local test release file $f v1.2.3`n"
+            }
+        }
+        $engineExe = (Get-Process -Id $PID).Path
+        if (-not $engineExe) { $engineExe = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell.exe' } }
+
+        # 1. Fresh install from the local release.
+        $installDir = Join-Path $tmp 'e2e-install'
+        New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+        $server = Start-LocalReleaseServer -Fixtures $releaseFixtures
+        try {
+            $patched = Join-Path $tmp 'bootstrap-e2e-install.ps1'
+            New-LocalBootstrapCopy -SourcePath $bootstrap -Port $server.Port -DestPath $patched
+            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $installDir -NoAuth -Verify
+            $code = $LASTEXITCODE
+            $outText = (@($out) -join "`n")
+            Assert-True -Name 'fresh install exits 0' -Condition ($code -eq 0) -Detail "exit code: $code"
+            $missingAfterInstall = @($releaseFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $installDir $_) -PathType Leaf) })
+            Assert-True -Name 'fresh install wrote every release file' -Condition ($missingAfterInstall.Count -eq 0) -Detail ($missingAfterInstall -join ', ')
+            $installedMenu = if (Test-Path -LiteralPath (Join-Path $installDir 'mumu-menu.ps1') -PathType Leaf) { [System.IO.File]::ReadAllText((Join-Path $installDir 'mumu-menu.ps1')) } else { '' }
+            Assert-True -Name 'installed mumu-menu.ps1 matches the local release' -Condition ($installedMenu -match 'local test release') -Detail 'menu content missing'
+            $installVersionPath = Join-Path $installDir '.version'
+            $installedVersion = if (Test-Path -LiteralPath $installVersionPath -PathType Leaf) { (Get-Content -LiteralPath $installVersionPath -Raw).Trim() } else { '' }
+            Assert-True -Name '.version is set to the local release tag' -Condition ($installedVersion -eq 'v1.2.3') -Detail "version: $installedVersion"
+            $verBytes = if (Test-Path -LiteralPath $installVersionPath -PathType Leaf) { [System.IO.File]::ReadAllBytes($installVersionPath) } else { @() }
+            $hasBom = ($verBytes.Length -ge 3 -and $verBytes[0] -eq 0xEF -and $verBytes[1] -eq 0xBB -and $verBytes[2] -eq 0xBF)
+            Assert-True -Name '.version marker is written without a BOM' -Condition ($verBytes.Length -gt 0 -and -not $hasBom) -Detail 'missing marker or UTF-8 BOM found'
+            $hashOkCount = ([regex]::Matches($outText, '\(hash OK\)')).Count
+            Assert-True -Name 'SHA-256 verification passed for every downloaded file' -Condition ($hashOkCount -eq $releaseFiles.Count) -Detail "hash OK count $hashOkCount of $($releaseFiles.Count)"
+            $installedUpdaterPath = Join-Path $installDir 'bootstrap-update.ps1'
+            $installedUpdater = if (Test-Path -LiteralPath $installedUpdaterPath -PathType Leaf) { [System.IO.File]::ReadAllText($installedUpdaterPath) } else { '' }
+            Assert-True -Name 'self-refresh applied the downloaded bootstrap-update.ps1' -Condition ($installedUpdater -match 'local test release updater v1\.2\.3') -Detail 'updater content was not replaced'
+            Assert-True -Name 'self-refresh left no .new or .old file' -Condition ((-not (Test-Path -LiteralPath (Join-Path $installDir 'bootstrap-update.ps1.new'))) -and (-not (Test-Path -LiteralPath (Join-Path $installDir 'bootstrap-update.ps1.old')))) -Detail '.new or .old still exists'
+            $jLines = @(Get-Content -LiteralPath (Join-Path $installDir 'update-journal.log') -Encoding UTF8 -ErrorAction SilentlyContinue)
+            $okEvents = @($jLines | Where-Object { (($_ -split "`t")[2]) -eq 'update-ok' }).Count
+            $refreshEvents = @($jLines | Where-Object { (($_ -split "`t")[2]) -eq 'updater-refresh' }).Count
+            Assert-True -Name 'journal records update-ok and updater-refresh' -Condition (($okEvents -ge 1) -and ($refreshEvents -ge 1)) -Detail "update-ok=$okEvents updater-refresh=$refreshEvents"
+        } finally {
+            Stop-LocalReleaseServer -Server $server
+        }
+
+        # 2. Repair a missing file while .version already names the release.
+        $repairMissing = if ($releaseFiles -contains 'mumu-token-manager.ps1') { 'mumu-token-manager.ps1' } else { $releaseFiles[-1] }
+        Remove-Item -LiteralPath (Join-Path $installDir $repairMissing) -Force -ErrorAction SilentlyContinue
+        [System.IO.File]::WriteAllText((Join-Path $installDir 'bootstrap-update.ps1'), "# old updater before repair`n", [System.Text.Encoding]::ASCII)
+        $server = Start-LocalReleaseServer -Fixtures $releaseFixtures
+        try {
+            $patched = Join-Path $tmp 'bootstrap-e2e-repair.ps1'
+            New-LocalBootstrapCopy -SourcePath $bootstrap -Port $server.Port -DestPath $patched
+            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $installDir -NoAuth -Verify
+            $code = $LASTEXITCODE
+            $outText = (@($out) -join "`n")
+            Assert-True -Name 'repair run exits 0' -Condition ($code -eq 0) -Detail "exit code: $code"
+            Assert-True -Name 'bootstrap detects the missing file and enters repair' -Condition (($outText -match '\(s\) are missing') -and ($outText -match 'Repairing: downloading the release file set')) -Detail 'repair wording missing from output'
+            $restoredMissing = if (Test-Path -LiteralPath (Join-Path $installDir $repairMissing) -PathType Leaf) { [System.IO.File]::ReadAllText((Join-Path $installDir $repairMissing)) } else { '' }
+            Assert-True -Name 'missing file was downloaded again' -Condition ($restoredMissing -eq [string]$releaseFixtures[$repairMissing]) -Detail "$repairMissing was not restored"
+            $repairVersion = if (Test-Path -LiteralPath (Join-Path $installDir '.version') -PathType Leaf) { (Get-Content -LiteralPath (Join-Path $installDir '.version') -Raw).Trim() } else { '' }
+            Assert-True -Name 'repair run keeps .version at the local release tag' -Condition ($repairVersion -eq 'v1.2.3') -Detail "version: $repairVersion"
+            $repairedUpdater = if (Test-Path -LiteralPath (Join-Path $installDir 'bootstrap-update.ps1') -PathType Leaf) { [System.IO.File]::ReadAllText((Join-Path $installDir 'bootstrap-update.ps1')) } else { '' }
+            Assert-True -Name 'repair run self-refreshes the updater' -Condition ($repairedUpdater -match 'local test release updater v1\.2\.3') -Detail 'updater was not refreshed during repair'
+            Assert-True -Name 'repair run leaves no .new or .old updater file' -Condition ((-not (Test-Path -LiteralPath (Join-Path $installDir 'bootstrap-update.ps1.new'))) -and (-not (Test-Path -LiteralPath (Join-Path $installDir 'bootstrap-update.ps1.old')))) -Detail '.new or .old still exists'
+        } finally {
+            Stop-LocalReleaseServer -Server $server
+        }
+
+        # 3. A tampered download must fail SHA-256 verification, leave .version
+        # absent and skip self-refresh (.new stays for the menu, not applied).
+        $tamperFile = if ($releaseFiles -contains 'mumu-token-manager.ps1') { 'mumu-token-manager.ps1' } else { $releaseFiles[-1] }
+        $tamperDir = Join-Path $tmp 'e2e-tamper'
+        New-Item -ItemType Directory -Path $tamperDir -Force | Out-Null
+        $server = Start-LocalReleaseServer -Fixtures $releaseFixtures -TamperFile $tamperFile
+        try {
+            $patched = Join-Path $tmp 'bootstrap-e2e-tamper.ps1'
+            New-LocalBootstrapCopy -SourcePath $bootstrap -Port $server.Port -DestPath $patched
+            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $tamperDir -NoAuth -Verify
+            $outText = (@($out) -join "`n")
+            Assert-True -Name 'tampered download triggers a SHA-256 mismatch' -Condition ($outText -match 'HASH MISMATCH') -Detail 'no HASH MISMATCH in output'
+            Assert-True -Name 'tampered release does not write .version' -Condition (-not (Test-Path -LiteralPath (Join-Path $tamperDir '.version'))) -Detail '.version exists after failed verification'
+            $tamperJournal = @(Get-Content -LiteralPath (Join-Path $tamperDir 'update-journal.log') -Encoding UTF8 -ErrorAction SilentlyContinue)
+            Assert-True -Name 'tampered release journals update-fail' -Condition (@($tamperJournal | Where-Object { (($_ -split "`t")[2]) -eq 'update-fail' }).Count -ge 1) -Detail 'no update-fail journal event'
+            Assert-True -Name 'tampered release skips self-refresh and leaves .new pending' -Condition ((-not (Test-Path -LiteralPath (Join-Path $tamperDir 'bootstrap-update.ps1'))) -and (Test-Path -LiteralPath (Join-Path $tamperDir 'bootstrap-update.ps1.new') -PathType Leaf)) -Detail 'updater was applied or its .new is missing'
+        } finally {
+            Stop-LocalReleaseServer -Server $server
+        }
+    }
+
     $passCount = 0
     if ($script:failures -eq 0) { $passCount = 1 }
     Write-Host ''
