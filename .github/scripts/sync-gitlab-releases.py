@@ -81,6 +81,9 @@ def fetch_gitlab_releases():
     while True:
         url = "%s/projects/%s/releases?per_page=100&page=%d" % (GITLAB_API, PROJECT_ID, page)
         status, data, raw = http_json("GET", url, gitlab_headers())
+        if status == 401:
+            print("GitLab token is invalid or revoked (HTTP 401); skipping sync. Re-authorize the token.", file=sys.stderr)
+            return None
         if status != 200 or not isinstance(data, list):
             raise RuntimeError("GitLab releases list failed: HTTP %d %s" % (status, raw[:300]))
         for rel in data:
@@ -190,6 +193,8 @@ def main():
         return 0
 
     existing = fetch_gitlab_releases()
+    if existing is None:
+        return 0
     ok = True
     for gr in releases:
         if not sync_one(gr, existing):

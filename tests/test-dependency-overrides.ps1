@@ -198,7 +198,14 @@ function Get-AuditText {
         return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8)
     }
     if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw 'npm is not on PATH, so the advisory database cannot be queried' }
-    $out = (& npm audit --json --audit-level=low 2>$null | Out-String)
+    # Retry a few times: a transient registry/network blip must not fail the
+    # gate, but a persistent failure still fails closed (never silently green).
+    $out = ''
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $out = (& npm audit --json --audit-level=low 2>$null | Out-String)
+        if ($out -and $out.Trim()) { break }
+        if ($attempt -lt 3) { Start-Sleep -Seconds 2 }
+    }
     if (-not $out -or -not $out.Trim()) { throw 'npm audit produced no output (npm or registry failure)' }
     return $out
 }

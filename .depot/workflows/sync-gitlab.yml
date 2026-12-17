@@ -44,6 +44,12 @@ jobs:
             exit 0
           fi
 
+          auth_status="$(curl -s -o /dev/null -w '%{http_code}' -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" https://gitlab.com/api/v4/user)"
+          if [ "$auth_status" = "401" ] || [ "$auth_status" = "403" ]; then
+            echo "GitLab token is invalid or revoked (HTTP $auth_status); skipping sync. Re-authorize the token."
+            exit 0
+          fi
+
           TMP="$(mktemp -d)"
           git init --bare --object-format=sha256 "$TMP/repo.git" >/dev/null 2>&1
           git fast-export --all | git --git-dir="$TMP/repo.git" fast-import --quiet
