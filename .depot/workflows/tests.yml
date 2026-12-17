@@ -22,6 +22,7 @@ on:
       - 'bootstrap-update.ps1'
       - 'mumu-menu.ps1'
       - 'tests/**'
+      - 'scripts/audit-mirrors.sh'
       - 'scripts/fix-github-hosts.ps1'
       - 'scripts/check-github-hosts-logon.ps1'
       - 'scripts/install-github-hosts-check.ps1'
@@ -36,6 +37,7 @@ on:
       - 'bootstrap-update.ps1'
       - 'mumu-menu.ps1'
       - 'tests/**'
+      - 'scripts/audit-mirrors.sh'
       - 'scripts/fix-github-hosts.ps1'
       - 'scripts/check-github-hosts-logon.ps1'
       - 'scripts/install-github-hosts-check.ps1'
@@ -168,3 +170,17 @@ jobs:
 
       - name: Run archil-storage tests
         run: npm test
+
+  audit-mirrors-harness:
+    # Bash regression harness for scripts/audit-mirrors.sh. Mocks git/curl/gh
+    # so the audit's create/update issue paths are exercised without real
+    # services. Runs on Linux (bash).
+    name: audit-mirrors-harness
+    runs-on: depot-ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Run audit-mirrors harness
+        run: bash tests/test-audit-mirrors.sh
