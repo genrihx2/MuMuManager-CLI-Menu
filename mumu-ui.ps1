@@ -1685,10 +1685,16 @@ function Convert-InstanceRows {
     $rows = @()
     foreach ($prop in $json.PSObject.Properties) {
         $inst = $prop.Value
+        if (-not $inst) { continue }
+        $hasAndroidProp = $inst.PSObject.Properties.Name -contains 'is_android_started'
+        $hasProcessProp = $inst.PSObject.Properties.Name -contains 'is_process_started'
+        $hasPlayerState = $inst.PSObject.Properties.Name -contains 'player_state'
+        $hasAndroidVersion = $inst.PSObject.Properties.Name -contains 'android_version'
+        $hasName = $inst.PSObject.Properties.Name -contains 'name'
         $state = 'stopped'
-        if ($inst.is_android_started -eq $true) { $state = 'running' }
-        elseif ($inst.is_process_started -eq $true) { $state = 'starting' }
-        elseif ($inst.player_state) { $state = [string]$inst.player_state }
+        if ($hasAndroidProp -and $inst.is_android_started -eq $true) { $state = 'running' }
+        elseif ($hasProcessProp -and $inst.is_process_started -eq $true) { $state = 'starting' }
+        elseif ($hasPlayerState -and $inst.player_state) { $state = [string]$inst.player_state }
 
         $stateKey = if ($state -eq 'running') { 'running' }
                     elseif ($state -eq 'starting' -or $state -eq 'start_finished') { 'starting' }
@@ -1707,9 +1713,9 @@ function Convert-InstanceRows {
         $reason = ''
         $hasAndroidProp = $inst.PSObject.Properties.Name -contains 'is_android_started'
         $hasProcessProp = $inst.PSObject.Properties.Name -contains 'is_process_started'
-        if ([string]::IsNullOrWhiteSpace([string]$inst.android_version)) {
+        if (-not $hasAndroidVersion -or [string]::IsNullOrWhiteSpace([string]$inst.android_version)) {
             $broken = $true; $reason = 'отсутствует версия Android'
-        } elseif ([string]$inst.player_state -match '(?i)error|crash|abnormal|fail') {
+        } elseif ($hasPlayerState -and [string]$inst.player_state -match '(?i)error|crash|abnormal|fail') {
             $broken = $true; $reason = ("ошибка player_state: {0}" -f $inst.player_state)
         } elseif ($hasAndroidProp -and $state -in @('running','start_finished','starting') -and $inst.is_android_started -ne $true) {
             $broken = $true; $reason = 'Android не запущен (проверка состояния не удалась)'
@@ -1723,10 +1729,10 @@ function Convert-InstanceRows {
         $rows += [pscustomobject]@{
             Selected       = $false
             Index          = [string]$prop.Name
-            Name           = [string]$inst.name
+            Name           = $(if ($hasName) { [string]$inst.name } else { '' })
             Note           = (Get-InstanceNote -Index ([string]$prop.Name))
             TagText        = ((Get-InstanceTags -Index ([string]$prop.Name)) -join ", ")
-            AndroidLabel   = ("Android " + [string]$inst.android_version)
+            AndroidLabel   = $(if ($hasAndroidVersion) { "Android " + [string]$inst.android_version } else { 'Android' })
             StateKey       = $stateKey
             StateLabel     = $label
             FpsLabel       = $(if ($fps) { "FPS $fps" } else { 'FPS —' })
