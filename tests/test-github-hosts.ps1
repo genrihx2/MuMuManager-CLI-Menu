@@ -21,8 +21,10 @@ if (-not (Test-Path -LiteralPath $script)) { throw "script not found: $script" }
 # Engine for child runs: the engine that runs THIS test. Under Windows
 # PowerShell 5.1 that is powershell.exe; under pwsh it is pwsh (still the
 # 5.1-compatible script, #requires -Version 5.1). CI runs both engines.
-$engineExe = Join-Path $PSHOME 'powershell.exe'
-if (-not (Test-Path -LiteralPath $engineExe -PathType Leaf)) { $engineExe = 'powershell.exe' }
+if (Test-Path -LiteralPath (Join-Path $PSHOME 'pwsh') -PathType Leaf) { $engineExe = Join-Path $PSHOME 'pwsh' }
+elseif (Test-Path -LiteralPath (Join-Path $PSHOME 'pwsh.exe') -PathType Leaf) { $engineExe = Join-Path $PSHOME 'pwsh.exe' }
+elseif (Test-Path -LiteralPath (Join-Path $PSHOME 'powershell.exe') -PathType Leaf) { $engineExe = Join-Path $PSHOME 'powershell.exe' }
+else { $engineExe = 'pwsh' }
 
 $tmpDir = Join-Path $env:TEMP ('ghhosts-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
