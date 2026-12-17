@@ -128,14 +128,14 @@ jobs:
           # be compared to GitHub's SHA-1 main. Compare the tag set and the
           # .version file content instead.
           GL_TAGS="$(git ls-remote 'https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git' 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
-          GH_TAGS="$(git ls-remote origin 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
+          GH_TAGS="$(git ls-remote "https://github.com/${REPO}.git" 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
           if [ -z "$GL_TAGS" ]; then
             notes+=("GitLab: git ls-remote failed (token may be revoked; not a failure while GitLab sync is skipped)")
           elif [ "$GL_TAGS" != "$GH_TAGS" ]; then
             problems+=("GitLab tag set differs from GitHub")
-            notes+=("GitLab: $(printf '%s\n' "$GL_TAGS" | grep -c .) tags; GitHub: $(printf '%s\n' "$GH_TAGS" | grep -c .) tags")
+            notes+=("GitLab: $(printf '%s\n' "$GL_TAGS" | grep -c . || true) tags; GitHub: $(printf '%s\n' "$GH_TAGS" | grep -c . || true) tags")
           else
-            notes+=("GitLab: tag set matches GitHub ($(printf '%s\n' "$GH_TAGS" | grep -c .) tags)")
+            notes+=("GitLab: tag set matches GitHub ($(printf '%s\n' "$GH_TAGS" | grep -c . || true) tags)")
           fi
 
           GL_VERSION="$(curl -4 -fsSL --connect-timeout 10 --max-time 15 'https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu/-/raw/main/.version' 2>/dev/null | tr -d '\r\n' || true)"
@@ -179,7 +179,7 @@ jobs:
               continue
             fi
             cdn_fail_streak=0
-            local_sha="$(git show "HEAD:$f" | sha256sum | awk '{print $1}')"
+            local_sha="$(git show "HEAD:$f" 2>/dev/null | sha256sum | awk '{print $1}')"
             cdn_sha="$(sha256sum "$tmp" | awk '{print $1}')"
             if [ "$local_sha" != "$cdn_sha" ]; then
               problems+=("CDN mirror content differs for $f")
@@ -244,10 +244,10 @@ jobs:
 
           if [ "${#problems[@]}" -gt 0 ]; then
             if [ -n "$existing" ]; then
-              gh issue edit "$existing" --repo "$REPO" --title "$TITLE" --body-file "$body"
+              gh issue edit "$existing" --repo "$REPO" --title "$TITLE" --body-file "$body" || true
               echo "Updated issue #$existing"
             else
-              gh issue create --repo "$REPO" --title "$TITLE" --body-file "$body"
+              gh issue create --repo "$REPO" --title "$TITLE" --body-file "$body" || true
               echo "Opened a new issue"
             fi
             rm -f "$body"
@@ -255,8 +255,8 @@ jobs:
           fi
 
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --repo "$REPO" --body "The mirror audit is clean again. GitHub, Depot, GitFlic, and the CDN mirror agree at \`$MAIN_SHA\`."
-            gh issue close "$existing" --repo "$REPO"
+            gh issue comment "$existing" --repo "$REPO" --body "The mirror audit is clean again. GitHub, Depot, GitFlic, and the CDN mirror agree at \`$MAIN_SHA\`." || true
+            gh issue close "$existing" --repo "$REPO" || true
             echo "Closed issue #$existing"
           else
             echo "All mirrors match; no open issue to close."
