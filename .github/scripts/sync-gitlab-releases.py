@@ -157,6 +157,12 @@ def sync_one(gr, existing):
             "links": [{"name": n, "url": u, "link_type": "package"} for (n, u) in gh_links]
         },
     }
+    # GitLab needs a ref when the tag does not exist in the project yet. The
+    # Release workflow creates tags with GITHUB_TOKEN, so its tag push does not
+    # trigger the GitLab mirror sync. Create the missing tag from the release
+    # target branch (the GitHub release object exposes it as target_commitish).
+    ref = (gr.get("target_commitish") or "").strip() or "main"
+    body["ref"] = ref
     if released_at:
         body["released_at"] = released_at
     url = "%s/projects/%s/releases" % (GITLAB_API, PROJECT_ID)
