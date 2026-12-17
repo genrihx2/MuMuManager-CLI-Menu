@@ -932,6 +932,57 @@ try {
     Assert-True -Name 'all mirrors fall back with the same refusal text' -Condition (([regex]::Matches($bRaw, 'Refusing to install an older version - using GitHub instead\.')).Count -eq 3) -Detail 'refusal text is missing from one mirror path'
     Assert-True -Name 'GitFlic clone has no stale proxy helper calls' -Condition (-not ($bRaw -match 'Get-GitProxyArgs|Get-GitProxyUrl|Get-CurlProxyArgs')) -Detail 'removed proxy helper is still called'
 
+    # ── T19: Get-GitFlicUpdateBundle with a fake git ──────────────────
+    # This catches missing helper functions in the real clone path, not only
+    # stale names in the source text. The fake git creates the cloned layout
+    # in the destination directory passed as the last argument.
+    Write-Host 'T19: Get-GitFlicUpdateBundle runs with a fake git' -ForegroundColor Cyan
+    $fakeGitDir = Join-Path $tmp 'fake-git'
+    New-Item -ItemType Directory -Path $fakeGitDir -Force | Out-Null
+    $fakeGit = Join-Path $fakeGitDir 'git.cmd'
+    $fakeGitBody = @'
+@echo off
+setlocal
+set "dest="
+:loop
+if "%~1"=="" goto done
+set "dest=%~1"
+shift
+goto loop
+:done
+if "%dest%"=="" exit /b 2
+if not exist "%dest%" mkdir "%dest%"
+> "%dest%\.version" echo v1.2.3
+> "%dest%\mumu-menu.ps1" echo $scriptVer = '1.2.3'
+> "%dest%\git-args.txt" echo %*
+exit /b 0
+'@
+    [System.IO.File]::WriteAllText($fakeGit, $fakeGitBody, [System.Text.Encoding]::ASCII)
+    $gitFlicFn = $ast.FindAll({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-GitFlicUpdateBundle'
+    }, $true) | Select-Object -First 1
+    Assert-True -Name 'Get-GitFlicUpdateBundle function found' -Condition ($null -ne $gitFlicFn) -Detail 'function missing in bootstrap-update.ps1'
+    if ($gitFlicFn) {
+        . ([scriptblock]::Create($gitFlicFn.Extent.Text))
+        $script:FakeGitExe = $fakeGit
+        function Find-GitExe { return $script:FakeGitExe }
+        $bundle = $null
+        try {
+            $bundle = Get-GitFlicUpdateBundle -Files @('mumu-menu.ps1')
+        } catch {
+            Write-Host ("  fake-git run threw: " + $_.Exception.Message) -ForegroundColor Red
+        }
+        Assert-True -Name 'Get-GitFlicUpdateBundle succeeds with fake git' -Condition ($null -ne $bundle -and $bundle.Version -eq 'v1.2.3') -Detail 'clone path failed before or during the fake git call'
+        $bundleDir = if ($bundle) { $bundle.Dir } else { '' }
+        Assert-True -Name 'fake git was actually invoked' -Condition ($bundleDir -and (Test-Path -LiteralPath (Join-Path $bundleDir 'git-args.txt') -PathType Leaf)) -Detail 'fake git marker missing'
+        if ($bundleDir -and (Test-Path -LiteralPath (Join-Path $bundleDir 'git-args.txt') -PathType Leaf)) {
+            $gitArgs = Get-Content -LiteralPath (Join-Path $bundleDir 'git-args.txt') -Raw
+            Assert-True -Name 'fake git got a GitFlic clone command' -Condition (($gitArgs -match 'clone') -and ($gitArgs -match 'gitflic\.ru')) -Detail "args: $gitArgs"
+        }
+        if ($bundleDir) { Remove-Item -LiteralPath $bundleDir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     $passCount = 0
     if ($script:failures -eq 0) { $passCount = 1 }
     Write-Host ''
