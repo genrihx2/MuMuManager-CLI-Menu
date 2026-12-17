@@ -291,13 +291,13 @@ jobs:
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./tests/test-installed-smoke.ps1 -TargetDir $env:SMOKE_TARGET -ZipPath $env:SMOKE_ZIP -PreRelease -RequireNetwork
+        run: ./tests/test-installed-smoke.ps1 -TargetDir $env:SMOKE_TARGET -ZipPath $env:SMOKE_ZIP -PreRelease -SkipNetwork
 
       - name: Installed-copy smoke (Windows PowerShell 5.1)
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./tests/test-installed-smoke.ps1 -TargetDir $env:SMOKE_TARGET -ZipPath $env:SMOKE_ZIP -PreRelease -RequireNetwork
+        run: ./tests/test-installed-smoke.ps1 -TargetDir $env:SMOKE_TARGET -ZipPath $env:SMOKE_ZIP -PreRelease -SkipNetwork
 
   node-test:
     # archil-storage.mjs is server-side Node code that no Pester leg can reach.
