@@ -939,8 +939,9 @@ try {
     Write-Host 'T19: Get-GitFlicUpdateBundle runs with a fake git' -ForegroundColor Cyan
     $fakeGitDir = Join-Path $tmp 'fake-git'
     New-Item -ItemType Directory -Path $fakeGitDir -Force | Out-Null
-    $fakeGit = Join-Path $fakeGitDir 'git.cmd'
-    $fakeGitBody = @'
+    if ($IsWindows -or (-not (Test-Path variable:IsLinux))) {
+        $fakeGit = Join-Path $fakeGitDir 'git.cmd'
+        $fakeGitBody = @'
 @echo off
 setlocal
 set "dest="
@@ -957,7 +958,25 @@ if not exist "%dest%" mkdir "%dest%"
 > "%dest%\git-args.txt" echo %*
 exit /b 0
 '@
+    } else {
+        $fakeGit = Join-Path $fakeGitDir 'git'
+        $fakeGitBody = @'
+#!/bin/sh
+dest=""
+for arg in "$@"; do dest="$arg"; done
+if [ -z "$dest" ]; then exit 2; fi
+mkdir -p "$dest"
+printf 'v1.2.3\n' > "$dest/.version"
+printf '\$scriptVer = '"'"'1.2.3'"'"'\n' > "$dest/mumu-menu.ps1"
+printf '%s\n' "$*" > "$dest/git-args.txt"
+exit 0
+'@
+    }
     [System.IO.File]::WriteAllText($fakeGit, $fakeGitBody, [System.Text.Encoding]::ASCII)
+    if (-not ($IsWindows -or (-not (Test-Path variable:IsLinux)))) {
+        # make executable on Unix
+        & chmod +x $fakeGit
+    }
     $gitFlicFn = $ast.FindAll({
         param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-GitFlicUpdateBundle'
