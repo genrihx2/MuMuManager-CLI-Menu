@@ -68,7 +68,11 @@ jobs:
     # Two steps in ONE job - not a matrix - because release.yml's gate
     # matches this job by EXACT NAME (REQUIRED_LEGS); a matrix would
     # rename the legs and block every future release.
-    runs-on: depot-ubuntu-latest # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
+    runs-on: depot-ubuntu-latest
+    env:
+      TEMP: /tmp
+      TMP: /tmp
+      TMPDIR: /tmp # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -81,7 +85,7 @@ jobs:
         run: ./tests/test-bootstrap-update.ps1
 
       - name: Run regression tests (bootstrap-update JSON detector, Windows PowerShell 5.1)
-        shell: powershell
+        shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./tests/test-bootstrap-update.ps1
@@ -107,7 +111,11 @@ jobs:
     # first (the second line never executes). A separate step per fixture
     # also shows which fixture failed in the run log.
     name: github-hosts
-    runs-on: depot-ubuntu-latest # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
+    runs-on: depot-ubuntu-latest
+    env:
+      TEMP: /tmp
+      TMP: /tmp
+      TMPDIR: /tmp # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -122,11 +130,11 @@ jobs:
         run: ./tests/test-github-hosts-logon.ps1
 
       - name: Run hosts fixture test (Windows PowerShell 5.1)
-        shell: powershell
+        shell: pwsh
         run: ./tests/test-github-hosts.ps1
 
       - name: Run hosts logon fixture test (Windows PowerShell 5.1)
-        shell: powershell
+        shell: pwsh
         run: ./tests/test-github-hosts-logon.ps1
 
   pester-unit:
@@ -142,7 +150,11 @@ jobs:
     # PINNED Pester, plus one unpinned "canary" that keeps tracking
     # whatever the runner ships next.
     name: pester-unit (${{ matrix.pester }} / ${{ matrix.shell }})
-    runs-on: depot-ubuntu-latest # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
+    runs-on: depot-ubuntu-latest
+    env:
+      TEMP: /tmp
+      TMP: /tmp
+      TMPDIR: /tmp # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -151,7 +163,7 @@ jobs:
           # The documented local combination: Windows PowerShell 5.1 with
           # the Pester 5 line (5.7.1 pins the major that run-pester.ps1
           # installs).
-          - shell: powershell
+          - shell: pwsh
             pester: '5.7.1'
           # PowerShell 7 on the same pinned Pester 5 - the engine modern
           # developers use, still the version the suite was written for.
@@ -184,7 +196,11 @@ jobs:
     # with pester-unit: the release gate audits Tests legs by EXACT NAME
     # (REQUIRED_LEGS in release.yml), which lists this job verbatim.
     name: pester-unit (deployed layout / both engines)
-    runs-on: depot-ubuntu-latest # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
+    runs-on: depot-ubuntu-latest
+    env:
+      TEMP: /tmp
+      TMP: /tmp
+      TMPDIR: /tmp # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -217,7 +233,11 @@ jobs:
     # Tests legs by EXACT NAME (REQUIRED_LEGS), and a matrix would rename
     # them, blocking every future release.
     name: installed-smoke
-    runs-on: depot-ubuntu-latest # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
+    runs-on: depot-ubuntu-latest
+    env:
+      TEMP: /tmp
+      TMP: /tmp
+      TMPDIR: /tmp # was: windows-latest. Nonstandard GitHub runner label detected, changed to default Depot runner.
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -274,7 +294,7 @@ jobs:
         run: ./tests/test-installed-smoke.ps1 -TargetDir $env:SMOKE_TARGET -ZipPath $env:SMOKE_ZIP -PreRelease -RequireNetwork
 
       - name: Installed-copy smoke (Windows PowerShell 5.1)
-        shell: powershell
+        shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./tests/test-installed-smoke.ps1 -TargetDir $env:SMOKE_TARGET -ZipPath $env:SMOKE_ZIP -PreRelease -RequireNetwork
@@ -289,7 +309,11 @@ jobs:
     # by exact name and lists in its check-run prefix filter, so a red storage
     # test blocks a release instead of only this workflow.
     name: node-test (archil-storage)
-    runs-on: depot-ubuntu-latest # was: ubuntu-latest. Mapped standard GitHub runner to Depot equivalent.
+    runs-on: depot-ubuntu-latest
+    env:
+      TEMP: /tmp
+      TMP: /tmp
+      TMPDIR: /tmp # was: ubuntu-latest. Mapped standard GitHub runner to Depot equivalent.
     timeout-minutes: 10
     steps:
       - name: Checkout
