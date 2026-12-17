@@ -326,7 +326,7 @@ if ($SelfTest) {
             $script:stFailures++
             return
         }
-        $engine = if (Get-Command powershell -ErrorAction SilentlyContinue) { 'powershell' } else { 'pwsh' }
+        $engine = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } elseif (Get-Command powershell -ErrorAction SilentlyContinue) { 'powershell' } else { throw 'neither pwsh nor powershell is available' }
         $out = (& $engine -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -PackagePath $p -LockPath $l -AuditJson $AuditFile 2>&1) | Out-String
         $failed = ($LASTEXITCODE -eq 1)
         $ok = if ($ExpectFail) {
