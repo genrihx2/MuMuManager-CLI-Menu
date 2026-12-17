@@ -22,12 +22,13 @@ $root = Split-Path -Parent $PSScriptRoot
 $script = Join-Path $root 'scripts\fix-github-hosts.ps1'
 if (-not (Test-Path -LiteralPath $script)) { throw "hosts script not found: $script" }
 
-$logDir = Join-Path $env:LOCALAPPDATA 'MuMuManager-CLI-Menu'
+if ($env:LOCALAPPDATA) { $logDir = Join-Path $env:LOCALAPPDATA 'MuMuManager-CLI-Menu' } else { $logDir = Join-Path ([System.IO.Path]::GetTempPath()) 'MuMuManager-CLI-Menu' }
 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 $logFile = Join-Path $logDir 'github-hosts-check.log'
 $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
 
-$out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script 2>&1 | ForEach-Object { "$_" })
+$engine = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } elseif (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+$out = @(& $engine -NoProfile -ExecutionPolicy Bypass -File $script 2>&1 | ForEach-Object { "$_" })
 $code = $LASTEXITCODE
 if ($code -eq 0) {
     Add-Content -LiteralPath $logFile -Value ("{0} OK - all three GitHub hosts entries correct" -f $stamp) -Encoding UTF8
