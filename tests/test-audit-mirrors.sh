@@ -204,6 +204,98 @@ OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH
 echo "  (dry-run exit=$RC)"
 teardown_tmp
 
+echo "=== Test 9: end-to-end lagging mirror reports problem and exits 1 (issue create path) ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"rev-parse"*) echo "abc123" ;;
+  *"-s"*) echo "0" ;;
+  *"ls-remote"*depot*) printf 'def456\trefs/heads/main\n' ;;
+  *"ls-remote"*gitflic*) printf 'abc123\trefs/heads/master\n' ;;
+  *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121\trefs/tags/v10.4.121\n' ;;
+  *"ls-remote"*github.com*tags*) printf 'v10.4.121\trefs/tags/v10.4.121\n' ;;
+  *":"*) echo "MATCHED" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+cat > "$BIN/curl" << 'MOCK'
+#!/usr/bin/env bash
+url="$*"
+case "$url" in
+  *"cdn.jsdelivr.net"*"@main/.version"*) echo "v10.4.121" ;;
+  *"cdn.jsdelivr.net"*) echo "MATCHED" ;;
+  *"gitlab.com"*".version"*) echo "v10.4.121" ;;
+  *) echo "" ;;
+esac
+MOCK
+cat > "$BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"run list"*) echo "999" ;;
+  *"run view"*) echo "Run completed; no missing secret" ;;
+  *"issue list"*) echo "" ;;
+  *"issue create"*) echo "https://github.com/o/r/issues/42" ;;
+  *) echo "" ;;
+esac
+MOCK
+chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
+SUMMARY="$TEST_TMP/summary.txt"
+: > "$SUMMARY"
+OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" GITHUB_STEP_SUMMARY="$SUMMARY" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 1 "lagging mirror exits 1"
+SUMMARY_OUT=$(cat "$SUMMARY" 2>/dev/null || echo "")
+assert_contains "Depot mirror is at def456" "$SUMMARY_OUT" "reports lagging Depot mirror"
+assert_contains "Opened a new issue" "$OUT" "creates issue on failure"
+teardown_tmp
+
+echo "=== Test 10: end-to-end lagging mirror updates existing issue (issue update path) ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"rev-parse"*) echo "abc123" ;;
+  *"-s"*) echo "0" ;;
+  *"ls-remote"*depot*) printf 'def456\trefs/heads/main\n' ;;
+  *"ls-remote"*gitflic*) printf 'abc123\trefs/heads/master\n' ;;
+  *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121\trefs/tags/v10.4.121\n' ;;
+  *"ls-remote"*github.com*tags*) printf 'v10.4.121\trefs/tags/v10.4.121\n' ;;
+  *":"*) echo "MATCHED" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+cat > "$BIN/curl" << 'MOCK'
+#!/usr/bin/env bash
+url="$*"
+case "$url" in
+  *"cdn.jsdelivr.net"*"@main/.version"*) echo "v10.4.121" ;;
+  *"cdn.jsdelivr.net"*) echo "MATCHED" ;;
+  *"gitlab.com"*".version"*) echo "v10.4.121" ;;
+  *) echo "" ;;
+esac
+MOCK
+cat > "$BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"run list"*) echo "999" ;;
+  *"run view"*) echo "Run completed; no missing secret" ;;
+  *"issue list"*) echo "37" ;;
+  *"issue edit"*) echo "Updated issue #37" ;;
+  *) echo "" ;;
+esac
+MOCK
+chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
+OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 1 "lagging mirror (existing issue) exits 1"
+assert_contains "Updated issue #37" "$OUT" "updates existing issue on failure"
+teardown_tmp
+
 echo
 echo "=== Summary ==="
 echo "PASS: $PASS"
