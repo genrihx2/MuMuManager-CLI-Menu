@@ -54,7 +54,7 @@ fetch_remote_head() {
 }
 
 check_mirror() {
-  local name="$1" url="$2" ref="$3" head
+  local name="$1" url="$2" ref="$3" head diverged
   if ! head="$(fetch_remote_head "$url" "$ref")"; then
     problems+=("$name mirror is unreachable")
     notes+=("$name: git ls-remote failed after retries")
@@ -62,7 +62,22 @@ check_mirror() {
   fi
   if [ "$head" = "$MAIN_SHA" ]; then
     notes+=("$name: $head (current)")
-  elif [ "$MAIN_AGE" -lt "$GRACE_SECONDS" ]; then
+    return
+  fi
+  # Divergence check: a read-only mirror must never carry commits that
+  # are not in GitHub main. Fetch the mirror head so we can test ancestry.
+  diverged=0
+  if git fetch --quiet "$url" "$ref" >/dev/null 2>&1; then
+    if ! git merge-base --is-ancestor "$head" HEAD >/dev/null 2>&1; then
+      diverged=1
+    fi
+  fi
+  if [ "$diverged" -eq 1 ]; then
+    problems+=("$name mirror has commits not in GitHub main (read-only violation)")
+    notes+=("$name: $head is not an ancestor of GitHub main $MAIN_SHA")
+    return
+  fi
+  if [ "$MAIN_AGE" -lt "$GRACE_SECONDS" ]; then
     notes+=("$name: $head (GitHub main is newer; within the 30-minute grace period)")
   else
     problems+=("$name mirror is at $head, but GitHub main is $MAIN_SHA")
