@@ -149,6 +149,7 @@ $script:LangStrings = @{
     BackupAll = 'Копия всех устройств'
     Restore = 'Восстановить'
     Repair = 'Починить устройство'
+    RepairAll = 'Починить сломанные'
     Delete = 'Удалить'
     Note = 'Заметка'
     NoteTitle = 'Заметка и теги'
@@ -261,6 +262,7 @@ $script:LangStrings = @{
     BackupAll = 'Backup all devices'
     Restore = 'Restore'
     Repair = 'Repair device'
+    RepairAll = 'Repair broken'
     Delete = 'Delete'
     Note = 'Note'
     NoteTitle = 'Note and tags'
@@ -991,7 +993,7 @@ function Set-DarkWindowFrame {
 [xml]$xaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
-        Title="MuMu Manager" Height="800" Width="1180" MinHeight="720" MinWidth="900"
+        Title="MuMu Manager" Height="800" Width="1280" MinHeight="720" MinWidth="1000"
         Background="#0F1016" Foreground="#E8E9EE" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
@@ -1314,9 +1316,9 @@ function Set-DarkWindowFrame {
       </ListView.ItemTemplate>
     </ListView>
 
-    <Border Grid.Row="2" CornerRadius="12" Background="#14151D" Padding="8" Margin="0,4,0,0">
-      <StackPanel>
-        <WrapPanel Margin="0,0,0,2">
+    <Border Grid.Row="2" CornerRadius="12" Background="#14151D" Padding="8" Margin="0,4,0,0" ClipToBounds="False">
+      <StackPanel ClipToBounds="False">
+        <WrapPanel Margin="0,0,0,2" ClipToBounds="False">
           <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="MuMuInstallButton" Content="Установка MuMu" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="CreateButton" Content="Создать устройство" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
@@ -1325,13 +1327,14 @@ function Set-DarkWindowFrame {
           <Button x:Name="StopButton" Content="Остановить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="RestartButton" Content="Перезапустить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         </WrapPanel>
-        <WrapPanel>
+        <WrapPanel ClipToBounds="False">
           <Button x:Name="CloneButton" Content="Копировать" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="RenameButton" Content="Переименовать" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="BackupButton" Content="Резервная копия" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="BackupAllButton" Content="Копия всех" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
+          <Button x:Name="RepairAllButton" Content="Починить сломанные" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
           <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
           <Button x:Name="NoteButton" Content="Заметка" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         </WrapPanel>
@@ -1364,7 +1367,7 @@ function Set-DarkWindowFrame {
 
           <Grid Grid.Row="1" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="260"/>
+              <ColumnDefinition Width="300"/>
               <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <TextBox x:Name="AppsFilterBox" Grid.Column="0" Height="30" FontSize="12"
@@ -1413,11 +1416,11 @@ function Set-DarkWindowFrame {
       </TabItem>
     </TabControl>
 
-    <Border Grid.Row="4" CornerRadius="12" Background="#14151D" Padding="8" Margin="0,4,0,0">
-      <WrapPanel>
+    <Border Grid.Row="4" CornerRadius="12" Background="#14151D" Padding="8" Margin="0,4,0,0" ClipToBounds="False">
+      <WrapPanel ClipToBounds="False">
         <TextBlock x:Name="FpsLabel" Text="Максимальный FPS" VerticalAlignment="Center" Foreground="#B8BCC8"
                     Margin="2,0,10,4" FontSize="12"/>
-        <TextBox x:Name="FpsBox" Width="86" Height="28" Margin="0,0,8,3" FontSize="13"
+        <TextBox x:Name="FpsBox" Width="100" Height="28" Margin="0,0,8,3" FontSize="13"
                  Background="#12131B" Foreground="#E3E6EE" BorderBrush="#2A2C38" BorderThickness="1"
                  CaretBrush="#8CC4FF" Padding="8,6" VerticalContentAlignment="Center"/>
         <Button x:Name="ApplyFpsButton" Content="Применить" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
@@ -1425,7 +1428,7 @@ function Set-DarkWindowFrame {
         <Button x:Name="CheckUpdatesButton" Content="Обновления" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="CliButton" Content="Консоль" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="JournalButton" Content="Журнал" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
-        <ComboBox x:Name="LanguageBox" Width="96" Height="28" Margin="0,0,6,3" VerticalContentAlignment="Center"
+        <ComboBox x:Name="LanguageBox" Width="110" Height="28" Margin="0,0,6,3" VerticalContentAlignment="Center"
                   Style="{StaticResource DarkCombo}">
           <ComboBoxItem Content="Русский" IsSelected="True"/>
           <ComboBoxItem Content="English"/>
@@ -1439,7 +1442,7 @@ function Set-DarkWindowFrame {
             BorderThickness="1" Margin="0,8,0,0" Padding="2">
       <TextBox x:Name="LogBox" Background="Transparent" Foreground="#C9CAD3" BorderThickness="0"
                 FontFamily="Consolas" FontSize="13" IsReadOnly="True" Padding="10,8"
-                TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
     </Border>
 
     <TextBlock x:Name="StatusText" Grid.Row="6" Margin="4,4,0,0" FontSize="12"
@@ -1469,7 +1472,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -1548,6 +1551,7 @@ function Apply-Language {
     Set-UiValue $ui.BackupAllButton (L 'BackupAll')
     Set-UiValue $ui.RestoreButton (L 'Restore')
     Set-UiValue $ui.RepairButton (L 'Repair')
+    Set-UiValue $ui.RepairAllButton (L 'RepairAll')
     Set-UiValue $ui.DeleteButton (L 'Delete')
     Set-UiValue $ui.NoteButton (L 'Note')
     Set-UiValue $ui.BatchLaunchButton (L 'BatchLaunch')
@@ -1697,6 +1701,23 @@ function Convert-InstanceRows {
 
         $fps = $fpsMap[[string]$prop.Name]
         if (-not $fps -and $singleInstance -and $fpsFlat) { $fps = $fpsFlat }
+        # Detect a broken instance: missing Android version, a failed launch or
+        # state check, or a player state that reports an error/crash.
+        $broken = $false
+        $reason = ''
+        if ([string]::IsNullOrWhiteSpace([string]$inst.android_version)) {
+            $broken = $true; $reason = 'отсутствует версия Android'
+        } elseif ([string]$inst.player_state -match '(?i)error|crash|abnormal|fail') {
+            $broken = $true; $reason = ("ошибка player_state: {0}" -f $inst.player_state)
+        } elseif ($state -in @('running','start_finished','starting') -and $inst.is_android_started -ne $true) {
+            $broken = $true; $reason = 'Android не запущен (проверка состояния не удалась)'
+        } elseif ($state -in @('starting','start_finished') -and $inst.is_process_started -ne $true) {
+            $broken = $true; $reason = 'процесс не запущен (проверка состояния не удалась)'
+        } elseif ($state -notin @('running','starting','start_finished','stopped','shutting_down','shutting')) {
+            $broken = $true; $reason = ("неизвестное состояние: {0}" -f $state)
+        } elseif ($inst.is_android_started -eq $true -and $state -eq 'stopped') {
+            $broken = $true; $reason = 'несовпадение состояния: Android работает, но состояние stopped'
+        }
         $rows += [pscustomobject]@{
             Selected       = $false
             Index          = [string]$prop.Name
@@ -1710,6 +1731,8 @@ function Convert-InstanceRows {
             StateBrush     = (Get-Brush $dot)
             StateChipBrush = (Get-Brush $chip)
             IndexBrush     = (Get-Brush $idx)
+            Broken         = $broken
+            BrokenReason   = $reason
         }
     }
     return $rows
@@ -3564,7 +3587,7 @@ function Show-AboutWindow {
           </Border>
         </StackPanel>
 
-        <Button x:Name="AboutWhatsNew" Content="Что нового и исправления" Style="{StaticResource Link}"
+        <Button x:Name="AboutWhatsNew" Content="Показать изменения" Style="{StaticResource Link}"
                 FontSize="13" Margin="0,14,0,0" HorizontalAlignment="Center"
                 ToolTip="Показать список исправлений"/>
       </StackPanel>
@@ -3585,7 +3608,7 @@ function Show-AboutWindow {
                 Visibility="Collapsed">
           <StackPanel>
             <TextBlock Text="Журнал обновления" FontSize="10" Foreground="#B8BCC8" Margin="2,0,0,6"/>
-            <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
               <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
                          Foreground="#B8BCC8" TextWrapping="NoWrap" LineHeight="16"/>
             </ScrollViewer>
@@ -4494,6 +4517,31 @@ $ui.RepairButton.Add_Click({
         Update-View
         if ($create.Ok) { Set-Status "Устройство пересоздано (Android ${ver})" }
         else { Set-Status 'Создание не удалось — подробности в логе' }
+    })
+
+$ui.RepairAllButton.Add_Click({
+        $rows = @(Get-Instances)
+        $broken = @($rows | Where-Object { $_.Broken })
+        if (-not $broken) { Set-Status 'Сломанных устройств не найдено'; return }
+        $names = ($broken | ForEach-Object { "{0} ({1})" -f $_.Name, $_.BrokenReason }) -join ', '
+        $answer = [System.Windows.MessageBox]::Show(
+            ("Найдены сломанные устройства: {0}.`n`nОни будут удалены и созданы заново. Данные пропадут. Продолжить?" -f $names),
+            'Починить сломанные', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
+        foreach ($b in $broken) {
+            $i = $b.Index
+            $ver = 'auto'
+            $m = [regex]::Match([string]$b.AndroidLabel, '(\d+)')
+            if ($m.Success) { $ver = $m.Groups[1].Value }
+            Set-Status "Починка устройства ${i}..."
+            $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label "delete $i"
+            Start-Sleep -Seconds 2
+            $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
+            if ($still) { Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i); continue }
+            $null = Invoke-Mgr -Arguments @('create', '-ver', $ver) -Label "create -ver $ver"
+            Update-View
+        }
+        Set-Status 'Починка сломанных завершена'
     })
 
 $ui.ApplyFpsButton.Add_Click({
