@@ -3578,8 +3578,8 @@ function Test-UpdateLockStale {
     $limit = if ($script:UpdateLockStaleMinutes) { [int]$script:UpdateLockStaleMinutes } else { 10 }
     try {
         if (-not (Test-Path -LiteralPath $LockPath -PathType Leaf)) { return $false }
-        $item = Get-Item -LiteralPath $LockPath
-        $age = ((Get-Date) - $item.LastWriteTime).TotalMinutes
+        $itemLwt = [System.IO.File]::GetLastWriteTime($LockPath)
+        $age = ((Get-Date) - $itemLwt).TotalMinutes
         if ($age -gt $limit) { return $true }
         # The lock names its holder (PID + start time). When a killed or crashed
         # updater leaves the file behind, the PID is gone: waiting the full 10
@@ -3599,7 +3599,7 @@ function Test-UpdateLockStale {
         # Only a PowerShell host can legitimately hold this lock.
         if ($owner.ProcessName -notmatch 'powershell|pwsh') { return $true }
         try {
-            if ($owner.StartTime -gt $item.LastWriteTime.AddSeconds(5)) { return $true }
+            if ($owner.StartTime -gt $itemLwt.AddSeconds(5)) { return $true }
         } catch { Write-Debug "Lock owner start time failed: $($_.Exception.Message)" }
         # Hang detection: a live updater that has made no CPU progress for the
         # configured hang window is treated as stuck and broken, even before

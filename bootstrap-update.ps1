@@ -309,8 +309,8 @@ function Test-UpdateLockStale {
     $limit = if ($script:UpdateLockStaleMinutes) { [int]$script:UpdateLockStaleMinutes } else { 10 }
     try {
         if (-not (Test-Path -LiteralPath $LockPath -PathType Leaf)) { return $false }
-        $item = Get-Item -LiteralPath $LockPath
-        $age = ((Get-Date) - $item.LastWriteTime).TotalMinutes
+        $itemLwt = [System.IO.File]::GetLastWriteTime($LockPath)
+        $age = ((Get-Date) - $itemLwt).TotalMinutes
         if ($age -gt $limit) { return $true }
         if ($age -lt 0.25) { return $false }
         $line = ''
@@ -322,7 +322,7 @@ function Test-UpdateLockStale {
         if (-not $owner) { return $true }
         if ($owner.ProcessName -notmatch 'powershell|pwsh') { return $true }
         try {
-            if ($owner.StartTime -gt $item.LastWriteTime.AddSeconds(5)) { return $true }
+            if ($owner.StartTime -gt $itemLwt.AddSeconds(5)) { return $true }
         } catch { Write-Debug "Lock owner start time failed: $($_.Exception.Message)" }
         $hangLimit = if ($script:UpdateLockHangMinutes) { [int]$script:UpdateLockHangMinutes } else { 2 }
         if ($age -gt $hangLimit) {
@@ -770,7 +770,7 @@ if ($script:token) {
 # six of them before the mirror took over. Ask once, then start each file at
 # the mirror. -s keeps curl quiet: no -S, so an expected 403 prints nothing.
 if (-not $script:token) {
-    $quotaFile = Join-Path $env:TEMP ('gh_quota_' + [Guid]::NewGuid().ToString('N') + '.json')
+    $quotaFile = Join-Path ([System.IO.Path]::GetTempPath()) ('gh_quota_' + [Guid]::NewGuid().ToString('N') + '.json')
     $null = & $script:CurlExe -s --max-time 10 -o $quotaFile 'https://api.github.com/rate_limit'
     if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $quotaFile -PathType Leaf)) {
         try {
