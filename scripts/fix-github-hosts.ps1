@@ -244,7 +244,11 @@ if ($still.Count -gt 0) {
 Write-Host 'All three GitHub hosts entries are correct.' -ForegroundColor Green
 
 if ($isRealHosts) {
-    ipconfig /flushdns | Out-Null
-    Write-Host 'DNS cache flushed.'
+    if (Get-Command ipconfig -ErrorAction SilentlyContinue) {
+        ipconfig /flushdns | Out-Null
+        Write-Host 'DNS cache flushed.'
+    } else {
+        Write-Host 'DNS cache flush skipped (ipconfig not available).' -ForegroundColor DarkGray
+    }
 }
 exit 0
