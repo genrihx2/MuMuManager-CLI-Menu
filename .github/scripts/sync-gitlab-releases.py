@@ -131,46 +131,50 @@ def sync_one(gr, existing):
                 for a in (gr.get("assets") or [])
                 if a.get("name") and a.get("browser_download_url")]
 
-    if tag in existing:
-        body = {"name": name, "description": description}
+    if tag not in existing:
+        body = {
+            "tag_name": tag,
+            "name": name,
+            "description": description,
+            "assets": {
+                "links": [{"name": n, "url": u, "link_type": "package"} for (n, u) in gh_links]
+            },
+        }
+        # GitLab needs a ref when the tag does not exist in the project yet. The
+        # Release workflow creates tags with GITHUB_TOKEN, so its tag push does not
+        # trigger the GitLab mirror sync. Create the missing tag from the release
+        # target branch (the GitHub release object exposes it as target_commitish).
+        ref = (gr.get("target_commitish") or "").strip() or "main"
+        body["ref"] = ref
         if released_at:
             body["released_at"] = released_at
-        url = "%s/projects/%s/releases/%s" % (GITLAB_API, PROJECT_ID, urllib.parse.quote(tag, safe=""))
-        status, data, raw = http_json("PUT", url, gitlab_headers(), body)
-        if not (200 <= status < 300):
-            print("FAIL update %s: HTTP %d %s" % (tag, status, raw[:300]), file=sys.stderr)
+        url = "%s/projects/%s/releases" % (GITLAB_API, PROJECT_ID)
+        status, data, raw = http_json("POST", url, gitlab_headers(), body)
+        if 200 <= status < 300:
+            print("created %s" % tag)
+            return True
+        if status != 409:
+            print("FAIL create %s: HTTP %d %s" % (tag, status, raw[:300]), file=sys.stderr)
             return False
-        # Replace asset links with GitHub assets.
-        for link in gitlab_links(tag):
-            if link and link.get("id") is not None:
-                delete_gitlab_link(tag, link["id"])
-        for link_name, link_url in gh_links:
-            post_gitlab_link(tag, link_name, link_url)
-        print("updated %s" % tag)
-        return True
+        # 409: GitLab already has a release for this tag (for example, a
+        # tag-push auto release created after our release list was fetched).
+        # Fall through to update it with the GitHub notes and assets.
 
-    body = {
-        "tag_name": tag,
-        "name": name,
-        "description": description,
-        "assets": {
-            "links": [{"name": n, "url": u, "link_type": "package"} for (n, u) in gh_links]
-        },
-    }
-    # GitLab needs a ref when the tag does not exist in the project yet. The
-    # Release workflow creates tags with GITHUB_TOKEN, so its tag push does not
-    # trigger the GitLab mirror sync. Create the missing tag from the release
-    # target branch (the GitHub release object exposes it as target_commitish).
-    ref = (gr.get("target_commitish") or "").strip() or "main"
-    body["ref"] = ref
+    body = {"name": name, "description": description}
     if released_at:
         body["released_at"] = released_at
-    url = "%s/projects/%s/releases" % (GITLAB_API, PROJECT_ID)
-    status, data, raw = http_json("POST", url, gitlab_headers(), body)
+    url = "%s/projects/%s/releases/%s" % (GITLAB_API, PROJECT_ID, urllib.parse.quote(tag, safe=""))
+    status, data, raw = http_json("PUT", url, gitlab_headers(), body)
     if not (200 <= status < 300):
-        print("FAIL create %s: HTTP %d %s" % (tag, status, raw[:300]), file=sys.stderr)
+        print("FAIL update %s: HTTP %d %s" % (tag, status, raw[:300]), file=sys.stderr)
         return False
-    print("created %s" % tag)
+    # Replace asset links with GitHub assets.
+    for link in gitlab_links(tag):
+        if link and link.get("id") is not None:
+            delete_gitlab_link(tag, link["id"])
+    for link_name, link_url in gh_links:
+        post_gitlab_link(tag, link_name, link_url)
+    print("updated %s" % tag)
     return True
 
 
