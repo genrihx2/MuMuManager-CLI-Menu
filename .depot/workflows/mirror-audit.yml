@@ -134,7 +134,7 @@ jobs:
           # be compared to GitHub's SHA-1 main. Compare the tag set and the
           # .version file content instead.
           GL_TAGS="$(git ls-remote 'https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git' 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
-          GH_TAGS="$(git ls-remote origin 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
+          GH_TAGS="$(git ls-remote "https://github.com/${REPO}.git" 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
           if [ -z "$GL_TAGS" ]; then
             notes+=("GitLab: git ls-remote failed (token may be revoked; not a failure while GitLab sync is skipped)")
           elif [ "$GL_TAGS" != "$GH_TAGS" ]; then
