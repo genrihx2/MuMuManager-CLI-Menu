@@ -283,6 +283,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.121 (17.12.2026)
+
+- Add T19 regression test that runs Get-GitFlicUpdateBundle with a fake git
+- Tests: Pester and PSScriptAnalyzer checks pass in CI.
+
+**EN summary (v10.4.121):** Add T19 regression test that runs Get-GitFlicUpdateBundle with a fake git. Tests: CI green.
+
 ### v10.4.120 (17.12.2026)
 
 - Fix GitFlic bootstrap clone after proxy removal
@@ -1281,6 +1288,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.121 | 17.12.2026 | Add T19 regression test that runs Get-GitFlicUpdateBundle with a fake git |
 | v10.4.120 | 17.12.2026 | Fix GitFlic bootstrap clone after proxy removal |
 | v10.4.119 | 17.12.2026 | Add GitLab source and token manager; ship it in release ZIP |
 | v10.4.118 | 15.12.2026 | Add dry-run support to write paths Pester 540 passed / 0 failed |

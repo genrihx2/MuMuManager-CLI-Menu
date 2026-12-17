@@ -83,6 +83,9 @@ $script:GitLabToken = ''
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.121 (2026-12-17)
+- Add T19 regression test that runs Get-GitFlicUpdateBundle with a fake git
+
 ## v10.4.120 (2026-12-17)
 - Fix GitFlic bootstrap clone after proxy removal
 
@@ -120,9 +123,6 @@ $script:ChangelogText = @'
 
 ## v10.4.110 (2026-12-15)
 - Add network bridge on/off toggle synced to MuMu config
-
-## v10.4.109 (2026-12-15)
-- Fix numeric setting comparison under non-invariant locales; add Pester tests for bridge sync
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
