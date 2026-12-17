@@ -139,9 +139,9 @@ jobs:
             notes+=("GitLab: git ls-remote failed (token may be revoked; not a failure while GitLab sync is skipped)")
           elif [ "$GL_TAGS" != "$GH_TAGS" ]; then
             problems+=("GitLab tag set differs from GitHub")
-            notes+=("GitLab: $(printf '%s\n' "$GL_TAGS" | grep -c .) tags; GitHub: $(printf '%s\n' "$GH_TAGS" | grep -c .) tags")
+            notes+=("GitLab: $(printf '%s\n' "$GL_TAGS" | grep -c . || true) tags; GitHub: $(printf '%s\n' "$GH_TAGS" | grep -c . || true) tags")
           else
-            notes+=("GitLab: tag set matches GitHub ($(printf '%s\n' "$GH_TAGS" | grep -c .) tags)")
+            notes+=("GitLab: tag set matches GitHub ($(printf '%s\n' "$GH_TAGS" | grep -c . || true) tags)")
           fi
 
           GL_VERSION="$(curl -4 -fsSL --connect-timeout 10 --max-time 15 'https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu/-/raw/main/.version' 2>/dev/null | tr -d '\r\n' || true)"
