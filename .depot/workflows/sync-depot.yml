@@ -1,0 +1,56 @@
+# Depot CI Migration
+# Source: .github\workflows\sync-depot.yml
+#
+# Changes made:
+# - Changed GitHub runs-on labels to their Depot equivalents
+
+name: Sync main to Depot
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize syncs to Depot so two pushes never race each other.
+concurrency:
+  group: sync-depot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: depot-ubuntu-latest # was: ubuntu-latest. Mapped standard GitHub runner to Depot equivalent.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Push main to depot
+        env:
+          DEPOT_TOKEN: ${{ secrets.DEPOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPOT_TOKEN}" ]; then
+            echo "DEPOT_TOKEN secret is not set; skipping sync."
+            exit 0
+          fi
+          git remote add depot "https://x-token@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu" 2>/dev/null || true
+          git remote set-url depot "https://x-token:${DEPOT_TOKEN}@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu"
+          # Two pushes can race: another run may update Depot to this same
+          # commit before this job pushes. The push then fails with a stale
+          # "expected <old> but got <new>" lease error even though Depot is
+          # already correct. Treat that case as success.
+          if git push depot main; then
+            exit 0
+          fi
+          remote_sha="$(git ls-remote depot refs/heads/main | awk '{print $1}')"
+          local_sha="$(git rev-parse HEAD)"
+          if [ "$remote_sha" = "$local_sha" ]; then
+            echo "Depot already has $local_sha; sync is complete."
+            exit 0
+          fi
+          echo "Depot push failed: depot=$remote_sha local=$local_sha" >&2
+          exit 1

@@ -1,0 +1,68 @@
+# Depot CI Migration
+# Source: .github\workflows\sync-gitlab.yml
+#
+# Changes made:
+# - Changed GitHub runs-on labels to their Depot equivalents
+
+name: Sync main and tags to GitLab
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize syncs to GitLab so two pushes never race each other.
+concurrency:
+  group: sync-gitlab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: depot-ubuntu-latest # was: ubuntu-latest. Mapped standard GitHub runner to Depot equivalent.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # GitLab stores objects in SHA-256 format while GitHub uses SHA-1, so a
+      # plain git push cannot move commits between them. Convert the whole
+      # repository with fast-export/fast-import, then push the converted refs.
+      - name: Push main and tags to GitLab
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITLAB_TOKEN:-}" ]; then
+            echo "GITLAB_TOKEN secret is not set; skipping sync."
+            exit 0
+          fi
+
+          TMP="$(mktemp -d)"
+          git init --bare --object-format=sha256 "$TMP/repo.git" >/dev/null 2>&1
+          git fast-export --all | git --git-dir="$TMP/repo.git" fast-import --quiet
+
+          GIT="git --git-dir=$TMP/repo.git"
+          $GIT remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git"
+
+          LOCAL_MAIN="$($GIT rev-parse main)"
+          REMOTE_MAIN="$(git ls-remote "https://oauth2:${GITLAB_TOKEN}@gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git" refs/heads/main 2>/dev/null | awk 'NR==1{print $1}')"
+
+          if [ "$REMOTE_MAIN" != "$LOCAL_MAIN" ]; then
+            echo "Pushing main ($LOCAL_MAIN) to GitLab..."
+            $GIT push gitlab main:main --force
+          else
+            echo "GitLab already has main at $LOCAL_MAIN"
+          fi
+
+          echo "Pushing tags to GitLab..."
+          $GIT push gitlab 'refs/tags/*:refs/tags/*' --force
+
+          rm -rf "$TMP"
+          echo "GitLab sync complete."

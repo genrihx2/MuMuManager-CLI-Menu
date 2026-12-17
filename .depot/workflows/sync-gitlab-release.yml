@@ -1,0 +1,45 @@
+# Depot CI Migration
+# Source: .github\workflows\sync-gitlab-release.yml
+#
+# Changes made:
+# - Removed unsupported trigger "release"
+# - Changed GitHub runs-on labels to their Depot equivalents
+
+name: Sync GitHub release to GitLab
+
+# Removed unsupported trigger: release. Release events are not supported.
+on:
+  workflow_run:
+    workflows:
+      - 'Release'
+    types:
+      - completed
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'GitHub tag to sync (empty = all releases)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: depot-ubuntu-latest # was: ubuntu-latest. Mapped standard GitHub runner to Depot equivalent.
+    timeout-minutes: 15
+    # Skip failed Release runs; still run on schedule/manual.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Sync releases
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name || '' }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/sync-gitlab-releases.py

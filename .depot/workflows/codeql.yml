@@ -1,0 +1,89 @@
+# Depot CI Migration
+# Source: .github\workflows\codeql.yml
+#
+# Changes made:
+# - Changed GitHub runs-on labels to their Depot equivalents
+
+# CodeQL Advanced — code scanning for the workflows themselves.
+#
+# Scope: language 'actions' only. CodeQL has no PowerShell extractor, so the
+# menu/bootstrap/diag scripts stay covered by DevSkim + PSScriptAnalyzer
+# (devskim.yml, security-scan.yml -> SARIF -> Security tab).
+# The repo's Default setup for code scanning is 'not-configured'; this
+# Advanced setup is the single CodeQL source and runs on every push/PR to
+# main plus a weekly schedule (Monday 04:17 UTC).
+name: "CodeQL Advanced"
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  schedule:
+    - cron: '17 4 * * 1'
+
+# Top-level default: least privilege; the analyze job narrows its own scope below.
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (actions)
+    runs-on: depot-ubuntu-latest # was: ubuntu-latest. Mapped standard GitHub runner to Depot equivalent.
+    permissions:
+      # required for all workflows
+      security-events: write
+      # required to fetch internal or private CodeQL packs
+      packages: read
+      # only required for workflows in private repositories
+      actions: read
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # init stays: it installs the CodeQL CLI and creates the database, and it
+      # works on Depot CI. analyze and upload-sarif do not: both look up the
+      # workflow run by GITHUB_RUN_ID, and a Depot CI run has no GitHub Actions
+      # run, so the API answers 404. The CLI calls below do the same work.
+      - name: Initialize CodeQL
+        id: init
+        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
+        with:
+          languages: actions
+          build-mode: none
+
+      - name: Perform CodeQL Analysis
+        env:
+          CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
+        run: |
+          set -euo pipefail
+          # init creates the database cluster under $RUNNER_TEMP/codeql_databases
+          # with one subdirectory per language, but it does not extract or
+          # finalize the database: the analyze action does that. Do the same
+          # three steps here, or database analyze fails on an unfinalized DB.
+          DB="$RUNNER_TEMP/codeql_databases/actions"
+          "$CODEQL_PATH" database trace-command --use-build-mode \
+            --working-dir "$GITHUB_WORKSPACE" "$DB"
+          "$CODEQL_PATH" database finalize --finalize-dataset "$DB"
+          "$CODEQL_PATH" database analyze "$DB" codeql/actions-queries \
+            --download \
+            --format=sarif-latest \
+            --output=results.sarif \
+            --sarif-category=/language:actions
+
+      - name: Upload CodeQL results
+        # A fork PR token has no security-events: write, so the upload would
+        # fail there; the analyze action skipped it the same way.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          "$CODEQL_PATH" github upload-results \
+            --repository="$GITHUB_REPOSITORY" \
+            --ref="$GITHUB_REF" \
+            --commit="$GITHUB_SHA" \
+            --sarif=results.sarif

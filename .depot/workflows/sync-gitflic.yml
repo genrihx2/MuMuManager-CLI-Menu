@@ -1,0 +1,68 @@
+# Depot CI Migration
+# Source: .github\workflows\sync-gitflic.yml
+#
+# Changes made:
+# - Changed GitHub runs-on labels to their Depot equivalents
+
+name: Sync main to GitFlic
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize syncs to GitFlic so two pushes never race each other.
+concurrency:
+  group: sync-gitflic-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: depot-ubuntu-latest # was: ubuntu-latest. Mapped standard GitHub runner to Depot equivalent.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      # GitFlic rejects personal API tokens for HTTPS git push
+      # (verified live: oauth2/token-as-user/x-token all failed).
+      # The documented HTTPS credential is a project deploy token with
+      # REPOSITORY_WRITE scope: username = alias of the token creator,
+      # password = the token. This workflow always uses the deploy token.
+      # An accidental GITFLIC_SSH_KEY secret is ignored on purpose.
+      - name: Push main to gitflic.ru
+        env:
+          GITFLIC_DEPLOY_TOKEN: ${{ secrets.GITFLIC_DEPLOY_TOKEN }}
+          GITFLIC_TOKEN_USER: ${{ secrets.GITFLIC_TOKEN_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITFLIC_DEPLOY_TOKEN}" ]; then
+            echo "GITFLIC_DEPLOY_TOKEN secret is not set; skipping sync."
+            echo "GitFlic rejects personal API tokens for HTTPS git push."
+            exit 0
+          fi
+          GF_USER="${GITFLIC_TOKEN_USER:-kinfe331}"
+          git remote remove gitflic 2>/dev/null || true
+          git remote add gitflic "https://${GF_USER}:${GITFLIC_DEPLOY_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
+          # Two pushes can race: another run may update GitFlic to this same
+          # commit before this job pushes. The push then fails with a stale
+          # lease error even though the mirror is already correct. Treat
+          # that case as success and continue with the tags.
+          if ! git push gitflic main:master; then
+            remote_sha="$(git ls-remote gitflic refs/heads/master | awk '{print $1}')"
+            local_sha="$(git rev-parse HEAD)"
+            if [ "$remote_sha" = "$local_sha" ]; then
+              echo "GitFlic already has $local_sha; sync is complete."
+            else
+              echo "GitFlic push failed: gitflic=$remote_sha local=$local_sha" >&2
+              exit 1
+            fi
+          fi
+          # Sync release tags too, so GitFlic mirrors the releases.
+          git push gitflic --tags
