@@ -258,6 +258,7 @@ jobs:
             fi
             rm -f "$body"
             echo "PROBLEM_LIST: ${problems[*]}"
+            cat "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             exit 1
           fi
 
