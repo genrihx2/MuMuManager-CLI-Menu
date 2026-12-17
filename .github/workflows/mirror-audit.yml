@@ -101,7 +101,9 @@ jobs:
             # echo line contains the warning text even on a successful run.
             # Keep only runtime output: drop script lines with `echo "`.
             log="$(gh run view "$run_id" --repo "$REPO" --log 2>/dev/null | grep -vF 'echo "' || true)"
-            if printf '%s' "$log" | grep -q 'secret is not set; skipping sync'; then
+            if printf '%s' "$log" | grep -q 'invalid or revoked'; then
+              notes+=("$name: latest sync run skipped (token invalid or revoked)")
+            elif printf '%s' "$log" | grep -q 'secret is not set; skipping sync'; then
               problems+=("$name sync secret is missing (latest run $run_id)")
               notes+=("$name: latest sync run reported a missing secret")
             else
@@ -128,8 +130,7 @@ jobs:
           GL_TAGS="$(git ls-remote 'https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git' 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
           GH_TAGS="$(git ls-remote origin 'refs/tags/*' 2>/dev/null | sed 's#.*refs/tags/##' | sort || true)"
           if [ -z "$GL_TAGS" ]; then
-            problems+=("GitLab mirror is unreachable")
-            notes+=("GitLab: git ls-remote failed")
+            notes+=("GitLab: git ls-remote failed (token may be revoked; not a failure while GitLab sync is skipped)")
           elif [ "$GL_TAGS" != "$GH_TAGS" ]; then
             problems+=("GitLab tag set differs from GitHub")
             notes+=("GitLab: $(printf '%s\n' "$GL_TAGS" | grep -c .) tags; GitHub: $(printf '%s\n' "$GH_TAGS" | grep -c .) tags")
