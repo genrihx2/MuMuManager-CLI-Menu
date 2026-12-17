@@ -743,6 +743,7 @@ function Get-MuMuInstallCandidateDirs {
     foreach ($base in $bases) {
         foreach ($hint in @(Get-ChildItem -LiteralPath $base -Directory -ErrorAction SilentlyContinue |
                     Where-Object { $_.Name -match 'Netease|MuMu' })) {
+            if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) } }
             & $add $hint.FullName
             foreach ($lvl2 in @(Get-ChildItem -LiteralPath $hint.FullName -Directory -ErrorAction SilentlyContinue)) {
                 & $add $lvl2.FullName
@@ -851,6 +852,7 @@ function Get-MumuInstallRoots {
     }
     if (-not (& $hasTargets)) {
         foreach ($drive in ([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'Fixed' })) {
+            if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) } }
             $driveRoot = $drive.RootDirectory.FullName
             foreach ($base in @($driveRoot, (Join-Path $driveRoot 'Program Files'), (Join-Path $driveRoot 'Program Files (x86)'))) {
                 foreach ($hintDir in (Get-ChildItem -LiteralPath $base -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'Netease|MuMu' })) {
@@ -891,6 +893,7 @@ function Get-MuMuInstalls {
     }
     $result = @()
     foreach ($d in $dirs) {
+        if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) } }
         $mgr = Join-Path $d 'MuMuManager.exe'
         $installRoot = $d
         if ((Split-Path -Leaf $d) -in @('nx_main', 'shell')) { $installRoot = Split-Path -Parent $d }
@@ -911,10 +914,14 @@ function Get-MuMuInstalls {
         try { $buildDate = (Get-Item -LiteralPath $mgr).LastWriteTime.ToString('yyyy-MM-dd') } catch { $buildDate = 'unknown' }
         if ($QueryVersion) {
             try {
-                $verJson = & $mgr version 2>$null | ConvertFrom-Json
-                if ($verJson.version) { $product = [string]$verJson.version }
-                $info = & $mgr info -v all 2>$null | ConvertFrom-Json
-                foreach ($k in $info.PSObject.Properties.Name) { $instances++ }
+                $verRes = Invoke-Mgr -Arguments @('version') -ManagerPath $mgr -Quiet
+                if ($verRes.Ok -or $verRes.Text) {
+                    try { $verJson = $verRes.Text | ConvertFrom-Json; if ($verJson.version) { $product = [string]$verJson.version } } catch { Write-UiError "Install query failed for ${d}: $($_.Exception.Message)" }
+                }
+                $infoRes = Invoke-Mgr -Arguments @('info', '-v', 'all') -ManagerPath $mgr -Quiet
+                if ($infoRes.Text) {
+                    try { $info = $infoRes.Text | ConvertFrom-Json; foreach ($k in $info.PSObject.Properties.Name) { $instances++ } } catch { Write-UiError "Install query failed for ${d}: $($_.Exception.Message)" }
+                }
             } catch { Write-UiError "Install query failed for ${d}: $($_.Exception.Message)" }
         }
         $result += [PSCustomObject]@{
@@ -1613,8 +1620,9 @@ function Invoke-Mgr {
     # control commands (launch / shutdown / restart / create / delete). This
     # mirrors Invoke-Adb: one manager process, no extra PowerShell, and a
     # quoted argument line so paths with spaces survive.
-    param([string[]]$Arguments, [string]$Label = '', [int]$TimeoutSec = 300)
-    if (-not $script:Mgr) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found' } }
+    param([string[]]$Arguments, [string]$Label = '', [int]$TimeoutSec = 300, [string]$ManagerPath = '', [switch]$Quiet)
+    $mgrPath = if ($ManagerPath) { $ManagerPath } else { $script:Mgr }
+    if (-not $mgrPath) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found' } }
     # Quote any argument that contains whitespace, like the Windows command
     # line does, so the manager receives it as one token.
     $argLine = ($Arguments | ForEach-Object {
@@ -1625,7 +1633,7 @@ function Invoke-Mgr {
     $errLog = "$log.err"
     $proc = $null
     try {
-        $proc = Start-Process -FilePath $script:Mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+        $proc = Start-Process -FilePath $mgrPath -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
     } catch {
         Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
         Write-UiError ("Invoke-Mgr start failed: " + $_.Exception.Message)
@@ -1669,7 +1677,7 @@ function Invoke-Mgr {
     }
     $text = $text.Trim()
     $ok = ($proc.ExitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]')
-    if ($Label -or $text) { Add-DeviceLog ("{0}{1}" -f $(if ($Label) { "$Label -> " } else { '' }), $text) }
+    if (-not $Quiet -and ($Label -or $text)) { Add-DeviceLog ("{0}{1}" -f $(if ($Label) { "$Label -> " } else { '' }), $text) }
     return [pscustomobject]@{ Ok = $ok; Text = $text }
 }
 
@@ -4597,11 +4605,20 @@ $ui.RepairButton.Add_Click({
             'Починить устройство', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
 
+        Set-Status "Останавливаю устройство${i}..."
+        $null = Invoke-Mgr -Arguments @('control', '-v', $i, 'shutdown') -Label "shutdown $i (repair)"
+        Start-Sleep -Seconds 4
         Set-Status "Удаляю устройство${i}..."
-        $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label "delete $i"
-        Start-Sleep -Seconds 2
-        $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
-        if ($still) {
+        $deleted = $false
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label ("delete $i (попытка {0})" -f $attempt)
+            Start-Sleep -Seconds 2
+            $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
+            if (-not $still) { $deleted = $true; break }
+            Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i)
+            Start-Sleep -Seconds 2
+        }
+        if (-not $deleted) {
             Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i)
             Set-Status "Удаление не удалось — устройство${i} на месте, см. лог"
             Update-View
@@ -4638,6 +4655,9 @@ $ui.RepairAllButton.Add_Click({
             $m = [regex]::Match([string]$b.AndroidLabel, '(\d+)')
             if ($m.Success) { $ver = $m.Groups[1].Value }
             Set-Status ("Починка {0}/{1}: устройство {2}..." -f $done, $total, $i)
+            # Stop the instance first: MuMu refuses to delete a running player.
+            $null = Invoke-Mgr -Arguments @('control', '-v', $i, 'shutdown') -Label ("shutdown {0} (repair)" -f $i)
+            Start-Sleep -Seconds 4
             # Delete with retry (up to 3 attempts).
             $deleted = $false
             for ($attempt = 1; $attempt -le 3; $attempt++) {
