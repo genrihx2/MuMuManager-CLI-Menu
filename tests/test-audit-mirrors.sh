@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+# Test harness for scripts/audit-mirrors.sh using mocked git/curl/gh.
+# Usage: bash tests/test-audit-mirrors.sh
+set -u
+
+PASS=0
+FAIL=0
+TEST_TMP=""
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+AUDIT_SCRIPT="$SCRIPT_DIR/scripts/audit-mirrors.sh"
+
+setup_tmp() {
+  TEST_TMP="$(mktemp -d)"
+  export TEST_TMP
+}
+
+teardown_tmp() {
+  if [ -n "$TEST_TMP" ] && [ -d "$TEST_TMP" ]; then
+    rm -rf "$TEST_TMP"
+  fi
+}
+
+# Make a directory of mock commands and prepend to PATH.
+make_mock_bin() {
+  local d="$TEST_TMP/bin"
+  mkdir -p "$d"
+  echo "$d"
+}
+
+run_audit() {
+  # args: mock-bin-dir extra-env...
+  local bin="$1"; shift
+  PATH="$bin:$PATH" "$@" bash "$AUDIT_SCRIPT" 2>&1
+}
+
+assert_contains() {
+  local needle="$1" haystack="$2" label="$3"
+  if echo "$haystack" | grep -qF "$needle"; then
+    PASS=$((PASS+1))
+    echo "  PASS: $label"
+  else
+    FAIL=$((FAIL+1))
+    echo "  FAIL: $label (missing '$needle')"
+  fi
+}
+
+assert_not_contains() {
+  local needle="$1" haystack="$2" label="$3"
+  if echo "$haystack" | grep -qF "$needle"; then
+    FAIL=$((FAIL+1))
+    echo "  FAIL: $label (unexpected '$needle')"
+  else
+    PASS=$((PASS+1))
+    echo "  PASS: $label"
+  fi
+}
+
+assert_exit() {
+  local code="$1" expected="$2" label="$3"
+  if [ "$code" -eq "$expected" ]; then
+    PASS=$((PASS+1))
+    echo "  PASS: $label (exit $code)"
+  else
+    FAIL=$((FAIL+1))
+    echo "  FAIL: $label (exit $code, expected $expected)"
+  fi
+}
+echo "=== Test 1: missing GH_TOKEN fails fast ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+echo "abc123"
+MOCK
+chmod +x "$BIN/git"
+OUT=$(GH_TOKEN="" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 1 "missing GH_TOKEN exits 1"
+assert_contains "GH_TOKEN is required" "$OUT" "missing GH_TOKEN message"
+teardown_tmp
+
+echo "=== Test 2: DEPOT_TOKEN is optional (no fail-fast) ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "rev-parse HEAD") echo "abc123" ;;
+  "show -s") echo "1700000000" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+chmod +x "$BIN/git"
+# Just verify fail-fast does not complain about DEPOT_TOKEN
+cat > "$BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+echo "[]"
+MOCK
+cat > "$BIN/curl" << 'MOCK'
+#!/usr/bin/env bash
+echo ""
+MOCK
+chmod +x "$BIN/gh" "$BIN/curl"
+OUT=$(GH_TOKEN="x" DEPOT_TOKEN="" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" --dry-run 2>&1); RC=$?
+assert_not_contains "DEPOT_TOKEN is required" "$OUT" "no DEPOT_TOKEN fail-fast"
+teardown_tmp
+
+echo "=== Test 3: missing REPO fails fast ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+echo "abc123"
+MOCK
+chmod +x "$BIN/git"
+OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 1 "missing REPO exits 1"
+assert_contains "REPO is required" "$OUT" "missing REPO message"
+teardown_tmp
+
+echo "=== Test 4: --source-only exits 0 and defines functions ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "rev-parse HEAD") echo "abc123" ;;
+  "show -s") echo "1700000000" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+chmod +x "$BIN/git"
+OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash -c 'source "$1" --source-only; type check_mirror; type count_lines' _ "$AUDIT_SCRIPT" 2>&1); RC=$?
+# source-only returns 0
+assert_contains "check_mirror" "$OUT" "check_mirror defined after source"
+assert_contains "count_lines" "$OUT" "count_lines defined after source"
+teardown_tmp
+
+echo "=== Test 5: static - no 'git ls-remote origin' usage ==="
+if grep -n 'git ls-remote.*origin' "$AUDIT_SCRIPT" >/dev/null 2>&1; then
+  FAIL=$((FAIL+1)); echo "  FAIL: script uses origin remote (regression)"
+else
+  PASS=$((PASS+1)); echo "  PASS: no origin remote usage"
+fi
+
+echo "=== Test 6: static - gh issue calls guarded with || true ==="
+# Check that gh issue create/edit/close/comment lines contain || true
+bad=0
+while IFS= read -r line; do
+  if ! echo "$line" | grep -q '|| true'; then
+    bad=1
+  fi
+done < <(grep -n 'gh issue \(create\|edit\|close\|comment\)' "$AUDIT_SCRIPT")
+if [ "$bad" -eq 0 ]; then
+  PASS=$((PASS+1)); echo "  PASS: gh issue calls guarded"
+else
+  FAIL=$((FAIL+1)); echo "  FAIL: unguarded gh issue call"
+fi
+
+echo "=== Test 7: count_lines handles empty input under set -e pipefail ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "rev-parse HEAD") echo "abc123" ;;
+  "show -s") echo "1700000000" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+chmod +x "$BIN/git"
+# Source and call count_lines with empty arg
+OUT=$(GH_TOKEN="x" REPO="o/r" PATH="$BIN:$PATH" bash -c 'set -euo pipefail; source "$1" --source-only; count_lines ""' _ "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 0 "count_lines empty does not fail under pipefail"
+# Output should be 0
+if [ "$OUT" = "0" ]; then
+  PASS=$((PASS+1)); echo "  PASS: count_lines('') == 0"
+else
+  FAIL=$((FAIL+1)); echo "  FAIL: count_lines('') == '$OUT' (expected 0)"
+fi
+teardown_tmp
+
+echo "=== Test 8: --dry-run flag accepted ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+case "$1" in
+  rev-parse) echo "abc123" ;;
+  show) echo "1700000000" ;;
+  ls-remote) echo "abc123	refs/heads/main" ;;
+  *) echo "" ;;
+esac
+MOCK
+cat > "$BIN/curl" << 'MOCK'
+#!/usr/bin/env bash
+echo "1.0.0"
+MOCK
+cat > "$BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+echo "[]"
+MOCK
+chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
+OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" --dry-run 2>&1); RC=$?
+echo "  (dry-run exit=$RC)"
+teardown_tmp
+
+echo
+echo "=== Summary ==="
+echo "PASS: $PASS"
+echo "FAIL: $FAIL"
+if [ "$FAIL" -gt 0 ]; then
+  exit 1
+fi
+exit 0
