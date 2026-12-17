@@ -223,13 +223,32 @@ esac
 MOCK
 cat > "$BIN/curl" << 'MOCK'
 #!/usr/bin/env bash
-url="$*"
+out=""
+url=""
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  case "${args[$i]}" in
+    -o) out="${args[$((i+1))]}"; i=$((i+2)); continue ;;
+    -*) i=$((i+1)); continue ;;
+    *) url="${args[$i]}"; i=$((i+1)) ;;
+  esac
+done
+content=""
 case "$url" in
-  *"cdn.jsdelivr.net"*"@main/.version"*) echo "v10.4.121" ;;
-  *"cdn.jsdelivr.net"*) echo "MATCHED" ;;
-  *"gitlab.com"*".version"*) echo "v10.4.121" ;;
-  *) echo "" ;;
+  *"cdn.jsdelivr.net"*"@main/.version"*) content="v10.4.121" ;;
+  *"cdn.jsdelivr.net"*) content="MATCHED" ;;
+  *"gitlab.com"*".version"*) content="v10.4.121" ;;
+  *) content="" ;;
 esac
+if [ -n "$out" ]; then
+  printf '%s
+' "$content" > "$out"
+else
+  printf '%s
+' "$content"
+fi
+exit 0
 MOCK
 cat > "$BIN/gh" << 'MOCK'
 #!/usr/bin/env bash
@@ -271,13 +290,32 @@ esac
 MOCK
 cat > "$BIN/curl" << 'MOCK'
 #!/usr/bin/env bash
-url="$*"
+out=""
+url=""
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  case "${args[$i]}" in
+    -o) out="${args[$((i+1))]}"; i=$((i+2)); continue ;;
+    -*) i=$((i+1)); continue ;;
+    *) url="${args[$i]}"; i=$((i+1)) ;;
+  esac
+done
+content=""
 case "$url" in
-  *"cdn.jsdelivr.net"*"@main/.version"*) echo "v10.4.121" ;;
-  *"cdn.jsdelivr.net"*) echo "MATCHED" ;;
-  *"gitlab.com"*".version"*) echo "v10.4.121" ;;
-  *) echo "" ;;
+  *"cdn.jsdelivr.net"*"@main/.version"*) content="v10.4.121" ;;
+  *"cdn.jsdelivr.net"*) content="MATCHED" ;;
+  *"gitlab.com"*".version"*) content="v10.4.121" ;;
+  *) content="" ;;
 esac
+if [ -n "$out" ]; then
+  printf '%s
+' "$content" > "$out"
+else
+  printf '%s
+' "$content"
+fi
+exit 0
 MOCK
 cat > "$BIN/gh" << 'MOCK'
 #!/usr/bin/env bash
@@ -294,6 +332,140 @@ chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
 OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
 assert_exit "$RC" 1 "lagging mirror (existing issue) exits 1"
 assert_contains "Updated issue #37" "$OUT" "updates existing issue on failure"
+teardown_tmp
+
+echo "=== Test 11: success path closes an existing open issue ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"rev-parse"*) echo "abc123" ;;
+  *"-s"*) echo "$(date +%s)" ;;
+  *"ls-remote"*depot*) printf 'abc123	refs/heads/main
+' ;;
+  *"ls-remote"*gitflic*) printf 'abc123	refs/heads/master
+' ;;
+  *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121	refs/tags/v10.4.121
+' ;;
+  *"ls-remote"*github.com*tags*) printf 'v10.4.121	refs/tags/v10.4.121
+' ;;
+  *":"*) echo "MATCHED" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+cat > "$BIN/curl" << 'MOCK'
+#!/usr/bin/env bash
+out=""
+url=""
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  case "${args[$i]}" in
+    -o) out="${args[$((i+1))]}"; i=$((i+2)); continue ;;
+    -*) i=$((i+1)); continue ;;
+    *) url="${args[$i]}"; i=$((i+1)) ;;
+  esac
+done
+content=""
+case "$url" in
+  *"cdn.jsdelivr.net"*"@main/.version"*) content="v10.4.121" ;;
+  *"cdn.jsdelivr.net"*) content="MATCHED" ;;
+  *"gitlab.com"*".version"*) content="v10.4.121" ;;
+  *) content="" ;;
+esac
+if [ -n "$out" ]; then
+  printf '%s
+' "$content" > "$out"
+else
+  printf '%s
+' "$content"
+fi
+exit 0
+MOCK
+cat > "$BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"run list"*) echo "999" ;;
+  *"run view"*) echo "Run completed; no missing secret" ;;
+  *"issue list"*) echo "37" ;;
+  *"issue comment"*) echo "Commented" ;;
+  *"issue close"*) echo "Closed" ;;
+  *) echo "" ;;
+esac
+MOCK
+chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
+OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 0 "success path exits 0"
+assert_contains "Closed issue #37" "$OUT" "closes existing issue on success"
+teardown_tmp
+
+echo "=== Test 12: success path with no open issue ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"rev-parse"*) echo "abc123" ;;
+  *"-s"*) echo "$(date +%s)" ;;
+  *"ls-remote"*depot*) printf 'abc123	refs/heads/main
+' ;;
+  *"ls-remote"*gitflic*) printf 'abc123	refs/heads/master
+' ;;
+  *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121	refs/tags/v10.4.121
+' ;;
+  *"ls-remote"*github.com*tags*) printf 'v10.4.121	refs/tags/v10.4.121
+' ;;
+  *":"*) echo "MATCHED" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+cat > "$BIN/curl" << 'MOCK'
+#!/usr/bin/env bash
+out=""
+url=""
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  case "${args[$i]}" in
+    -o) out="${args[$((i+1))]}"; i=$((i+2)); continue ;;
+    -*) i=$((i+1)); continue ;;
+    *) url="${args[$i]}"; i=$((i+1)) ;;
+  esac
+done
+content=""
+case "$url" in
+  *"cdn.jsdelivr.net"*"@main/.version"*) content="v10.4.121" ;;
+  *"cdn.jsdelivr.net"*) content="MATCHED" ;;
+  *"gitlab.com"*".version"*) content="v10.4.121" ;;
+  *) content="" ;;
+esac
+if [ -n "$out" ]; then
+  printf '%s
+' "$content" > "$out"
+else
+  printf '%s
+' "$content"
+fi
+exit 0
+MOCK
+cat > "$BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"run list"*) echo "999" ;;
+  *"run view"*) echo "Run completed; no missing secret" ;;
+  *"issue list"*) echo "" ;;
+  *) echo "" ;;
+esac
+MOCK
+chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
+OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 0 "success (no issue) exits 0"
+assert_contains "All mirrors match; no open issue to close." "$OUT" "reports no open issue on success"
 teardown_tmp
 
 echo
