@@ -59,7 +59,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.119'
+$scriptVer = '10.4.120'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -10810,7 +10810,7 @@ function Update-Token {
 function Get-GitLabRepoDownloadSettings {
     # Reads the self-hosted GitLab repository download settings from the UI
     # settings file: URL (https only, http only for loopback), project path,
-    # token and git proxy. Invalid values come back as empty strings.
+    # and token. Invalid values come back as empty strings.
     param([string]$SettingsPath)
     $result = [pscustomobject]@{ BaseUrl = 'https://gitlab.com'; Project = 'mumumanager-cli/mumu-manager-cli-menu'; Token = '' }
     if (-not $SettingsPath) {

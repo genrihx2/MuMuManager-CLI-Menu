@@ -64,7 +64,7 @@ param(
 if (-not $TargetDir) { $TargetDir = $PWD.Path }
 
 $ErrorActionPreference = 'Stop'
-# Self-hosted GitLab and git-mirror proxy settings: parameters first, then
+# Self-hosted GitLab settings: parameters first, then
 # environment variables, then mumu-ui.settings.json.
 $script:GitLabBaseUrl = ''
 $script:GitLabProjectId = ''
@@ -1544,9 +1544,7 @@ function Get-GitFlicUpdateBundle {
     $workDir = Join-Path $env:TEMP ('mumu-gitflic-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     try {
         Write-Host '  Cloning the GitFlic repository (gitflic.ru) ...' -ForegroundColor DarkGray
-        $proxyArgs = @(Get-GitProxyArgs)
-        if ($proxyArgs.Count -gt 1) { Write-Host '  Using the configured proxy for git.' -ForegroundColor DarkGray }
-        $null = & $gitExe @proxyArgs clone --depth 1 --branch master --quiet -- $gitUrl $workDir
+        $null = & $gitExe clone --depth 1 --branch master --quiet -- $gitUrl $workDir
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf)) {
             # Rescue attempt ONLY: anonymous stays the default, so a missing
             # or rejected token can never break the update.
@@ -1560,7 +1558,7 @@ function Get-GitFlicUpdateBundle {
                 # for the username: GITFLIC_TOKEN_USER.
                 $gfUser = if ($env:GITFLIC_TOKEN_USER) { $env:GITFLIC_TOKEN_USER } elseif ($env:GITFLIC_USERNAME) { $env:GITFLIC_USERNAME } else { 'kinfe331' }
                 $tokenUrl = 'https://' + $gfUser + ':' + $gfToken + '@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git'
-                $null = & $gitExe @proxyArgs clone --depth 1 --branch master --quiet -- $tokenUrl $workDir
+                $null = & $gitExe clone --depth 1 --branch master --quiet -- $tokenUrl $workDir
             }
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf)) {
                 Write-Host '  GitFlic clone failed or the repository has no .version yet - rejected.' -ForegroundColor Yellow

@@ -930,6 +930,7 @@ try {
     Assert-True -Name 'GitFlic checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$gitflicBundle\.Version -LatestTag \$latestTag') -Detail 'GitFlic freshness check missing'
     Assert-True -Name 'GitLab checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$gitlabBundle\.Version -LatestTag \$latestTag') -Detail 'GitLab freshness check missing'
     Assert-True -Name 'all mirrors fall back with the same refusal text' -Condition (([regex]::Matches($bRaw, 'Refusing to install an older version - using GitHub instead\.')).Count -eq 3) -Detail 'refusal text is missing from one mirror path'
+    Assert-True -Name 'GitFlic clone has no stale proxy helper calls' -Condition (-not ($bRaw -match 'Get-GitProxyArgs|Get-GitProxyUrl|Get-CurlProxyArgs')) -Detail 'removed proxy helper is still called'
 
     $passCount = 0
     if ($script:failures -eq 0) { $passCount = 1 }

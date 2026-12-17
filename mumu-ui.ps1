@@ -83,10 +83,13 @@ $script:GitLabToken = ''
 # the install.
 # BEGIN RELEASE NOTES
 $script:ChangelogText = @'
+## v10.4.120 (2026-12-17)
+- Fix GitFlic bootstrap clone after proxy removal
+
 ## v10.4.119 (2026-12-17)
 - Add GitLab update source, repository clone, and DPAPI GitLab token manager
-- Add mumu-token-manager.ps1 WPF window and ship it in the release ZIP and update lists
-- Back up and restore customer_config.json before settings changes
+- Add `mumu-token-manager.ps1` WPF window and ship it in the release ZIP and update lists
+- Back up and restore `customer_config.json` before settings changes
 - Skip auto-rollback when the backup already matches the current version
 - Remove proxy support from GitLab update and download flows
 - Improve settings window layout; update tests, DevSkim, and PSScriptAnalyzer checks
@@ -120,9 +123,6 @@ $script:ChangelogText = @'
 
 ## v10.4.109 (2026-12-15)
 - Fix numeric setting comparison under non-invariant locales; add Pester tests for bridge sync
-
-## v10.4.108 (2026-12-15)
-- Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
