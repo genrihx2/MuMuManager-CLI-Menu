@@ -4528,20 +4528,44 @@ $ui.RepairAllButton.Add_Click({
             ("Найдены сломанные устройства: {0}.`n`nОни будут удалены и созданы заново. Данные пропадут. Продолжить?" -f $names),
             'Починить сломанные', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
+        $total = $broken.Count
+        $done = 0
+        $report = @()
         foreach ($b in $broken) {
+            $done++
             $i = $b.Index
             $ver = 'auto'
             $m = [regex]::Match([string]$b.AndroidLabel, '(\d+)')
             if ($m.Success) { $ver = $m.Groups[1].Value }
-            Set-Status "Починка устройства ${i}..."
-            $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label "delete $i"
-            Start-Sleep -Seconds 2
-            $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
-            if ($still) { Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i); continue }
-            $null = Invoke-Mgr -Arguments @('create', '-ver', $ver) -Label "create -ver $ver"
+            Set-Status ("Починка {0}/{1}: устройство {2}..." -f $done, $total, $i)
+            # Delete with retry (up to 3 attempts).
+            $deleted = $false
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+                $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label ("delete {0} (попытка {1})" -f $i, $attempt)
+                Start-Sleep -Seconds 2
+                $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
+                if (-not $still) { $deleted = $true; break }
+                Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i)
+                Start-Sleep -Seconds 2
+            }
+            $created = $false
+            if ($deleted) {
+                # Create with retry (up to 3 attempts).
+                for ($attempt = 1; $attempt -le 3; $attempt++) {
+                    $c = Invoke-Mgr -Arguments @('create', '-ver', $ver) -Label ("create -ver {0} (попытка {1})" -f $ver, $attempt)
+                    if ($c.Ok) { $created = $true; break }
+                    Start-Sleep -Seconds 2
+                }
+            }
+            $result = if ($created) { 'починено' }
+                      elseif ($deleted) { 'удалено, создание не удалось' }
+                      else { 'не удалось удалить' }
+            $report += ("{0}: {1}" -f $i, $result)
             Update-View
         }
-        Set-Status 'Починка сломанных завершена'
+        $summary = ($report -join "`n")
+        Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
+        [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
     })
 
 $ui.ApplyFpsButton.Add_Click({
