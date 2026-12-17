@@ -1608,18 +1608,69 @@ function Apply-Language {
 function Invoke-Mgr {
     # Runs one manager command and returns its text. Never throws: the window
     # reports the failure in the log and keeps working.
-    param([string[]]$Arguments, [string]$Label = '')
+    # The call runs in a child process and polls its exit while pumping the
+    # dispatcher, so the UI stays responsive instead of freezing on slow
+    # control commands (launch / shutdown / restart / create / delete). This
+    # mirrors Invoke-Adb: one manager process, no extra PowerShell, and a
+    # quoted argument line so paths with spaces survive.
+    param([string[]]$Arguments, [string]$Label = '', [int]$TimeoutSec = 300)
     if (-not $script:Mgr) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found' } }
+    # Quote any argument that contains whitespace, like the Windows command
+    # line does, so the manager receives it as one token.
+    $argLine = ($Arguments | ForEach-Object {
+        $a = [string]$_
+        if ($a -match '\s') { '"' + ($a -replace '"', '\"') + '"' } else { $a }
+    }) -join ' '
+    $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
+    $errLog = "$log.err"
+    $proc = $null
     try {
-        $out = @(& $script:Mgr @Arguments 2>&1 | ForEach-Object { "$_" })
-        $text = ($out -join "`n").Trim()
-        $ok = ($LASTEXITCODE -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]')
-        if ($Label -or $text) { Add-DeviceLog ("{0}{1}" -f $(if ($Label) { "$Label -> " } else { '' }), $text) }
-        return [pscustomobject]@{ Ok =$ok; Text = $text }
+        $proc = Start-Process -FilePath $script:Mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
     } catch {
-        Add-DeviceLog ("{0}: {1}" -f $Label, $_.Exception.Message)
-        return [pscustomobject]@{ Ok =$false; Text = $_.Exception.Message }
+        Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
+        Write-UiError ("Invoke-Mgr start failed: " + $_.Exception.Message)
     }
+    if (-not $proc) {
+        $t = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { 'failed to start MuMuManager' }
+        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+        if ($Label) { Add-DeviceLog ("{0}: {1}" -f $Label, $t) }
+        return [pscustomobject]@{ Ok = $false; Text = $t }
+    }
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $timedOut = $false
+    while (-not $proc.HasExited) {
+        if ((Get-Date) -gt $deadline) { $timedOut = $true; break }
+        if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) } }
+        Start-Sleep -Milliseconds 50
+    }
+    if ($timedOut) {
+        try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
+        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+        $t = ("timeout after ${TimeoutSec}s")
+        if ($Label) { Add-DeviceLog ("{0}: {1}" -f $Label, $t) }
+        return [pscustomobject]@{ Ok = $false; Text = $t }
+    }
+    $text = ''
+    for ($_ri = 0; $_ri -lt 20; $_ri++) {
+        try {
+            if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
+            break
+        } catch {
+            if ($_ri -lt 19) { Start-Sleep -Milliseconds 50 } else { throw }
+        }
+    }
+    try {
+        if (Test-Path -LiteralPath $errLog) {
+            $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
+            if ($e) { $text = ($text + "`r`n" + $e).Trim() }
+        }
+    } finally {
+        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+    }
+    $text = $text.Trim()
+    $ok = ($proc.ExitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]')
+    if ($Label -or $text) { Add-DeviceLog ("{0}{1}" -f $(if ($Label) { "$Label -> " } else { '' }), $text) }
+    return [pscustomobject]@{ Ok = $ok; Text = $text }
 }
 
 function Get-FrameLimit {
@@ -1713,10 +1764,21 @@ function Convert-InstanceRows {
         $reason = ''
         $hasAndroidProp = $inst.PSObject.Properties.Name -contains 'is_android_started'
         $hasProcessProp = $inst.PSObject.Properties.Name -contains 'is_process_started'
+        $hasErrorCode = $inst.PSObject.Properties.Name -contains 'error_code'
+        $hasLaunchErrCode = $inst.PSObject.Properties.Name -contains 'launch_err_code'
+        $hasLaunchErrMsg = $inst.PSObject.Properties.Name -contains 'launch_err_msg'
         if (-not $hasAndroidVersion -or [string]::IsNullOrWhiteSpace([string]$inst.android_version)) {
             $broken = $true; $reason = 'отсутствует версия Android'
+        } elseif ($hasErrorCode -and [int]$inst.error_code -ne 0) {
+            $broken = $true; $reason = ("error_code: {0}" -f $inst.error_code)
+        } elseif ($hasLaunchErrCode -and [int]$inst.launch_err_code -ne 0) {
+            $broken = $true; $reason = ("ошибка запуска: код {0}" -f $inst.launch_err_code)
+        } elseif ($hasLaunchErrMsg -and -not [string]::IsNullOrWhiteSpace([string]$inst.launch_err_msg)) {
+            $broken = $true; $reason = ("ошибка запуска: {0}" -f $inst.launch_err_msg)
         } elseif ($hasPlayerState -and [string]$inst.player_state -match '(?i)error|crash|abnormal|fail') {
             $broken = $true; $reason = ("ошибка player_state: {0}" -f $inst.player_state)
+        } elseif ($state -match '(?i)error|crash|abnormal|fail') {
+            $broken = $true; $reason = ("ошибка состояния: {0}" -f $state)
         } elseif ($hasAndroidProp -and $state -in @('running','start_finished','starting') -and $inst.is_android_started -ne $true) {
             $broken = $true; $reason = 'Android не запущен (проверка состояния не удалась)'
         } elseif ($hasProcessProp -and $state -in @('starting','start_finished') -and $inst.is_process_started -ne $true) {
@@ -4155,9 +4217,22 @@ $ui.BackupButton.Add_Click({
         if (-not $ok) { Set-Status 'Резервная копия отменена'; return }
         $dir = [IO.Path]::GetDirectoryName($dlg.FileName)
         $name = [IO.Path]::GetFileNameWithoutExtension($dlg.FileName)
+        $ui.BackupButton.IsEnabled = $false
         Set-Status "Сохраняю копию инстанса${i}..."
-        $r = Invoke-Mgr -Arguments @('export', '-v', $i, '-d', $dir, '-n', $name, '-z') -Label "export $i -> $dir\$name"
-        Set-Status $(if ($r.Ok) { "Копия сохранена: $dir\$name.mumudata" } else { 'Экспорт не удался — см. лог' })
+        $body = {
+            param($mgr, $index, $d, $n)
+            $out = @(& $mgr 'export' '-v' $index '-d' $d '-n' $n '-z' 2>&1 | ForEach-Object { "$_" })
+            [pscustomobject]@{ Ok = ($LASTEXITCODE -eq 0); Text = ($out -join "`n").Trim() }
+        }
+        $done = {
+            param($r)
+            $res = @($r)[0]
+            Add-DeviceLog ("export {0} -> {1}\{2}: {3}" -f $i, $dir, $name, $res.Text)
+            Set-Status $(if ($res.Ok) { "Копия сохранена: $dir\$name.mumudata" } else { 'Экспорт не удался — см. лог' })
+        }.GetNewClosure()
+        $fail = { Set-Status 'Экспорт не удался — см. лог' }.GetNewClosure()
+        $finish = { $ui.BackupButton.IsEnabled = $true }.GetNewClosure()
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $i, $dir, $name) -OnComplete $done -OnFail $fail -OnFinally $finish
     })
 
 $ui.BackupAllButton.Add_Click({
@@ -4168,9 +4243,22 @@ $ui.BackupAllButton.Add_Click({
         try { $ok = $dlg.ShowDialog() } catch { Add-DeviceLog ("FolderBrowserDialog error: " + $_.Exception.Message); Set-Status 'Резервная копия отменена'; return }
         if ($ok -ne [System.Windows.Forms.DialogResult]::OK -or -not $dlg.SelectedPath) { Set-Status 'Резервная копия отменена'; return }
         $dir = $dlg.SelectedPath
+        $ui.BackupAllButton.IsEnabled = $false
         Set-Status 'Сохраняю копии всех устройств...'
-        $r = Invoke-Mgr -Arguments @('export', '-v', 'all', '-d', $dir, '-z') -Label "export all -> $dir"
-        Set-Status $(if ($r.Ok) { "Копии сохранены: $dir" } else { 'Экспорт не удался — см. лог' })
+        $body = {
+            param($mgr, $d)
+            $out = @(& $mgr 'export' '-v' 'all' '-d' $d '-z' 2>&1 | ForEach-Object { "$_" })
+            [pscustomobject]@{ Ok = ($LASTEXITCODE -eq 0); Text = ($out -join "`n").Trim() }
+        }
+        $done = {
+            param($r)
+            $res = @($r)[0]
+            Add-DeviceLog ("export all -> {0}: {1}" -f $dir, $res.Text)
+            Set-Status $(if ($res.Ok) { "Копии сохранены: $dir" } else { 'Экспорт не удался — см. лог' })
+        }.GetNewClosure()
+        $fail = { Set-Status 'Экспорт не удался — см. лог' }.GetNewClosure()
+        $finish = { $ui.BackupAllButton.IsEnabled = $true }.GetNewClosure()
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $dir) -OnComplete $done -OnFail $fail -OnFinally $finish
     })
 
 $ui.RestoreButton.Add_Click({
@@ -4529,6 +4617,10 @@ $ui.RepairButton.Add_Click({
 
 $ui.RepairAllButton.Add_Click({
         $rows = @(Get-Instances)
+        Add-DeviceLog ("RepairAll: всего инстансов {0}" -f $rows.Count)
+        foreach ($rr in $rows) {
+            Add-DeviceLog ("RepairAll: инстанс {0} состояние={1} Broken={2} причина={3} Android={4}" -f $rr.Index, $rr.StateKey, $rr.Broken, $rr.BrokenReason, $rr.AndroidLabel)
+        }
         $broken = @($rows | Where-Object { $_.Broken })
         if (-not $broken) { Set-Status 'Сломанных устройств не найдено'; return }
         $names = ($broken | ForEach-Object { "{0} ({1})" -f $_.Name, $_.BrokenReason }) -join ', '

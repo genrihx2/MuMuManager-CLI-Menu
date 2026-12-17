@@ -146,6 +146,7 @@ $config = New-PesterConfiguration
 $config.Run.Path = @(
     (Join-Path $PSScriptRoot 'mumu-menu.Tests.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-async.ps1'),
+    (Join-Path $PSScriptRoot 'test-mumu-ui-broken-instances.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-update-source.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-localization.ps1'),
