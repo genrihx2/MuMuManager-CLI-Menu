@@ -257,6 +257,7 @@ jobs:
               echo "Opened a new issue"
             fi
             rm -f "$body"
+            echo "PROBLEM_LIST: ${problems[*]}"
             exit 1
           fi
 
