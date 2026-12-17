@@ -676,7 +676,7 @@ try {
         # Stale break: 20-minute-old lock must be broken and re-acquired.
         $stalePath = Join-Path $lockDir '.update-lock'
         Set-Content -LiteralPath $stalePath -Value 'PID 999999 started 2026-01-01 00:00:00'
-        (Get-Item -LiteralPath $stalePath).LastWriteTime = (Get-Date).AddMinutes(-20)
+        [System.IO.File]::SetLastWriteTime($stalePath, (Get-Date).AddMinutes(-20))
         Assert-True -Name '20-minute-old lock detected as stale' -Condition ((Test-UpdateLockStale -LockPath $stalePath) -eq $true) -Detail 'staleness threshold broken'
         Assert-True -Name 'stale lock broken and re-acquired' -Condition ((New-UpdateLock -Dir $lockDir) -eq $true) -Detail 'stale-break failed'
         $rePayload = Get-Content -LiteralPath $stalePath -TotalCount 1
