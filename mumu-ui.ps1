@@ -4590,6 +4590,58 @@ $ui.RestartButton.Add_Click({
         Set-Status $(if ($r.Ok) { "Инстанс ${i} перезапущен" } else { "Инстанс ${i}: перезапуск не удался — см. лог" })
     })
 
+function Invoke-RepairInstance {
+    # Repairs one instance: stop, delete (with retry), create (with retry).
+    # MuMu refuses to delete a running player (errcode -103), so the shutdown
+    # must come first. Returns Deleted, Created and Result for the callers.
+    param([string]$Index, [string]$Version = 'auto')
+    $null = Invoke-Mgr -Arguments @('control', '-v', $Index, 'shutdown') -Label "shutdown $Index (repair)"
+    Start-Sleep -Seconds 4
+    $deleted = $false
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $null = Invoke-Mgr -Arguments @('delete', '-v', $Index) -Label ("delete {0} (попытка {1})" -f $Index, $attempt)
+        Start-Sleep -Seconds 2
+        $still = @(Get-Instances) | Where-Object { $_.Index -eq $Index }
+        if (-not $still) { $deleted = $true; break }
+        Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($Index)
+        Start-Sleep -Seconds 2
+    }
+    if (-not $deleted) {
+        return [pscustomobject]@{ Deleted = $false; Created = $false; Result = 'не удалось удалить' }
+    }
+    Add-DeviceLog -Key 'LogDeviceRemoved' -Arguments @($Index)
+    $created = $false
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $c = Invoke-Mgr -Arguments @('create', '-ver', $Version) -Label ("create -ver {0} (попытка {1})" -f $Version, $attempt)
+        if ($c.Ok) { $created = $true; break }
+        Start-Sleep -Seconds 2
+    }
+    $result = if ($created) { 'починено' } else { 'удалено, создание не удалось' }
+    return [pscustomobject]@{ Deleted = $true; Created = $created; Result = $result }
+}
+
+function Invoke-RepairBrokenInstances {
+    # Repairs every broken row in the given list, one by one, and returns a
+    # report line per instance (e.g. '2: починено').
+    param($Broken)
+    $items = @($Broken)
+    $total = $items.Count
+    $done = 0
+    $report = @()
+    foreach ($b in $items) {
+        $done++
+        $i = [string]$b.Index
+        $ver = 'auto'
+        $m = [regex]::Match([string]$b.AndroidLabel, '(\d+)')
+        if ($m.Success) { $ver = $m.Groups[1].Value }
+        Set-Status ("Починка {0}/{1}: устройство {2}..." -f $done, $total, $i)
+        $r = Invoke-RepairInstance -Index $i -Version $ver
+        $report += ("{0}: {1}" -f $i, $r.Result)
+        Update-View
+    }
+    return $report
+}
+
 $ui.RepairButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         $sel = $ui.InstanceList.SelectedItem
@@ -4606,29 +4658,10 @@ $ui.RepairButton.Add_Click({
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
 
         Set-Status "Останавливаю устройство${i}..."
-        $null = Invoke-Mgr -Arguments @('control', '-v', $i, 'shutdown') -Label "shutdown $i (repair)"
-        Start-Sleep -Seconds 4
-        Set-Status "Удаляю устройство${i}..."
-        $deleted = $false
-        for ($attempt = 1; $attempt -le 3; $attempt++) {
-            $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label ("delete $i (попытка {0})" -f $attempt)
-            Start-Sleep -Seconds 2
-            $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
-            if (-not $still) { $deleted = $true; break }
-            Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i)
-            Start-Sleep -Seconds 2
-        }
-        if (-not $deleted) {
-            Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i)
-            Set-Status "Удаление не удалось — устройство${i} на месте, см. лог"
-            Update-View
-            return
-        }
-        Add-DeviceLog -Key 'LogDeviceRemoved' -Arguments @($i)
-        Set-Status "Создаю новое устройство Android ${ver}..."
-        $create = Invoke-Mgr -Arguments @('create', '-ver', $ver) -Label "create -ver $ver"
+        $r = Invoke-RepairInstance -Index $i -Version $ver
         Update-View
-        if ($create.Ok) { Set-Status "Устройство пересоздано (Android ${ver})" }
+        if ($r.Result -eq 'починено') { Set-Status "Устройство пересоздано (Android ${ver})" }
+        elseif (-not $r.Deleted) { Set-Status "Удаление не удалось — устройство${i} на месте, см. лог" }
         else { Set-Status 'Создание не удалось — подробности в логе' }
     })
 
@@ -4645,44 +4678,7 @@ $ui.RepairAllButton.Add_Click({
             ("Найдены сломанные устройства: {0}.`n`nОни будут удалены и созданы заново. Данные пропадут. Продолжить?" -f $names),
             'Починить сломанные', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
-        $total = $broken.Count
-        $done = 0
-        $report = @()
-        foreach ($b in $broken) {
-            $done++
-            $i = $b.Index
-            $ver = 'auto'
-            $m = [regex]::Match([string]$b.AndroidLabel, '(\d+)')
-            if ($m.Success) { $ver = $m.Groups[1].Value }
-            Set-Status ("Починка {0}/{1}: устройство {2}..." -f $done, $total, $i)
-            # Stop the instance first: MuMu refuses to delete a running player.
-            $null = Invoke-Mgr -Arguments @('control', '-v', $i, 'shutdown') -Label ("shutdown {0} (repair)" -f $i)
-            Start-Sleep -Seconds 4
-            # Delete with retry (up to 3 attempts).
-            $deleted = $false
-            for ($attempt = 1; $attempt -le 3; $attempt++) {
-                $null = Invoke-Mgr -Arguments @('delete', '-v', $i) -Label ("delete {0} (попытка {1})" -f $i, $attempt)
-                Start-Sleep -Seconds 2
-                $still = @(Get-Instances) | Where-Object { $_.Index -eq $i }
-                if (-not $still) { $deleted = $true; break }
-                Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($i)
-                Start-Sleep -Seconds 2
-            }
-            $created = $false
-            if ($deleted) {
-                # Create with retry (up to 3 attempts).
-                for ($attempt = 1; $attempt -le 3; $attempt++) {
-                    $c = Invoke-Mgr -Arguments @('create', '-ver', $ver) -Label ("create -ver {0} (попытка {1})" -f $ver, $attempt)
-                    if ($c.Ok) { $created = $true; break }
-                    Start-Sleep -Seconds 2
-                }
-            }
-            $result = if ($created) { 'починено' }
-                      elseif ($deleted) { 'удалено, создание не удалось' }
-                      else { 'не удалось удалить' }
-            $report += ("{0}: {1}" -f $i, $result)
-            Update-View
-        }
+        $report = @(Invoke-RepairBrokenInstances -Broken $broken)
         $summary = ($report -join "`n")
         Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
         [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null

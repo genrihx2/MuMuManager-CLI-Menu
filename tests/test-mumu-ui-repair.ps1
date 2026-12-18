@@ -1,0 +1,354 @@
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
+
+<#
+    Pester tests for the repair flow in mumu-ui.ps1 (RepairButton and
+    RepairAllButton).
+
+    The production functions Invoke-RepairInstance and
+    Invoke-RepairBrokenInstances are pulled out of mumu-ui.ps1 with the AST
+    parser, so these tests run the real code. No window is opened: the manager
+    and the UI helpers are replaced by in-memory stubs.
+
+    The fake manager models the real failure that caused the regression:
+    MuMu refuses to delete a running player (errcode -103) and keeps it in the
+    list. So a repair that calls delete without shutting the instance down
+    first fails these tests.
+
+    Run this file alone from the repo root:
+      pwsh -NoProfile -STA -Command "Invoke-Pester -Path './tests/test-mumu-ui-repair.ps1' -Output Normal"
+#>
+$ErrorActionPreference = 'Stop'
+
+Describe 'mumu-ui.ps1 repair handlers' {
+
+    BeforeAll {
+        $candidates = @()
+        if ($PSScriptRoot) { $candidates += (Join-Path (Split-Path -Parent $PSScriptRoot) 'mumu-ui.ps1') }
+        $candidates += (Join-Path (Get-Location).Path 'mumu-ui.ps1')
+
+        $script:uiPath = $null
+        foreach ($cand in $candidates) {
+            if ($cand -and (Test-Path -LiteralPath $cand)) {
+                $script:uiPath = (Resolve-Path -LiteralPath $cand).Path
+                break
+            }
+        }
+        if (-not $script:uiPath) { throw 'mumu-ui.ps1 not found' }
+
+        $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
+        if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
+
+        $script:source = @{}
+        foreach ($name in @('Invoke-RepairInstance', 'Invoke-RepairBrokenInstances')) {
+            $fn = $ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
+            }, $true) | Select-Object -First 1
+            if (-not $fn) { throw "$name function not found in mumu-ui.ps1" }
+            $script:source[$name] = $fn.Extent.Text
+            . ([scriptblock]::Create($fn.Extent.Text))
+        }
+
+        # The click handler bodies, for the wiring checks.
+        $script:handlers = @{}
+        foreach ($name in @('RepairButton', 'RepairAllButton')) {
+            $call = $ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                $node.Member.Value -eq 'Add_Click' -and
+                $node.Expression.Extent.Text -eq ('$ui.' + $name)
+            }, $true) | Select-Object -First 1
+            if (-not $call -or -not $call.Arguments -or $call.Arguments.Count -lt 1) {
+                throw "Add_Click handler for $name not found in mumu-ui.ps1"
+            }
+            $script:handlers[$name] = $call.Arguments[0].ScriptBlock.Extent.Text
+        }
+
+        # In-memory manager state. Index -> @{ Running = bool; Version = string }.
+        $script:Calls = New-Object System.Collections.ArrayList
+        $script:Instances = @{}
+        $script:Logs = @()
+        $script:Status = ''
+        $script:StubbornDeletes = 0
+        $script:FailCreates = 0
+
+        $script:Reset = {
+            $script:Calls.Clear()
+            $script:Instances = @{}
+            $script:Logs = @()
+            $script:Status = ''
+            $script:StubbornDeletes = 0
+            $script:FailCreates = 0
+        }
+
+        $script:AddInst = {
+            param([string]$Index, [string]$Version = '13', [switch]$Stopped)
+            $script:Instances[$Index] = @{ Running = (-not $Stopped); Version = $Version }
+        }
+
+        $script:GetState = {
+            @{
+                Calls     = @($script:Calls)
+                Logs      = @($script:Logs)
+                Status    = $script:Status
+                Instances = $script:Instances
+            }
+        }
+
+        function Invoke-Mgr {
+            param([string[]]$Arguments, [string]$Label = '', [int]$TimeoutSec = 300, [string]$ManagerPath = '', [switch]$Quiet)
+            $verb = [string]$Arguments[0]
+            [void]$script:Calls.Add((@($Arguments) -join ' '))
+            if ($verb -eq 'control' -and $Arguments[3] -eq 'shutdown') {
+                $i = [string]$Arguments[2]
+                if ($script:Instances.ContainsKey($i)) { $script:Instances[$i].Running = $false }
+                return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' }
+            }
+            if ($verb -eq 'delete') {
+                $i = [string]$Arguments[2]
+                if ($script:Instances.ContainsKey($i) -and $script:Instances[$i].Running) {
+                    # MuMu refuses to delete a running player and keeps it.
+                    return [pscustomobject]@{ Ok = $false; Text = '{"errcode":-103,"errmsg":"player is running"}' }
+                }
+                if ($script:StubbornDeletes -gt 0) {
+                    $script:StubbornDeletes--
+                    return [pscustomobject]@{ Ok = $false; Text = '{"errcode":2}' }
+                }
+                $script:Instances.Remove($i)
+                return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' }
+            }
+            if ($verb -eq 'create') {
+                if ($script:FailCreates -gt 0) {
+                    $script:FailCreates--
+                    return [pscustomobject]@{ Ok = $false; Text = '{"errcode":5}' }
+                }
+                $ver = if ($Arguments[1] -eq '-ver') { [string]$Arguments[2] } else { 'auto' }
+                $idx = 0
+                while ($script:Instances.ContainsKey([string]$idx)) { $idx++ }
+                $script:Instances[[string]$idx] = @{ Running = $false; Version = $ver }
+                return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' }
+            }
+            return [pscustomobject]@{ Ok = $true; Text = '{}' }
+        }
+
+        function Get-Instances {
+            $rows = @()
+            foreach ($k in @($script:Instances.Keys | Sort-Object { [int]$_ })) {
+                $rows += [pscustomobject]@{
+                    Index        = [string]$k
+                    Name         = ('Sim' + $k)
+                    AndroidLabel = ('Android ' + $script:Instances[$k].Version)
+                    Broken       = $false
+                }
+            }
+            return $rows
+        }
+
+        function Start-Sleep {
+            param([int]$Seconds = 0, [int]$Milliseconds = 0)
+        }
+
+        function Add-DeviceLog {
+            param([string]$Message = '', [string]$Key = '', [object[]]$Arguments = @())
+            $script:Logs += $(if ($Key) { "${Key}:$($Arguments -join ',')" } else { $Message })
+        }
+
+        function Set-Status {
+            param([string]$Text = '')
+            $script:Status = $Text
+        }
+
+        function Update-View { }
+    }
+
+    BeforeEach {
+        & $script:Reset
+    }
+
+    Describe 'handler wiring' {
+
+        It 'RepairButton handler delegates to Invoke-RepairInstance with the selected index and version' {
+            $script:handlers['RepairButton'] | Should -Match 'Invoke-RepairInstance\s+-Index\s+\$i\s+-Version\s+\$ver'
+        }
+
+        It 'RepairButton handler does not call delete directly' {
+            $script:handlers['RepairButton'] | Should -Not -Match "Invoke-Mgr.*'delete'"
+        }
+
+        It 'RepairAllButton handler delegates to Invoke-RepairBrokenInstances' {
+            $script:handlers['RepairAllButton'] | Should -Match 'Invoke-RepairBrokenInstances\s+-Broken\s+\$broken'
+        }
+
+        It 'RepairAllButton handler does not call delete directly' {
+            $script:handlers['RepairAllButton'] | Should -Not -Match "Invoke-Mgr.*'delete'"
+        }
+
+        It 'Invoke-RepairInstance sends shutdown before delete and delete before create' {
+            $body = $script:source['Invoke-RepairInstance']
+            $iShutdown = $body.IndexOf("'shutdown'")
+            $iDelete = $body.IndexOf("@('delete'")
+            $iCreate = $body.IndexOf("@('create'")
+            $iShutdown | Should -BeGreaterThan -1
+            $iDelete | Should -BeGreaterThan $iShutdown
+            $iCreate | Should -BeGreaterThan $iDelete
+        }
+    }
+
+    Describe 'Invoke-RepairInstance (stop, delete, create)' {
+
+        It 'stops the running instance before delete and recreates it' {
+            & $script:AddInst -Index '0' -Version '13'
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Deleted | Should -Be $true
+            $r.Created | Should -Be $true
+            $r.Result | Should -Be 'починено'
+            $s = & $script:GetState
+            $s.Calls.Count | Should -Be 3
+            $s.Calls[0] | Should -Be 'control -v 0 shutdown'
+            $s.Calls[1] | Should -Be 'delete -v 0'
+            $s.Calls[2] | Should -Be 'create -ver 13'
+            $s.Instances['0'].Version | Should -Be '13'
+            $s.Logs | Should -Contain 'LogDeviceRemoved:0'
+        }
+
+        It 'shuts the instance down first so delete is not rejected (delete-on-running regression)' {
+            # The fake refuses delete while the player is running and keeps it,
+            # like the real manager (errcode -103). Without the shutdown call
+            # this repair would fail, so this guards against deleting a running
+            # instance.
+            & $script:AddInst -Index '0' -Version '13'
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $s = & $script:GetState
+            $s.Calls[0] | Should -Be 'control -v 0 shutdown'
+            $s.Calls[1] | Should -Be 'delete -v 0'
+            $r.Deleted | Should -Be $true
+            $r.Result | Should -Be 'починено'
+        }
+
+        It 'retries delete when the instance is still listed after the first attempt' {
+            & $script:AddInst -Index '0' -Version '13'
+            & $script:AddInst -Index '1' -Version '14'
+            $script:StubbornDeletes = 1
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Result | Should -Be 'починено'
+            $s = & $script:GetState
+            @($s.Calls | Where-Object { $_ -eq 'delete -v 0' }).Count | Should -Be 2
+            $s.Logs | Should -Contain 'LogDeviceStillInList:0'
+            $s.Instances['0'].Version | Should -Be '13'
+        }
+
+        It 'gives up after three failed deletes and does not create' {
+            & $script:AddInst -Index '0' -Version '13'
+            $script:StubbornDeletes = 99
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Deleted | Should -Be $false
+            $r.Created | Should -Be $false
+            $r.Result | Should -Be 'не удалось удалить'
+            $s = & $script:GetState
+            @($s.Calls | Where-Object { $_ -like 'delete *' }).Count | Should -Be 3
+            @($s.Calls | Where-Object { $_ -like 'create *' }).Count | Should -Be 0
+            $s.Instances.ContainsKey('0') | Should -Be $true
+        }
+
+        It 'retries create and reports success' {
+            & $script:AddInst -Index '0' -Version '13'
+            $script:FailCreates = 1
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Result | Should -Be 'починено'
+            $r.Created | Should -Be $true
+            $s = & $script:GetState
+            @($s.Calls | Where-Object { $_ -like 'create *' }).Count | Should -Be 2
+            $s.Instances['0'].Version | Should -Be '13'
+        }
+
+        It 'reports a deleted but not created instance when create fails all attempts' {
+            & $script:AddInst -Index '0' -Version '13'
+            $script:FailCreates = 99
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Deleted | Should -Be $true
+            $r.Created | Should -Be $false
+            $r.Result | Should -Be 'удалено, создание не удалось'
+            $s = & $script:GetState
+            @($s.Calls | Where-Object { $_ -like 'create *' }).Count | Should -Be 3
+        }
+    }
+
+    Describe 'Invoke-RepairBrokenInstances (RepairAllButton)' {
+
+        It 'repairs every broken instance in order and returns one report line each' {
+            & $script:AddInst -Index '0' -Version '13'
+            & $script:AddInst -Index '1' -Version '14' -Stopped
+            & $script:AddInst -Index '2' -Version '12'
+
+            $broken = @(
+                [pscustomobject]@{ Index = '0'; Name = 'Sim0'; AndroidLabel = 'Android 13' },
+                [pscustomobject]@{ Index = '2'; Name = 'Sim2'; AndroidLabel = 'Android 12' }
+            )
+            $report = @(Invoke-RepairBrokenInstances -Broken $broken)
+
+            $report.Count | Should -Be 2
+            $report[0] | Should -Be '0: починено'
+            $report[1] | Should -Be '2: починено'
+            $s = & $script:GetState
+            $s.Instances['0'].Version | Should -Be '13'
+            $s.Instances['1'].Version | Should -Be '14'
+            $s.Instances['2'].Version | Should -Be '12'
+
+            # Each instance: shutdown -> delete -> create, and no delete before shutdown.
+            $seq = @($s.Calls | Where-Object { $_ -match '^(control -v [02] shutdown|delete -v [02]|create -ver 1[23])$' })
+            $seq.Count | Should -Be 6
+            $seq[0] | Should -Be 'control -v 0 shutdown'
+            $seq[1] | Should -Be 'delete -v 0'
+            $seq[2] | Should -Be 'create -ver 13'
+            $seq[3] | Should -Be 'control -v 2 shutdown'
+            $seq[4] | Should -Be 'delete -v 2'
+            $seq[5] | Should -Be 'create -ver 12'
+        }
+
+        It 'does nothing for an empty broken list' {
+            $report = @(Invoke-RepairBrokenInstances -Broken @())
+            $report.Count | Should -Be 0
+            (& $script:GetState).Calls.Count | Should -Be 0
+        }
+
+        It 'uses the auto version when AndroidLabel has no number' {
+            & $script:AddInst -Index '0' -Version '13'
+            $broken = @([pscustomobject]@{ Index = '0'; Name = 'Sim0'; AndroidLabel = 'Android' })
+
+            $report = @(Invoke-RepairBrokenInstances -Broken $broken)
+
+            $report[0] | Should -Be '0: починено'
+            $s = & $script:GetState
+            $s.Calls | Should -Contain 'create -ver auto'
+        }
+
+        It 'keeps going after one instance fails to delete' {
+            & $script:AddInst -Index '0' -Version '13'
+            & $script:AddInst -Index '1' -Version '14'
+            $script:StubbornDeletes = 3  # only index 0's three delete attempts fail
+
+            $broken = @(
+                [pscustomobject]@{ Index = '0'; Name = 'Sim0'; AndroidLabel = 'Android 13' },
+                [pscustomobject]@{ Index = '1'; Name = 'Sim1'; AndroidLabel = 'Android 14' }
+            )
+            $report = @(Invoke-RepairBrokenInstances -Broken $broken)
+
+            $report[0] | Should -Be '0: не удалось удалить'
+            $report[1] | Should -Be '1: починено'
+        }
+    }
+}
