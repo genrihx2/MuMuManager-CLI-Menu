@@ -3937,16 +3937,23 @@ function Show-AboutWindow {
         param($percent)
         if (-not $prog) { return }
         if ($null -eq $percent) {
-            $prog.IsIndeterminate = $true
-            $prog.Value = 0
-            $prog.Visibility = 'Visible'
+            # Avoid re-triggering the indeterminate animation every tick:
+            # setting IsIndeterminate = $true repeatedly restarted the WPF
+            # animation and froze the window.
+            if (-not $prog.IsIndeterminate -or $prog.Visibility -ne 'Visible') {
+                $prog.IsIndeterminate = $true
+                $prog.Value = 0
+                $prog.Visibility = 'Visible'
+            }
         } elseif ($percent -lt 0) {
-            $prog.IsIndeterminate = $false
-            $prog.Visibility = 'Collapsed'
+            if ($prog.Visibility -ne 'Collapsed') {
+                $prog.IsIndeterminate = $false
+                $prog.Visibility = 'Collapsed'
+            }
         } else {
-            $prog.IsIndeterminate = $false
-            $prog.Value = [double]$percent
-            $prog.Visibility = 'Visible'
+            if ($prog.IsIndeterminate) { $prog.IsIndeterminate = $false }
+            if ($prog.Value -ne [double]$percent) { $prog.Value = [double]$percent }
+            if ($prog.Visibility -ne 'Visible') { $prog.Visibility = 'Visible' }
         }
     }
 
