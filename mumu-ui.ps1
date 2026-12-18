@@ -4692,25 +4692,94 @@ $ui.NoteButton.Add_Click({
 $ui.LaunchButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         Set-Status "Запускаю инстанс${i}..."
-        $r = Invoke-Mgr -Arguments @('control', '-v', $i, 'launch') -Label "launch $i"
-        Update-View
-        Set-Status $(if ($r.Ok) { "Инстанс ${i}: команда запуска принята" } else { "Инстанс ${i}: запуск не удался — см. лог" })
+        $ui.LaunchButton.IsEnabled = $false
+        $body = {
+            param($mgr, $argLine)
+            $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
+            $errLog = "$log.err"
+            $proc = $null
+            try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
+            if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
+            $deadline = (Get-Date).AddSeconds(300)
+            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+            if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+            $text = ''
+            if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
+            if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
+            Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
+            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
+        }
+        $argLine = 'control -v ' + $i + ' launch'
+        $done = {
+            param($r)
+            Update-View
+            $ui.LaunchButton.IsEnabled = $true
+            Set-Status $(if ($r.Ok) { "Инстанс ${i}: команда запуска принята" } else { "Инстанс ${i}: запуск не удался — см. лог" })
+        }.GetNewClosure()
+        $fail = { param($m) $ui.LaunchButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: запуск не удался — см. лог") }.GetNewClosure()
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
     })
 
 $ui.StopButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         Set-Status "Останавливаю инстанс${i}..."
-        $r = Invoke-Mgr -Arguments @('control', '-v', $i, 'shutdown') -Label "shutdown $i"
-        Update-View
-        Set-Status $(if ($r.Ok) { "Инстанс ${i} остановлен" } else { "Инстанс ${i}: остановка не удалась — см. лог" })
+        $ui.StopButton.IsEnabled = $false
+        $body = {
+            param($mgr, $argLine)
+            $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
+            $errLog = "$log.err"
+            $proc = $null
+            try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
+            if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
+            $deadline = (Get-Date).AddSeconds(300)
+            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+            if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+            $text = ''
+            if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
+            if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
+            Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
+            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
+        }
+        $argLine = 'control -v ' + $i + ' shutdown'
+        $done = {
+            param($r)
+            Update-View
+            $ui.StopButton.IsEnabled = $true
+            Set-Status $(if ($r.Ok) { "Инстанс ${i} остановлен" } else { "Инстанс ${i}: остановка не удалась — см. лог" })
+        }.GetNewClosure()
+        $fail = { param($m) $ui.StopButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: остановка не удалась — см. лог") }.GetNewClosure()
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
     })
 
 $ui.RestartButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         Set-Status "Перезапускаю инстанс${i}..."
-        $r = Invoke-Mgr -Arguments @('control', '-v', $i, 'restart') -Label "restart $i"
-        Update-View
-        Set-Status $(if ($r.Ok) { "Инстанс ${i} перезапущен" } else { "Инстанс ${i}: перезапуск не удался — см. лог" })
+        $ui.RestartButton.IsEnabled = $false
+        $body = {
+            param($mgr, $argLine)
+            $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
+            $errLog = "$log.err"
+            $proc = $null
+            try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
+            if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
+            $deadline = (Get-Date).AddSeconds(300)
+            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+            if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+            $text = ''
+            if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
+            if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
+            Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
+            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
+        }
+        $argLine = 'control -v ' + $i + ' restart'
+        $done = {
+            param($r)
+            Update-View
+            $ui.RestartButton.IsEnabled = $true
+            Set-Status $(if ($r.Ok) { "Инстанс ${i} перезапущен" } else { "Инстанс ${i}: перезапуск не удался — см. лог" })
+        }.GetNewClosure()
+        $fail = { param($m) $ui.RestartButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: перезапуск не удался — см. лог") }.GetNewClosure()
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
     })
 
 function Invoke-RepairInstance {
