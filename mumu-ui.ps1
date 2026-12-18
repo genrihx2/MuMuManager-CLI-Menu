@@ -4012,13 +4012,10 @@ function Show-AboutWindow {
                     $errLog = $dlg.Tag.ErrLog
                     $uiBefore = $dlg.Tag.UiBefore
                     $uiPath = $dlg.Tag.UiPath
-                    # Compute the UI file hash lazily (not on the button-press path)
-                    # so the UI thread is not blocked the moment "Обновить" is
-                    # pressed. The file is not modified until the very end of the
-                    # update, so hashing on the first tick is still correct.
-                    if (-not $uiBefore -and $uiPath -and (Test-Path -LiteralPath $uiPath)) {
-                        try { $uiBefore = (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash; $dlg.Tag.UiBefore = $uiBefore } catch { Write-UiError ("uiBefore hash failed: " + $_.Exception.Message) }
-                    }
+                    # The UI file hash is no longer computed on the UI thread:
+                    # Get-FileHash on a large file blocked the timer tick and froze
+                    # the window. Restart is triggered by exit code instead (see
+                    # the exited branch below).
                     try { if ($proc) { $proc.Refresh() } } catch { Write-UiError ("proc refresh failed: " + $_.Exception.Message) }
                     if ($proc -and -not $proc.HasExited) {
                         # Elapsed seconds first: the hard ceiling below needs them.
@@ -4157,12 +4154,12 @@ function Show-AboutWindow {
                     }
                     if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
                     & $showVer
-                    $uiAfter = if ($uiPath -and (Test-Path -LiteralPath $uiPath)) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+                    $uiAfter = ''  # hash check disabled: Get-FileHash blocked the UI thread
                     # One verdict for every outcome: the window must never end
                     # silently. A run that installed files used to close the
                     # dialog right away, so the message never painted and the
                     # window just vanished.
-                    $restart = $applied -and (($uiAfter -ne $uiBefore) -or ($out -match 'source: gitflic\.ru|source: Depot CI|source: GitLab'))
+                    $restart = $applied  # restart on any successful update (hash check disabled to avoid UI freeze)
                     $triedSource = 'github'
                     if ($dlg.Tag.Chain -and $dlg.Tag.ChainIndex -ge 0 -and $dlg.Tag.ChainIndex -lt @($dlg.Tag.Chain).Count) { $triedSource = [string]@($dlg.Tag.Chain)[$dlg.Tag.ChainIndex].Source }
                     $triedLabel = Get-UpdateSourceLabel -Source $triedSource -GitLabUrl $script:GitLabUrl

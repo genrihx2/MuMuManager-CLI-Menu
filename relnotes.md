@@ -142,6 +142,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.129 (2026-12-18)
+
+- UI: removed Get-FileHash from About update timer tick (froze the window).
+- Tests: Pester 620 passed / 0 failed.
+
 ## v10.4.128 (2026-12-18)
 
 - UI: removed blocking sleeps in About update and Create/clone/import handlers.

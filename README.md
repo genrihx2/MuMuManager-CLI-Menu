@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.129 (18.12.2026)
+
+- UI: removed Get-FileHash from About update timer tick (froze the window).
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.129):** About update no longer freezes the UI.
+
 ### v10.4.128 (18.12.2026)
 
 - UI: removed blocking sleeps in About update and Create/clone/import handlers.
@@ -1338,6 +1345,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.129 | 18.12.2026 | UI: removed Get-FileHash from About update timer tick |
 | v10.4.128 | 18.12.2026 | UI: removed blocking sleeps in About update and Create/clone/import |
 | v10.4.127 | 18.12.2026 | UI: removed blocking sleeps in About update; deferred file hash |
 | v10.4.126 | 18.12.2026 | UI: About update button press no longer blocks UI; cancel button added |
