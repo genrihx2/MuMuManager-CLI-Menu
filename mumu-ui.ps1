@@ -537,6 +537,49 @@ function Get-UpdateFallbackChain {
     if ($UpdateSource -eq 'cdn') { return @($dedup | Where-Object { $_.Source -in @('cdn','github') }) }
     return @($dedup)
 }
+function Get-UpdateSourceLabel {
+    # Human name of an update source for the About window (chip + status).
+    param([string]$Source, [string]$GitLabUrl = '')
+    switch ($Source) {
+        'cdn' { return 'CDN (jsDelivr)' }
+        'depot' { return 'depot.dev' }
+        'gitflic' { return 'gitflic.ru' }
+        'gitlab' {
+            $name = 'GitLab'
+            try { if ($GitLabUrl) { $name = 'GitLab: ' + ([uri]$GitLabUrl).Host } } catch { Write-Debug "GitLab URL parse failed: $($_.Exception.Message)" }
+            return $name
+        }
+        default { return 'GitHub' }
+    }
+}
+function Get-UpdateStage {
+    # Reads the last updater log lines and tells the About window what the
+    # updater is doing now (check, clone, download, verify, install) and, when
+    # the updater prints an (i/total) counter, how far the download is.
+    param([string[]]$Lines)
+    $stage = 'Проверка обновлений'
+    $done = 0
+    $total = 0
+    $percent = $null
+    foreach ($line in @($Lines)) {
+        if (-not $line) { continue }
+        if ($line -match 'Downloading\s+\S+\s+\((\d+)/(\d+)\)') {
+            $done = [int]$Matches[1]; $total = [int]$Matches[2]
+            $stage = 'Скачивание файлов'
+            if ($total -gt 0) { $percent = [int][Math]::Floor(100 * ($done - 1) / $total) }
+            continue
+        }
+        if ($line -match 'Downloading from GitLab') { $stage = 'Загрузка с GitLab'; continue }
+        if ($line -match 'Cloning the GitFlic') { $stage = 'Клонирование репозитория GitFlic'; continue }
+        if ($line -match 'Looking for the update bundle in Depot') { $stage = 'Поиск сборки в Depot CI'; continue }
+        if ($line -match 'Verifying downloaded files|hash OK|HASH MISMATCH|MISSING after download') { $stage = 'Проверка скачанных файлов'; continue }
+        if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading') { $stage = 'Подготовка файлов'; continue }
+        if ($line -match '=== Verify installation vs') { $stage = 'Проверка установки'; continue }
+        if ($line -match 'Restoring from (offline cache|local backup)') { $stage = 'Восстановление из резервной копии'; continue }
+        if ($line -match 'Update complete|Done: \d+ file') { $stage = 'Установка завершена'; continue }
+    }
+    return [pscustomobject]@{ Stage = $stage; Done = $done; Total = $total; Percent = $percent }
+}
 function Show-AppSettingsWindow {
     $w = New-Object System.Windows.Window
     $w.Title = L 'SettingsTitle'
@@ -1503,14 +1546,17 @@ function Add-DeviceLog {
     $time = (Get-Date).ToString('HH:mm:ss')
     [void]$script:LogEntries.Add([pscustomobject]@{ Time = $time; Key = $Key; Args = $Arguments; Text = $Text })
     $rendered = if ($Key) { try { (L $Key) -f $Arguments } catch { $Key } } else { $Text }
-    try { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $time, $rendered)) } catch { Write-UiError ("LogBox append failed: " + $_.Exception.Message) }
-    try { $ui.LogBox.ScrollToEnd() } catch { Write-UiError ("LogBox scroll failed: " + $_.Exception.Message) }
+    # The log control can be missing while the window is closing (or before
+    # the layout is loaded): a $null control threw on every late log line.
+    try { if ($ui.LogBox) { $ui.LogBox.AppendText(("[{0}] {1}`r`n" -f $time, $rendered)) } } catch { Write-UiError ("LogBox append failed: " + $_.Exception.Message) }
+    try { if ($ui.LogBox) { $ui.LogBox.ScrollToEnd() } } catch { Write-UiError ("LogBox scroll failed: " + $_.Exception.Message) }
     Write-UiLog -Level 'INFO' -Message $rendered
 }
 
 function Render-Log {
     try {
         if (-not $script:LogEntries) { return }
+        if (-not $ui.LogBox) { return }
         if ($ui.LogBox.PSObject.Properties.Name -contains 'Text') { $ui.LogBox.Text = '' }
         foreach ($entry in $script:LogEntries) {
             $translated = if ($entry.Key) { try { (L $entry.Key) -f $entry.Args } catch { $entry.Key } } else { $entry.Text }
@@ -3677,7 +3723,8 @@ function Show-AboutWindow {
                      BorderThickness="0" HorizontalAlignment="Center" Margin="0,0,0,12"/>
         <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
           <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#D6D6D6"
-                     HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                     HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
+                     Margin="0,0,0,10"/>
           <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource PrimaryButton}"
                   HorizontalAlignment="Center" MinWidth="180"/>
         </StackPanel>
@@ -3921,27 +3968,26 @@ function Show-AboutWindow {
                             try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
                             return
                         }
-                        # Show that the run is alive: elapsed seconds, then the
-                        # updater's own (i/total) download counter as a percent.
-                        $done = 0; $total = 0
+                        # Show the current updater stage, the source being tried
+                        # and the elapsed seconds: the status must not stay on a
+                        # blank "checking" while the updater is already cloning
+                        # or downloading.
                         $tailLines = @()
                         try {
                             if ($log -and (Test-Path -LiteralPath $log)) {
-                                $tailLines = @(Get-Content -LiteralPath $log -Tail 8 -ErrorAction SilentlyContinue)
-                                foreach ($line in $tailLines) {
-                                    if ($line -match 'Downloading\s+\S+\s+\((\d+)/(\d+)\)') {
-                                        $done = [int]$Matches[1]; $total = [int]$Matches[2]
-                                    }
-                                }
+                                $tailLines = @(Get-Content -LiteralPath $log -Tail 12 -ErrorAction SilentlyContinue)
                             }
                         } catch { Write-UiError ("about progress read failed: " + $_.Exception.Message) }
                         & $showLog $tailLines
-                        if ($total -gt 0) {
-                            $pct = [int](100 * ($done - 1) / $total)
-                            & $setState ("Скачивание: {0} из {1} — {2}% · {3} с" -f $done, $total, $pct, $elapsed) $null
-                            & $setProgress $pct
+                        $stageInfo = Get-UpdateStage -Lines $tailLines
+                        $stepSource = 'github'
+                        if ($dlg.Tag.Chain -and $dlg.Tag.ChainIndex -ge 0 -and $dlg.Tag.ChainIndex -lt @($dlg.Tag.Chain).Count) { $stepSource = [string]@($dlg.Tag.Chain)[$dlg.Tag.ChainIndex].Source }
+                        $stepLabel = Get-UpdateSourceLabel -Source $stepSource -GitLabUrl $script:GitLabUrl
+                        if ($stageInfo.Total -gt 0) {
+                            & $setState ("{0}: {1} из {2} — {3}% · {4} с · {5}" -f $stageInfo.Stage, $stageInfo.Done, $stageInfo.Total, $stageInfo.Percent, $elapsed, $stepLabel) $null
+                            & $setProgress $stageInfo.Percent
                         } else {
-                            & $setState ("Проверяю обновления... {0} с" -f $elapsed) $null
+                            & $setState ("{0}... {1} с · источник: {2}" -f $stageInfo.Stage, $elapsed, $stepLabel) $null
                             & $setProgress $null
                         }
                         return
@@ -3949,6 +3995,19 @@ function Show-AboutWindow {
                     if (-not $proc) { return }
                     if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
                     & $setProgress -1
+                    # Let the process finish and flush its redirected files
+                    # BEFORE reading them: a read in the same tick missed the
+                    # last lines ("Update complete!"), so the window showed a
+                    # false failure and moved to the next source.
+                    try { $proc.WaitForExit(5000) | Out-Null } catch { Write-UiError ("about wait failed: " + $_.Exception.Message) }
+                    $code = $null
+                    try {
+                        $proc.Refresh()
+                        if ($proc.HasExited) {
+                            $exitVal = $proc.ExitCode
+                            if ($null -ne $exitVal) { $code = [int]$exitVal }
+                        }
+                    } catch { Write-UiError ("about exit code read failed: " + $_.Exception.Message) }
                     $out = ''
                     $err = ''
                     try {
@@ -3970,8 +4029,6 @@ function Show-AboutWindow {
                         if ($link) { $link.IsEnabled = $true }
                     }
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
-                    $proc.WaitForExit(5000) | Out-Null
-                    $code = $proc.ExitCode
                     $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing|Done: \d+ file')
                     # A bootstrap GitFlic/Depot run that fell back inside
                     # itself can exit 0 without installing (version line
@@ -3979,10 +4036,14 @@ function Show-AboutWindow {
                     # chain continues (gitflic -> cdn -> github) instead of
                     # reporting a false success.
                     $upToDate = ($out -match 'Up to date')
-                    if (-not $applied -and -not $upToDate -and $dlg.Tag.Chain -and $dlg.Tag.ChainIndex -lt ($dlg.Tag.Chain.Count - 1)) {
+                    if (-not $applied -and -not $upToDate -and -not $dlg.Tag.TimedOut -and $dlg.Tag.Chain -and $dlg.Tag.ChainIndex -lt ($dlg.Tag.Chain.Count - 1)) {
+                        $failedLabel = Get-UpdateSourceLabel -Source ([string]$dlg.Tag.Chain[$dlg.Tag.ChainIndex].Source) -GitLabUrl $script:GitLabUrl
                         $dlg.Tag.ChainIndex++
                         $next = $dlg.Tag.Chain[$dlg.Tag.ChainIndex]
+                        $nextLabel = Get-UpdateSourceLabel -Source ([string]$next.Source) -GitLabUrl $script:GitLabUrl
                         Write-Host ("--- trying {0} ---" -f $next.Source)
+                        Add-DeviceLog ("About update: {0} did not work, trying {1}" -f $failedLabel, $nextLabel)
+                        & $setState ("Источник {0} не сработал, пробую {1}... 0 с" -f $failedLabel, $nextLabel) $null
                         try {
                             $nextExe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
                             $nextProc = Start-Process -FilePath $nextExe -ArgumentList $next.Args -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
@@ -4004,17 +4065,22 @@ function Show-AboutWindow {
                     # dialog right away, so the message never painted and the
                     # window just vanished.
                     $restart = $applied -and (($uiAfter -ne $uiBefore) -or ($out -match 'source: gitflic\.ru|source: Depot CI|source: GitLab'))
+                    $triedSource = 'github'
+                    if ($dlg.Tag.Chain -and $dlg.Tag.ChainIndex -ge 0 -and $dlg.Tag.ChainIndex -lt @($dlg.Tag.Chain).Count) { $triedSource = [string]@($dlg.Tag.Chain)[$dlg.Tag.ChainIndex].Source }
+                    $triedLabel = Get-UpdateSourceLabel -Source $triedSource -GitLabUrl $script:GitLabUrl
                     $verdict = if ($restart) { 'Обновление установлено, перезапускаю...' }
                                elseif ($applied) { 'Обновление установлено' }
                                elseif ($dlg.Tag.TimedOut) { 'Превышено время ожидания' }
-                               elseif ($out -match 'unreachable|skipped') { 'Нет связи с GitHub' }
+                               elseif ($out -match 'unreachable|skipped|Could not check releases|Update check failed') { "Нет связи с источником: $triedLabel" }
                                elseif ($out -match 'Up to date') { 'Установлена последняя версия' }
                                elseif ($out -match 'Another update is already running|Another update started while') { 'Другое обновление уже идёт' }
                                elseif ($out -match 'No ZIP found') { 'Ошибка: архив релиза не найден' }
                                elseif ($code -eq 0) { 'Обновление завершено' }
-                               else { "Ошибка обновления (код $code)" }
+                               elseif ($null -ne $code) { "Ошибка обновления (код $code)" }
+                               else { 'Ошибка обновления (см. журнал)' }
                     $actionText = if ($restart) { $null } elseif ($applied -or $out -match 'Up to date') { 'Проверить снова' } else { 'Повторить' }
-                    Add-DeviceLog (("About update: {0} (exit {1}, restart {2})" -f $verdict, $code, $restart))
+                    $exitText = if ($null -ne $code) { $code } else { 'n/a' }
+                    Add-DeviceLog (("About update: {0} (exit {1}, restart {2})" -f $verdict, $exitText, $restart))
                     $logLines = @(@($out -split "`r?`n") | Select-Object -Last 7) + @("Итог: $verdict")
                     & $showLog $logLines
                     & $setState $verdict $actionText

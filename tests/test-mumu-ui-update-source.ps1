@@ -38,7 +38,7 @@ Describe 'mumu-ui.ps1 update source handling' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-UpdateCommand', 'Get-UpdateFallbackChain', 'Load-UiSettings')) {
+        foreach ($fname in @('Get-UpdateCommand', 'Get-UpdateFallbackChain', 'Get-UpdateSourceLabel', 'Get-UpdateStage', 'Load-UiSettings')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -279,6 +279,46 @@ Describe 'mumu-ui.ps1 update source handling' {
         $chain = @(Get-UpdateFallbackChain -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $missing)
         $chain.Count | Should -Be 2
         $chain[0].Source | Should -Be 'cdn'
+    }
+
+    It 'Get-UpdateSourceLabel names every source and shows the GitLab host' {
+        Get-UpdateSourceLabel -Source 'github' | Should -Be 'GitHub'
+        Get-UpdateSourceLabel -Source 'cdn' | Should -Be 'CDN (jsDelivr)'
+        Get-UpdateSourceLabel -Source 'depot' | Should -Be 'depot.dev'
+        Get-UpdateSourceLabel -Source 'gitflic' | Should -Be 'gitflic.ru'
+        Get-UpdateSourceLabel -Source 'gitlab' -GitLabUrl 'https://gitlab.example.com' | Should -Be 'GitLab: gitlab.example.com'
+    }
+
+    It 'Get-UpdateStage names the current updater step from the log' {
+        (Get-UpdateStage -Lines @()).Stage | Should -Be 'Проверка обновлений'
+        (Get-UpdateStage -Lines @('  Cloning the GitFlic repository (gitflic.ru) ...')).Stage | Should -Be 'Клонирование репозитория GitFlic'
+        (Get-UpdateStage -Lines @('  Downloading from GitLab (https://gl, project 1, ref main) ...')).Stage | Should -Be 'Загрузка с GitLab'
+        (Get-UpdateStage -Lines @('  Looking for the update bundle in Depot CI...')).Stage | Should -Be 'Поиск сборки в Depot CI'
+        (Get-UpdateStage -Lines @('  Verifying downloaded files:')).Stage | Should -Be 'Проверка скачанных файлов'
+    }
+
+    It 'Get-UpdateStage reads the download counter as a percent' {
+        $info = Get-UpdateStage -Lines @('  Downloading mumu-ui.ps1 (3/13)...', '    mumu-ui.ps1 OK (120.4 KB)')
+        $info.Stage | Should -Be 'Скачивание файлов'
+        $info.Done | Should -Be 3
+        $info.Total | Should -Be 13
+        $info.Percent | Should -Be 15
+        $info = Get-UpdateStage -Lines @('  Downloading mumu-ui.ps1 (1/4)...')
+        $info.Percent | Should -Be 0
+        $info = Get-UpdateStage -Lines @('  Downloading mumu-ui.ps1 (4/4)...')
+        $info.Percent | Should -Be 75
+    }
+
+    It 'About window waits for the process before reading its log, and names the real source on a link error' {
+        $raw = [System.IO.File]::ReadAllText($script:uiPath)
+        $start = $raw.IndexOf('function Show-AboutWindow')
+        $next = $raw.IndexOf("`nfunction ", $start + 10)
+        $region = if ($next -gt $start) { $raw.Substring($start, $next - $start) } else { $raw.Substring($start) }
+        $wait = $region.IndexOf('$proc.WaitForExit(5000)')
+        $read = $region.IndexOf('$out = (Get-Content -LiteralPath $log -Raw)')
+        ($wait -gt 0 -and $read -gt $wait) | Should -BeTrue -Because 'the exit wait must run before the log is read'
+        $region | Should -Match 'Нет связи с источником: \$triedLabel'
+        $region | Should -Not -Match "'Нет связи с GitHub'"
     }
 }
 
