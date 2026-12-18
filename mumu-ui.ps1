@@ -566,7 +566,7 @@ function Get-UpdateStage {
         if ($line -match 'Downloading\s+\S+\s+\((\d+)/(\d+)\)') {
             $done = [int]$Matches[1]; $total = [int]$Matches[2]
             $stage = 'Скачивание файлов'
-            if ($total -gt 0) { $percent = [int](100 * ($done - 1) / $total) }
+            if ($total -gt 0) { $percent = [int][Math]::Floor(100 * ($done - 1) / $total) }
             continue
         }
         if ($line -match 'Downloading from GitLab') { $stage = 'Загрузка с GitLab'; continue }
@@ -3794,13 +3794,13 @@ function Show-AboutWindow {
         $urls = @('https://api.github.com/zen')
         $ips = @('140.82.121.6','140.82.114.6','140.82.112.6','140.82.113.6')
         try {
-            $null = & curl.exe -sS --connect-timeout 2 --max-time 3 -o NUL https://api.github.com/zen 2>$null
+            $null = & curl.exe -sS --connect-timeout 3 --max-time 5 -o NUL https://api.github.com/zen 2>$null
             if ($LASTEXITCODE -eq 0) { $reachable = $true }
         } catch { $null = $_ }
         if (-not $reachable) {
             foreach ($ip in $ips) {
                 try {
-                    $null = & curl.exe -sS --connect-timeout 2 --max-time 3 --resolve "api.github.com:443:$ip" -o NUL https://api.github.com/zen 2>$null
+                    $null = & curl.exe -sS --connect-timeout 3 --max-time 5 --resolve "api.github.com:443:$ip" -o NUL https://api.github.com/zen 2>$null
                     if ($LASTEXITCODE -eq 0) { $reachable = $true; break }
                 } catch { $null = $_ }
             }
@@ -3812,57 +3812,13 @@ function Show-AboutWindow {
     }
     $showSource = {
         if (-not $sourceText) { return }
-        $src = Get-UpdateSourceLabel -Source $script:UpdateSource -GitLabUrl $script:GitLabUrl
+        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } elseif ($script:UpdateSource -eq 'depot') { 'depot.dev' } elseif ($script:UpdateSource -eq 'gitflic') { 'gitflic.ru' } elseif ($script:UpdateSource -eq 'gitlab') { $glName = 'GitLab'; try { if ($script:GitLabUrl) { $glName = 'GitLab: ' + ([uri]$script:GitLabUrl).Host } } catch { Write-Debug "GitLab URL parse failed: $($_.Exception.Message)" }; $glName } else { 'GitHub' }
         $sourceText.Text = "Источник: $src"
     }
     & $showVer
+    & $showPing
     & $showSource
     $dlg.Tag = @{ Running = $false; Started = $null }
-    # Ping GitHub without blocking the window paint: run curl in a background
-    # job and poll its result through a DispatcherTimer stored on $dlg.Tag.
-    $pingJobScript = {
-        $reachable = $false
-        try {
-            $null = & curl.exe -sS --connect-timeout 2 --max-time 3 -o NUL https://api.github.com/zen 2>$null
-            if ($LASTEXITCODE -eq 0) { $reachable = $true }
-        } catch { $null = $_ }
-        if (-not $reachable) {
-            foreach ($ip in @('140.82.121.6','140.82.114.6','140.82.112.6','140.82.113.6')) {
-                try {
-                    $null = & curl.exe -sS --connect-timeout 2 --max-time 3 --resolve "api.github.com:443:$ip" -o NUL https://api.github.com/zen 2>$null
-                    if ($LASTEXITCODE -eq 0) { $reachable = $true; break }
-                } catch { $null = $_ }
-            }
-        }
-        if ($reachable) { '1' } else { '0' }
-    }
-    $pingTimer = New-Object System.Windows.Threading.DispatcherTimer
-    $pingTimer.Interval = [TimeSpan]::FromMilliseconds(300)
-    $pingTimer.Add_Tick({
-        try {
-            if (-not $dlg -or -not $dlg.Tag) { return }
-            if (-not $dlg.Tag.PingJob) {
-                $dlg.Tag.PingJob = Start-Job -ScriptBlock $pingJobScript
-                return
-            }
-            $job = $dlg.Tag.PingJob
-            if ($job.State -eq 'Running') { return }
-            $result = ''
-            try { $result = (@(Receive-Job -Job $job -ErrorAction SilentlyContinue) | Select-Object -Last 1) } catch { Write-UiError ("ping job receive failed: " + $_.Exception.Message) }
-            try { Remove-Job -Job $job -Force -ErrorAction SilentlyContinue } catch { Write-UiError ("ping job remove failed: " + $_.Exception.Message) }
-            $dlg.Tag.PingJob = $null
-            $reachable = ($result -eq '1')
-            if ($pingText) {
-                $color = if ($reachable) { '#6FCF6F' } else { '#E06C6C' }
-                $pingText.Text = if ($reachable) { 'GitHub: доступен' } else { 'GitHub: недоступен' }
-                $pingText.Foreground = Get-Brush $color
-                if ($pingDot) { $pingDot.Fill = Get-Brush $color }
-            }
-            try { if ($dlg.Tag.PingTimer) { $dlg.Tag.PingTimer.Stop(); $dlg.Tag.PingTimer = $null } } catch { Write-UiError ("ping timer stop failed: " + $_.Exception.Message) }
-        } catch { Write-UiError ("ping tick failed: " + $_.Exception.Message) }
-    })
-    $dlg.Tag.PingTimer = $pingTimer
-    $pingTimer.Start()
 
     # Updater log lines under the status: the window shows what the hidden
     # mumu-menu.ps1 -Update process prints, so a run is never a blank wait.
@@ -3983,7 +3939,7 @@ function Show-AboutWindow {
             $dlg.Tag.UiBefore = $uiBefore
             $dlg.Tag.UiPath = $uiPath
             $timer = New-Object System.Windows.Threading.DispatcherTimer
-            $timer.Interval = [TimeSpan]::FromMilliseconds(500)
+            $timer.Interval = [TimeSpan]::FromMilliseconds(250)
             $timer.Add_Tick({
                 # Plain script block on purpose: it is created in this function's
                 # scope, which stays alive while ShowDialog pumps messages. A
@@ -4019,21 +3975,7 @@ function Show-AboutWindow {
                         $tailLines = @()
                         try {
                             if ($log -and (Test-Path -LiteralPath $log)) {
-                                # Read only the last 4 KB instead of the whole
-                                # growing log: Get-Content -Tail reads the
-                                # entire file each tick, which lagged the UI
-                                # as the updater wrote more output.
-                                $fs = [IO.File]::OpenRead($log)
-                                try {
-                                    $len = [Math]::Min(4096, $fs.Length)
-                                    $buf = New-Object byte[] $len
-                                    if ($len -gt 0) {
-                                        $fs.Seek(-$len, [IO.SeekOrigin]::End) | Out-Null
-                                        $null = $fs.Read($buf, 0, $len)
-                                    }
-                                } finally { $fs.Close() }
-                                $text = [Text.Encoding]::UTF8.GetString($buf)
-                                $tailLines = @($text -split "`r?`n" | Select-Object -Last 12)
+                                $tailLines = @(Get-Content -LiteralPath $log -Tail 12 -ErrorAction SilentlyContinue)
                             }
                         } catch { Write-UiError ("about progress read failed: " + $_.Exception.Message) }
                         & $showLog $tailLines
@@ -4057,18 +3999,14 @@ function Show-AboutWindow {
                     # BEFORE reading them: a read in the same tick missed the
                     # last lines ("Update complete!"), so the window showed a
                     # false failure and moved to the next source.
-                    # Pump the dispatcher instead of a hard WaitForExit: a 5s
-                    # blocking wait froze the window ("Не отвечает"). Poll HasExited
-                    # in short steps so messages keep flowing.
-                    $waitDeadline = (Get-Date).AddSeconds(2)
-                    while (-not $proc.HasExited -and (Get-Date) -lt $waitDeadline) {
-                        try { if ($window -and $window.Dispatcher) { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) }
-                        Start-Sleep -Milliseconds 50
-                    }
+                    try { $proc.WaitForExit(5000) | Out-Null } catch { Write-UiError ("about wait failed: " + $_.Exception.Message) }
                     $code = $null
                     try {
                         $proc.Refresh()
-                        if ($proc.HasExited) { $code = $proc.ExitCode }
+                        if ($proc.HasExited) {
+                            $exitVal = $proc.ExitCode
+                            if ($null -ne $exitVal) { $code = [int]$exitVal }
+                        }
                     } catch { Write-UiError ("about exit code read failed: " + $_.Exception.Message) }
                     $out = ''
                     $err = ''
@@ -4185,8 +4123,6 @@ function Show-AboutWindow {
             try {
                 if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
                 if ($dlg -and $dlg.Tag -and $dlg.Tag.KickTimer) { $dlg.Tag.KickTimer.Stop(); $dlg.Tag.KickTimer = $null }
-                if ($dlg -and $dlg.Tag -and $dlg.Tag.PingTimer) { $dlg.Tag.PingTimer.Stop(); $dlg.Tag.PingTimer = $null }
-                if ($dlg -and $dlg.Tag -and $dlg.Tag.PingJob) { try { Stop-Job -Job $dlg.Tag.PingJob -ErrorAction SilentlyContinue } catch { Write-UiError ("ping job stop failed: " + $_.Exception.Message) }; try { Remove-Job -Job $dlg.Tag.PingJob -Force -ErrorAction SilentlyContinue } catch { Write-UiError ("ping job remove failed: " + $_.Exception.Message) }; $dlg.Tag.PingJob = $null }
                 if ($dlg -and $dlg.Tag) { $dlg.Tag.Proc = $null }
             } catch { Write-UiError ("about closing failed: " + $_.Exception.Message) }
         }.GetNewClosure())
@@ -4699,94 +4635,25 @@ $ui.NoteButton.Add_Click({
 $ui.LaunchButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         Set-Status "Запускаю инстанс${i}..."
-        $ui.LaunchButton.IsEnabled = $false
-        $body = {
-            param($mgr, $argLine)
-            $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
-            $errLog = "$log.err"
-            $proc = $null
-            try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
-            if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
-            $deadline = (Get-Date).AddSeconds(300)
-            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
-            if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
-            $text = ''
-            if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
-            if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
-            Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
-        }
-        $argLine = 'control -v ' + $i + ' launch'
-        $done = {
-            param($r)
-            Update-View
-            $ui.LaunchButton.IsEnabled = $true
-            Set-Status $(if ($r.Ok) { "Инстанс ${i}: команда запуска принята" } else { "Инстанс ${i}: запуск не удался — см. лог" })
-        }.GetNewClosure()
-        $fail = { param($m) $ui.LaunchButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: запуск не удался — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
+        $r = Invoke-Mgr -Arguments @('control', '-v', $i, 'launch') -Label "launch $i"
+        Update-View
+        Set-Status $(if ($r.Ok) { "Инстанс ${i}: команда запуска принята" } else { "Инстанс ${i}: запуск не удался — см. лог" })
     })
 
 $ui.StopButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         Set-Status "Останавливаю инстанс${i}..."
-        $ui.StopButton.IsEnabled = $false
-        $body = {
-            param($mgr, $argLine)
-            $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
-            $errLog = "$log.err"
-            $proc = $null
-            try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
-            if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
-            $deadline = (Get-Date).AddSeconds(300)
-            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
-            if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
-            $text = ''
-            if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
-            if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
-            Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
-        }
-        $argLine = 'control -v ' + $i + ' shutdown'
-        $done = {
-            param($r)
-            Update-View
-            $ui.StopButton.IsEnabled = $true
-            Set-Status $(if ($r.Ok) { "Инстанс ${i} остановлен" } else { "Инстанс ${i}: остановка не удалась — см. лог" })
-        }.GetNewClosure()
-        $fail = { param($m) $ui.StopButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: остановка не удалась — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
+        $r = Invoke-Mgr -Arguments @('control', '-v', $i, 'shutdown') -Label "shutdown $i"
+        Update-View
+        Set-Status $(if ($r.Ok) { "Инстанс ${i} остановлен" } else { "Инстанс ${i}: остановка не удалась — см. лог" })
     })
 
 $ui.RestartButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         Set-Status "Перезапускаю инстанс${i}..."
-        $ui.RestartButton.IsEnabled = $false
-        $body = {
-            param($mgr, $argLine)
-            $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
-            $errLog = "$log.err"
-            $proc = $null
-            try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
-            if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
-            $deadline = (Get-Date).AddSeconds(300)
-            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
-            if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
-            $text = ''
-            if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
-            if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
-            Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
-        }
-        $argLine = 'control -v ' + $i + ' restart'
-        $done = {
-            param($r)
-            Update-View
-            $ui.RestartButton.IsEnabled = $true
-            Set-Status $(if ($r.Ok) { "Инстанс ${i} перезапущен" } else { "Инстанс ${i}: перезапуск не удался — см. лог" })
-        }.GetNewClosure()
-        $fail = { param($m) $ui.RestartButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: перезапуск не удался — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
+        $r = Invoke-Mgr -Arguments @('control', '-v', $i, 'restart') -Label "restart $i"
+        Update-View
+        Set-Status $(if ($r.Ok) { "Инстанс ${i} перезапущен" } else { "Инстанс ${i}: перезапуск не удался — см. лог" })
     })
 
 function Invoke-RepairInstance {
@@ -4882,20 +4749,6 @@ $ui.RepairAllButton.Add_Click({
         Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
         [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
     })
-
-# FPS box accepts digits only: reject letters and symbols on input and paste.
-$ui.FpsBox.Add_PreviewTextInput({
-    param($src, $e)
-    if ($e.Text -notmatch '^\d$') { $e.Handled = $true }
-})
-try {
-    [System.Windows.DataObject]::AddPastingHandler($ui.FpsBox, {
-        param($src, $e)
-        $text = ''
-        try { $text = [string]$e.DataObject.GetData([System.Windows.DataFormats]::Text) } catch { $text = '' }
-        if ($text -notmatch '^\d+$') { $e.CancelCommand() }
-    })
-} catch { Write-UiError ("fps paste handler failed: " + $_.Exception.Message) }
 
 $ui.ApplyFpsButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
@@ -5057,15 +4910,7 @@ $ui.ExitButton.Add_Click({$window.Close() })
 $window.Add_Loaded({
         Add-DeviceLog -Key 'UiStarted'
         if ($script:Mgr) { Add-DeviceLog "MuMuManager: $script:Mgr" } else { Add-DeviceLog -Key 'MgrNotFoundShort' }
-        # Defer the first refresh and the silent update check so the window
-        # paints and becomes responsive before any work starts.
-        $startupTimer = New-Object System.Windows.Threading.DispatcherTimer
-        $startupTimer.Interval = [TimeSpan]::FromMilliseconds(150)
-        $startupTimer.Add_Tick({
-            try { $startupTimer.Stop() } catch { Write-UiError ("startup timer stop failed: " + $_.Exception.Message) }
-            try { Update-View } catch { Write-UiError ("startup refresh failed: " + $_.Exception.Message) }
-        }.GetNewClosure())
-        $startupTimer.Start()
+        Update-View
         # Silent update check in background.
         $body = {
             try { (Invoke-RestMethod -Uri 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest' -TimeoutSec 10).tag_name } catch { $null }
