@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.130 (18.12.2026)
+
+- UI: setProgress no longer re-triggers indeterminate progress bar animation every tick.
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.130):** Indeterminate progress bar no longer freezes the UI.
+
 ### v10.4.129 (18.12.2026)
 
 - UI: removed Get-FileHash from About update timer tick (froze the window).
@@ -1345,6 +1352,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.130 | 18.12.2026 | UI: setProgress no longer re-triggers indeterminate animation |
 | v10.4.129 | 18.12.2026 | UI: removed Get-FileHash from About update timer tick |
 | v10.4.128 | 18.12.2026 | UI: removed blocking sleeps in About update and Create/clone/import |
 | v10.4.127 | 18.12.2026 | UI: removed blocking sleeps in About update; deferred file hash |

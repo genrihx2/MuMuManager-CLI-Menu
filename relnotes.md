@@ -142,6 +142,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.130 (2026-12-18)
+
+- UI: setProgress no longer re-triggers indeterminate progress bar animation every tick.
+- Tests: Pester 620 passed / 0 failed.
+
 ## v10.4.129 (2026-12-18)
 
 - UI: removed Get-FileHash from About update timer tick (froze the window).
