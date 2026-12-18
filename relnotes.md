@@ -142,6 +142,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.126 (2026-12-18)
+
+- UI: About update no longer blocks the UI thread on button press (deferred UI file hash); added cancel button.
+- Tests: Pester 620 passed / 0 failed.
+
 ## v10.4.125 (2026-12-18)
 
 - UI: About update exit code now polled without blocking; removed 500 ms FPS sleep; retry sleeps reduced.

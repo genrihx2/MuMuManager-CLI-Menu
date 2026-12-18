@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.126 (18.12.2026)
+
+- UI: About update no longer blocks the UI thread on button press (deferred UI file hash); added cancel button.
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.126):** About update button press no longer blocks UI; cancel button added.
+
 ### v10.4.125 (18.12.2026)
 
 - UI: About update exit code now polled without blocking; removed 500 ms FPS sleep; retry sleeps reduced.
@@ -1317,6 +1324,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.126 | 18.12.2026 | UI: About update button press no longer blocks UI; cancel button added |
 | v10.4.125 | 18.12.2026 | UI: About update exit code polled non-blocking; FPS sleep removed |
 | v10.4.124 | 18.12.2026 | UI: About window update no longer blocks the UI; removed false 2s failure path; log read retried on lock |
 | v10.4.123 | 18.12.2026 | UI: About window update no longer fails on all sources; log read uses shared access with retry; startup timer no longer spins |
