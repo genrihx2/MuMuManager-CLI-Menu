@@ -312,7 +312,7 @@ Describe 'mumu-ui.ps1 update source handling' {
 
     It 'About window waits for the process before reading its log, and names the real source on a link error' {
         $region = $script:aboutRegion
-        $wait = $region.IndexOf('Start-Sleep -Milliseconds 500')
+        $wait = $region.IndexOf('$proc.Refresh()')
         $read = $region.IndexOf("`$out = ''")
         ($wait -gt 0 -and $read -gt $wait) | Should -BeTrue -Because 'the exit wait must run before the log is read'
         $region | Should -Match 'Нет связи с источником: \$triedLabel'

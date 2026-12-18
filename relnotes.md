@@ -142,6 +142,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.124 (2026-12-18)
+
+- UI: About window update no longer blocks the UI; removed false 2s failure path; log read retried on lock.
+- Tests: Pester 620 passed / 0 failed.
+
 ## v10.4.123 (2026-12-18)
 
 - UI: About window update no longer fails on all sources; log read uses shared access with retry; startup timer no longer spins.

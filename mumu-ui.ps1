@@ -4054,11 +4054,8 @@ function Show-AboutWindow {
                     if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
                     & $setProgress -1
                                          # The process has already exited (the still-running branch
-                    # above returned earlier). Give its redirected files a moment
-                    # to flush before reading them: a read in the same tick missed
-                    # the last lines ("Update complete!"), so the window showed a
-                    # false failure and moved to the next source.
-                    Start-Sleep -Milliseconds 500
+                    # above returned earlier). Read its redirected files now; the
+                    # retry loop below waits if a handle is not released yet.
                     $code = $null
                     try {
                         $proc.Refresh()

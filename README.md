@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.124 (18.12.2026)
+
+- UI: About window update no longer blocks the UI; removed false 2s failure path; log read retried on lock.
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.124):** About window update no longer blocks UI; log read retried on lock.
+
 ### v10.4.123 (18.12.2026)
 
 - UI: About window update no longer fails on all sources; log read uses shared access with retry; startup timer no longer spins.
@@ -1303,6 +1310,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.124 | 18.12.2026 | UI: About window update no longer blocks the UI; removed false 2s failure path; log read retried on lock |
 | v10.4.123 | 18.12.2026 | UI: About window update no longer fails on all sources; log read uses shared access with retry; startup timer no longer spins |
 | v10.4.122 | 18.12.2026 | UI: adaptive frame width, compact instance status table with color coding Pester 620 passed / 0 failed |
 | v10.4.121 | 17.12.2026 | Add T19 regression test that runs Get-GitFlicUpdateBundle with a fake git |
