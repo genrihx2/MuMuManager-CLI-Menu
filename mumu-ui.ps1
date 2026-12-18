@@ -4057,7 +4057,14 @@ function Show-AboutWindow {
                     # BEFORE reading them: a read in the same tick missed the
                     # last lines ("Update complete!"), so the window showed a
                     # false failure and moved to the next source.
-                    try { $proc.WaitForExit(5000) | Out-Null } catch { Write-UiError ("about wait failed: " + $_.Exception.Message) }
+                    # Pump the dispatcher instead of a hard WaitForExit: a 5s
+                    # blocking wait froze the window ("Не отвечает"). Poll HasExited
+                    # in short steps so messages keep flowing.
+                    $waitDeadline = (Get-Date).AddSeconds(2)
+                    while (-not $proc.HasExited -and (Get-Date) -lt $waitDeadline) {
+                        try { if ($window -and $window.Dispatcher) { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) }
+                        Start-Sleep -Milliseconds 50
+                    }
                     $code = $null
                     try {
                         $proc.Refresh()
