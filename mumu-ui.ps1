@@ -4000,6 +4000,7 @@ function Show-AboutWindow {
                     $errLog = $dlg.Tag.ErrLog
                     $uiBefore = $dlg.Tag.UiBefore
                     $uiPath = $dlg.Tag.UiPath
+                    try { if ($proc) { $proc.Refresh() } } catch { Write-UiError ("proc refresh failed: " + $_.Exception.Message) }
                     if ($proc -and -not $proc.HasExited) {
                         # Elapsed seconds first: the hard ceiling below needs them.
                         $elapsed = 0
@@ -4056,10 +4057,16 @@ function Show-AboutWindow {
                                          # The process has already exited (the still-running branch
                     # above returned earlier). Read its redirected files now; the
                     # retry loop below waits if a handle is not released yet.
+                    # HasExited can lag behind the real exit; if it is not
+                    # reported yet, keep treating the run as in progress and
+                    # poll again on the next tick instead of blocking the UI.
+                    try { if ($proc) { $proc.Refresh() } } catch { Write-UiError ("proc refresh failed: " + $_.Exception.Message) }
+                    if (-not $proc -or -not $proc.HasExited) {
+                        return
+                    }
                     $code = $null
                     try {
-                        $proc.Refresh()
-                        if ($proc.HasExited) { $code = $proc.ExitCode }
+                        $code = $proc.ExitCode
                     } catch { Write-UiError ("about exit code read failed: " + $_.Exception.Message) }
                     $out = ''
                     $err = ''
@@ -4078,7 +4085,7 @@ function Show-AboutWindow {
                                     } finally { $fs.Close() }
                                     break
                                 } catch {
-                                    Start-Sleep -Milliseconds 200
+                                    Start-Sleep -Milliseconds 50
                                 }
                             }
                         }
@@ -4092,11 +4099,10 @@ function Show-AboutWindow {
                                     } finally { $fs.Close() }
                                     break
                                 } catch {
-                                    Start-Sleep -Milliseconds 200
+                                                                        Start-Sleep -Milliseconds 50
                                 }
                             }
                         }
-
                     } catch {
                         Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
                         if ($dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
@@ -4928,7 +4934,6 @@ $ui.ApplyFpsButton.Add_Click({
         }
         Set-Status "Ставлю максимальный FPS =${raw} для инстанса ${i}..."
         $null = Invoke-Mgr -Arguments @('setting', '-v', $i, '-k', 'max_frame_rate', '-val', $raw) -Label "max_frame_rate $i = $raw"
-        Start-Sleep -Milliseconds 500
         $now = [string](Get-FrameLimit -Index $i)
         Update-View
         if ($now -eq $raw) {
