@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.125 (18.12.2026)
+
+- UI: About update exit code now polled without blocking; removed 500 ms FPS sleep; retry sleeps reduced.
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.125):** About update exit code polled non-blocking; FPS sleep removed.
+
 ### v10.4.124 (18.12.2026)
 
 - UI: About window update no longer blocks the UI; removed false 2s failure path; log read retried on lock.
@@ -1310,6 +1317,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.125 | 18.12.2026 | UI: About update exit code polled non-blocking; FPS sleep removed |
 | v10.4.124 | 18.12.2026 | UI: About window update no longer blocks the UI; removed false 2s failure path; log read retried on lock |
 | v10.4.123 | 18.12.2026 | UI: About window update no longer fails on all sources; log read uses shared access with retry; startup timer no longer spins |
 | v10.4.122 | 18.12.2026 | UI: adaptive frame width, compact instance status table with color coding Pester 620 passed / 0 failed |
