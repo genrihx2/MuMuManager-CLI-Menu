@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.131 (18.12.2026)
+
+- UI: Invoke-Mgr and Create handler converted to Start-Job/Start-UiBackgroundJob; no blocking while-loops on UI thread.
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.131):** Invoke-Mgr and Create now run in background jobs.
+
 ### v10.4.130 (18.12.2026)
 
 - UI: setProgress no longer re-triggers indeterminate progress bar animation every tick.
@@ -1352,6 +1359,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.131 | 18.12.2026 | UI: Invoke-Mgr + Create converted to background jobs |
 | v10.4.130 | 18.12.2026 | UI: setProgress no longer re-triggers indeterminate animation |
 | v10.4.129 | 18.12.2026 | UI: removed Get-FileHash from About update timer tick |
 | v10.4.128 | 18.12.2026 | UI: removed blocking sleeps in About update and Create/clone/import |

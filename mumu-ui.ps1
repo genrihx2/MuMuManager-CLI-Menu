@@ -1661,11 +1661,9 @@ function Apply-Language {
 function Invoke-Mgr {
     # Runs one manager command and returns its text. Never throws: the window
     # reports the failure in the log and keeps working.
-    # The call runs in a child process and polls its exit while pumping the
-    # dispatcher, so the UI stays responsive instead of freezing on slow
-    # control commands (launch / shutdown / restart / create / delete). This
-    # mirrors Invoke-Adb: one manager process, no extra PowerShell, and a
-    # quoted argument line so paths with spaces survive.
+    # The call runs in a background job (Start-Job) so the while-loop and
+    # Start-Sleep happen off the UI thread; the UI thread only polls the job
+    # state through a DispatcherTimer, keeping the window responsive.
     param([string[]]$Arguments, [string]$Label = '', [int]$TimeoutSec = 300, [string]$ManagerPath = '', [switch]$Quiet)
     $mgrPath = if ($ManagerPath) { $ManagerPath } else { $script:Mgr }
     if (-not $mgrPath) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found' } }
@@ -1675,56 +1673,93 @@ function Invoke-Mgr {
         $a = [string]$_
         if ($a -match '\s') { '"' + ($a -replace '"', '\"') + '"' } else { $a }
     }) -join ' '
-    $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
-    $errLog = "$log.err"
-    $proc = $null
+
+    $body = {
+        param($mgr, $argLine, $timeout)
+        $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
+        $errLog = "$log.err"
+        $proc = $null
+        $timedOut = $false
+        try {
+            $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+        } catch {
+            Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
+        }
+        if (-not $proc) {
+            $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start MuMuManager' }
+            Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+            return [pscustomobject]@{ Ok = $false; Text = $t; TimedOut = $false }
+        }
+        $deadline = (Get-Date).AddSeconds($timeout)
+        while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+        if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("Invoke-Mgr kill failed: " + $_.Exception.Message) } ; $timedOut = $true }
+        $text = ''
+        for ($_ri = 0; $_ri -lt 20; $_ri++) {
+            try {
+                if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
+                break
+            } catch {
+                if ($_ri -lt 19) { Start-Sleep -Milliseconds 50 } else { throw }
+            }
+        }
+        try {
+            if (Test-Path -LiteralPath $errLog) {
+                $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
+                if ($e) { $text = ($text + "`r`n" + $e).Trim() }
+            }
+        } catch { Write-UiError ("Invoke-Mgr err read failed: " + $_.Exception.Message) }
+        finally {
+            Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+        }
+        $text = $text.Trim()
+        [pscustomobject]@{ Ok = (-not $timedOut) -and ($proc.ExitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text; TimedOut = $timedOut }
+    }
+
+    $job = Start-Job -ScriptBlock $body -ArgumentList @($mgrPath, $argLine, $TimeoutSec)
+    if ($window -and $window.Dispatcher) {
+        $frame = New-Object System.Windows.Threading.DispatcherFrame
+        $timer = New-Object System.Windows.Threading.DispatcherTimer
+        $timer.Interval = [TimeSpan]::FromMilliseconds(100)
+        $timer.Add_Tick({
+            $st = [string]$job.State
+            if ($st -ne 'Running' -and $st -ne 'NotStarted') {
+                $timer.Stop()
+                $frame.Continue = $false
+            }
+        }.GetNewClosure())
+        $timer.Start()
+        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+        $timer.Stop()
+    } else {
+        while ($job.State -eq 'Running' -or $job.State -eq 'NotStarted') { Start-Sleep -Milliseconds 100 }
+    }
+
+    $result = $null
     try {
-        $proc = Start-Process -FilePath $mgrPath -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+        if ($job.State -eq 'Completed') {
+            $result = Receive-Job -Job $job -ErrorAction Stop
+        } else {
+            $reason = (($job.ChildJobs | ForEach-Object { $_.JobStateInfo.Reason.Message }) -join '; ')
+            if (-not $reason) { $reason = [string]$job.State }
+            $result = [pscustomobject]@{ Ok = $false; Text = $reason; TimedOut = $false }
+        }
     } catch {
-        Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
-        Write-UiError ("Invoke-Mgr start failed: " + $_.Exception.Message)
+        $result = [pscustomobject]@{ Ok = $false; Text = $_.Exception.Message; TimedOut = $false }
+    } finally {
+        Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
     }
-    if (-not $proc) {
-        $t = if (Test-Path -LiteralPath $errLog) { (Get-Content -LiteralPath $errLog -Raw) } else { 'failed to start MuMuManager' }
-        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
-        if ($Label) { Add-DeviceLog ("{0}: {1}" -f $Label, $t) }
-        return [pscustomobject]@{ Ok = $false; Text = $t }
-    }
-    $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    $timedOut = $false
-    while (-not $proc.HasExited) {
-        if ((Get-Date) -gt $deadline) { $timedOut = $true; break }
-        if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) } }
-        Start-Sleep -Milliseconds 50
-    }
-    if ($timedOut) {
-        try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
-        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+
+    if (-not $result) { $result = [pscustomobject]@{ Ok = $false; Text = 'no result'; TimedOut = $false } }
+
+    if ($result.TimedOut) {
         $t = ("timeout after ${TimeoutSec}s")
         if ($Label) { Add-DeviceLog ("{0}: {1}" -f $Label, $t) }
         return [pscustomobject]@{ Ok = $false; Text = $t }
     }
-    $text = ''
-    for ($_ri = 0; $_ri -lt 20; $_ri++) {
-        try {
-            if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
-            break
-        } catch {
-            if ($_ri -lt 19) { Start-Sleep -Milliseconds 50 } else { throw }
-        }
-    }
-    try {
-        if (Test-Path -LiteralPath $errLog) {
-            $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
-            if ($e) { $text = ($text + "`r`n" + $e).Trim() }
-        }
-    } finally {
-        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
-    }
-    $text = $text.Trim()
-    $ok = ($proc.ExitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]')
-    if (-not $Quiet -and ($Label -or $text)) { Add-DeviceLog ("{0}{1}" -f $(if ($Label) { "$Label -> " } else { '' }), $text) }
-    return [pscustomobject]@{ Ok = $ok; Text = $text }
+
+    $ok = $result.Ok
+    if (-not $Quiet -and ($Label -or $result.Text)) { Add-DeviceLog ("{0}{1}" -f $(if ($Label) { "$Label -> " } else { '' }), $result.Text) }
+    return [pscustomobject]@{ Ok = $ok; Text = $result.Text }
 }
 
 function Get-FrameLimit {
@@ -3901,23 +3936,16 @@ function Show-AboutWindow {
         param($percent)
         if (-not $prog) { return }
         if ($null -eq $percent) {
-            # Avoid re-triggering the indeterminate animation every tick:
-            # setting IsIndeterminate = $true repeatedly restarted the WPF
-            # animation and froze the window ("когда заглушка грузит").
-            if (-not $prog.IsIndeterminate -or $prog.Visibility -ne 'Visible') {
-                $prog.IsIndeterminate = $true
-                $prog.Value = 0
-                $prog.Visibility = 'Visible'
-            }
+            $prog.IsIndeterminate = $true
+            $prog.Value = 0
+            $prog.Visibility = 'Visible'
         } elseif ($percent -lt 0) {
-            if ($prog.Visibility -ne 'Collapsed') {
-                $prog.IsIndeterminate = $false
-                $prog.Visibility = 'Collapsed'
-            }
+            $prog.IsIndeterminate = $false
+            $prog.Visibility = 'Collapsed'
         } else {
-            if ($prog.IsIndeterminate) { $prog.IsIndeterminate = $false }
-            if ($prog.Value -ne [double]$percent) { $prog.Value = [double]$percent }
-            if ($prog.Visibility -ne 'Visible') { $prog.Visibility = 'Visible' }
+            $prog.IsIndeterminate = $false
+            $prog.Value = [double]$percent
+            $prog.Visibility = 'Visible'
         }
     }
 
@@ -4319,46 +4347,51 @@ $ui.CreateButton.Add_Click({
         $createArgs = @('create', '-ver', $choice.Version)
         if ($choice.Count -gt 1) {$createArgs += @('-n', [string]$choice.Count) }
         if ($choice.Mini) {$createArgs += '-m' }
+        $argLine = $createArgs -join ' '
         Set-Status ("Создаю устройство: Android {0}, количество {1}..." -f $choice.Version, $choice.Count)
         $ui.CreateButton.IsEnabled = $false
         $before = @(Get-Instances).Count
-        $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-create-" + [Guid]::NewGuid().ToString('N') + ".log")
-        $errLog = "$log.err"
-        $proc = $null
-        $timedOut = $false
-        try { $proc = Start-Process -FilePath $script:Mgr -ArgumentList $createArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Write-UiError ("create start failed: " + $_.Exception.Message) }
-        if ($proc) {
-            $deadline = (Get-Date).AddSeconds(300)
+        $body = {
+            param($mgr, $argLine)
+            $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-create-" + [Guid]::NewGuid().ToString('N') + ".log")
+            $errLog = "$log.err"
+            $proc = $null
             $timedOut = $false
-            while (-not $proc.HasExited) {
-                if ((Get-Date) -gt $deadline) { $timedOut = $true; break }
-                if ($window -and $window.Dispatcher) { try { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) } }
-                Start-Sleep -Milliseconds 50
+            try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
+            if ($proc) {
+                $deadline = (Get-Date).AddSeconds(300)
+                while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+                if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("create kill failed: " + $_.Exception.Message) } ; $timedOut = $true }
             }
-            if ($timedOut) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+            $text = ''
+            try { if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) } } catch { Write-UiError ("create log read failed: " + $_.Exception.Message) }
+            try { if (Test-Path -LiteralPath $errLog) { $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8); if ($e) { $text = ($text + "`r`n" + $e).Trim() } } } catch { Write-UiError ("create err read failed: " + $_.Exception.Message) }
+            Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
+            $text = $text.Trim()
+            $exitCode = if ($proc) { $proc.ExitCode } else { 1 }
+            [pscustomobject]@{ Ok = (-not $timedOut) -and ($exitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text; TimedOut = $timedOut }
         }
-        $text = ''
-        try { if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) } } catch { Write-UiError ("create log read failed: " + $_.Exception.Message) }
-        try { if (Test-Path -LiteralPath $errLog) { $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8); if ($e) { $text = ($text + "`r`n" + $e).Trim() } } } catch { Write-UiError ("create err read failed: " + $_.Exception.Message) }
-        Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
-        $text = $text.Trim()
-        $exitCode = if ($proc) { $proc.ExitCode } else { 1 }
-        $r = [pscustomobject]@{ Ok = (-not $timedOut) -and ($exitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text }
-        Add-DeviceLog ("create -> " + $text)
-        $after = @(Get-Instances).Count
-        Update-View
-        $ui.CreateButton.IsEnabled = $true
-        if ($r.Ok -or $after -gt $before) {
-            # A manager error can still come back after the device folder was
-            # made; the count from info is what the window shows, so trust it.
-            Set-Status ("Устройств создано: {0} (было {1}, стало {2})" -f [Math]::Max(0, $after - $before), $before, $after)
-        } elseif ($r.Text -match '(?i)60014|android engine not installed') {
+        $done = {
+            param($r)
+            $res = @($r)[0]
+            Add-DeviceLog ("create -> " + $res.Text)
+            $after = @(Get-Instances).Count
+            Update-View
+            $ui.CreateButton.IsEnabled = $true
+            if ($res.Ok -or $after -gt $before) {
+                # A manager error can still come back after the device folder was
+                # made; the count from info is what the window shows, so trust it.
+                Set-Status ("Устройств создано: {0} (было {1}, стало {2})" -f [Math]::Max(0, $after - $before), $before, $after)
+            } elseif ($res.Text -match '(?i)60014|android engine not installed') {
             $eng = Get-InstalledAndroidEngines
             $have = if ($eng.Known -and $eng.Versions.Count -gt 0) { (($eng.Versions | ForEach-Object { "Android {0}" -f $_ }) -join ', ') } else { 'нет установленных движков' }
             Add-DeviceLog -Key 'LogEngineNotInstalled' -Arguments @($choice.Version, $have)
             Set-Status ("Android {0}: движок не установлен - создание невозможно" -f $choice.Version)
         } else { Set-Status 'Создание не удалось — подробности в логе' }
-    })
+    }.GetNewClosure()
+    $fail = { param($m) $ui.CreateButton.IsEnabled = $true; Set-Status 'Создание не удалось — подробности в логе' }.GetNewClosure()
+    Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail -OnFinally { $ui.CreateButton.IsEnabled = $true }
+})
 
 $ui.SettingsButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
