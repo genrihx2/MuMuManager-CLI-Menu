@@ -3817,16 +3817,52 @@ function Show-AboutWindow {
     }
     & $showVer
     & $showSource
-    # Ping GitHub without blocking the window paint: run it after the dialog
-    # is on screen so the About window appears instantly.
-    $pingTimer = New-Object System.Windows.Threading.DispatcherTimer
-    $pingTimer.Interval = [TimeSpan]::FromMilliseconds(150)
-    $pingTimer.Add_Tick({
-        try { $pingTimer.Stop() } catch { Write-UiError ("ping timer stop failed: " + $_.Exception.Message) }
-        try { & $showPing } catch { Write-UiError ("ping failed: " + $_.Exception.Message) }
-    })
-    $pingTimer.Start()
     $dlg.Tag = @{ Running = $false; Started = $null }
+    # Ping GitHub without blocking the window paint: run curl in a background
+    # job and poll its result through a DispatcherTimer stored on $dlg.Tag.
+    $pingJobScript = {
+        $reachable = $false
+        try {
+            $null = & curl.exe -sS --connect-timeout 2 --max-time 3 -o NUL https://api.github.com/zen 2>$null
+            if ($LASTEXITCODE -eq 0) { $reachable = $true }
+        } catch { $null = $_ }
+        if (-not $reachable) {
+            foreach ($ip in @('140.82.121.6','140.82.114.6','140.82.112.6','140.82.113.6')) {
+                try {
+                    $null = & curl.exe -sS --connect-timeout 2 --max-time 3 --resolve "api.github.com:443:$ip" -o NUL https://api.github.com/zen 2>$null
+                    if ($LASTEXITCODE -eq 0) { $reachable = $true; break }
+                } catch { $null = $_ }
+            }
+        }
+        if ($reachable) { '1' } else { '0' }
+    }
+    $pingTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $pingTimer.Interval = [TimeSpan]::FromMilliseconds(300)
+    $pingTimer.Add_Tick({
+        try {
+            if (-not $dlg -or -not $dlg.Tag) { return }
+            if (-not $dlg.Tag.PingJob) {
+                $dlg.Tag.PingJob = Start-Job -ScriptBlock $pingJobScript
+                return
+            }
+            $job = $dlg.Tag.PingJob
+            if ($job.State -eq 'Running') { return }
+            $result = ''
+            try { $result = (@(Receive-Job -Job $job -ErrorAction SilentlyContinue) | Select-Object -Last 1) } catch { Write-UiError ("ping job receive failed: " + $_.Exception.Message) }
+            try { Remove-Job -Job $job -Force -ErrorAction SilentlyContinue } catch { Write-UiError ("ping job remove failed: " + $_.Exception.Message) }
+            $dlg.Tag.PingJob = $null
+            $reachable = ($result -eq '1')
+            if ($pingText) {
+                $color = if ($reachable) { '#6FCF6F' } else { '#E06C6C' }
+                $pingText.Text = if ($reachable) { 'GitHub: доступен' } else { 'GitHub: недоступен' }
+                $pingText.Foreground = Get-Brush $color
+                if ($pingDot) { $pingDot.Fill = Get-Brush $color }
+            }
+            try { if ($dlg.Tag.PingTimer) { $dlg.Tag.PingTimer.Stop(); $dlg.Tag.PingTimer = $null } } catch { Write-UiError ("ping timer stop failed: " + $_.Exception.Message) }
+        } catch { Write-UiError ("ping tick failed: " + $_.Exception.Message) }
+    })
+    $dlg.Tag.PingTimer = $pingTimer
+    $pingTimer.Start()
 
     # Updater log lines under the status: the window shows what the hidden
     # mumu-menu.ps1 -Update process prints, so a run is never a blank wait.
@@ -4142,6 +4178,8 @@ function Show-AboutWindow {
             try {
                 if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop(); $dlg.Tag.Timer = $null }
                 if ($dlg -and $dlg.Tag -and $dlg.Tag.KickTimer) { $dlg.Tag.KickTimer.Stop(); $dlg.Tag.KickTimer = $null }
+                if ($dlg -and $dlg.Tag -and $dlg.Tag.PingTimer) { $dlg.Tag.PingTimer.Stop(); $dlg.Tag.PingTimer = $null }
+                if ($dlg -and $dlg.Tag -and $dlg.Tag.PingJob) { try { Stop-Job -Job $dlg.Tag.PingJob -ErrorAction SilentlyContinue } catch { Write-UiError ("ping job stop failed: " + $_.Exception.Message) }; try { Remove-Job -Job $dlg.Tag.PingJob -Force -ErrorAction SilentlyContinue } catch { Write-UiError ("ping job remove failed: " + $_.Exception.Message) }; $dlg.Tag.PingJob = $null }
                 if ($dlg -and $dlg.Tag) { $dlg.Tag.Proc = $null }
             } catch { Write-UiError ("about closing failed: " + $_.Exception.Message) }
         }.GetNewClosure())
