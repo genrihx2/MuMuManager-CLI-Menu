@@ -3725,8 +3725,13 @@ function Show-AboutWindow {
           <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#D6D6D6"
                      HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
                      Margin="0,0,0,10"/>
-          <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource PrimaryButton}"
-                  HorizontalAlignment="Center" MinWidth="180"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource PrimaryButton}"
+                    HorizontalAlignment="Center" MinWidth="180" Margin="0,0,8,0"/>
+            <Button x:Name="AboutCancel" Content="Отмена"
+                    HorizontalAlignment="Center" MinWidth="100" Visibility="Collapsed"
+                    Background="Transparent" Foreground="#B8BCC8" BorderBrush="#3A3A3A" BorderThickness="1" Padding="12,4"/>
+          </StackPanel>
         </StackPanel>
         <Border x:Name="AboutLogBox" Margin="0,14,0,0" Padding="10,8"
                 Background="#1B1B1B" BorderBrush="#333333" BorderThickness="1" CornerRadius="8"
@@ -3750,6 +3755,7 @@ function Show-AboutWindow {
 
     $status = $dlg.FindName('AboutStatus')
     $link = $dlg.FindName('AboutLink')
+    $cancelBtn = $dlg.FindName('AboutCancel')
     $prog = $dlg.FindName('AboutProgress')
     $logBox = $dlg.FindName('AboutLogBox')
     $logText = $dlg.FindName('AboutLog')
@@ -3884,6 +3890,8 @@ function Show-AboutWindow {
         }
         # An action link means the run is over (done or failed): hide the bar.
         if ($actionText -and $prog) { $prog.Visibility = 'Collapsed'; $prog.IsIndeterminate = $false }
+        # Show the cancel button only while an update is running.
+        if ($cancelBtn) { $cancelBtn.Visibility = if ($actionText) { 'Collapsed' } else { 'Visible' } }
         if ($dlg -and $dlg.Dispatcher) { $dlg.Dispatcher.Invoke([Action] { }, 'Background') }
     }
 
@@ -3940,7 +3948,11 @@ function Show-AboutWindow {
                 $link.IsEnabled = $true
                 return
             }
-            $uiBefore = if (Test-Path -LiteralPath $uiPath) { (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash } else { '' }
+            # Hashing the UI file on the UI thread blocks the window the moment the
+            # button is pressed (the cursor turns into the busy spinner). The hash
+            # is only needed later, to detect whether the updater replaced the UI
+            # file, so it is computed lazily on the first timer tick instead.
+            $uiBefore = ''
             # Start-Process without -Wait returns at once. A Start-Job stood here
             # before: starting the job blocked the UI thread for seconds, so the
             # window was marked "Не отвечает" before the update even began.
@@ -4000,6 +4012,13 @@ function Show-AboutWindow {
                     $errLog = $dlg.Tag.ErrLog
                     $uiBefore = $dlg.Tag.UiBefore
                     $uiPath = $dlg.Tag.UiPath
+                    # Compute the UI file hash lazily (not on the button-press path)
+                    # so the UI thread is not blocked the moment "Обновить" is
+                    # pressed. The file is not modified until the very end of the
+                    # update, so hashing on the first tick is still correct.
+                    if (-not $uiBefore -and $uiPath -and (Test-Path -LiteralPath $uiPath)) {
+                        try { $uiBefore = (Get-FileHash -LiteralPath $uiPath -Algorithm SHA256).Hash; $dlg.Tag.UiBefore = $uiBefore } catch { Write-UiError ("uiBefore hash failed: " + $_.Exception.Message) }
+                    }
                     try { if ($proc) { $proc.Refresh() } } catch { Write-UiError ("proc refresh failed: " + $_.Exception.Message) }
                     if ($proc -and -not $proc.HasExited) {
                         # Elapsed seconds first: the hard ceiling below needs them.
@@ -4203,6 +4222,21 @@ function Show-AboutWindow {
           }
         }
     $link.Add_Click($runUpdate)
+    if ($cancelBtn) {
+        $cancelBtn.Add_Click({
+            if (-not $dlg -or -not $dlg.Tag -or -not $dlg.Tag.Running) { return }
+            $p = $dlg.Tag.Proc
+            if ($p) { try { $p.Kill() } catch { Write-UiError ("cancel kill failed: " + $_.Exception.Message) } }
+            $dlg.Tag.TimedOut = $true
+            if ($dlg.Tag.Timer) { try { $dlg.Tag.Timer.Stop() } catch { Write-UiError ("cancel timer stop failed: " + $_.Exception.Message) }; $dlg.Tag.Timer = $null }
+            $dlg.Tag.Running = $false
+            if ($link) { $link.IsEnabled = $true; $link.Visibility = 'Visible' }
+            if ($cancelBtn) { $cancelBtn.Visibility = 'Collapsed' }
+            & $setState 'Обновление отменено' 'Повторить'
+            & $setProgress -1
+            Add-DeviceLog 'About update: cancelled by user'
+        })
+    }
     # Keep the handler in the dialog tag: the kick timer below fires from a
     # nested event handler whose scope is gone by then, so a plain $runUpdate
     # lookup there returned an invalid object on every tick.
