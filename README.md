@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.123 (18.12.2026)
+
+- UI: About window update no longer fails on all sources; log read uses shared access with retry; startup timer no longer spins.
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.123):** About window update fix: shared log read with retry, startup timer no longer spins.
+
 ### v10.4.122 (18.12.2026)
 
 - UI: adaptive menu frame width based on console size; compact per-instance status table in the header with color-coded states (running=green, stopped=red, error=yellow).
@@ -1296,6 +1303,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.123 | 18.12.2026 | UI: About window update no longer fails on all sources; log read uses shared access with retry; startup timer no longer spins |
 | v10.4.122 | 18.12.2026 | UI: adaptive frame width, compact instance status table with color coding Pester 620 passed / 0 failed |
 | v10.4.121 | 17.12.2026 | Add T19 regression test that runs Get-GitFlicUpdateBundle with a fake git |
 | v10.4.120 | 17.12.2026 | Fix GitFlic bootstrap clone after proxy removal |
