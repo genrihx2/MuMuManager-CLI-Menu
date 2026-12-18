@@ -68,8 +68,17 @@ check_mirror() {
   # are not in GitHub main. Fetch the mirror head so we can test ancestry.
   diverged=0
   if git fetch --quiet "$url" "$ref" >/dev/null 2>&1; then
-    if ! git merge-base --is-ancestor "$head" HEAD >/dev/null 2>&1; then
+    # merge-base exits 1 when $head is genuinely not an ancestor of HEAD.
+    # A higher exit code means the command could not run (e.g. a shallow
+    # clone is missing the needed objects) - do not treat that as a
+    # read-only violation, just note it and move on.
+    git merge-base --is-ancestor "$head" HEAD >/dev/null 2>&1
+    mb_rc=$?
+    if [ "$mb_rc" -eq 1 ]; then
       diverged=1
+    elif [ "$mb_rc" -ne 0 ]; then
+      notes+=("$name: could not verify ancestry (merge-base exit $mb_rc)")
+      return
     fi
   fi
   if [ "$diverged" -eq 1 ]; then
