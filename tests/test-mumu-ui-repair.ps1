@@ -146,7 +146,9 @@ Describe 'mumu-ui.ps1 repair handlers' {
             return $rows
         }
 
-        function Start-Sleep {
+        # global: scope, like the other tests: a plain local redefinition trips
+        # PSScriptAnalyzer's PSAvoidOverwritingBuiltInCmdlets in the CI scan.
+        function global:Start-Sleep {
             param([int]$Seconds = 0, [int]$Milliseconds = 0)
         }
 
@@ -161,6 +163,10 @@ Describe 'mumu-ui.ps1 repair handlers' {
         }
 
         function Update-View { }
+    }
+
+    AfterAll {
+        Remove-Item function:Start-Sleep -ErrorAction SilentlyContinue
     }
 
     BeforeEach {
