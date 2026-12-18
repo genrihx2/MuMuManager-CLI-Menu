@@ -67,6 +67,11 @@ Describe 'mumu-ui.ps1 update source handling' {
         $script:bootstrapPath = Join-Path $script:tempRoot 'bootstrap-update.ps1'
         Set-Content -LiteralPath $script:menuPath -Value '# menu' -Encoding UTF8
         Set-Content -LiteralPath $script:bootstrapPath -Value '# bootstrap' -Encoding UTF8
+
+        $rawUi = [System.IO.File]::ReadAllText($script:uiPath)
+        $start = $rawUi.IndexOf('function Show-AboutWindow')
+        $next = $rawUi.IndexOf("`nfunction ", $start + 10)
+        $script:aboutRegion = if ($next -gt $start) { $rawUi.Substring($start, $next - $start) } else { $rawUi.Substring($start) }
     }
 
     AfterAll {
@@ -202,12 +207,8 @@ Describe 'mumu-ui.ps1 update source handling' {
     It 'never sets a $dlg.Tag property before the About window creates Tag' {
         # v10.4.99 regression: `$dlg.Tag.ShowNotes = ...` ran while Tag was
         # still $null, so the About window threw on every click.
-        $raw = [System.IO.File]::ReadAllText($script:uiPath)
-        $start = $raw.IndexOf('function Show-AboutWindow')
-        $start | Should -BeGreaterThan 0 -Because 'the About window function must exist'
-        $next = $raw.IndexOf("`nfunction ", $start + 10)
-        $end = if ($next -gt $start) { $next } else { $raw.Length }
-        $region = $raw.Substring($start, $end - $start)
+        $script:aboutRegion.IndexOf('function Show-AboutWindow') | Should -Be 0 -Because 'the About window function must exist'
+        $region = $script:aboutRegion
         $init = $region.IndexOf('$dlg.Tag = @{')
         $init | Should -BeGreaterThan 0 -Because 'the About window creates its Tag state first'
         $firstSet = [regex]::Match($region, '(?m)^\s*\$dlg\.Tag\.\w+\s*=')
@@ -310,10 +311,7 @@ Describe 'mumu-ui.ps1 update source handling' {
     }
 
     It 'About window waits for the process before reading its log, and names the real source on a link error' {
-        $raw = [System.IO.File]::ReadAllText($script:uiPath)
-        $start = $raw.IndexOf('function Show-AboutWindow')
-        $next = $raw.IndexOf("`nfunction ", $start + 10)
-        $region = if ($next -gt $start) { $raw.Substring($start, $next - $start) } else { $raw.Substring($start) }
+        $region = $script:aboutRegion
         $wait = $region.IndexOf('$proc.WaitForExit(5000)')
         $read = $region.IndexOf('$out = (Get-Content -LiteralPath $log -Raw)')
         ($wait -gt 0 -and $read -gt $wait) | Should -BeTrue -Because 'the exit wait must run before the log is read'

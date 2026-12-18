@@ -566,7 +566,7 @@ function Get-UpdateStage {
         if ($line -match 'Downloading\s+\S+\s+\((\d+)/(\d+)\)') {
             $done = [int]$Matches[1]; $total = [int]$Matches[2]
             $stage = 'Скачивание файлов'
-            if ($total -gt 0) { $percent = [int][Math]::Floor(100 * ($done - 1) / $total) }
+            if ($total -gt 0) { $percent = [int](100 * ($done - 1) / $total) }
             continue
         }
         if ($line -match 'Downloading from GitLab') { $stage = 'Загрузка с GitLab'; continue }
@@ -3794,13 +3794,13 @@ function Show-AboutWindow {
         $urls = @('https://api.github.com/zen')
         $ips = @('140.82.121.6','140.82.114.6','140.82.112.6','140.82.113.6')
         try {
-            $null = & curl.exe -sS --connect-timeout 3 --max-time 5 -o NUL https://api.github.com/zen 2>$null
+            $null = & curl.exe -sS --connect-timeout 2 --max-time 3 -o NUL https://api.github.com/zen 2>$null
             if ($LASTEXITCODE -eq 0) { $reachable = $true }
         } catch { $null = $_ }
         if (-not $reachable) {
             foreach ($ip in $ips) {
                 try {
-                    $null = & curl.exe -sS --connect-timeout 3 --max-time 5 --resolve "api.github.com:443:$ip" -o NUL https://api.github.com/zen 2>$null
+                    $null = & curl.exe -sS --connect-timeout 2 --max-time 3 --resolve "api.github.com:443:$ip" -o NUL https://api.github.com/zen 2>$null
                     if ($LASTEXITCODE -eq 0) { $reachable = $true; break }
                 } catch { $null = $_ }
             }
@@ -3812,12 +3812,20 @@ function Show-AboutWindow {
     }
     $showSource = {
         if (-not $sourceText) { return }
-        $src = if ($script:UpdateSource -eq 'cdn') { 'CDN (jsDelivr)' } elseif ($script:UpdateSource -eq 'depot') { 'depot.dev' } elseif ($script:UpdateSource -eq 'gitflic') { 'gitflic.ru' } elseif ($script:UpdateSource -eq 'gitlab') { $glName = 'GitLab'; try { if ($script:GitLabUrl) { $glName = 'GitLab: ' + ([uri]$script:GitLabUrl).Host } } catch { Write-Debug "GitLab URL parse failed: $($_.Exception.Message)" }; $glName } else { 'GitHub' }
+        $src = Get-UpdateSourceLabel -Source $script:UpdateSource -GitLabUrl $script:GitLabUrl
         $sourceText.Text = "Источник: $src"
     }
     & $showVer
-    & $showPing
     & $showSource
+    # Ping GitHub without blocking the window paint: run it after the dialog
+    # is on screen so the About window appears instantly.
+    $pingTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $pingTimer.Interval = [TimeSpan]::FromMilliseconds(150)
+    $pingTimer.Add_Tick({
+        try { $pingTimer.Stop() } catch { Write-UiError ("ping timer stop failed: " + $_.Exception.Message) }
+        try { & $showPing } catch { Write-UiError ("ping failed: " + $_.Exception.Message) }
+    })
+    $pingTimer.Start()
     $dlg.Tag = @{ Running = $false; Started = $null }
 
     # Updater log lines under the status: the window shows what the hidden
@@ -3939,7 +3947,7 @@ function Show-AboutWindow {
             $dlg.Tag.UiBefore = $uiBefore
             $dlg.Tag.UiPath = $uiPath
             $timer = New-Object System.Windows.Threading.DispatcherTimer
-            $timer.Interval = [TimeSpan]::FromMilliseconds(250)
+            $timer.Interval = [TimeSpan]::FromMilliseconds(500)
             $timer.Add_Tick({
                 # Plain script block on purpose: it is created in this function's
                 # scope, which stays alive while ShowDialog pumps messages. A
@@ -3975,7 +3983,21 @@ function Show-AboutWindow {
                         $tailLines = @()
                         try {
                             if ($log -and (Test-Path -LiteralPath $log)) {
-                                $tailLines = @(Get-Content -LiteralPath $log -Tail 12 -ErrorAction SilentlyContinue)
+                                # Read only the last 4 KB instead of the whole
+                                # growing log: Get-Content -Tail reads the
+                                # entire file each tick, which lagged the UI
+                                # as the updater wrote more output.
+                                $fs = [IO.File]::OpenRead($log)
+                                try {
+                                    $len = [Math]::Min(4096, $fs.Length)
+                                    $buf = New-Object byte[] $len
+                                    if ($len -gt 0) {
+                                        $fs.Seek(-$len, [IO.SeekOrigin]::End) | Out-Null
+                                        $null = $fs.Read($buf, 0, $len)
+                                    }
+                                } finally { $fs.Close() }
+                                $text = [Text.Encoding]::UTF8.GetString($buf)
+                                $tailLines = @($text -split "`r?`n" | Select-Object -Last 12)
                             }
                         } catch { Write-UiError ("about progress read failed: " + $_.Exception.Message) }
                         & $showLog $tailLines
@@ -4003,10 +4025,7 @@ function Show-AboutWindow {
                     $code = $null
                     try {
                         $proc.Refresh()
-                        if ($proc.HasExited) {
-                            $exitVal = $proc.ExitCode
-                            if ($null -ne $exitVal) { $code = [int]$exitVal }
-                        }
+                        if ($proc.HasExited) { $code = $proc.ExitCode }
                     } catch { Write-UiError ("about exit code read failed: " + $_.Exception.Message) }
                     $out = ''
                     $err = ''
