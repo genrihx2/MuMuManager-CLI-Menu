@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.128 (18.12.2026)
+
+- UI: removed blocking sleeps in About update and Create/clone/import handlers.
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.128):** About update and Create/clone/import no longer block UI.
+
 ### v10.4.127 (18.12.2026)
 
 - UI: removed blocking sleeps in About update (retry loops + 3s pump); deferred file hash; cancel button style fix.
@@ -1331,6 +1338,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.128 | 18.12.2026 | UI: removed blocking sleeps in About update and Create/clone/import |
 | v10.4.127 | 18.12.2026 | UI: removed blocking sleeps in About update; deferred file hash |
 | v10.4.126 | 18.12.2026 | UI: About update button press no longer blocks UI; cancel button added |
 | v10.4.125 | 18.12.2026 | UI: About update exit code polled non-blocking; FPS sleep removed |

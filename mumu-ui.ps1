@@ -4095,32 +4095,22 @@ function Show-AboutWindow {
                         # throw "file in use" and make a successful update look
                         # like a failure.
                         if ($log -and (Test-Path -LiteralPath $log)) {
-                            for ($ri = 0; $ri -lt 10; $ri++) {
+                            try {
+                                $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
                                 try {
-                                    $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
-                                    try {
-                                        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
-                                        try { $out = $sr.ReadToEnd() } finally { $sr.Close() }
-                                    } finally { $fs.Close() }
-                                    break
-                                } catch {
-                                    Start-Sleep -Milliseconds 50
-                                }
-                            }
+                                    $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+                                    try { $out = $sr.ReadToEnd() } finally { $sr.Close() }
+                                } finally { $fs.Close() }
+                            } catch { Write-UiError ("about log read failed: " + $_.Exception.Message) }
                         }
                         if ($errLog -and (Test-Path -LiteralPath $errLog)) {
-                            for ($ri = 0; $ri -lt 10; $ri++) {
+                            try {
+                                $fs = [System.IO.File]::Open($errLog, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
                                 try {
-                                    $fs = [System.IO.File]::Open($errLog, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
-                                    try {
-                                        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
-                                        try { $err = $sr.ReadToEnd() } finally { $sr.Close() }
-                                    } finally { $fs.Close() }
-                                    break
-                                } catch {
-                                                                        Start-Sleep -Milliseconds 50
-                                }
-                            }
+                                    $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+                                    try { $err = $sr.ReadToEnd() } finally { $sr.Close() }
+                                } finally { $fs.Close() }
+                            } catch { Write-UiError ("about errlog read failed: " + $_.Exception.Message) }
                         }
                     } catch {
                         Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
@@ -4193,12 +4183,10 @@ function Show-AboutWindow {
                     & $showLog $logLines
                     & $setState $verdict $actionText
                     if ($restart) {
-                        # Give the text a moment to paint: pump the dispatcher in a
-                        # loop so WPF actually renders the verdict before we close.
-                        $pumpDeadline = (Get-Date).AddSeconds(3)
-                        while ((Get-Date) -lt $pumpDeadline) {
+                        # Give the text a moment to paint: pump the dispatcher a
+                        # few times so WPF renders the verdict before we close.
+                        for ($pi = 0; $pi -lt 10; $pi++) {
                             try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-UiError ("ui pump failed: " + $_.Exception.Message) }
-                            Start-Sleep -Milliseconds 50
                         }
                         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
                         Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
@@ -4353,7 +4341,6 @@ $ui.CreateButton.Add_Click({
         $exitCode = if ($proc) { $proc.ExitCode } else { 1 }
         $r = [pscustomobject]@{ Ok = (-not $timedOut) -and ($exitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text }
         Add-DeviceLog ("create -> " + $text)
-        Start-Sleep -Milliseconds 800
         $after = @(Get-Instances).Count
         Update-View
         $ui.CreateButton.IsEnabled = $true
@@ -4398,7 +4385,6 @@ $ui.CloneButton.Add_Click({
         }
         Set-Status "Копирую устройство${i} ($count шт.)..."
         $r = Invoke-Mgr -Arguments @('clone', '-v', $i, '-n', $count) -Label "clone $i x$count"
-        Start-Sleep -Milliseconds 800
         Update-View
         Set-Status $(if ($r.Ok) { "Копий создано: $count" } else { 'Копирование не удалось — см. лог' })
     })
@@ -4473,7 +4459,6 @@ $ui.RestoreButton.Add_Click({
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Восстановление отменено'; return }
         Set-Status 'Импортирую устройство...'
         $r = Invoke-Mgr -Arguments @('import', '-p', $dlg.FileName) -Label "import $($dlg.FileName)"
-        Start-Sleep -Milliseconds 800
         Update-View
         Set-Status $(if ($r.Ok) { 'Устройство восстановлено' } else { 'Импорт не удался — см. лог' })
     })
