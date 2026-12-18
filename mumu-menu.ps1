@@ -4636,17 +4636,19 @@ function Update-FromGitHub {
     # installs. .version is written by the updater itself after a verified run.
     $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
 
-    # Retry-failed mode: only re-download the files that failed in the previous
-    # run. The sidecar .update-failed (one filename per line) is written by
-    # the updater when an update ends with failures; a successful run deletes it.
+    # Retry-failed sidecar path. A fresh (non-retry) run must never reuse a
+    # stale sidecar left by an older release: drop it up front so only the
+    # current run's failures can be recorded later.
     $retryFailedSidecar = Join-Path $ScriptDir '.update-failed'
-    if ($RetryFailed -and (Test-Path -LiteralPath $retryFailedSidecar)) {
-        $retryList = @(Get-Content -LiteralPath $retryFailedSidecar -ErrorAction SilentlyContinue | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() })
-        if ($retryList.Count -gt 0) {
-            $files = @($files | Where-Object { $retryList -contains $_ })
-            Write-Host ("Retry mode: {0} failed file(s) from previous run." -f $files.Count) -ForegroundColor Cyan
-        }
+    if (-not $RetryFailed) {
+        Remove-Item -LiteralPath $retryFailedSidecar -Force -ErrorAction SilentlyContinue
     }
+
+    # Retry-failed mode: only re-download the files that failed in the previous
+    # run. The sidecar .update-failed stores the pinned release tag on its
+    # first line followed by one failed filename per line; it is written by
+    # the updater when an update ends with failures and removed on success.
+    # Tag comparison is deferred until the remote tag is resolved below.
 
     # Updates are sourced ONLY from tagged GitHub Releases, never from the
     # mutable main branch. Get-RemoteFile closes over the resolved tag.
@@ -4713,6 +4715,30 @@ function Update-FromGitHub {
         $tag = $relInfo.Tag
         $remoteDate = $relInfo.PublishedAt
         $remoteBody = $relInfo.Body
+
+        # Retry-failed mode (deferred until the remote tag is known): the
+        # sidecar pins the release tag it was written for. Abort the retry if
+        # the current release tag differs, so a stale sidecar cannot drive a
+        # partial download for a newer release.
+        $retryFailedSidecar = Join-Path $ScriptDir '.update-failed'
+        if ($RetryFailed -and (Test-Path -LiteralPath $retryFailedSidecar)) {
+            $pinnedTag = ''
+            $storedTag = ''
+            $sidecarTag = ''
+            try { $pinnedTag = (Get-Content -LiteralPath $retryFailedSidecar -TotalCount 1 -ErrorAction SilentlyContinue | Select-Object -First 1).Trim() } catch { $pinnedTag = '' }
+            $storedTag = $pinnedTag
+            $sidecarTag = $pinnedTag
+            $retryList = @(Get-Content -LiteralPath $retryFailedSidecar -ErrorAction SilentlyContinue | Select-Object -Skip 1 | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() })
+            if ($pinnedTag -and $pinnedTag -ne $tag) {
+                Write-Host ("Retry aborted: sidecar pinned to {0}, current release is {1}." -f $pinnedTag, $tag) -ForegroundColor Yellow
+                Remove-Item -LiteralPath $retryFailedSidecar -Force -ErrorAction SilentlyContinue
+                return
+            }
+            if ($retryList.Count -gt 0) {
+                $files = @($files | Where-Object { $retryList -contains $_ })
+                Write-Host ("Retry mode: {0} failed file(s) from previous run." -f $files.Count) -ForegroundColor Cyan
+            }
+        }
 
         # Fast check: compare local version tag against release tag (no download)
         $localTag = ''
@@ -5335,7 +5361,10 @@ function Update-FromGitHub {
             # -RetryFailed run can re-download just those files.
             try {
                 $failedNames = @($failedFiles | ForEach-Object { ($_ -split ':', 2)[0].Trim() })
-                [System.IO.File]::WriteAllText($retryFailedSidecar, ($failedNames -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+                # Pin the release tag on the first line so a later -RetryFailed
+                # run can refuse to reuse this sidecar for a different release.
+                $sidecarLines = @($tag) + $failedNames
+                [System.IO.File]::WriteAllText($retryFailedSidecar, ($sidecarLines -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
             } catch { Write-Debug "sidecar write failed: $($_.Exception.Message)" }
             $failSummary = @($failedFiles) -join '; '
             Write-UpdateJournal -EventType 'update-fail' -From $localTag -To $tag -Detail "$okFiles ok, $failed failed ($failSummary)"
