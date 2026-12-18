@@ -5064,7 +5064,7 @@ $window.Add_Loaded({
         $startupTimer.Add_Tick({
             try { $startupTimer.Stop() } catch { Write-UiError ("startup timer stop failed: " + $_.Exception.Message) }
             try { Update-View } catch { Write-UiError ("startup refresh failed: " + $_.Exception.Message) }
-        })
+        }.GetNewClosure())
         $startupTimer.Start()
         # Silent update check in background.
         $body = {
