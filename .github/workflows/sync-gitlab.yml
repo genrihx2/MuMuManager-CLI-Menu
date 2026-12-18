@@ -48,12 +48,13 @@ jobs:
 
           TMP="$(mktemp -d)"
           git init --bare --object-format=sha256 "$TMP/repo.git" >/dev/null 2>&1
+          git update-ref refs/heads/main origin/main 2>/dev/null || git update-ref refs/heads/main HEAD
           git fast-export --all | git --git-dir="$TMP/repo.git" fast-import --quiet
 
           GIT="git --git-dir=$TMP/repo.git"
           $GIT remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git"
 
-          LOCAL_MAIN="$($GIT rev-parse main)"
+          LOCAL_MAIN="$($GIT rev-parse refs/heads/main)"
           REMOTE_MAIN="$(git ls-remote "https://oauth2:${GITLAB_TOKEN}@gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git" refs/heads/main 2>/dev/null | awk 'NR==1{print $1}')"
 
           if [ "$REMOTE_MAIN" != "$LOCAL_MAIN" ]; then
