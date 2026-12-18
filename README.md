@@ -284,6 +284,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.132 (18.12.2026)
+
+- UI: retry-failed mode — updater saves failed files to .update-failed sidecar; 'Повторить' re-downloads only those files.
+- Tests: Pester 620 passed / 0 failed.
+
+**EN summary (v10.4.132):** Retry now re-downloads only failed files.
+
 ### v10.4.131 (18.12.2026)
 
 - UI: Invoke-Mgr and Create handler converted to Start-Job/Start-UiBackgroundJob; no blocking while-loops on UI thread.
@@ -1359,6 +1366,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.132 | 18.12.2026 | UI: retry-failed mode (sidecar + selective re-download) |
 | v10.4.131 | 18.12.2026 | UI: Invoke-Mgr + Create converted to background jobs |
 | v10.4.130 | 18.12.2026 | UI: setProgress no longer re-triggers indeterminate animation |
 | v10.4.129 | 18.12.2026 | UI: removed Get-FileHash from About update timer tick |

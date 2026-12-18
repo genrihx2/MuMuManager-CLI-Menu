@@ -23,7 +23,11 @@ param(
     [switch]$Rollback,
     # Non-interactive post-update integrity check: verifies the deployed file
     # set and that .version matches the script's own $scriptVer. Exits 0/1.
-    [switch]$CheckIntegrity
+    [switch]$CheckIntegrity,
+    # Retry only the files that failed in the previous update run. Reads the
+    # .update-failed sidecar written by the last failed update and re-downloads
+    # just those files instead of the whole set.
+    [switch]$RetryFailed
 )
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
@@ -59,7 +63,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.131'
+$scriptVer = '10.4.132'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -4632,6 +4636,18 @@ function Update-FromGitHub {
     # installs. .version is written by the updater itself after a verified run.
     $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
 
+    # Retry-failed mode: only re-download the files that failed in the previous
+    # run. The sidecar .update-failed (one filename per line) is written by
+    # the updater when an update ends with failures; a successful run deletes it.
+    $retryFailedSidecar = Join-Path $ScriptDir '.update-failed'
+    if ($RetryFailed -and (Test-Path -LiteralPath $retryFailedSidecar)) {
+        $retryList = @(Get-Content -LiteralPath $retryFailedSidecar -ErrorAction SilentlyContinue | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() })
+        if ($retryList.Count -gt 0) {
+            $files = @($files | Where-Object { $retryList -contains $_ })
+            Write-Host ("Retry mode: {0} failed file(s) from previous run." -f $files.Count) -ForegroundColor Cyan
+        }
+    }
+
     # Updates are sourced ONLY from tagged GitHub Releases, never from the
     # mutable main branch. Get-RemoteFile closes over the resolved tag.
     # Downloads always go through the official api.github.com REST endpoint
@@ -5315,6 +5331,12 @@ function Update-FromGitHub {
         }
 
         if ($failed -gt 0) {
+            # Write the failed file names to the sidecar so a later
+            # -RetryFailed run can re-download just those files.
+            try {
+                $failedNames = @($failedFiles | ForEach-Object { ($_ -split ':', 2)[0].Trim() })
+                [System.IO.File]::WriteAllText($retryFailedSidecar, ($failedNames -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+            } catch { Write-Debug "sidecar write failed: $($_.Exception.Message)" }
             $failSummary = @($failedFiles) -join '; '
             Write-UpdateJournal -EventType 'update-fail' -From $localTag -To $tag -Detail "$okFiles ok, $failed failed ($failSummary)"
             Write-Host "Update finished with $failed failed file(s). Restore from backup if needed." -ForegroundColor Red
@@ -5335,6 +5357,8 @@ function Update-FromGitHub {
                 Write-Host '  The version marker was NOT advanced. Check the network and the [K] token, or reinstall from the release ZIP.' -ForegroundColor Yellow
                 exit 1
             }
+            # Successful run: remove the retry sidecar.
+            Remove-Item -LiteralPath $retryFailedSidecar -Force -ErrorAction SilentlyContinue
             Write-UpdateJournal -EventType 'update-ok' -From $localTag -To $tag -Detail ($fileResults -join ', ')
             [System.IO.File]::WriteAllText($VersionFile, $tag, (New-Object System.Text.UTF8Encoding($false)))
             # Post-update integrity check (issue #27 follow-up): verify the

@@ -510,19 +510,20 @@ function Get-UpdateFallbackChain {
     # Ordered list of updater commands to try for the chosen source. A failed
     # step falls through to the next one: depot -> cdn -> github, or
     # gitflic -> cdn -> github when gitflic.ru is the chosen source.
-    param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath)
+    param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath, [bool]$RetryFailed = $false)
+    $retryFlag = if ($RetryFailed) { @('-RetryFailed') } else { @() }
     $chain = @()
     if ($UpdateSource -eq 'depot' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
-        $chain += [pscustomobject]@{ Source = 'depot'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force') }
+        $chain += [pscustomobject]@{ Source = 'depot'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force') + $retryFlag }
     }
     if ($UpdateSource -eq 'gitflic' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
-        $chain += [pscustomobject]@{ Source = 'gitflic'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitflic', '-Force') }
+        $chain += [pscustomobject]@{ Source = 'gitflic'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitflic', '-Force') + $retryFlag }
     }
     if ($UpdateSource -eq 'gitlab' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
-        $chain += [pscustomobject]@{ Source = 'gitlab'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitlab', '-Force') }
+        $chain += [pscustomobject]@{ Source = 'gitlab'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitlab', '-Force') + $retryFlag }
     }
-    $chain += [pscustomobject]@{ Source = 'cdn'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'cdn') }
-    $chain += [pscustomobject]@{ Source = 'github'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'github') }
+    $chain += [pscustomobject]@{ Source = 'cdn'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'cdn') + $retryFlag }
+    $chain += [pscustomobject]@{ Source = 'github'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'github') + $retryFlag }
     # De-duplicate consecutive identical updater+args (e.g. github source).
     $dedup = @()
     foreach ($step in $chain) {
@@ -3998,7 +3999,9 @@ function Show-AboutWindow {
             # bootstrap-update.ps1 (CI artifact + Depot CLI), so that source
             # runs the bootstrap instead of the menu updater.
             $bootstrap = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
-            $chain = @(Get-UpdateFallbackChain -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap)
+            # If a previous update failed, retry only the failed files.
+            $retryFailed = Test-Path -LiteralPath (Join-Path $PSScriptRoot '.update-failed')
+            $chain = @(Get-UpdateFallbackChain -UpdateSource $script:UpdateSource -MenuPath $menu -BootstrapPath $bootstrap -RetryFailed $retryFailed)
             $dlg.Tag.Chain = $chain
             $dlg.Tag.ChainIndex = 0
             # Run the first step; on failure the tick handler continues

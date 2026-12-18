@@ -142,6 +142,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.132 (2026-12-18)
+
+- UI: retry-failed mode — updater saves failed files to .update-failed sidecar; 'Повторить' re-downloads only those files.
+- Tests: Pester 620 passed / 0 failed.
+
 ## v10.4.131 (2026-12-18)
 
 - UI: Invoke-Mgr and Create handler converted to Start-Job/Start-UiBackgroundJob; no blocking while-loops on UI thread.
