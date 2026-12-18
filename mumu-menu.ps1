@@ -59,7 +59,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.121'
+$scriptVer = '10.4.122'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -5803,11 +5803,15 @@ function Get-QuickStatusCounts {
     try {
         $info = & $MumuPath info -v all 2>$null | ConvertFrom-Json
         $total = 0; $running = 0
+        $instances = @()
         foreach ($key in $info.PSObject.Properties.Name) {
+            $inst = $info.$key
             $total++
-            if ($info.$key.player_state -and $info.$key.player_state -notmatch 'stopped| shutting') { $running++ }
+            $state = if ($inst.PSObject.Properties['player_state'] -and $inst.player_state) { [string]$inst.player_state } else { 'stopped' }
+            if ($state -notmatch 'stopped|shutting') { $running++ }
+            $instances += [PSCustomObject]@{ Index = [string]$key; Name = [string]$inst.name; State = $state }
         }
-        return @{ total = $total; running = $running }
+        return @{ total = $total; running = $running; instances = $instances }
     } catch { return $null }
 }
 
@@ -5843,11 +5847,15 @@ function Update-QuickStatusCache {
         if ($text) {
             $info = $text | ConvertFrom-Json
             $total = 0; $running = 0
+            $instances = @()
             foreach ($key in $info.PSObject.Properties.Name) {
+                $inst = $info.$key
                 $total++
-                if ($info.$key.player_state -and $info.$key.player_state -notmatch 'stopped| shutting') { $running++ }
+                $state = if ($inst.PSObject.Properties['player_state'] -and $inst.player_state) { [string]$inst.player_state } else { 'stopped' }
+                if ($state -notmatch 'stopped|shutting') { $running++ }
+                $instances += [PSCustomObject]@{ Index = [string]$key; Name = [string]$inst.name; State = $state }
             }
-            $script:QuickStatusCache = @{ total = $total; running = $running }
+            $script:QuickStatusCache = @{ total = $total; running = $running; instances = $instances }
             $script:QuickStatusTs = [datetime]::Now
             return $true
         }
@@ -5894,6 +5902,18 @@ function Show-QuickStatus {
     }
     if ($script:QuickStatusCache) {
         Write-Host ("  v$scriptVer | MuMu $muVer$installTag | {0}/{1} running" -f $script:QuickStatusCache.running, $script:QuickStatusCache.total) -ForegroundColor DarkGray
+        $insts = @($script:QuickStatusCache.instances)
+        if ($insts.Count -gt 0) {
+            foreach ($inst in $insts) {
+                $state = if ($inst.State) { [string]$inst.State } else { 'stopped' }
+                $color = 'DarkGray'
+                if ($state -match 'running|started') { $color = 'Green' }
+                elseif ($state -match 'stopped') { $color = 'Red' }
+                elseif ($state -match 'error|fail') { $color = 'Yellow' }
+                $name = if ($inst.Name) { [string]$inst.Name } else { "instance $($inst.Index)" }
+                Write-Host ("    [{0}] {1} - {2}" -f $inst.Index, $name, $state) -ForegroundColor $color
+            }
+        }
     } else {
         Write-Host "  v$scriptVer | MuMu $muVer$installTag" -ForegroundColor DarkGray
     }
@@ -7717,7 +7737,15 @@ function Show-Menu {
             if ($len -gt $inner) { $inner = $len }
         }
     }
-    if ($inner -gt 72) { $inner = 72 }
+    # Adapt the frame to the console width so narrow windows do not clip
+    # text and wide windows do not leave an empty gap on the right.
+    $consoleWidth = 80
+    try { $consoleWidth = [int]$Host.UI.RawUI.WindowSize.Width } catch { $consoleWidth = 80 }
+    if ($consoleWidth -lt 40) { $consoleWidth = 40 }
+    if ($consoleWidth -gt 120) { $consoleWidth = 120 }
+    $maxInner = [Math]::Min(72, $consoleWidth - 4)
+    if ($maxInner -lt 56) { $maxInner = 56 }
+    if ($inner -gt $maxInner) { $inner = $maxInner }
 
     $title = 'MuMuManager CLI Menu'
     $version = "v$scriptVer"

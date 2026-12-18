@@ -142,6 +142,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.122 (2026-12-18)
+
+- UI: adaptive menu frame width based on console size; compact per-instance status table in the header with color-coded states (running=green, stopped=red, error=yellow).
+- Tests: Pester 620 passed / 0 failed.
+
 ## v10.4.121 (2026-12-17)
 
 - Add T19 regression test that runs Get-GitFlicUpdateBundle with a fake git

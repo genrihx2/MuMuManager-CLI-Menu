@@ -6,7 +6,7 @@
 
 ## Русский
 
-> Политика относится к текущему релизу (см. таблицу ниже); текст сверен 2026-11-19.
+> Политика относится к текущему релизу (см. таблицу ниже); текст сверен 2026-12-18.
 
 ### Поддерживаемые версии
 
@@ -18,10 +18,32 @@
 | предыдущие версии | ❌ |
 
 
-### Состояние тулинга на main (2026-11-19)
+### Состояние тулинга на main (2026-12-18)
 
 - npm-дерево репозитория служит только тулингу: `disk` 1.12.1 тянет `@archildata/api-types` и `undici` — три пакета всего. С линии 1.12.x `fast-xml-parser` в дереве отсутствует, поэтому его override удалён; из `overrides` остался один пол — `undici` → 8.12.3. Гейт `tests/test-dependency-overrides.ps1` по-прежнему сверяет этот override с `package-lock.json` и прогоняет `npm audit` по резолвнутому дереву, так что возврат уязвимой версии покраснеет и без явного override.
-- Тесты: Pester — **331** тестов; второй набор — npm-скрипт `tests/archil-storage.test.mjs` (**6** тестов) в отдельном job `node-test (archil-storage)`. Он поднимает локальный HTTP-стаб и работает без сети и без ключей, поэтому гоняется на каждый push и PR.
+- Тесты: Pester — **620** тестов; второй набор — npm-скрипт `tests/archil-storage.test.mjs` (**6** тестов) в отдельном job `node-test (archil-storage)`. Он поднимает локальный HTTP-стаб и работает без сети и без ключей, поэтому гоняется на каждый push и PR.
+
+### v10.4.119 (2026-12-17)
+
+- Новый источник обновлений — GitLab (self-hosted или gitlab.com): `bootstrap-update.ps1 -Source gitlab` качает набор файлов через GitLab API, токен хранится в DPAPI-хранилище (окно `mumu-token-manager.ps1`), поддержка прокси из GitLab-путей удалена. Цепочка отказов для GitLab: gitlab -> cdn -> github.
+- Перед изменением настроек инстанса `customer_config.json` резервируется в `.bak` и может быть восстановлен из окна настроек; автооткат после обновления не запускается, если резервная копия уже совпадает с текущей версией.
+- Окно `mumu-ui.ps1` получило поддержку dry-run для всех путей записи.
+
+### v10.4.104 (2026-12-13)
+
+- После установки обновления выполняется проверка целостности файлов; при расхождении обновление откатывается из резервной копии.
+
+### v10.4.94 (2026-12-12)
+
+- Цепочка обновлений при отказе источника переходит к следующему (depot/gitflic -> cdn -> github). Сессионный Depot-токен `[E]` передаётся в `DEPOT_TOKEN` только на время запуска bootstrap, хранится в памяти, прежнее значение восстанавливается после запуска; pull-токен не используется.
+
+### v10.4.87 (2026-12-12)
+
+- Новый источник обновлений — gitflic.ru: `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и пропускает клон через гейт перед установкой: полный набор файлов, `.version` против `$scriptVer`, сверка по `update-bundle.sha256` при наличии манифеста. Неполный репозиторий откатывается на GitHub. Анонимный клон — основной путь; сохранённый deploy-токен — только спасательная попытка.
+
+### v10.4.84 (2026-12-12)
+
+- Новый источник обновлений — depot.dev: CI-артефакт сверяется с `update-bundle.sha256`; Depot-токен хранится в DPAPI-хранилище.
 
 ### v10.4.22 (2026-11-19)
 
@@ -153,11 +175,13 @@
 
 ### Сетевые эндпоинты
 
-Скрипт обращается к следующим доменам (сверено с полным списком URL-литералов кода, v10.4.18, 2026-11-12):
+Скрипт обращается к следующим доменам (сверено с полным списком URL-литералов кода, v10.4.121, 2026-12-18):
 
 | Домен | Протокол | Использование | Аутентификация |
 |-------|----------|---------------|----------------|
 | `api.github.com` | HTTPS (TLS 1.2+) | Проверка версий, загрузка обновлений (contents API), валидация токена (`/user`), проверка связности (`/zen`), лимиты запросов (`/rate_limit`) | Bearer token (опционально; на `/zen` и `/rate_limit` — анонимно) |
+| `cdn.jsdelivr.net` | HTTPS (TLS 1.2+) | Транспортное зеркало обновлений: одна повторная попытка того же pinned-коммита, когда `api.github.com` недоступен; тело всё равно проходит SHA-256-гейт (issue #20) | нет — токен в зеркало не передаётся никогда |
+| GitLab (URL из настроек, по умолчанию `gitlab.com`) | HTTPS (TLS 1.2+) | Источник обновлений (выбор пользователя): `bootstrap-update.ps1 -Source gitlab` скачивает набор файлов через GitLab API; токен — только в заголовке запроса, не в URL | GitLab token (опционально) |
 | `gitflic.ru` | HTTPS (TLS 1.2+) / SSH | Источник обновлений (выбор пользователя): `git clone` репозитория kinfe331/mumumanager-cli-menu (ветка master); анонимный клон — основной путь, сохранённый deploy-токен ([GF]-стор тип `deploy-token` / `GITFLIC_DEPLOY_TOKEN`) — только спасательная попытка (персональный API-токен GitFlic для git не принимает). Клон проходит гейт перед установкой: полнота набора файлов, `.version` против `$scriptVer`, сверка по `update-bundle.sha256` при наличии манифеста; неполный репозиторий откатывается на GitHub. Синк main→master в CI — по project deploy-токену `GITFLIC_DEPLOY_TOKEN` (+ `GITFLIC_TOKEN_USER`) с правом `REPOSITORY_WRITE` (рабочий путь, проверен вживую 2026-12-12); SSH-секрет `GITFLIC_SSH_KEY` больше не используется и удалён из секретов репозитория, см. RELEASE-RUNBOOK.md «GitFlic mirror sync» | токен/ключ — только спасательная попытка клона и CI-синк; никогда не в URL, попадающем в логи/историю |
 | `www.virustotal.com` | HTTPS (TLS 1.2+) | `[VF]` загрузка файлов, проверка результатов сканирования | `x-apikey` (VT API key) |
 | `github.com` | HTTPS | `[DL]` git clone репозитория, ссылки на страницы релизов, цель [TN] HTTP-теста | нет |
@@ -426,7 +450,7 @@ The script uses Invoke-WebRequest/curl only to access GitHub API for auto-update
 
 ## English
 
-> This policy applies to the current release (see the table below); text reviewed 2026-11-19.
+> This policy applies to the current release (see the table below); text reviewed 2026-12-18.
 
 ### Supported Versions
 
@@ -437,10 +461,32 @@ Security fixes are released only for the latest release.
 | latest release ([Releases/latest](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest)) | ✅ |
 | older | ❌ |
 
-### Repo tooling on main (2026-11-19)
+### Repo tooling on main (2026-12-18)
 
 - The npm tree exists for repo tooling only: `disk` 1.12.1 pulls `@archildata/api-types` and `undici` - three packages in total. In the 1.12.x line `fast-xml-parser` is no longer in the tree, so its override was removed; the only remaining floor is `undici` -> 8.12.3. `tests/test-dependency-overrides.ps1` still checks that override against `package-lock.json` and runs `npm audit` over the resolved tree, so a vulnerable version coming back fails CI even without an explicit override.
-- Tests: Pester - **331** tests; the second suite is the npm script `tests/archil-storage.test.mjs` (**6** tests) in its own `node-test (archil-storage)` job. It runs against a loopback HTTP stub, needing neither network nor credentials, so it runs on every push and PR.
+- Tests: Pester - **616** tests; the second suite is the npm script `tests/archil-storage.test.mjs` (**6** tests) in its own `node-test (archil-storage)` job. It runs against a loopback HTTP stub, needing neither network nor credentials, so it runs on every push and PR.
+
+### v10.4.119 (2026-12-17)
+
+- New update source - GitLab (self-hosted or gitlab.com): `bootstrap-update.ps1 -Source gitlab` downloads the file set through the GitLab API, the token is kept in the DPAPI store (`mumu-token-manager.ps1` window), and proxy support was removed from the GitLab paths. The GitLab fallback chain is gitlab -> cdn -> github.
+- Before an instance settings change, `customer_config.json` is backed up to `.bak` and can be restored from the settings window; auto-rollback after an update is skipped when the backup already matches the current version.
+- `mumu-ui.ps1` gained dry-run support for every write path.
+
+### v10.4.104 (2026-12-13)
+
+- After an update is installed, the files are checked for integrity; on a mismatch the update rolls back from the backup.
+
+### v10.4.94 (2026-12-12)
+
+- The update chain falls through to the next source on failure (depot/gitflic -> cdn -> github). The Depot `[E]` session token is placed in `DEPOT_TOKEN` only for the bootstrap run, in memory, the previous value is restored afterwards, and a pull token is never used.
+
+### v10.4.87 (2026-12-12)
+
+- New update source - gitflic.ru: `bootstrap-update.ps1 -Source gitflic` clones the repository (branch master) and gates the clone before installing: full file set, `.version` against `$scriptVer`, and `update-bundle.sha256` when the manifest is present. An incomplete repository falls back to GitHub. Anonymous clone is the primary path; a saved deploy token is a rescue attempt only.
+
+### v10.4.84 (2026-12-12)
+
+- New update source - depot.dev: the CI artifact is checked against `update-bundle.sha256`; the Depot token is kept in the DPAPI store.
 
 ### v10.4.22 (2026-11-19)
 
@@ -526,7 +572,7 @@ Please include: description and impact, reproduction steps (PoC welcome), affect
 
 **ADB management:** File transfer (`push/pull`), screen capture, interactive shell — all require explicit user consent. Commands are parameterized with argument escaping. Executes only inside the emulator VM.
 
-**Release pipeline security:** tag-driven Release workflow (ZIP + `.sha256` sidecar), CI VirusTotal scan with verdicts in the release body, weekly **Release guard** audit (every release newer than the v10.0.0 baseline must ship ZIP + SHA256 + VT verdicts; latest release must match `.version`; the latest release ZIP is compared byte-for-byte against its tag content; discrepancies open an idempotent issue), grouped weekly Dependabot action updates, CI gates: PSScriptAnalyzer + Pester (326 tests) + the archil-storage npm suite (6 tests) + bootstrap regression + changelog-sync + the dependency gate (override floors against the lockfile plus `npm audit` on the tree, with no hard-coded package list).
+**Release pipeline security:** tag-driven Release workflow (ZIP + `.sha256` sidecar), CI VirusTotal scan with verdicts in the release body, weekly **Release guard** audit (every release newer than the v10.0.0 baseline must ship ZIP + SHA256 + VT verdicts; latest release must match `.version`; the latest release ZIP is compared byte-for-byte against its tag content; discrepancies open an idempotent issue), grouped weekly Dependabot action updates, CI gates: PSScriptAnalyzer + Pester (616 tests) + the archil-storage npm suite (6 tests) + bootstrap regression + changelog-sync + the dependency gate (override floors against the lockfile plus `npm audit` on the tree, with no hard-coded package list).
 
 ### Network Endpoints
 
@@ -537,6 +583,8 @@ The script connects **only** to:
 | `api.github.com` | HTTPS (TLS 1.2+) | Version check, updates (contents API), token validation (`/user`), connectivity probe (`/zen`), rate-limit lookup (`/rate_limit`) | Bearer token (optional; `/zen` and `/rate_limit` are anonymous) |
 | `cdn.jsdelivr.net` | HTTPS (TLS 1.2+) | Transport fallback for updates: one retry of the same pinned commit when `api.github.com` is unreachable; the body still passes the SHA-256 gate (issue #20) | none — ever; the token is never sent to the mirror |
 | `www.virustotal.com` | HTTPS (TLS 1.2+) | `[VF]` file upload, scan result lookup | `x-apikey` (VT API key) |
+| `gitflic.ru` | HTTPS (TLS 1.2+) / SSH | Update source (user choice): `git clone` of kinfe331/mumumanager-cli-menu (branch master); anonymous clone is primary, a saved deploy token (`[GF]` store / `GITFLIC_DEPLOY_TOKEN`) is a rescue attempt only. The clone is gated before install: full file set, `.version` against `$scriptVer`, `update-bundle.sha256` when present; an incomplete repository falls back to GitHub | token/key only for the rescue clone and CI sync; never in a URL that lands in logs or history |
+| GitLab (URL from settings, `gitlab.com` by default) | HTTPS (TLS 1.2+) | Update source (user choice): `bootstrap-update.ps1 -Source gitlab` downloads the file set through the GitLab API; the token travels only in a request header, not in the URL | GitLab token (optional) |
 | `github.com` | HTTPS | `[DL]` git clone of the repo, release-page links, `[TN]` HTTP test target | none |
 | `www.mumuplayer.com` | HTTPS | `[MU]` Offline installers: reads the official release-notes page (text only, no file downloads); also the URL `[MU]` opens | none |
 | `api.mumuplayer.com` | HTTPS | `[MU]` installer resolver: `HEAD` to `/api/dl/win` and `/api/dl/mac`, returns the final URL in `Location` | none |
