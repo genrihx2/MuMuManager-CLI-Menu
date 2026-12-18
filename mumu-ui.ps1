@@ -4807,6 +4807,20 @@ $ui.RepairAllButton.Add_Click({
         [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
     })
 
+# FPS box accepts digits only: reject letters and symbols on input and paste.
+$ui.FpsBox.Add_PreviewTextInput({
+    param($sender, $e)
+    if ($e.Text -notmatch '^\d$') { $e.Handled = $true }
+})
+try {
+    [System.Windows.DataObject]::AddPastingHandler($ui.FpsBox, {
+        param($sender, $e)
+        $text = ''
+        try { $text = [string]$e.DataObject.GetData([System.Windows.DataFormats]::Text) } catch { $text = '' }
+        if ($text -notmatch '^\d+$') { $e.CancelCommand() }
+    })
+} catch { Write-UiError ("fps paste handler failed: " + $_.Exception.Message) }
+
 $ui.ApplyFpsButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         $raw = ([string]$ui.FpsBox.Text).Trim()
