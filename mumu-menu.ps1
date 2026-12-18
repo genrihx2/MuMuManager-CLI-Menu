@@ -23,7 +23,11 @@ param(
     [switch]$Rollback,
     # Non-interactive post-update integrity check: verifies the deployed file
     # set and that .version matches the script's own $scriptVer. Exits 0/1.
-    [switch]$CheckIntegrity
+    [switch]$CheckIntegrity,
+    # Retry only the files that failed in the previous update run. Reads the
+    # .update-failed sidecar written by the last failed update and re-downloads
+    # just those files instead of the whole set.
+    [switch]$RetryFailed
 )
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
@@ -59,7 +63,7 @@ param(
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.129'
+$scriptVer = '10.4.132'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -4632,6 +4636,20 @@ function Update-FromGitHub {
     # installs. .version is written by the updater itself after a verified run.
     $files = @('mumu-menu.ps1', 'mumu-menu.cjs', 'SKILL.md', 'README.md', 'bootstrap-update.ps1', 'Watch-MumuConnections.ps1', 'Test-MumuTunnelAB.ps1', 'Diag-MumuNx.ps1', 'mmor-run.ps1', 'mumu-f11-probe.ps1', 'mumu-token-manager.ps1', 'mumu-ui.ps1', 'mumu-ui.cmd', 'bootstrap-update.cmd')
 
+    # Retry-failed sidecar path. A fresh (non-retry) run must never reuse a
+    # stale sidecar left by an older release: drop it up front so only the
+    # current run's failures can be recorded later.
+    $retryFailedSidecar = Join-Path $ScriptDir '.update-failed'
+    if (-not $RetryFailed) {
+        Remove-Item -LiteralPath $retryFailedSidecar -Force -ErrorAction SilentlyContinue
+    }
+
+    # Retry-failed mode: only re-download the files that failed in the previous
+    # run. The sidecar .update-failed stores the pinned release tag on its
+    # first line followed by one failed filename per line; it is written by
+    # the updater when an update ends with failures and removed on success.
+    # Tag comparison is deferred until the remote tag is resolved below.
+
     # Updates are sourced ONLY from tagged GitHub Releases, never from the
     # mutable main branch. Get-RemoteFile closes over the resolved tag.
     # Downloads always go through the official api.github.com REST endpoint
@@ -4697,6 +4715,30 @@ function Update-FromGitHub {
         $tag = $relInfo.Tag
         $remoteDate = $relInfo.PublishedAt
         $remoteBody = $relInfo.Body
+
+        # Retry-failed mode (deferred until the remote tag is known): the
+        # sidecar pins the release tag it was written for. Abort the retry if
+        # the current release tag differs, so a stale sidecar cannot drive a
+        # partial download for a newer release.
+        $retryFailedSidecar = Join-Path $ScriptDir '.update-failed'
+        if ($RetryFailed -and (Test-Path -LiteralPath $retryFailedSidecar)) {
+            $pinnedTag = ''
+            $storedTag = ''
+            $sidecarTag = ''
+            try { $pinnedTag = (Get-Content -LiteralPath $retryFailedSidecar -TotalCount 1 -ErrorAction SilentlyContinue | Select-Object -First 1).Trim() } catch { $pinnedTag = '' }
+            $storedTag = $pinnedTag
+            $sidecarTag = $pinnedTag
+            $retryList = @(Get-Content -LiteralPath $retryFailedSidecar -ErrorAction SilentlyContinue | Select-Object -Skip 1 | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() })
+            if ($pinnedTag -and $pinnedTag -ne $tag) {
+                Write-Host ("Retry aborted: sidecar pinned to {0}, current release is {1}." -f $pinnedTag, $tag) -ForegroundColor Yellow
+                Remove-Item -LiteralPath $retryFailedSidecar -Force -ErrorAction SilentlyContinue
+                return
+            }
+            if ($retryList.Count -gt 0) {
+                $files = @($files | Where-Object { $retryList -contains $_ })
+                Write-Host ("Retry mode: {0} failed file(s) from previous run." -f $files.Count) -ForegroundColor Cyan
+            }
+        }
 
         # Fast check: compare local version tag against release tag (no download)
         $localTag = ''
@@ -5315,6 +5357,15 @@ function Update-FromGitHub {
         }
 
         if ($failed -gt 0) {
+            # Write the failed file names to the sidecar so a later
+            # -RetryFailed run can re-download just those files.
+            try {
+                $failedNames = @($failedFiles | ForEach-Object { ($_ -split ':', 2)[0].Trim() })
+                # Pin the release tag on the first line so a later -RetryFailed
+                # run can refuse to reuse this sidecar for a different release.
+                $sidecarLines = @($tag) + $failedNames
+                [System.IO.File]::WriteAllText($retryFailedSidecar, ($sidecarLines -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+            } catch { Write-Debug "sidecar write failed: $($_.Exception.Message)" }
             $failSummary = @($failedFiles) -join '; '
             Write-UpdateJournal -EventType 'update-fail' -From $localTag -To $tag -Detail "$okFiles ok, $failed failed ($failSummary)"
             Write-Host "Update finished with $failed failed file(s). Restore from backup if needed." -ForegroundColor Red
@@ -5335,6 +5386,8 @@ function Update-FromGitHub {
                 Write-Host '  The version marker was NOT advanced. Check the network and the [K] token, or reinstall from the release ZIP.' -ForegroundColor Yellow
                 exit 1
             }
+            # Successful run: remove the retry sidecar.
+            Remove-Item -LiteralPath $retryFailedSidecar -Force -ErrorAction SilentlyContinue
             Write-UpdateJournal -EventType 'update-ok' -From $localTag -To $tag -Detail ($fileResults -join ', ')
             [System.IO.File]::WriteAllText($VersionFile, $tag, (New-Object System.Text.UTF8Encoding($false)))
             # Post-update integrity check (issue #27 follow-up): verify the
