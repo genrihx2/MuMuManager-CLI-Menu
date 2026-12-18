@@ -4981,7 +4981,15 @@ $ui.ExitButton.Add_Click({$window.Close() })
 $window.Add_Loaded({
         Add-DeviceLog -Key 'UiStarted'
         if ($script:Mgr) { Add-DeviceLog "MuMuManager: $script:Mgr" } else { Add-DeviceLog -Key 'MgrNotFoundShort' }
-        Update-View
+        # Defer the first refresh and the silent update check so the window
+        # paints and becomes responsive before any work starts.
+        $startupTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $startupTimer.Interval = [TimeSpan]::FromMilliseconds(150)
+        $startupTimer.Add_Tick({
+            try { $startupTimer.Stop() } catch { Write-UiError ("startup timer stop failed: " + $_.Exception.Message) }
+            try { Update-View } catch { Write-UiError ("startup refresh failed: " + $_.Exception.Message) }
+        })
+        $startupTimer.Start()
         # Silent update check in background.
         $body = {
             try { (Invoke-RestMethod -Uri 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest' -TimeoutSec 10).tag_name } catch { $null }
