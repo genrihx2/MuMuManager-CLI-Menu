@@ -4053,18 +4053,12 @@ function Show-AboutWindow {
                     if (-not $proc) { return }
                     if ($dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() }
                     & $setProgress -1
-                    # Let the process finish and flush its redirected files
-                    # BEFORE reading them: a read in the same tick missed the
-                    # last lines ("Update complete!"), so the window showed a
+                                         # The process has already exited (the still-running branch
+                    # above returned earlier). Give its redirected files a moment
+                    # to flush before reading them: a read in the same tick missed
+                    # the last lines ("Update complete!"), so the window showed a
                     # false failure and moved to the next source.
-                    # Pump the dispatcher instead of a hard WaitForExit: a 5s
-                    # blocking wait froze the window ("Не отвечает"). Poll HasExited
-                    # in short steps so messages keep flowing.
-                    $waitDeadline = (Get-Date).AddSeconds(2)
-                    while (-not $proc.HasExited -and (Get-Date) -lt $waitDeadline) {
-                        try { if ($window -and $window.Dispatcher) { $window.Dispatcher.Invoke([Action] {}, 'Background') | Out-Null } } catch { Write-UiError ("dispatcher pump failed: " + $_.Exception.Message) }
-                        Start-Sleep -Milliseconds 50
-                    }
+                    Start-Sleep -Milliseconds 500
                     $code = $null
                     try {
                         $proc.Refresh()
@@ -4073,8 +4067,38 @@ function Show-AboutWindow {
                     $out = ''
                     $err = ''
                     try {
-                        if ($log -and (Test-Path -LiteralPath $log)) { $out = (Get-Content -LiteralPath $log -Raw) }
-                        if ($errLog -and (Test-Path -LiteralPath $errLog)) { $err = (Get-Content -LiteralPath $errLog -Raw) }
+                        # Read with retries: the updater just exited and its file
+                        # handle may not be released yet, so a single OpenRead can
+                        # throw "file in use" and make a successful update look
+                        # like a failure.
+                        if ($log -and (Test-Path -LiteralPath $log)) {
+                            for ($ri = 0; $ri -lt 10; $ri++) {
+                                try {
+                                    $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                                    try {
+                                        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+                                        try { $out = $sr.ReadToEnd() } finally { $sr.Close() }
+                                    } finally { $fs.Close() }
+                                    break
+                                } catch {
+                                    Start-Sleep -Milliseconds 200
+                                }
+                            }
+                        }
+                        if ($errLog -and (Test-Path -LiteralPath $errLog)) {
+                            for ($ri = 0; $ri -lt 10; $ri++) {
+                                try {
+                                    $fs = [System.IO.File]::Open($errLog, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                                    try {
+                                        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+                                        try { $err = $sr.ReadToEnd() } finally { $sr.Close() }
+                                    } finally { $fs.Close() }
+                                    break
+                                } catch {
+                                    Start-Sleep -Milliseconds 200
+                                }
+                            }
+                        }
 
                     } catch {
                         Add-DeviceLog ("About update tick failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace)
