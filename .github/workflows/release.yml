@@ -424,7 +424,17 @@ jobs:
           # updater (the v1.18.8 JSON-detector fix must reach installs that never ran it).
           # The file set comes from release-files.txt (see the step above).
           read -r -a RELEASE_FILES <<< "$FILESET"
-          git archive "$TAG" "${RELEASE_FILES[@]}" | tar -x -C dist
+          # Extract the exact tag blob bytes instead of using git archive:
+          # archive applies .gitattributes eol conversion (*.cmd -> CRLF),
+          # while the updater downloads raw blobs (LF). Keeping the ZIP
+          # identical to the blobs makes checksums.sha256 valid for both
+          # the ZIP and the downloaded files.
+          for f in "${RELEASE_FILES[@]}"; do
+            mkdir -p "dist/$(dirname "$f")"
+            git show "${TAG}:${f}" > "dist/${f}"
+            mode=$(git ls-tree "$TAG" -- "$f" | awk '{print $1}')
+            if [ "$mode" = "100755" ]; then chmod +x "dist/${f}"; fi
+          done
 
           (cd dist && zip -r "../${ZIPNAME}" .)
 
@@ -446,8 +456,47 @@ jobs:
 
           # Publish a per-file checksums.sha256 alongside the ZIP so the
           # updater can verify each downloaded file against the release.
-          (cd dist && find . -maxdepth 1 -type f -printf '%f\n' | sort | xargs sha256sum) > checksums.sha256
+          # Both the ZIP and the updater use raw tag blob bytes (see the
+          # extraction above), so these hashes verify both.
+          : > checksums.sha256
+          for f in $FILESET; do
+            h=$(git show "${TAG}:${f}" | sha256sum | cut -d' ' -f1)
+            printf '%s  %s\n' "$h" "$f" >> checksums.sha256
+          done
+          LC_ALL=C sort -k2 checksums.sha256 -o checksums.sha256
           echo "Generated checksums.sha256 ($(wc -l < checksums.sha256) entries)"
+
+      - name: Verify checksums match tag
+        if: steps.tag.outputs.skip != 'true' && steps.ver.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          FILESET: ${{ steps.fileset.outputs.files }}
+        run: |
+          set -euo pipefail
+          MISSING=0
+          MISMATCH=0
+          for f in $FILESET; do
+            expected=$(git show "${TAG}:${f}" | sha256sum | cut -d' ' -f1)
+            actual=$(awk -v name="$f" '$2 == name { print $1 }' checksums.sha256)
+            if [ -z "$actual" ]; then
+              echo "MISSING in checksums.sha256: $f"
+              MISSING=$((MISSING + 1))
+            elif [ "$actual" != "$expected" ]; then
+              echo "MISMATCH $f: checksums=$actual tag=$expected"
+              MISMATCH=$((MISMATCH + 1))
+            fi
+          done
+          EXPECTED_COUNT=$(wc -w <<< "$FILESET" | tr -d ' ')
+          ACTUAL_COUNT=$(wc -l < checksums.sha256 | tr -d ' ')
+          if [ "$ACTUAL_COUNT" -ne "$EXPECTED_COUNT" ]; then
+            echo "checksums.sha256 has $ACTUAL_COUNT entries, expected $EXPECTED_COUNT"
+            MISMATCH=$((MISMATCH + 1))
+          fi
+          if [ "$MISSING" -gt 0 ] || [ "$MISMATCH" -gt 0 ]; then
+            echo "checksums.sha256 does not match the tag content" >&2
+            exit 1
+          fi
+          echo "checksums.sha256: OK ($ACTUAL_COUNT entries match tag $TAG)"
 
       - name: Verify ZIP
         if: steps.tag.outputs.skip != 'true' && steps.ver.outputs.skip != 'true'
@@ -463,6 +512,18 @@ jobs:
             unzip -l "${ZIPNAME}" | grep -q "$f" || { echo "MISSING: $f"; exit 1; }
           done
           echo "Structure: OK"
+          # Every ZIP entry must match checksums.sha256 (which Verify
+          # checksums match tag ties to the raw tag blobs the updater
+          # downloads), so ZIP and download verification stay consistent.
+          while read -r h f; do
+            [ -n "$f" ] || continue
+            zh=$(unzip -p "$ZIPNAME" "$f" | sha256sum | cut -d' ' -f1)
+            if [ "$zh" != "$h" ]; then
+              echo "ZIP mismatch for $f: checksums=$h zip=$zh" >&2
+              exit 1
+            fi
+          done < checksums.sha256
+          echo "ZIP checksums: OK"
 
       - name: Generate release notes
         if: steps.tag.outputs.skip != 'true' && steps.ver.outputs.skip != 'true'
