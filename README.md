@@ -104,6 +104,8 @@ cd .\mumu-manager-cli-menu                    # скрипт лежит здес
 .\mumu-menu.ps1
 ```
 
+Зеркало Depot (`.github/workflows/sync-depot.yml`) пропускает синхронизацию, если Depot отвечает HTTP 401/403: токен отклонён или статус организации истёк (например, `expiredTrial`). Запуск при этом завершается успешно с предупреждением в логе, а mirror-audit помечает Depot как пропущенный и не открывает issue. Чтобы вернуть синхронизацию, продлите план Depot (или обновите org-token) и обновите секрет `DEPOT_TOKEN` командой `gh secret set DEPOT_TOKEN --repo genrihx2/MuMuManager-CLI-Menu`, затем запустите `gh workflow run sync-depot.yml --repo genrihx2/MuMuManager-CLI-Menu --ref main`. Подробнее — раздел «Depot mirror sync» в `RELEASE-RUNBOOK.md`.
+
 Клавиши меню `[DT]` (менеджер токенов Depot), `[AT]` (менеджер токенов Archil) и `[GF]` (GitFlic token manager) встроены прямо в `mumu-menu.ps1` и работают даже в однофайловой копии — companion-файлы не нужны.
 
 Для управления всеми токенами в одном окне `mumu-token-manager.ps1` входит в релизный ZIP и лежит рядом с меню — отдельное WPF-окно: `pwsh -NoProfile -STA -File mumu-token-manager.ps1`. Оно читает и пишет те же DPAPI-хранилища (`.github-token.dpapi`, `.gitlab-tokens/`, `.depot-tokens/`, `.archil-tokens/`), что и `mumu-menu.ps1`.

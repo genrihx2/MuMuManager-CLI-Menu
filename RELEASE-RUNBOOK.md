@@ -139,6 +139,33 @@ SSH keys page. Local pushes keep using the machine key
 - Local pushes keep working without any of this: they use the machine key
   `~/.ssh/id_ed25519_gitflic` directly.
 
+## Depot mirror sync (HTTP 401/403 skip)
+
+The GitHub workflow `.github/workflows/sync-depot.yml` pushes `main` to the
+Depot repository on every push to `main`. Before pushing it probes Depot with
+`git ls-remote`. If Depot answers HTTP 401 or 403 (the token is rejected or
+the Depot organization status is not active, for example `expiredTrial`),
+the workflow prints a warning and exits 0. The sync is skipped and the run
+stays green. The mirror audit (`scripts/audit-mirrors.sh`) uses the same
+probe: it notes Depot as skipped and does not report a problem or open an
+issue for this case.
+
+To restore the Depot sync:
+
+1. Renew the Depot plan or fix the organization status, or create a new
+   Depot organization token (Organization Settings > API Tokens).
+2. Update the secret without printing the value:
+   ```powershell
+   gh secret set DEPOT_TOKEN --repo genrihx2/MuMuManager-CLI-Menu
+   gh secret list --repo genrihx2/MuMuManager-CLI-Menu   # verify the name only
+   ```
+3. Trigger the sync and confirm it pushed:
+   ```powershell
+   gh workflow run sync-depot.yml --repo genrihx2/MuMuManager-CLI-Menu --ref main
+   gh run list --repo genrihx2/MuMuManager-CLI-Menu --workflow sync-depot.yml --limit 1
+   ```
+   A green run without the HTTP 401/403 warning means Depot is in sync.
+
 ## Generated artifact notes
 
 - `release-notes.json` is regenerated, not hand-edited.
