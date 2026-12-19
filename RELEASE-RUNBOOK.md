@@ -148,7 +148,8 @@ the Depot organization status is not active, for example `expiredTrial`),
 the workflow prints a warning and exits 0. The sync is skipped and the run
 stays green. The mirror audit (`scripts/audit-mirrors.sh`) uses the same
 probe: it notes Depot as skipped and does not report a problem or open an
-issue for this case.
+issue for this case. Audit notes are written to `GITHUB_STEP_SUMMARY` and
+are also printed to stdout, so they appear in the job log as well.
 
 To restore the Depot sync:
 
