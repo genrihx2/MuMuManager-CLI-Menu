@@ -4761,7 +4761,7 @@ function Update-FromGitHub {
                 Write-Host ("  Version marker says {0}, but {1} file(s) are missing: {2}" -f $tag, $missingReleaseFiles.Count, ($missingReleaseFiles -join ', ')) -ForegroundColor Yellow
                 Write-Host '  Repairing: downloading the release file set (hash-verified).' -ForegroundColor Yellow
             }
-        } elseif ($localTag -eq $tag) {
+        } elseif ($localTag -eq $tag -and -not $RetryFailed) {
             if (-not $Passive) {
                 if ($Plan) {
                     Write-Host "  Up to date ($tag)." -ForegroundColor Green
@@ -4809,7 +4809,7 @@ function Update-FromGitHub {
                     if (Test-ScriptVerMatchesTag -Text $healText -Tag $tag) {
                         Write-UpdateJournal -EventType 'version-fix' -From $localTag -To $tag -Detail 'content matches tag; .version healed (commit-pinned fetch)'
                         [System.IO.File]::WriteAllText($VersionFile, $tag, (New-Object System.Text.UTF8Encoding($false)))
-                        if (-not $Passive) {
+                        if (-not $Passive -and -not $RetryFailed) {
                             Write-Host "  Up to date ($tag)" -ForegroundColor DarkGray
                             if ($Plan) {
                                 Write-Host '  (.version marker healed to match the already-present content; see [J])' -ForegroundColor DarkGray
@@ -4826,7 +4826,7 @@ function Update-FromGitHub {
             Write-Debug "version-fix heal fetch failed: $($_.Exception.Message)"
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'version-fix-fail' -From $localTag -To $tag -Detail $_.Exception.Message }
         } }
-        if ($healed) { return }
+        if ($healed -and -not $RetryFailed) { return }
 
         Write-Host "  Update available!" -ForegroundColor $(if ($Passive) { 'DarkGray' } else { 'Yellow' })
 
@@ -5345,7 +5345,12 @@ function Update-FromGitHub {
                     continue
                 }
                 $actual = Get-ContentHash ([System.IO.File]::ReadAllText($checkPath))
-                if ($actual -eq $expectedHashes[$f]) {
+                # Release-published checksums are raw byte SHA-256 (sha256sum),
+                # while per-file API fingerprints are normalized (Get-ContentHash).
+                # Accept either so a release-checksum run does not false-fail.
+                $actualRaw = ''
+                try { $actualRaw = (Get-FileHash -LiteralPath $checkPath -Algorithm SHA256).Hash.ToLower() } catch { $actualRaw = '' }
+                if ($actual -eq $expectedHashes[$f] -or $actualRaw -eq $expectedHashes[$f]) {
                     Write-Host ("    {0,-22} hash OK" -f $f) -ForegroundColor Green
                 } else {
                     Write-Host ("    {0,-22} HASH MISMATCH (expected {1}..., got {2}...)" -f $f, $expectedHashes[$f].Substring(0, 16), $actual.Substring(0, 16)) -ForegroundColor Red
