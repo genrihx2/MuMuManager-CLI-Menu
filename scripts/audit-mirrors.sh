@@ -270,6 +270,12 @@ body="$(mktemp)"
   done
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
+# Also print the notes to stdout so they are visible in the job log.
+echo "### Notes"
+for n in "${notes[@]}"; do
+  echo "- $n"
+done
+
 existing="$(gh issue list --repo "$REPO" --state open --limit 100 --json number,title --jq '.[] | select(.title | startswith("[mirror-audit]")) | .number' | head -1 || true)"
 
 if [ "${#problems[@]}" -gt 0 ]; then
