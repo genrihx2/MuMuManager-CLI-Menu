@@ -130,10 +130,24 @@ fi
 # (unauthenticated requests get HTTP 401 "metadata API credential
 # required"). Use the same token form as sync-depot.yml.
 DEPOT_URL='https://26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu'
+DEPOT_AVAILABLE=1
 if [ -n "${DEPOT_TOKEN:-}" ]; then
   DEPOT_URL="https://x-token:${DEPOT_TOKEN}@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu"
+  depot_out="$(GIT_TERMINAL_PROMPT=0 git ls-remote "$DEPOT_URL" refs/heads/main 2>&1)" && depot_ok=1 || depot_ok=0
+  if [ "$depot_ok" -ne 1 ]; then
+    case "$depot_out" in
+      *"403"*|*"401"*|*expiredTrial*)
+        # The Depot organization status may be expired or the token rejected.
+        # Sync skips this case, so the audit notes it instead of failing.
+        DEPOT_AVAILABLE=0
+        notes+=("Depot: unavailable (HTTP 401/403; token rejected or organization status expired); sync skipped")
+        ;;
+    esac
+  fi
 fi
-check_mirror 'Depot' "$DEPOT_URL" 'refs/heads/main'
+if [ "$DEPOT_AVAILABLE" = "1" ]; then
+  check_mirror 'Depot' "$DEPOT_URL" 'refs/heads/main'
+fi
 check_mirror 'GitFlic' 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git' 'refs/heads/master'
 check_sync_secret 'sync-depot.yml' 'Depot'
 check_sync_secret 'sync-gitflic.yml' 'GitFlic'
