@@ -163,17 +163,19 @@ Describe 'mumu-ui.ps1 update source handling' {
         Remove-Item -LiteralPath $settingsFile -Force -ErrorAction SilentlyContinue
     }
 
-    It 'fallback chain for github source has only github' {
+    It 'fallback chain for github source tries github then layero' {
         $chain = @(Get-UpdateFallbackChain -UpdateSource 'github' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
-        $chain.Count | Should -Be 1
+        $chain.Count | Should -Be 2
         $chain[0].Source | Should -Be 'github'
+        $chain[1].Source | Should -Be 'layero'
     }
 
-    It 'fallback chain for cdn source tries cdn then github' {
+    It 'fallback chain for cdn source tries cdn, then github, then layero' {
         $chain = @(Get-UpdateFallbackChain -UpdateSource 'cdn' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
-        $chain.Count | Should -Be 2
+        $chain.Count | Should -Be 3
         $chain[0].Source | Should -Be 'cdn'
         $chain[1].Source | Should -Be 'github'
+        $chain[2].Source | Should -Be 'layero'
     }
 
     It 'never sets a $dlg.Tag property before the About window creates Tag' {
@@ -189,12 +191,13 @@ Describe 'mumu-ui.ps1 update source handling' {
         }
     }
 
-    It 'fallback chain for gitflic source tries gitflic then cdn then github' {
+    It 'fallback chain for gitflic source tries gitflic then cdn then github then layero' {
         $chain = @(Get-UpdateFallbackChain -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
-        $chain.Count | Should -Be 3
+        $chain.Count | Should -Be 4
         $chain[0].Source | Should -Be 'gitflic'
         $chain[1].Source | Should -Be 'cdn'
         $chain[2].Source | Should -Be 'github'
+        $chain[3].Source | Should -Be 'layero'
     }
 
     It 'the update path never writes the saved token or the UI settings' {
@@ -240,7 +243,7 @@ Describe 'mumu-ui.ps1 update source handling' {
         $updRegion | Should -Not -Match 'mumu-ui\.settings'
 
         # 4. No updater argument names a protected file for any source.
-        foreach ($src in @('github', 'cdn', 'gitflic')) {
+        foreach ($src in @('github', 'cdn', 'gitflic', 'layero')) {
             foreach ($step in @(Get-UpdateFallbackChain -UpdateSource $src -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)) {
                 ($step.Args -join ' ') | Should -Not -Match 'github-token|mumu-ui\.settings' -Because "the $src step must not pass a protected file"
             }

@@ -49,11 +49,12 @@ Describe 'mumu-ui.ps1 GitLab source settings' {
         ($cmd.Args -join ' ') | Should -Match '-Force'
     }
 
-    It 'gitlab fallback chain starts with gitlab, then cdn, then github' {
+    It 'gitlab fallback chain starts with gitlab, then cdn, then github, then layero' {
         $chain = @(Get-UpdateFallbackChain -UpdateSource 'gitlab' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
         $chain[0].Source | Should -Be 'gitlab'
         ($chain | ForEach-Object { $_.Source }) | Should -Contain 'cdn'
         ($chain | ForEach-Object { $_.Source }) | Should -Contain 'github'
+        $chain[-1].Source | Should -Be 'layero'
     }
 
     It 'Save-UiSettings persists GitLab fields' {

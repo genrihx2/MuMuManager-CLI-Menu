@@ -508,8 +508,9 @@ function Get-UpdateCommand {
 function Get-UpdateFallbackChain {
     # Ordered list of updater commands to try for the chosen source. A failed
     # step falls through to the next one: gitflic -> cdn -> github,
-    # gitlab -> cdn -> github or layero -> cdn -> github when that is the
-    # chosen source.
+    # gitlab -> cdn -> github, and layero -> cdn -> github when that is the
+    # chosen source. For every other source Layero is the last-resort step
+    # when bootstrap-update.ps1 is present.
     param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath, [bool]$RetryFailed = $false)
     $retryFlag = if ($RetryFailed) { @('-RetryFailed') } else { @() }
     $chain = @()
@@ -524,6 +525,7 @@ function Get-UpdateFallbackChain {
     }
     $chain += [pscustomobject]@{ Source = 'cdn'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'cdn') + $retryFlag }
     $chain += [pscustomobject]@{ Source = 'github'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'github') + $retryFlag }
+    if ($UpdateSource -ne 'layero' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) { $chain += [pscustomobject]@{ Source = 'layero'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'layero', '-Force') + $retryFlag } }
     # De-duplicate consecutive identical updater+args (e.g. github source).
     $dedup = @()
     foreach ($step in $chain) {
@@ -534,8 +536,8 @@ function Get-UpdateFallbackChain {
         $dedup += $step
     }
     # For a plain github source, only the github step is needed.
-    if ($UpdateSource -eq 'github') { return @($dedup | Where-Object { $_.Source -eq 'github' }) }
-    if ($UpdateSource -eq 'cdn') { return @($dedup | Where-Object { $_.Source -in @('cdn','github') }) }
+    if ($UpdateSource -eq 'github') { return @($dedup | Where-Object { $_.Source -in @('github','layero') }) }
+    if ($UpdateSource -eq 'cdn') { return @($dedup | Where-Object { $_.Source -in @('cdn','github','layero') }) }
     return @($dedup)
 }
 function Get-UpdateSourceLabel {
