@@ -142,6 +142,10 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.136 (2026-12-20)
+
+- Fix: Sync-BridgeModeToCustomerConfig now reliably sets network_bridge_opened and bridge_mode.
+
 ## v10.4.135 (2026-12-20)
 
 - UI: settings window ComboBoxes now use DarkCombo template; selected value text is visible.

@@ -2958,7 +2958,10 @@ function Sync-BridgeModeToCustomerConfig {
         if (-not ($cfg.customer -is [System.Management.Automation.PSObject]) -or ($cfg.customer -is [string]) -or ($cfg.customer -is [System.Collections.IEnumerable] -and -not ($cfg.customer -is [System.Collections.IDictionary]))) {
             $cfg | Add-Member -MemberType NoteProperty -Name customer -Value ([pscustomobject]@{}) -Force
         }
-                $cfg.customer | Add-Member -MemberType NoteProperty -Name network_bridge_opened -Value (if ($Enabled) { 'true' } else { 'false' }) -Force
+        if (-not ($cfg.customer.PSObject.Properties.Name -contains 'network_bridge_opened')) {
+            $cfg.customer | Add-Member -MemberType NoteProperty -Name network_bridge_opened -Value '' -Force
+        }
+        $cfg.customer.network_bridge_opened = if ($Enabled) { 'true' } else { 'false' }
         if (-not ($cfg.customer.PSObject.Properties.Name -contains 'network_current_bridge_card')) {
             $cfg.customer | Add-Member -MemberType NoteProperty -Name network_current_bridge_card -Value '' -Force
         }
@@ -2968,7 +2971,10 @@ function Sync-BridgeModeToCustomerConfig {
         if (-not ($cfg.nxdevice.network_setting -is [System.Management.Automation.PSObject]) -or ($cfg.nxdevice.network_setting -is [string]) -or ($cfg.nxdevice.network_setting -is [System.Collections.IEnumerable] -and -not ($cfg.nxdevice.network_setting -is [System.Collections.IDictionary]))) {
             $cfg.nxdevice | Add-Member -MemberType NoteProperty -Name network_setting -Value ([pscustomobject]@{}) -Force
         }
-        $cfg.nxdevice.network_setting | Add-Member -MemberType NoteProperty -Name bridge_mode -Value (if ($Enabled) { '1' } else { '0' }) -Force
+        if (-not ($cfg.nxdevice.network_setting.PSObject.Properties.Name -contains 'bridge_mode')) {
+            $cfg.nxdevice.network_setting | Add-Member -MemberType NoteProperty -Name bridge_mode -Value '' -Force
+        }
+        $cfg.nxdevice.network_setting.bridge_mode = if ($Enabled) { '1' } else { '0' }
         if ($card) { $cfg.customer.network_current_bridge_card = $card }
         $out = $cfg | ConvertTo-Json -Depth 12
         [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))

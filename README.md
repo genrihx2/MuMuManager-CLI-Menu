@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.136 (20.12.2026)
+
+- Fix: Sync-BridgeModeToCustomerConfig reliably sets network_bridge_opened and bridge_mode.
+
+**EN summary (v10.4.136):** Fix bridge mode sync to customer_config.
+
 ### v10.4.135 (20.12.2026)
 
 - UI: настройки — выпадающие списки теперь используют шаблон DarkCombo, выбранный текст виден.
@@ -1384,6 +1390,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.136 | 20.12.2026 | Fix: bridge mode sync to customer_config |
 | v10.4.135 | 20.12.2026 | UI: settings ComboBoxes use DarkCombo template, text visible |
 | v10.4.134 | 20.12.2026 | UI: settings ComboBoxes show selected value text |
 | v10.4.133 | 20.12.2026 | UI: About window redesign + stable download progress |
