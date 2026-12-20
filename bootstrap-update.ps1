@@ -1504,7 +1504,7 @@ function Get-LayeroUpdateBundle {
     param([string[]]$Files, [string]$BaseUrl = $script:LayeroBaseUrl)
     $base = Get-LayeroBaseUrl -BaseUrl $BaseUrl
     if (-not $base) {
-        Write-Host '  Layero URL is missing or not https (http is allowed only for localhost) - rejected.' -ForegroundColor Yellow
+        Write-Host '  Layero URL is missing or not https (http is allowed only for localhost) - rejected.' -ForegroundColor Yellow # DevSkim: ignore DS162092
         return $null
     }
     $workDir = Join-Path $env:TEMP ('mumu-layero-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
