@@ -3970,7 +3970,7 @@ function Show-AboutWindow {
     }
     & $showVer
     & $showSource
-    $dlg.Tag = @{ Running = $false; Started = $null; LogReadWarned = $false }
+    $dlg.Tag = @{ Running = $false; Started = $null; LogReadWarned = $false; LastStage = $null; LastDone = 0; LastTotal = 0; LastPercent = $null }
     # Ping GitHub without blocking the window paint: run curl in a background
     # job and poll its result through a DispatcherTimer stored on $dlg.Tag.
     $pingJobScript = {
@@ -3994,6 +3994,7 @@ function Show-AboutWindow {
     $pingTimer.Add_Tick({
         try {
             if (-not $dlg -or -not $dlg.Tag) { return }
+            if (-not $dlg.Tag.PingTimer) { return }
             if (-not $dlg.Tag.PingJob) {
                 $dlg.Tag.PingJob = Start-Job -ScriptBlock $pingJobScript
                 return
@@ -4012,7 +4013,8 @@ function Show-AboutWindow {
                 if ($pingDot) { $pingDot.Fill = Get-Brush $color }
             }
             try { if ($dlg.Tag.PingTimer) { $dlg.Tag.PingTimer.Stop(); $dlg.Tag.PingTimer = $null } } catch { Write-UiError ("ping timer stop failed: " + $_.Exception.Message) }
-        } catch { Write-UiError ("ping tick failed: " + $_.Exception.Message) }
+        } catch { Write-UiError ("ping tick failed: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+
     })
     $dlg.Tag.PingTimer = $pingTimer
     $pingTimer.Start()
@@ -4220,6 +4222,17 @@ function Show-AboutWindow {
                         }
                         & $showLog $tailLines
                         $stageInfo = Get-UpdateStage -Lines $tailLines
+                        # Keep the last known download progress so a tick whose tail
+                        # lacks the counter (partial read, verify step) does not
+                        # make the bar jump back to indeterminate.
+                        if ($stageInfo.Total -gt 0) {
+                            $dlg.Tag.LastStage = $stageInfo.Stage
+                            $dlg.Tag.LastDone = $stageInfo.Done
+                            $dlg.Tag.LastTotal = $stageInfo.Total
+                            $dlg.Tag.LastPercent = $stageInfo.Percent
+                        } elseif ($dlg.Tag.LastTotal -gt 0) {
+                            $stageInfo = [pscustomobject]@{ Stage = $dlg.Tag.LastStage; Done = $dlg.Tag.LastDone; Total = $dlg.Tag.LastTotal; Percent = $dlg.Tag.LastPercent }
+                        }
                         $stepSource = 'github'
                         if ($dlg.Tag.Chain -and $dlg.Tag.ChainIndex -ge 0 -and $dlg.Tag.ChainIndex -lt @($dlg.Tag.Chain).Count) { $stepSource = [string]@($dlg.Tag.Chain)[$dlg.Tag.ChainIndex].Source }
                         $stepLabel = Get-UpdateSourceLabel -Source $stepSource -GitLabUrl $script:GitLabUrl
@@ -5284,7 +5297,10 @@ $window.Add_Loaded({
         $script:StartupTimer = New-Object System.Windows.Threading.DispatcherTimer
         $script:StartupTimer.Interval = [TimeSpan]::FromMilliseconds(150)
         $script:StartupTimer.Add_Tick({
-            try { if ($script:StartupTimer) { $script:StartupTimer.Stop(); $script:StartupTimer = $null } } catch { Write-UiError ("startup timer stop failed: " + $_.Exception.Message) }
+            $st = $script:StartupTimer
+            $script:StartupTimer = $null
+            if ($st) { try { $st.Stop() } catch { Write-UiError ("startup timer stop failed: " + $_.Exception.Message) } }
+
             try { Update-View } catch { Write-UiError ("startup refresh failed: " + $_.Exception.Message) }
         })
         $script:StartupTimer.Start()
