@@ -1,4 +1,4 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
 # Pester 6: run with -STA so WPF objects work.
 #   pwsh -NoProfile -STA -Command "Invoke-Pester -Path './tests/test-mumu-ui-settings-render.ps1' -Output Normal"
 
@@ -83,16 +83,16 @@ Describe 'mumu-ui.ps1 settings window renders ComboBox text' {
     }
 
     AfterAll {
-        if ($script:testWindow) { try { $script:testWindow.Close() } catch { } }
-        if ($script:window) { try { $script:window.Close() } catch { } }
+        if ($script:testWindow) { try { $script:testWindow.Close() } catch { Write-Debug $_.Exception.Message } }
+        if ($script:window) { try { $script:window.Close() } catch { Write-Debug $_.Exception.Message } }
         Remove-Item -LiteralPath $script:testRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 
     It 'settings window has 3 ComboBoxes with visible selected text' {
         $script:testWindow | Should -Not -BeNullOrEmpty
-        try { $script:testWindow.Show() } catch { }
+        try { $script:testWindow.Show() } catch { Write-Debug $_.Exception.Message }
         $script:testWindow.UpdateLayout()
-        try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] {}, [System.Windows.Threading.DispatcherPriority]::Render) } catch { }
+        try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] {}, [System.Windows.Threading.DispatcherPriority]::Render) } catch { Write-Debug $_.Exception.Message }
 
         $combos = @($script:testWindow.Content.Children | Where-Object { $_ -is [System.Windows.Controls.ComboBox] })
         $combos.Count | Should -Be 3
