@@ -27,8 +27,12 @@ param(
     # Retry only the files that failed in the previous update run. Reads the
     # .update-failed sidecar written by the last failed update and re-downloads
     # just those files instead of the whole set.
-    [switch]$RetryFailed
+    [switch]$RetryFailed,
+    # Update source override passed by mumu-ui.ps1 (-Update -Source cdn|github).
+    # Empty = read UpdateSource from mumu-ui.settings.json.
+    [string]$Source = ''
 )
+$script:UpdateSourceParam = $Source
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
 # License:  Open Source - MIT (see LICENSE)
@@ -4026,10 +4030,10 @@ function Restart-MenuProcess {
 function Get-UpdateSourceSetting {
     # Reads the update source chosen in the settings window (mumu-ui.ps1).
     # Returns 'github', 'cdn', 'gitflic', 'gitlab' or 'layero'; defaults to
-    # 'github' when settings file is missing, unreadable or carries an unknown
-    # value, so a corrupt settings file can never silently switch the source.
+    # 'layero' (the Russian Layero site) when settings file is missing,
+    # unreadable or carries an unknown value.
     param([string]$SettingsPath)
-    $result = 'github'
+    $result = 'layero'
     if (-not $SettingsPath) {
         $SettingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
     }
@@ -4116,7 +4120,9 @@ function Update-FromGitHub {
     # starts every file download at the cdn.jsdelivr.net mirror, which works
     # on networks where api.github.com is blocked or truncated. The menu own
     # sync-version workflow keeps the setting in mumu-ui.settings.json.
-    $script:UpdateSourceSetting = Get-UpdateSourceSetting
+    $srcOverride = ''
+    if (Test-Path variable:script:UpdateSourceParam) { $srcOverride = [string]$script:UpdateSourceParam }
+    $script:UpdateSourceSetting = if ($srcOverride) { $srcOverride } else { Get-UpdateSourceSetting }
     $script:UpdateChannelSetting = Get-UpdateChannelSetting
     if (-not $Passive) {
         Write-Host ''

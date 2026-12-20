@@ -72,7 +72,7 @@ $script:NsWpf = 'http' + '://schemas.microsoft.com/winfx/2006/xaml/presentation'
 $script:NsXaml = 'http' + '://schemas.microsoft.com/winfx/2006/xaml'
 $script:UiLogFile = Join-Path $PSScriptRoot 'mumu-ui.log'
 $script:SettingsFile = Join-Path $PSScriptRoot 'mumu-ui.settings.json'
-$script:UpdateSource = 'github'
+$script:UpdateSource = 'layero'
 $script:UpdateChannel = 'stable'
 $script:GitLabUrl = 'https://gitlab.com'
 $script:GitLabProject = 'mumumanager-cli/mumu-manager-cli-menu'
@@ -208,11 +208,11 @@ $script:LangStrings = @{
     RestoreConfig = 'Восстановить customer_config'
     RestoreConfigDone = 'customer_config.json восстановлен из .bak'
     RestoreConfigMissing = 'Резервная копия .bak не найдена'
-    UpdateSourceGithubHint = 'Обновление с GitHub (основной источник)'
+    UpdateSourceGithubHint = 'Обновление с GitHub (запасной источник)'
     UpdateSourceCdnHint = 'Обновление через CDN jsDelivr (быстрее при блокировках)'
     UpdateSourceGitflicHint = 'Обновление через gitflic.ru (зеркало)'
     UpdateSourceGitlabHint = 'Обновление с self-hosted GitLab (GitLab API)'
-    UpdateSourceLayeroHint = 'Обновление с mumumanager-cli-menu-main.layero.app'
+    UpdateSourceLayeroHint = 'Обновление с mumumanager-cli-menu-main.layero.app (Россия, основной источник)'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'Проект GitLab:'
     GitLabTokenLabel = 'Токен GitLab:'
@@ -321,11 +321,11 @@ $script:LangStrings = @{
     RestoreConfig = 'Restore customer_config'
     RestoreConfigDone = 'customer_config.json restored from .bak'
     RestoreConfigMissing = 'No .bak backup found'
-    UpdateSourceGithubHint = 'Update from GitHub (primary source)'
+    UpdateSourceGithubHint = 'Update from GitHub (fallback source)'
     UpdateSourceCdnHint = 'Update via jsDelivr CDN (faster when blocked)'
     UpdateSourceGitflicHint = 'Update via gitflic.ru (mirror)'
     UpdateSourceGitlabHint = 'Update from self-hosted GitLab (GitLab API)'
-    UpdateSourceLayeroHint = 'Update from mumumanager-cli-menu-main.layero.app'
+    UpdateSourceLayeroHint = 'Update from mumumanager-cli-menu-main.layero.app (Russia, primary source)'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'GitLab project:'
     GitLabTokenLabel = 'GitLab token:'
@@ -392,7 +392,7 @@ function Load-UiSettings {
 }
 function Save-UiSettings {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'github', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [switch]$DryRun)
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'layero', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [switch]$DryRun)
     if ($DryRun -or -not $PSCmdlet.ShouldProcess($script:SettingsFile, 'Write UI settings')) {
         if ($DryRun) { Write-Host "Dry run: would save UI settings to $script:SettingsFile" }
         return

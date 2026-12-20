@@ -1117,7 +1117,7 @@ exit 0
         try {
             $patched = Join-Path $tmp 'bootstrap-e2e-install.ps1'
             New-LocalBootstrapCopy -SourcePath $bootstrap -Port $server.Port -DestPath $patched
-            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $installDir -NoAuth -Verify
+            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $installDir -NoAuth -Verify -Source github
             $code = $LASTEXITCODE
             $outText = (@($out) -join "`n")
             Assert-True -Name 'fresh install exits 0' -Condition ($code -eq 0) -Detail "exit code: $code"
@@ -1153,7 +1153,7 @@ exit 0
         try {
             $patched = Join-Path $tmp 'bootstrap-e2e-repair.ps1'
             New-LocalBootstrapCopy -SourcePath $bootstrap -Port $server.Port -DestPath $patched
-            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $installDir -NoAuth -Verify
+            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $installDir -NoAuth -Verify -Source github
             $code = $LASTEXITCODE
             $outText = (@($out) -join "`n")
             Assert-True -Name 'repair run exits 0' -Condition ($code -eq 0) -Detail "exit code: $code"
@@ -1178,7 +1178,7 @@ exit 0
         try {
             $patched = Join-Path $tmp 'bootstrap-e2e-tamper.ps1'
             New-LocalBootstrapCopy -SourcePath $bootstrap -Port $server.Port -DestPath $patched
-            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $tamperDir -NoAuth -Verify
+            $out = & $engineExe -NoProfile -ExecutionPolicy Bypass -File $patched -TargetDir $tamperDir -NoAuth -Verify -Source github
             $outText = (@($out) -join "`n")
             Assert-True -Name 'tampered download triggers a SHA-256 mismatch' -Condition ($outText -match 'HASH MISMATCH') -Detail 'no HASH MISMATCH in output'
             Assert-True -Name 'tampered release does not write .version' -Condition (-not (Test-Path -LiteralPath (Join-Path $tamperDir '.version'))) -Detail '.version exists after failed verification'
