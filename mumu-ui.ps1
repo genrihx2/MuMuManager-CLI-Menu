@@ -769,6 +769,10 @@ function Show-AppSettingsWindow {
         if ($ctrl -is [System.Windows.Controls.TextBox]) { $ctrl.CaretBrush = Get-Brush '#8CC4FF' }
     }
     foreach ($ctrl in @($cb, $cbSrc, $cbCh, $tb, $tbGlUrl, $tbGlProj, $tbGlToken)) { & $darkBox $ctrl }
+    # Use the DarkCombo template so the selected item text is visible on the dark
+    # background (the default ComboBox template renders it with poor contrast).
+    $darkComboStyle = $window.Resources['DarkCombo']
+    foreach ($ctrl in @($cb, $cbSrc, $cbCh)) { if ($darkComboStyle) { $ctrl.Style = $darkComboStyle } }
     foreach ($ctrl in @($cb, $cbSrc, $cbCh)) { $ctrl.Padding = '6,4' }
     foreach ($ctrl in @($tb, $tbGlUrl, $tbGlProj, $tbGlToken)) { $ctrl.Padding = '6,4' }
     $saveBtn.Background = Get-Brush '#2F7DF6'

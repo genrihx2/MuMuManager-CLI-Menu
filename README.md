@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.135 (20.12.2026)
+
+- UI: настройки — выпадающие списки теперь используют шаблон DarkCombo, выбранный текст виден.
+
+**EN summary (v10.4.135):** Settings ComboBoxes now use DarkCombo template; selected text visible.
+
 ### v10.4.134 (20.12.2026)
 
 - UI: настройки — выпадающие списки (Язык, Источник обновлений, Канал обновлений) теперь показывают выбранный текст.
@@ -1378,6 +1384,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.135 | 20.12.2026 | UI: settings ComboBoxes use DarkCombo template, text visible |
 | v10.4.134 | 20.12.2026 | UI: settings ComboBoxes show selected value text |
 | v10.4.133 | 20.12.2026 | UI: About window redesign + stable download progress |
 | v10.4.132 | 18.12.2026 | UI: retry-failed mode (sidecar + selective re-download) |
