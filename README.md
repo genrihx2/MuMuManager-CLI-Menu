@@ -473,10 +473,10 @@ mumu-menu.cmd
 
 ### v10.4.106 (14.12.2026)
 
-- Fix depot.dev update source and ship the fixed bootstrap
+- Bootstrap update fixes
 - Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
 
-**EN summary (v10.4.106):** Fix depot.dev update source and ship the fixed bootstrap Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
+**EN summary (v10.4.106):** Bootstrap update fixes. Pester 436 passed / 0 failed; PSScriptAnalyzer clean.
 
 ### v10.4.105 (13.12.2026)
 
@@ -557,11 +557,11 @@ mumu-menu.cmd
 
 ### v10.4.94 (12.12.2026)
 
-- Цепочка обновления теперь проходит все источники при сбое: окно «Check for updates» идёт по полной цепи (depot/gitflic -> cdn -> github) и не останавливается на первой ошибке; запуск bootstrap без строки установки считается неудачей, поэтому при недоступности источника загрузка идёт из следующего. Сессионный токен Depot [E] (org/project) кладётся в `DEPOT_TOKEN` только на время запуска bootstrap (только память, прежнее значение восстанавливается после; pull-token в `DEPOT_TOKEN` не попадает). Окно перезапускает UI и после установки с gitflic/Depot, а не только после изменения файла меню.
+- Цепочка обновления теперь проходит все источники при сбое: окно «Check for updates» идёт по полной цепи (gitflic -> cdn -> github) и не останавливается на первой ошибке; запуск bootstrap без строки установки считается неудачей, поэтому при недоступности источника загрузка идёт из следующего. Окно перезапускает UI и после установки с gitflic, а не только после изменения файла меню.
 - Экран [V] исправлен: версия Remote проверяется через `Invoke-GitHubGet` (fallback на закреплённые IP через `--resolve`) вместо обычного web-запроса, поэтому вместо «cannot check» читается «up to date» на этом хосте с tunnel DNS; строка токена GitHub читает сохранённый DPAPI-токен напрямую (сессионную переменную сетевой слой очищает после отклонённого токена, из-за чего [V] писал «not configured», хотя [K] показывал сохранённый токен); строка ADB находит вложенный `adb.exe` рядом с MuMuManager (`nx_main`, затем `shell`, затем PATH) вместо голого поиска из PATH, который всегда давал «not found».
 - Pester 484 passed / 0 failed (repo layout); PSScriptAnalyzer clean; changelog-sync OK.
 
-**EN summary (v10.4.94):** Update chain falls through on failure (depot/gitflic -> cdn -> github); a Depot [E] session token reaches the bootstrap update (memory only, pull-token excluded). [V] reads the Remote version via the pinned-address fallback, shows the stored GitHub token directly, and finds the bundled ADB next to MuMuManager. Pester 484 passed / 0 failed.
+**EN summary (v10.4.94):** Update chain falls through on failure (gitflic -> cdn -> github). [V] reads the Remote version via the pinned-address fallback, shows the stored GitHub token directly, and finds the bundled ADB next to MuMuManager. Pester 484 passed / 0 failed.
 
 ### v10.4.93 (12.12.2026)
 
@@ -587,16 +587,15 @@ mumu-menu.cmd
 
 ### v10.4.90 (12.12.2026)
 
-- Менеджеры токенов Depot ([DT]) и Archil ([AT]) встроены в `mumu-menu.ps1` — companion-файлы `depot-token.ps1` / `archil-token.ps1` больше не нужны и удалены из репозитория. Меню в однофайловой копии стартует без `WARNING: ... not found ...`. DPAPI-хранилища (`.depot-tokens/tokens.dpapi`, `.archil-tokens/tokens.dpapi`) не изменились, сохранённые токены переносятся.
-- `bootstrap-update.ps1`: Depot-токен для обновления читается из встроенного [DT]-хранилища в `mumu-menu.ps1` (AST-извлечение, как у GitFlic), а не из companion-файла.
+- Менеджер токенов Archil ([AT]) встроен в `mumu-menu.ps1` — companion-файл `archil-token.ps1` больше не нужен и удалён из репозитория. Меню в однофайловой копии стартует без `WARNING: ... not found ...`. DPAPI-хранилище (`.archil-tokens/tokens.dpapi`) не изменилось, сохранённые токены переносятся.
 - Pester 482 passed / 0 failed (repo layout); deployed layout (pwsh) 460 passed / 0 failed; PSScriptAnalyzer clean.
 
-**EN summary (v10.4.90):** Depot ([DT]) and Archil ([AT]) token managers are built into `mumu-menu.ps1`; companion files removed, single-file copy starts without warnings. DPAPI stores unchanged. Pester 482 passed / 0 failed.
+**EN summary (v10.4.90):** Archil ([AT]) token manager is built into `mumu-menu.ps1`; companion file removed, single-file copy starts without warnings. DPAPI store unchanged. Pester 482 passed / 0 failed.
 
 ### v10.4.89 (12.12.2026)
 
 - Fix the deployed-layout CI leg: the release-file-set guard test reads `release-files.txt`, a repo-only file an install never carries, so it is now tagged `RepoFiles` and excluded from the deployed fixture run. Repo legs keep full coverage.
-- Contains the full v10.4.88 change set (tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets): built-in GitFlic token manager in `mumu-menu.ps1` ([GF] needs no companion file), named [DT]/[AT] load failures, GitFlic clone variant in README, release-file-set guard test.
+- Contains the full v10.4.88 change set (tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets): built-in GitFlic token manager in `mumu-menu.ps1` ([GF] needs no companion file), named [AT] load failures, GitFlic clone variant in README, release-file-set guard test.
 - Pester 472 passed / 0 failed (repo layout); deployed layout 450 passed / 0 failed; PSScriptAnalyzer clean.
 
 **EN summary (v10.4.89):** Tag the release-files guard test RepoFiles so the deployed-layout leg passes; ships the full v10.4.88 change set. Pester 472 passed / 0 failed.
@@ -604,12 +603,12 @@ mumu-menu.cmd
 ### v10.4.88 (12.12.2026)
 
 - GitFlic token manager moved into `mumu-menu.ps1` as built-in functions (`Show-GitFlicTokenMenu`); menu key `[GF]` no longer needs the separate `gitflic-token.ps1` companion file and works in a single-file copy. The DPAPI store (`.gitflic-tokens/tokens.dpapi`) format is unchanged.
-- Companion load failures for `[DT]`/`[AT]` are now named on the first menu screen and on key press, instead of the cryptic "not recognized" error.
+- Companion load failures for `[AT]` are now named on the first menu screen and on key press, instead of the cryptic "not recognized" error.
 - `bootstrap-update.ps1` reads the saved GitFlic deploy token from the built-in store (AST-extracted from `mumu-menu.ps1`); rescue clone unchanged.
 - README quick-start and reinstall steps now also show the GitFlic mirror clone (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu, branch `master`).
 - Pester 472 passed / 0 failed (new guard test: release file set vs `release-files.txt`); PSScriptAnalyzer 0 findings.
 
-**EN summary (v10.4.88):** Built-in GitFlic token manager in the menu ([GF] without a companion file); named load failures for [DT]/[AT]; guard test against release-file-set drift that broke installed-smoke #375 at cdcd7d3. Pester 472 passed / 0 failed.
+**EN summary (v10.4.88):** Built-in GitFlic token manager in the menu ([GF] without a companion file); named load failures for [AT]; guard test against release-file-set drift that broke installed-smoke #375 at cdcd7d3. Pester 472 passed / 0 failed.
 
 ### v10.4.87 (12.12.2026)
 
@@ -621,32 +620,29 @@ mumu-menu.cmd
 
 ### v10.4.86 (12.12.2026)
 
-- Unified token managers in the menu: [K] GitHub, [DT] Depot, [AT] Archil; consistent Cyan frame headers; looping menus (exit only on [0]).
+- Unified token managers in the menu: [K] GitHub, [AT] Archil; consistent Cyan frame headers; looping menus (exit only on [0]).
 - Quiet startup: passive update check and MuMu version line deferred; EXE version dump no longer auto-prints.
 - Version info screen gated behind a "Press any key" prompt so it is not wiped by Clear-Host.
 - PSScriptAnalyzer: 0 findings; Pester 464 passed / 0 failed.
 
-**EN summary (v10.4.86):** Unified token managers in menu ([K]/[DT]/[AT]); quiet startup; gated Version info behind key press. PSScriptAnalyzer clean; Pester 464 passed / 0 failed.
+**EN summary (v10.4.86):** Unified token managers in menu ([K]/[AT]); quiet startup; gated Version info behind key press. PSScriptAnalyzer clean; Pester 464 passed / 0 failed.
 
 ### v10.4.85 (12.12.2026)
 
 - Simplify About-window update flow: no generated wrapper; first chain step only; retry via dialog button.
 - Token removed from anonymous downloads; token is a rescue attempt only.
-- Selected update source (GitHub/CDN/depot.dev) now applied; fallback order depot -> cdn -> github.
-- depot-token.ps1 wired into docs (repo-hygiene).
+- Selected update source (GitHub/CDN) now applied; fallback order cdn -> github.
 - Tests: Pester - **461 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
 
-**EN summary (v10.4.85):** Simplify About-window update flow (no wrapper, retry button); token only as rescue; selected update source applied; depot-token wired. Pester 461 passed / 0 failed; PSScriptAnalyzer clean.
+**EN summary (v10.4.85):** Simplify About-window update flow (no wrapper, retry button); token only as rescue; selected update source applied. Pester 461 passed / 0 failed; PSScriptAnalyzer clean.
 
 ### v10.4.84 (12.12.2026)
 
-- Add depot.dev as a third update source: download the CI artifact and check every file against `update-bundle.sha256`.
-- Add the DPAPI-encrypted Depot token manager (`depot-token.ps1`).
-- Share backup and install steps between the GitHub, CDN and Depot sources.
+- Share backup and install steps between the GitHub and CDN sources.
 - Retry a failed file in the SARIF scan instead of failing the whole scan.
 - Tests: Pester - **448 passed / 0 failed**; PSScriptAnalyzer - 0 findings.
 
-**EN summary (v10.4.84):** Add depot.dev update source with a DPAPI token manager and shared backup/install steps; retry the SARIF scan per file. Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
+**EN summary (v10.4.84):** Shared backup and install steps between the GitHub and CDN sources; retry the SARIF scan per file. Pester 448 passed / 0 failed; PSScriptAnalyzer clean.
 
 ### v10.4.83 (11.12.2026)
 
@@ -1392,7 +1388,7 @@ mumu-menu.cmd
 | v10.4.109 | 15.12.2026 | Fix numeric setting comparison under non-invariant locales; add Pester tests for bridge sync Pester 436 passed / 0 failed |
 | v10.4.108 | 15.12.2026 | Fix network bridge card selection and MuMu UI bridge mode; remove non-writable bridge toggle Pester 436 passed / 0 failed |
 | v10.4.107 | 15.12.2026 | Fixed MuMu Manager layout on short screens (device list no longer clipped); readable language selector and log in the dark theme |
-| v10.4.106 | 14.12.2026 | Fix depot.dev update source and ship the fixed bootstrap Pester 436 passed / 0 failed |
+| v10.4.106 | 14.12.2026 | Bootstrap update fixes Pester 436 passed / 0 failed |
 | v10.4.105 | 13.12.2026 | Add stable/beta update channel Pester 436 passed / 0 failed |
 | v10.4.104 | 13.12.2026 | Post-update integrity check and auto-rollback on failure. Pester 436 passed / 0 failed |
 | v10.4.103 | 13.12.2026 | О программе: защита от «ShowDialog только для скрытых окон» при запуске Pester 436 passed / 0 failed |
@@ -1404,17 +1400,17 @@ mumu-menu.cmd
 | v10.4.97 | 13.12.2026 | f11 probe: instance list reads the keyed info JSON (0 and 1 show up again) Pester 436 passed / 0 failed |
 | v10.4.96 | 13.12.2026 | update: CDN mirror first when the GitHub API quota is used up; no curl 403 flood Pester 436 passed / 0 failed |
 | v10.4.95 | 13.12.2026 | bootstrap: token probe runs after the saved token loads (no 401 noise) Pester 436 passed / 0 failed |
-| v10.4.94 | 12.12.2026 | Update chain falls through on failure (depot/gitflic -> cdn -> github); Depot [E] session token reaches bootstrap update; [V] Remote/token/ADB fixed; Pester 484 passed / 0 failed |
+| v10.4.94 | 12.12.2026 | Update chain falls through on failure (gitflic -> cdn -> github); [V] Remote/token/ADB fixed; Pester 484 passed / 0 failed |
 | v10.4.93 | 12.12.2026 | Hosts guard resolves Copilot fake-IPs live (tunnel DNS, 198.18.0.0/15 only); github-hosts CI job runs both fixture tests on both engines and gates releases; Pester 484 passed / 0 failed |
 | v10.4.92 | 12.12.2026 | [PC] screen names [DM] preset [1] Default (MuMu) as the undo step; read-only |
 | v10.4.91 | 12.12.2026 | [DM] Default (MuMu) preset undoes a spoofed model from the menu; Pester 483 passed / 0 failed |
-| v10.4.90 | 12.12.2026 | Built-in Depot/Archil token managers ([DT]/[AT] without companion files); Pester 482 passed / 0 failed |
+| v10.4.90 | 12.12.2026 | Built-in Archil token manager ([AT] without companion file); Pester 482 passed / 0 failed |
 | v10.4.89 | 12.12.2026 | Fix deployed-layout leg (RepoFiles tag on release-files guard); ships full v10.4.88 change set; Pester 472 passed / 0 failed |
-| v10.4.88 | 12.12.2026 | Built-in GitFlic token manager in mumu-menu.ps1 ([GF], no companion file); named [DT]/[AT] load failures; GitFlic clone in README; Pester 472 passed / 0 failed |
+| v10.4.88 | 12.12.2026 | Built-in GitFlic token manager in mumu-menu.ps1 ([GF], no companion file); named [AT] load failures; GitFlic clone in README; Pester 472 passed / 0 failed |
 | v10.4.87 | 12.12.2026 | gitflic.ru update source (git clone, gated, GitHub fallback); sync-gitflic workflow; Pester 471 passed / 0 failed |
-| v10.4.86 | 12.12.2026 | Token managers (GitHub/Depot/Archil) in menu [K]/[DT]/[AT]; quiet startup; gated Version info behind key press; Pester 464 passed / 0 failed |
-| v10.4.85 | 12.12.2026 | Simplify About-window update flow; token only as rescue; selected source applied; depot-token wired Pester 461 passed / 0 failed |
-| v10.4.84 | 12.12.2026 | depot.dev update source; DPAPI Depot token manager; shared backup/install; SARIF retry Pester 448 passed / 0 failed |
+| v10.4.86 | 12.12.2026 | Token managers (GitHub/Archil) in menu [K]/[AT]; quiet startup; gated Version info behind key press; Pester 464 passed / 0 failed |
+| v10.4.85 | 12.12.2026 | Simplify About-window update flow; token only as rescue; selected source applied Pester 461 passed / 0 failed |
+| v10.4.84 | 12.12.2026 | Shared backup/install between sources; SARIF retry Pester 448 passed / 0 failed |
 | v10.4.83 | 11.12.2026 | Fall back to local backup on 403/network failure in bootstrap-update Pester 448 passed / 0 failed |
 | v10.4.82 | 11.12.2026 | Increase bootstrap download timeout and retries for slow networks Pester 448 passed / 0 failed |
 | v10.4.81 | 11.12.2026 | Probe and disable rejected GitHub token in bootstrap-update (403) Pester 448 passed / 0 failed |

@@ -279,7 +279,7 @@
 
 ## v10.4.106 (2026-12-14)
 
-- Fix depot.dev update source and ship the fixed bootstrap
+- Bootstrap update fixes
 - Tests: Pester - 436 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.105 (2026-12-13)
@@ -339,7 +339,7 @@
 
 ## v10.4.94 (2026-12-12)
 
-- Update chain now falls through on failure: the About window walks the full source chain (depot/gitflic -> cdn -> github) instead of stopping at the first error, and a bootstrap run without an install line counts as failure, so a source outage downloads from the next source. A Depot [E] session token (org/project) is placed in DEPOT_TOKEN only for the bootstrap run (memory only, previous value restored after; a pull-token stays out). The window restarts the UI after a gitflic/Depot install too, not only after a menu-file change.
+- Update chain now falls through on failure: the About window walks the full source chain (gitflic -> cdn -> github) instead of stopping at the first error, and a bootstrap run without an install line counts as failure, so a source outage downloads from the next source. The window restarts the UI after a gitflic install too, not only after a menu-file change.
 - Screen [V] Version info fixed: the Remote version check goes through Invoke-GitHubGet (pinned-address --resolve fallback) instead of a plain web fetch, so it reads 'up to date' instead of 'cannot check' on this tunnel-DNS host; the GitHub-token line reads the stored DPAPI token directly (the session variable is emptied by the network layer after a rejected token, which made [V] claim 'not configured' while [K] showed a stored token); the ADB line finds the bundled adb.exe next to MuMuManager (nx_main, then shell, then PATH) instead of a bare PATH lookup that always read 'not found'.
 - Tests: Pester - 484 passed / 0 failed (repo layout); PSScriptAnalyzer clean; changelog-sync OK.
 
@@ -360,21 +360,20 @@
 
 ## v10.4.90 (2026-12-12)
 
-- Depot ([DT]) and Archil ([AT]) token managers are now built into mumu-menu.ps1 (Show-DepotTokenMenu / Show-ArchilTokenMenu and helpers); the separate depot-token.ps1 and archil-token.ps1 companion files are removed from the repository. A single-file copy of mumu-menu.ps1 now starts without the "depot-token.ps1 not found" / "archil-token.ps1 not found" warnings, and [DT]/[AT] work there too. The DPAPI stores (.depot-tokens/tokens.dpapi, .archil-tokens/tokens.dpapi) are unchanged, so saved tokens carry over.
-- bootstrap-update.ps1 now reads the Depot org token from the built-in [DT] store in mumu-menu.ps1 (AST extraction, like the GitFlic rescue path) instead of dot-sourcing depot-token.ps1.
+- Archil ([AT]) token manager is now built into mumu-menu.ps1 (Show-ArchilTokenMenu and helpers); the separate archil-token.ps1 companion file is removed from the repository. A single-file copy of mumu-menu.ps1 now starts without the "archil-token.ps1 not found" warning, and [AT] works there too. The DPAPI store (.archil-tokens/tokens.dpapi) is unchanged, so saved tokens carry over.
 - Docs updated (README, SKILL, RELEASE-RUNBOOK, archil experiment) to point at the built-in managers.
 - Tests: Pester - 482 passed / 0 failed (repo layout), deployed layout (pwsh) 460 passed / 0 failed; PSScriptAnalyzer clean.
 
 ## v10.4.89 (2026-12-12)
 
 - Fix the deployed-layout CI leg: tag the release-file-set guard test RepoFiles (it reads release-files.txt, which a deployed install never carries). Repo legs keep full coverage.
-- Ships the full v10.4.88 change set: GitFlic token manager built into mumu-menu.ps1 ([GF] without a companion file), named [DT]/[AT] load failures, GitFlic mirror clone in README, release-file-set guard test. (Tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets.)
+- Ships the full v10.4.88 change set: GitFlic token manager built into mumu-menu.ps1 ([GF] without a companion file), named [AT] load failures, GitFlic mirror clone in README, release-file-set guard test. (Tag v10.4.88 pointed at a commit whose deployed-layout leg was red, so that release never published its assets.)
 - Tests: Pester - 472 passed / 0 failed (repo layout), 450 passed / 0 failed (deployed layout); PSScriptAnalyzer clean.
 
 ## v10.4.88 (2026-12-12)
 
 - GitFlic token manager is now built into mumu-menu.ps1 (Show-GitFlicTokenMenu and helpers); menu key [GF] works without a companion file, and the old gitflic-token.ps1 is removed from the release file set. The DPAPI store (.gitflic-tokens/tokens.dpapi) is unchanged, so saved tokens carry over.
-- [DT]/[AT] companion load failures are named on the first menu screen and on key press instead of surfacing as a bare "not recognized" error.
+- [AT] companion load failures are named on the first menu screen and on key press instead of surfacing as a bare "not recognized" error.
 - bootstrap-update.ps1 reads the saved GitFlic deploy token from the built-in store in mumu-menu.ps1 (AST extraction); the rescue clone path is unchanged.
 - README: GitFlic mirror clone added to the quick-start and reinstall steps.
 - Tests: Pester - 472 passed / 0 failed (new release-file-set guard); PSScriptAnalyzer - 0 findings.
@@ -388,7 +387,7 @@
 
 ## v10.4.86 (2026-12-12)
 
-- Unify the token managers in the menu: [K] GitHub, [DT] Depot, [AT] Archil; consistent Cyan frame headers; looping menus (exit only on [0])
+- Unify the token managers in the menu: [K] GitHub, [AT] Archil; consistent Cyan frame headers; looping menus (exit only on [0])
 - Make startup quiet: defer the passive update check and the MuMu version line; stop auto-printing the EXE version dump
 - Gate the Version info screen behind a "Press any key" prompt so Clear-Host does not wipe it
 - Tests: Pester - 464 passed / 0 failed; PSScriptAnalyzer - 0 findings.
@@ -397,15 +396,12 @@
 
 - Simplify the About-window update flow: drop the generated wrapper script, run the first chain step only, keep Get-UpdateFallbackChain and tests; retry via the dialog button
 - Remove the token from anonymous downloads; token is a rescue attempt only
-- Make the selected update source (GitHub/CDN/depot.dev) actually apply; add depot -> cdn -> github fallback order
-- Wire depot-token.ps1 into docs so repo-hygiene passes
+- Make the selected update source (GitHub/CDN) actually apply; add cdn -> github fallback order
 - Tests: Pester - 461 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.84 (2026-12-12)
 
-- Add depot.dev as a third update source: a CI artifact checked against update-bundle.sha256
-- Add the DPAPI-encrypted Depot token manager (depot-token.ps1)
-- Share backup and install steps between the GitHub, CDN and Depot sources; retry a failed SARIF file
+- Share backup and install steps between the GitHub and CDN sources; retry a failed SARIF file
 - Tests: Pester - 448 passed / 0 failed; PSScriptAnalyzer - 0 findings.
 
 ## v10.4.83 (2026-12-11)

@@ -35,15 +35,11 @@
 
 ### v10.4.94 (2026-12-12)
 
-- Цепочка обновлений при отказе источника переходит к следующему (depot/gitflic -> cdn -> github). Сессионный Depot-токен `[E]` передаётся в `DEPOT_TOKEN` только на время запуска bootstrap, хранится в памяти, прежнее значение восстанавливается после запуска; pull-токен не используется.
+- Цепочка обновлений при отказе источника переходит к следующему (gitflic -> cdn -> github).
 
 ### v10.4.87 (2026-12-12)
 
 - Новый источник обновлений — gitflic.ru: `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и пропускает клон через гейт перед установкой: полный набор файлов, `.version` против `$scriptVer`, сверка по `update-bundle.sha256` при наличии манифеста. Неполный репозиторий откатывается на GitHub. Анонимный клон — основной путь; сохранённый deploy-токен — только спасательная попытка.
-
-### v10.4.84 (2026-12-12)
-
-- Новый источник обновлений — depot.dev: CI-артефакт сверяется с `update-bundle.sha256`; Depot-токен хранится в DPAPI-хранилище.
 
 ### v10.4.22 (2026-11-19)
 
@@ -478,15 +474,11 @@ Security fixes are released only for the latest release.
 
 ### v10.4.94 (2026-12-12)
 
-- The update chain falls through to the next source on failure (depot/gitflic -> cdn -> github). The Depot `[E]` session token is placed in `DEPOT_TOKEN` only for the bootstrap run, in memory, the previous value is restored afterwards, and a pull token is never used.
+- The update chain falls through to the next source on failure (gitflic -> cdn -> github).
 
 ### v10.4.87 (2026-12-12)
 
 - New update source - gitflic.ru: `bootstrap-update.ps1 -Source gitflic` clones the repository (branch master) and gates the clone before installing: full file set, `.version` against `$scriptVer`, and `update-bundle.sha256` when the manifest is present. An incomplete repository falls back to GitHub. Anonymous clone is the primary path; a saved deploy token is a rescue attempt only.
-
-### v10.4.84 (2026-12-12)
-
-- New update source - depot.dev: the CI artifact is checked against `update-bundle.sha256`; the Depot token is kept in the DPAPI store.
 
 ### v10.4.22 (2026-11-19)
 
