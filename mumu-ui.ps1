@@ -591,6 +591,9 @@ function Show-AppSettingsWindow {
     $w.WindowStartupLocation = 'CenterOwner'
     $w.Owner = $window
     $w.ResizeMode = 'NoResize'
+    $w.Background = Get-Brush '#0F1016'
+    $w.Foreground = Get-Brush '#E8E9EE'
+    $w.FontFamily = 'Segoe UI'
 
     $root = New-Object System.Windows.Controls.Grid
     $root.Margin = '16'
@@ -752,6 +755,30 @@ function Show-AppSettingsWindow {
         $w.Close()
     })
     $cancelBtn.Add_Click({ $w.Close() })
+
+    # Dark controls, matching the main window: the default light theme showed
+    # up as white boxes inside the dark dialog.
+    $darkBox = {
+        param($ctrl)
+        $ctrl.Background = Get-Brush '#12131B'
+        $ctrl.Foreground = Get-Brush '#E3E6EE'
+        $ctrl.BorderBrush = Get-Brush '#2A2C38'
+        if ($ctrl -is [System.Windows.Controls.TextBox]) { $ctrl.CaretBrush = Get-Brush '#8CC4FF' }
+    }
+    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $tb, $tbGlUrl, $tbGlProj, $tbGlToken)) { & $darkBox $ctrl }
+    foreach ($ctrl in @($cb, $cbSrc, $cbCh)) { $ctrl.Padding = '6,4' }
+    foreach ($ctrl in @($tb, $tbGlUrl, $tbGlProj, $tbGlToken)) { $ctrl.Padding = '6,4' }
+    $saveBtn.Background = Get-Brush '#2F7DF6'
+    $saveBtn.Foreground = Get-Brush '#FFFFFF'
+    $saveBtn.BorderThickness = '0'
+    $saveBtn.FontWeight = 'SemiBold'
+    $saveBtn.Cursor = 'Hand'
+    foreach ($ctrl in @($browse, $cancelBtn)) {
+        $ctrl.Background = Get-Brush '#1C1D26'
+        $ctrl.Foreground = Get-Brush '#C9CAD3'
+        $ctrl.BorderBrush = Get-Brush '#2A2C38'
+        $ctrl.Cursor = 'Hand'
+    }
 
     $w.Content = $root
     [void]$w.ShowDialog()
@@ -1062,15 +1089,16 @@ function Set-DarkWindowFrame {
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="bd" CornerRadius="9" Background="{TemplateBinding Background}"
-                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                    Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Grid>
+              <Border x:Name="bd" CornerRadius="9" Background="{TemplateBinding Background}"
+                      BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+              <Border x:Name="ov" CornerRadius="9" Background="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.86"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.68"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="bd" Property="Opacity" Value="0.35"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.08"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.18"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -1091,6 +1119,38 @@ function Set-DarkWindowFrame {
       <Setter Property="FontWeight" Value="Normal"/>
       <Setter Property="BorderBrush" Value="#5A2A32"/>
       <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#C9CAD3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <StackPanel Orientation="Horizontal" Background="Transparent">
+              <Border x:Name="box" Width="18" Height="18" CornerRadius="5" Background="#12131B"
+                      BorderBrush="#3A3C4A" BorderThickness="1" VerticalAlignment="Center">
+                <Path x:Name="tick" Data="M 0 4 L 3.5 7.5 L 9 1" Stroke="#FFFFFF" StrokeThickness="2"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                      Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"
+                                TextElement.Foreground="{TemplateBinding Foreground}"/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="box" Property="BorderBrush" Value="#5A5F78"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="box" Property="Background" Value="#2F7DF6"/>
+                <Setter TargetName="box" Property="BorderBrush" Value="#2F7DF6"/>
+                <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
 
     <Style TargetType="ListViewItem">
@@ -2535,12 +2595,15 @@ function Show-InputDialog {
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="bd" CornerRadius="9" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Grid>
+              <Border x:Name="bd" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+              <Border x:Name="ov" CornerRadius="9" Background="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.86"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.68"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.08"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.18"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -2643,12 +2706,15 @@ function Show-CreateDialog {
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="bd" CornerRadius="9" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Grid>
+              <Border x:Name="bd" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+              <Border x:Name="ov" CornerRadius="9" Background="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.86"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.68"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.08"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="ov" Property="Opacity" Value="0.18"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -3639,48 +3705,86 @@ function Show-AboutWindow {
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Padding" Value="4,1"/>
+      <Setter Property="Padding" Value="10,5"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border Background="Transparent"><ContentPresenter/></Border>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-      <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True">
-          <Setter Property="Foreground" Value="#8CC8FF"/>
-        </Trigger>
-      </Style.Triggers>
-    </Style>
-    <Style x:Key="Chip" TargetType="Border">
-      <Setter Property="Background" Value="#232323"/>
-      <Setter Property="BorderBrush" Value="#393939"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="12,7"/>
-    </Style>
-    <Style x:Key="PrimaryButton" TargetType="Button">
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-      <Setter Property="Background" Value="#2E7CF6"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Padding" Value="18,8"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <Border x:Name="lnk" Background="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bg" Property="Background" Value="#4A90F8"/>
+                <Setter TargetName="lnk" Property="Background" Value="#16233A"/>
+                <Setter Property="Foreground" Value="#8CC8FF"/>
               </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="lnk" Property="Background" Value="#1B2C48"/>
+                <Setter Property="Foreground" Value="#5AA9FF"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Chip" TargetType="Border">
+      <Setter Property="Background" Value="#16171F"/>
+      <Setter Property="BorderBrush" Value="#23242E"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Padding" Value="12,7"/>
+    </Style>
+    <Style x:Key="PrimaryButton" TargetType="Button">
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="#2F7DF6"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="20,9"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="9"/>
+              <Border x:Name="Ov" Background="#FFFFFF" CornerRadius="9" Opacity="0" IsHitTestVisible="False"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ov" Property="Opacity" Value="0.1"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Ov" Property="Opacity" Value="0.22"/></Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Bg" Property="Background" Value="#2B3A52"/>
+                <Setter TargetName="Bg" Property="Background" Value="#232A38"/>
                 <Setter Property="Foreground" Value="#8A94A6"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+      <Setter Property="Background" Value="#1C1D26"/>
+      <Setter Property="Foreground" Value="#C9CAD3"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+    </Style>
+    <Style x:Key="CloseButton" TargetType="Button">
+      <Setter Property="Foreground" Value="#B8BCC8"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="cb" Background="{TemplateBinding Background}" CornerRadius="8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="cb" Property="Background" Value="#2A2C38"/>
+                <Setter Property="Foreground" Value="#F2F4F8"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="cb" Property="Background" Value="#15161D"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -3689,28 +3793,34 @@ function Show-AboutWindow {
     </Style>
   </Window.Resources>
 
-  <Border CornerRadius="16" Background="#202020" BorderBrush="#383838" BorderThickness="1">
-    <Grid Margin="22,12,22,0">
+  <Border CornerRadius="16" Background="#0F1016" BorderBrush="#23242E" BorderThickness="1">
+    <Grid Margin="24,14,24,0">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <Border Grid.Row="0" BorderBrush="#333333" BorderThickness="0,0,0,1" Padding="0,0,0,10">
+      <Border Grid.Row="0" BorderBrush="#23242E" BorderThickness="0,0,0,1" Padding="0,0,0,10">
         <Grid x:Name="AboutHeader" Background="Transparent">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Border Width="16" Height="16" CornerRadius="5" Background="#2E7CF6"/>
-            <TextBlock Text="О MuMu Manager" FontSize="12" Foreground="#C7C7C7" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <Border Width="18" Height="18" CornerRadius="5" Background="#2F7DF6"/>
+            <TextBlock Text="О MuMu Manager" FontSize="12" Foreground="#C7C7C7" Margin="9,0,0,0" VerticalAlignment="Center"/>
           </StackPanel>
-          <Button x:Name="AboutClose" Content="✕" HorizontalAlignment="Right" Width="32" Height="28"
-                  Background="Transparent" BorderThickness="0" Foreground="#B8BCC8" FontSize="13"
-                  Padding="0" Cursor="Hand"/>
+          <Button x:Name="AboutClose" Content="✕" HorizontalAlignment="Right" Width="34" Height="30"
+                  Style="{StaticResource CloseButton}"
+                  ToolTip="Закрыть"/>
         </Grid>
       </Border>
 
-      <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,8,0,10">
-        <Border Width="92" Height="92" CornerRadius="22" Background="#2E7CF6" HorizontalAlignment="Center">
+      <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,10,0,12">
+        <Border Width="92" Height="92" CornerRadius="22" HorizontalAlignment="Center">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+              <GradientStop Color="#4A90F8" Offset="0"/>
+              <GradientStop Color="#2F7DF6" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
           <Canvas Width="92" Height="92">
             <Rectangle Canvas.Left="22" Canvas.Top="32" Width="11" Height="28" RadiusX="5.5" RadiusY="5.5" Fill="#FFFFFF">
               <Rectangle.RenderTransform><RotateTransform Angle="30" CenterX="5.5" CenterY="14"/></Rectangle.RenderTransform>
@@ -3725,9 +3835,9 @@ function Show-AboutWindow {
           </Canvas>
         </Border>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
-          <TextBlock Text="MuMu" FontSize="32" FontWeight="Bold" Foreground="#F4F4F4"/>
-          <TextBlock Text="Manager" FontSize="32" FontWeight="Normal" Foreground="#F4F4F4"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+          <TextBlock Text="MuMu" FontSize="32" FontWeight="Bold" Foreground="#F2F4F8" Margin="0,0,8,0"/>
+          <TextBlock Text="Manager" FontSize="32" FontWeight="Normal" Foreground="#F2F4F8"/>
         </StackPanel>
 
         <Border Style="{StaticResource Chip}" HorizontalAlignment="Center" Margin="0,14,0,0">
@@ -3735,7 +3845,7 @@ function Show-AboutWindow {
         </Border>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
-          <Border Style="{StaticResource Chip}" Margin="0,0,5,0">
+          <Border Style="{StaticResource Chip}" Margin="0,0,6,0">
             <StackPanel Orientation="Horizontal">
               <Ellipse x:Name="AboutPingDot" Width="8" Height="8" Fill="#6FCF6F"
                        VerticalAlignment="Center" Margin="0,0,7,0"/>
@@ -3743,21 +3853,21 @@ function Show-AboutWindow {
                          Foreground="#BDBDBD" VerticalAlignment="Center"/>
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Chip}" Margin="5,0,0,0">
+          <Border Style="{StaticResource Chip}" Margin="6,0,0,0">
             <TextBlock x:Name="AboutSource" Text="Источник: —" FontSize="12"
                        Foreground="#BDBDBD" VerticalAlignment="Center"/>
           </Border>
         </StackPanel>
 
         <Button x:Name="AboutWhatsNew" Content="Показать изменения" Style="{StaticResource Link}"
-                FontSize="13" Margin="0,14,0,0" HorizontalAlignment="Center"
+                FontSize="13" Margin="0,12,0,0" HorizontalAlignment="Center"
                 ToolTip="Показать список исправлений"/>
       </StackPanel>
 
       <StackPanel Grid.Row="2" HorizontalAlignment="Stretch" Margin="0,0,0,20">
-        <Border Height="1" Background="#333333" Margin="0,0,0,18"/>
+        <Border Height="1" Background="#23242E" Margin="0,0,0,18"/>
         <ProgressBar x:Name="AboutProgress" Width="360" Height="5" Minimum="0" Maximum="100"
-                     Visibility="Collapsed" Background="#3A3A3A" Foreground="#2E7CF6"
+                     Visibility="Collapsed" Background="#23242E" Foreground="#2F7DF6"
                      BorderThickness="0" HorizontalAlignment="Center" Margin="0,0,0,12"/>
         <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
           <TextBlock x:Name="AboutStatus" Text="Проверить обновления" FontSize="14" Foreground="#D6D6D6"
@@ -3765,14 +3875,13 @@ function Show-AboutWindow {
                      Margin="0,0,0,10"/>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
             <Button x:Name="AboutLink" Content="Обновить" Style="{StaticResource PrimaryButton}"
-                    HorizontalAlignment="Center" MinWidth="180" Margin="0,0,8,0"/>
-            <Button x:Name="AboutCancel" Content="Отмена"
-                    HorizontalAlignment="Center" MinWidth="100" Visibility="Collapsed"
-                    Background="Transparent" Foreground="#B8BCC8" BorderBrush="#3A3A3A" BorderThickness="1" Padding="12,4"/>
+                    HorizontalAlignment="Center" MinWidth="180" Margin="0,0,8,0" IsDefault="True"/>
+            <Button x:Name="AboutCancel" Content="Отмена" Style="{StaticResource SecondaryButton}"
+                    HorizontalAlignment="Center" MinWidth="110" Visibility="Collapsed"/>
           </StackPanel>
         </StackPanel>
         <Border x:Name="AboutLogBox" Margin="0,14,0,0" Padding="10,8"
-                Background="#1B1B1B" BorderBrush="#333333" BorderThickness="1" CornerRadius="8"
+                Background="#0C0D12" BorderBrush="#23242E" BorderThickness="1" CornerRadius="8"
                 Visibility="Collapsed">
           <StackPanel>
             <TextBlock Text="Журнал обновления" FontSize="10" Foreground="#B8BCC8" Margin="2,0,0,6"/>
@@ -3861,7 +3970,7 @@ function Show-AboutWindow {
     }
     & $showVer
     & $showSource
-    $dlg.Tag = @{ Running = $false; Started = $null }
+    $dlg.Tag = @{ Running = $false; Started = $null; LogReadWarned = $false }
     # Ping GitHub without blocking the window paint: run curl in a background
     # job and poll its result through a DispatcherTimer stored on $dlg.Tag.
     $pingJobScript = {
@@ -3970,6 +4079,7 @@ function Show-AboutWindow {
             if (-not $dlg.Tag) { $dlg.Tag = @{ Running = $false } }
             if ($dlg.Tag.Running) { return }
             $dlg.Tag.Running = $true
+            $dlg.Tag.LogReadWarned = $false
             $dlg.Tag.Started = Get-Date
             $dlg.Tag.TimedOut = $false
             $link.IsEnabled = $false
@@ -4087,7 +4197,7 @@ function Show-AboutWindow {
                                 # growing log: Get-Content -Tail reads the
                                 # entire file each tick, which lagged the UI
                                 # as the updater wrote more output.
-                                $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                                $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
                                 try {
                                     $len = [Math]::Min(4096, $fs.Length)
                                     $buf = New-Object byte[] $len
@@ -4099,7 +4209,15 @@ function Show-AboutWindow {
                                 $text = [Text.Encoding]::UTF8.GetString($buf)
                                 $tailLines = @($text -split "`r?`n" | Select-Object -Last 12)
                             }
-                        } catch { Write-UiError ("about progress read failed: " + $_.Exception.Message) }
+                        } catch {
+                            # The updater writes the log while we read it, so a tick
+                            # can hit a sharing violation. That is not an error the
+                            # user needs in the log file: remember it once per run.
+                            if (-not $dlg.Tag.LogReadWarned) {
+                                $dlg.Tag.LogReadWarned = $true
+                                Write-UiError ("about progress read failed: " + $_.Exception.Message)
+                            }
+                        }
                         & $showLog $tailLines
                         $stageInfo = Get-UpdateStage -Lines $tailLines
                         $stepSource = 'github'
@@ -4140,7 +4258,7 @@ function Show-AboutWindow {
                         # like a failure.
                         if ($log -and (Test-Path -LiteralPath $log)) {
                             try {
-                                $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                                $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
                                 try {
                                     $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
                                     try { $out = $sr.ReadToEnd() } finally { $sr.Close() }
@@ -4149,7 +4267,7 @@ function Show-AboutWindow {
                         }
                         if ($errLog -and (Test-Path -LiteralPath $errLog)) {
                             try {
-                                $fs = [System.IO.File]::Open($errLog, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                                $fs = [System.IO.File]::Open($errLog, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
                                 try {
                                     $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
                                     try { $err = $sr.ReadToEnd() } finally { $sr.Close() }
@@ -4254,21 +4372,31 @@ function Show-AboutWindow {
           }
         }
     $link.Add_Click($runUpdate)
-    if ($cancelBtn) {
-        $cancelBtn.Add_Click({
-            if (-not $dlg -or -not $dlg.Tag -or -not $dlg.Tag.Running) { return }
-            $p = $dlg.Tag.Proc
-            if ($p) { try { $p.Kill() } catch { Write-UiError ("cancel kill failed: " + $_.Exception.Message) } }
-            $dlg.Tag.TimedOut = $true
-            if ($dlg.Tag.Timer) { try { $dlg.Tag.Timer.Stop() } catch { Write-UiError ("cancel timer stop failed: " + $_.Exception.Message) }; $dlg.Tag.Timer = $null }
-            $dlg.Tag.Running = $false
-            if ($link) { $link.IsEnabled = $true; $link.Visibility = 'Visible' }
-            if ($cancelBtn) { $cancelBtn.Visibility = 'Collapsed' }
-            & $setState 'Обновление отменено' 'Повторить'
-            & $setProgress -1
-            Add-DeviceLog 'About update: cancelled by user'
-        })
+    $cancelUpdate = {
+        if (-not $dlg -or -not $dlg.Tag -or -not $dlg.Tag.Running) { return }
+        $p = $dlg.Tag.Proc
+        if ($p) { try { $p.Kill() } catch { Write-UiError ("cancel kill failed: " + $_.Exception.Message) } }
+        $dlg.Tag.TimedOut = $true
+        if ($dlg.Tag.Timer) { try { $dlg.Tag.Timer.Stop() } catch { Write-UiError ("cancel timer stop failed: " + $_.Exception.Message) }; $dlg.Tag.Timer = $null }
+        $dlg.Tag.Running = $false
+        # Drop the updater's temp logs so a cancelled run leaves nothing behind.
+        if ($dlg.Tag.Log) { Remove-Item -LiteralPath $dlg.Tag.Log -Force -ErrorAction SilentlyContinue }
+        if ($dlg.Tag.ErrLog) { Remove-Item -LiteralPath $dlg.Tag.ErrLog -Force -ErrorAction SilentlyContinue }
+        $dlg.Tag.Proc = $null; $dlg.Tag.Log = $null; $dlg.Tag.ErrLog = $null
+        if ($link) { $link.IsEnabled = $true; $link.Visibility = 'Visible' }
+        if ($cancelBtn) { $cancelBtn.Visibility = 'Collapsed' }
+        & $setState 'Обновление отменено' 'Повторить'
+        & $setProgress -1
+        Add-DeviceLog 'About update: cancelled by user'
     }
+    if ($cancelBtn) { $cancelBtn.Add_Click($cancelUpdate) }
+    # Escape cancels a running update, otherwise it closes the window.
+    $dlg.Add_KeyDown({
+            param($s, $e)
+            if ($e.Key -ne [System.Windows.Input.Key]::Escape) { return }
+            $e.Handled = $true
+            if ($dlg.Tag -and $dlg.Tag.Running) { & $cancelUpdate } else { $dlg.Close() }
+        })
     # Keep the handler in the dialog tag: the kick timer below fires from a
     # nested event handler whose scope is gone by then, so a plain $runUpdate
     # lookup there returned an invalid object on every tick.
