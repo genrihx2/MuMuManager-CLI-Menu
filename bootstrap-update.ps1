@@ -95,7 +95,7 @@ if ($env:GITLAB_TOKEN) { $script:GitLabToken = $env:GITLAB_TOKEN.Trim() }
 if (-not $script:GitLabBaseUrl) { $script:GitLabBaseUrl = 'https://gitlab.com' }
 if (-not $script:GitLabProjectId) { $script:GitLabProjectId = 'mumumanager-cli/mumu-manager-cli-menu' }
 # Layero static host that serves the built release file set (dist/).
-if (-not (Test-Path variable:script:LayeroBaseUrl)) { $script:LayeroBaseUrl = 'https://mumumanager-cli-menu-main.layero.app' }
+if (-not (Test-Path variable:script:LayeroBaseUrl)) { $script:LayeroBaseUrl = 'https://mumumanager-cli-menu.layero.app' }
 $script:PreferredSource = $Source
 # Resolve the curl executable once: Windows ships curl.exe (Schannel), Linux
 # runners (Linux CI) only have `curl`. Production stays on curl.exe because
@@ -1485,7 +1485,7 @@ function Get-GitFlicUpdateBundle {
 
 # ── Layero source ────────────────────────────────────────────────────
 # The "layero.ru" option installs the release file set from the project's
-# static site on Layero (https://mumumanager-cli-menu-main.layero.app).
+# static site on Layero (https://mumumanager-cli-menu.layero.app).
 # The site is built from the repository by `npm run build` (layero.json):
 # dist/ holds the shipped files, .version and update-bundle.sha256. Same
 # gates as the GitLab bundle: every file present, .version == $scriptVer,
