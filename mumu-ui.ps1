@@ -4035,7 +4035,9 @@ function Show-AboutWindow {
         if ($actionText -and $prog) { $prog.Visibility = 'Collapsed'; $prog.IsIndeterminate = $false }
         # Show the cancel button only while an update is running.
         if ($cancelBtn) { $cancelBtn.Visibility = if ($actionText) { 'Collapsed' } else { 'Visible' } }
-        if ($dlg -and $dlg.Dispatcher) { $dlg.Dispatcher.Invoke([Action] { }, 'Background') }
+        # Paint without blocking the tick: a synchronous Invoke at Background
+        # priority could deadlock with the running timer tick.
+        if ($dlg -and $dlg.Dispatcher) { $null = $dlg.Dispatcher.BeginInvoke([Action] { }, 'Background') }
     }
 
     # $null = indeterminate (work started, no count yet), -1 = hide,
