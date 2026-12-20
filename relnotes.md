@@ -142,6 +142,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.137 (2026-12-20)
+
+- Tests: added real WPF rendering test for settings ComboBox text visibility; fixed PSScriptAnalyzer errors (BOM, empty catch blocks).
+- CI: merged dependency bumps (github-actions group, disk 1.12.1->1.21.1).
+
 ## v10.4.136 (2026-12-20)
 
 - Fix: Sync-BridgeModeToCustomerConfig now reliably sets network_bridge_opened and bridge_mode.

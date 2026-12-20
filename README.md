@@ -285,6 +285,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.137 (20.12.2026)
+
+- Tests: added real WPF rendering test for settings ComboBox text visibility; fixed PSScriptAnalyzer errors (BOM, empty catch blocks).
+- CI: merged dependency bumps (github-actions group, disk 1.12.1->1.21.1).
+
+**EN summary (v10.4.137):** Add real WPF render test for settings ComboBoxes; merge dependency bumps.
+
 ### v10.4.136 (20.12.2026)
 
 - Fix: Sync-BridgeModeToCustomerConfig reliably sets network_bridge_opened and bridge_mode.
@@ -1390,6 +1397,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.137 | 20.12.2026 | Tests: real WPF render test for settings ComboBoxes; dependency bumps |
 | v10.4.136 | 20.12.2026 | Fix: bridge mode sync to customer_config |
 | v10.4.135 | 20.12.2026 | UI: settings ComboBoxes use DarkCombo template, text visible |
 | v10.4.134 | 20.12.2026 | UI: settings ComboBoxes show selected value text |
