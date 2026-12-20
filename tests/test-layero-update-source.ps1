@@ -31,7 +31,7 @@ Describe 'bootstrap-update.ps1 Layero source' {
 
         $script:CurlExe = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' } elseif (Get-Command curl -CommandType Application -ErrorAction SilentlyContinue) { 'curl' } else { throw 'curl not found' }
         $script:CurlRetryArgs = @('--retry', '1', '--retry-delay', '1')
-        $script:LayeroBaseUrl = 'https://mumumanager-cli-menu.layero.app'
+        $script:LayeroBaseUrl = 'https://mumumanager-cli-menu-main.layero.app'
 
         # Fake built site content.
         $script:siteDir = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mocklayero-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -106,7 +106,7 @@ Describe 'bootstrap-update.ps1 Layero source' {
     }
 
     It 'accepts https URLs and loopback http, rejects remote http' {
-        Get-LayeroBaseUrl -BaseUrl 'https://mumumanager-cli-menu.layero.app/' | Should -Be 'https://mumumanager-cli-menu.layero.app'
+        Get-LayeroBaseUrl -BaseUrl 'https://mumumanager-cli-menu-main.layero.app/' | Should -Be 'https://mumumanager-cli-menu-main.layero.app'
         Get-LayeroBaseUrl -BaseUrl 'http://127.0.0.1:8080' | Should -Be 'http://127.0.0.1:8080'
         Get-LayeroBaseUrl -BaseUrl 'http://layero.example.com' | Should -Be ''
         Get-LayeroBaseUrl -BaseUrl 'ftp://layero.example.com' | Should -Be ''
@@ -144,7 +144,7 @@ Describe 'bootstrap-update.ps1 Layero source' {
         $raw = [System.IO.File]::ReadAllText($script:bootstrapPath)
         $raw | Should -Match "UpdateSource -eq 'layero'"
         $raw | Should -Match "PreferredSource -eq 'layero'"
-        $raw | Should -Match 'mumumanager-cli-menu\.layero\.app'
+        $raw | Should -Match 'mumumanager-cli-menu-main\.layero\.app'
         $raw | Should -Match 'function Get-LayeroUpdateBundle'
     }
 }
@@ -210,14 +210,14 @@ Describe 'mumu-ui.ps1 Layero source settings' {
         $script:UpdateSource | Should -Be 'layero'
     }
 
-    It 'Get-UpdateSourceLabel names layero.ru' {
-        Get-UpdateSourceLabel -Source 'layero' | Should -Be 'layero.ru'
+    It 'Get-UpdateSourceLabel names mumumanager-cli-menu-main.layero.app' {
+        Get-UpdateSourceLabel -Source 'layero' | Should -Be 'mumumanager-cli-menu-main.layero.app'
     }
 
-    It 'settings window offers layero.ru and Get-UpdateStage knows Layero downloads' {
+    It 'settings window offers mumumanager-cli-menu-main.layero.app and Get-UpdateStage knows Layero downloads' {
         $raw = [System.IO.File]::ReadAllText($script:uiPath)
-        $raw | Should -Match "cbSrc\.Items\.Add\('layero\.ru'\)"
+        $raw | Should -Match "cbSrc\.Items\.Add\('mumumanager-cli-menu-main\.layero\.app'\)"
         $raw | Should -Match "\`$script:UpdateSource -eq 'layero'"
-        (Get-UpdateStage -Lines @('  Downloading from Layero (https://mumumanager-cli-menu.layero.app) ...')).Stage | Should -Be 'Загрузка с Layero'
+        (Get-UpdateStage -Lines @('  Downloading from Layero (https://mumumanager-cli-menu-main.layero.app) ...')).Stage | Should -Be 'Загрузка с Layero'
     }
 }

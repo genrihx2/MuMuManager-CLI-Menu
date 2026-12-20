@@ -212,7 +212,7 @@ $script:LangStrings = @{
     UpdateSourceCdnHint = 'Обновление через CDN jsDelivr (быстрее при блокировках)'
     UpdateSourceGitflicHint = 'Обновление через gitflic.ru (зеркало)'
     UpdateSourceGitlabHint = 'Обновление с self-hosted GitLab (GitLab API)'
-    UpdateSourceLayeroHint = 'Обновление со статического сайта layero.ru (mumumanager-cli-menu.layero.app)'
+    UpdateSourceLayeroHint = 'Обновление с mumumanager-cli-menu-main.layero.app'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'Проект GitLab:'
     GitLabTokenLabel = 'Токен GitLab:'
@@ -325,7 +325,7 @@ $script:LangStrings = @{
     UpdateSourceCdnHint = 'Update via jsDelivr CDN (faster when blocked)'
     UpdateSourceGitflicHint = 'Update via gitflic.ru (mirror)'
     UpdateSourceGitlabHint = 'Update from self-hosted GitLab (GitLab API)'
-    UpdateSourceLayeroHint = 'Update from the static site on layero.ru (mumumanager-cli-menu.layero.app)'
+    UpdateSourceLayeroHint = 'Update from mumumanager-cli-menu-main.layero.app'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'GitLab project:'
     GitLabTokenLabel = 'GitLab token:'
@@ -544,7 +544,7 @@ function Get-UpdateSourceLabel {
     switch ($Source) {
         'cdn' { return 'CDN (jsDelivr)' }
         'gitflic' { return 'gitflic.ru' }
-        'layero' { return 'layero.ru' }
+        'layero' { return 'mumumanager-cli-menu-main.layero.app' }
         'gitlab' {
             $name = 'GitLab'
             try { if ($GitLabUrl) { $name = 'GitLab: ' + ([uri]$GitLabUrl).Host } } catch { Write-Debug "GitLab URL parse failed: $($_.Exception.Message)" }
@@ -673,7 +673,7 @@ function Show-AppSettingsWindow {
     $cbSrc.Items.Add('CDN (jsDelivr)') | Out-Null
     $cbSrc.Items.Add('gitflic.ru') | Out-Null
     $cbSrc.Items.Add('GitLab (self-hosted)') | Out-Null
-    $cbSrc.Items.Add('layero.ru') | Out-Null
+    $cbSrc.Items.Add('mumumanager-cli-menu-main.layero.app') | Out-Null
     $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'gitflic') { 2 } elseif ($script:UpdateSource -eq 'gitlab') { 3 } elseif ($script:UpdateSource -eq 'layero') { 4 } else { 0 }
     [System.Windows.Controls.Grid]::SetRow($cbSrc, 3)
     [System.Windows.Controls.Grid]::SetColumn($cbSrc, 1)
