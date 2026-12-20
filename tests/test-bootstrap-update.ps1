@@ -818,7 +818,7 @@ try {
         # instead of hitting the live API. The block must know the remote
         # version (plan says what WILL be installed) and must run before
         # the lock, backup and download loop - the first mutation points.
-        # The Depot and GitFlic sources have their own dry-run plans earlier
+        # The Layero, GitFlic and GitLab sources have their own dry-run plans earlier
         # in the file. Anchor every index on the GitHub path's release read,
         # not on the freshness check those mirrors now perform.
         $idxRemote = $bRaw.IndexOf('$releaseJson = Invoke-CurlGet "$apiBase/releases/latest"')
@@ -905,8 +905,8 @@ try {
     Assert-True -Name 'known GitHub IP list is present' -Condition ($bRaw -match "140\.82\.121\.6") -Detail 'known IP list missing'
     Assert-True -Name 'transport failure codes include 28 (timeout)' -Condition ($bRaw -match '@\(6, 7, 28, 35, 52, 55, 56\)') -Detail 'transport codes missing'
 
-    # ── T18: version floor for Depot and GitFlic ─────────────────────
-    Write-Host 'T18: Depot/GitFlic mirrors must not install older releases' -ForegroundColor Cyan
+    # ── T18: version floor for Layero, GitFlic and GitLab ────────────
+    Write-Host 'T18: GitFlic/GitLab mirrors must not install older releases' -ForegroundColor Cyan
     $mirrorFn = $ast.FindAll({
         param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Test-MirrorIsBehind'
@@ -926,10 +926,9 @@ try {
     Assert-True -Name 'newer mirror tag is not behind' -Condition (-not (Test-MirrorIsBehind -MirrorTag 'v10.4.107' -LatestTag 'v10.4.106')) -Detail 'newer tag was treated as behind'
     Assert-True -Name 'unknown mirror tag is not behind' -Condition (-not (Test-MirrorIsBehind -MirrorTag '' -LatestTag 'v10.4.106')) -Detail 'empty tag was treated as behind'
     Assert-True -Name 'unknown latest tag is not behind' -Condition (-not (Test-MirrorIsBehind -MirrorTag 'v10.4.106' -LatestTag '')) -Detail 'empty latest tag was treated as behind'
-    Assert-True -Name 'Depot checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$depotBundle\.Version -LatestTag \$latestTag') -Detail 'Depot freshness check missing'
     Assert-True -Name 'GitFlic checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$gitflicBundle\.Version -LatestTag \$latestTag') -Detail 'GitFlic freshness check missing'
     Assert-True -Name 'GitLab checks the version floor before install' -Condition ($bRaw -match 'Test-MirrorIsBehind -MirrorTag \$gitlabBundle\.Version -LatestTag \$latestTag') -Detail 'GitLab freshness check missing'
-    Assert-True -Name 'all mirrors fall back with the same refusal text' -Condition (([regex]::Matches($bRaw, 'Refusing to install an older version - using GitHub instead\.')).Count -eq 3) -Detail 'refusal text is missing from one mirror path'
+    Assert-True -Name 'all mirrors fall back with the same refusal text' -Condition (([regex]::Matches($bRaw, 'Refusing to install an older version - using GitHub instead\.')).Count -eq 2) -Detail 'refusal text is missing from one mirror path'
     Assert-True -Name 'GitFlic clone has no stale proxy helper calls' -Condition (-not ($bRaw -match 'Get-GitProxyArgs|Get-GitProxyUrl|Get-CurlProxyArgs')) -Detail 'removed proxy helper is still called'
 
     # ── T19: Get-GitFlicUpdateBundle with a fake git ──────────────────

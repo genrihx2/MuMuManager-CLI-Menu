@@ -75,9 +75,9 @@ if (-not $Source) {
         try {
             $sj = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
             if ($sj.UpdateSource -eq 'cdn') { $Source = 'cdn' }
-            elseif ($sj.UpdateSource -eq 'depot') { $Source = 'depot' }
             elseif ($sj.UpdateSource -eq 'gitflic') { $Source = 'gitflic' }
             elseif ($sj.UpdateSource -eq 'gitlab') { $Source = 'gitlab' }
+            elseif ($sj.UpdateSource -eq 'layero') { $Source = 'layero' }
             else { $Source = 'github' }
             if ($sj.GitLabUrl) { $script:GitLabBaseUrl = ([string]$sj.GitLabUrl).Trim() }
             if ($sj.GitLabProject) { $script:GitLabProjectId = ([string]$sj.GitLabProject).Trim() }
@@ -94,9 +94,11 @@ if ($env:GITLAB_TOKEN) { $script:GitLabToken = $env:GITLAB_TOKEN.Trim() }
 # Default GitLab repository (the project's GitLab mirror) when nothing is set.
 if (-not $script:GitLabBaseUrl) { $script:GitLabBaseUrl = 'https://gitlab.com' }
 if (-not $script:GitLabProjectId) { $script:GitLabProjectId = 'mumumanager-cli/mumu-manager-cli-menu' }
+# Layero static host that serves the built release file set (dist/).
+if (-not (Test-Path variable:script:LayeroBaseUrl)) { $script:LayeroBaseUrl = 'https://mumumanager-cli-menu-main.layero.app' }
 $script:PreferredSource = $Source
 # Resolve the curl executable once: Windows ships curl.exe (Schannel), Linux
-# runners (Depot CI) only have `curl`. Production stays on curl.exe because
+# runners (Linux CI) only have `curl`. Production stays on curl.exe because
 # Schannel handles the SSL-revocation probe; the test harness runs on file://
 # URLs where the transport does not matter.
 if (-not (Test-Path variable:script:CurlExe)) {
@@ -855,7 +857,7 @@ function Invoke-CurlGet {
 }
 
 # Latest published GitHub release tag, used as the version floor for the
-# Depot and GitFlic mirrors. A mirror can lag main; installing an older
+# Layero, GitFlic and GitLab mirrors. A mirror can lag main; installing an older
 # release from it would silently downgrade the install. Only the GitHub
 # release endpoint is authoritative here: the CDN .version can name the
 # next release before that release is published. Returns '' when GitHub
@@ -1150,7 +1152,7 @@ function Get-ExpectedHashes {
 }
 
 # ── Shared install steps (used by both update sources) ───────────────
-# The GitHub path and the Depot path end the same way: back up what is
+# The GitHub path ends the same way: back up what is
 # there, then place every new file. Keeping both steps here stops the two
 # sources from drifting apart.
 function Get-UpdateDestination {
@@ -1189,141 +1191,9 @@ function Backup-UpdateFiles {
     return $null
 }
 
-# ── Depot source ─────────────────────────────────────────────────────
-# The "depot.dev" option in the settings window installs from the CI
-# artifact that .depot/workflows/update-bundle.yml builds on every push to
-# main. The artifact is a ZIP of every shipped file plus
-# update-bundle.sha256, so the install stays hash-verified without calling
-# api.github.com. It needs the Depot CLI and an org token (.depot-tokens
-# store or DEPOT_TOKEN). Anything missing falls back to the GitHub path -
-# never to an unverified install.
-function Find-DepotExe {
-    $cmd = Get-Command -Name 'depot' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($cmd -and $cmd.Source) { return $cmd.Source }
-    $candidates = @((Join-Path $env:LOCALAPPDATA 'Depot\depot.exe'), (Join-Path $env:ProgramFiles 'Depot\depot.exe'), 'C:\Tools\Depot\depot.exe')
-    if ($env:DEPOT_EXE) { $candidates = @($env:DEPOT_EXE) + $candidates }
-    foreach ($c in $candidates) {
-        if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { return $c }
-    }
-    return ''
-}
-
-function Get-DepotTokenForUpdate {
-    # Env first (CI / one-off runs), then the built-in [DT] DPAPI store in
-    # mumu-menu.ps1. The store functions are extracted by AST (never dot-source
-    # the whole menu - it would start the interactive loop).
-    if ($env:DEPOT_TOKEN) { return $env:DEPOT_TOKEN }
-    $menuFile = Join-Path $PSScriptRoot 'mumu-menu.ps1'
-    if (-not (Test-Path -LiteralPath $menuFile -PathType Leaf)) { return '' }
-    try {
-        $tokens = $null; $errs = $null
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($menuFile, [ref]$tokens, [ref]$errs)
-        $names = @('Get-DepotTokenStorePath', 'ConvertTo-DepotBytes', 'ConvertFrom-DepotBytes', 'Protect-DepotBytes', 'Unprotect-DepotBytes', 'Save-DepotTokenStore', 'Load-DepotTokenStore', 'Get-DepotToken')
-        foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
-            if ($names -contains $fn.Name) { . ([ScriptBlock]::Create($fn.Extent.Text)) }
-        }
-        foreach ($assign in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
-            if ($assign.Left.Extent.Text -match 'DepotTokenMetadata') { & ([ScriptBlock]::Create($assign.Extent.Text)) }
-        }
-        $t = Get-DepotToken -Type 'org-token' -ErrorAction SilentlyContinue
-        if ($t) { return $t }
-    } catch { Write-Debug "Depot token store read failed: $($_.Exception.Message)" }
-    return ''
-}
-
 function Get-FileSha256 {
     param([string]$Path)
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
-}
-
-# Returns @{ Dir = <extracted bundle>; Version = <.version> } or $null.
-# Every file is checked against update-bundle.sha256 byte for byte (the
-# manifest is written by sha256sum in CI), so a truncated or swapped
-# artifact is rejected before anything on disk is touched.
-function Get-DepotUpdateBundle {
-    param([string[]]$Files, [string]$DepotRepo)
-    $depotExe = Find-DepotExe
-    if (-not $depotExe) {
-        Write-Host '  Depot CLI not found - install it from https://github.com/depot/cli/releases or set DEPOT_EXE.' -ForegroundColor Yellow
-        return $null
-    }
-    $depotToken = Get-DepotTokenForUpdate
-    if (-not $depotToken) {
-        Write-Host '  No Depot token - save one with [DT] in the menu, or set DEPOT_TOKEN.' -ForegroundColor Yellow
-        return $null
-    }
-    $oldToken = $env:DEPOT_TOKEN
-    $env:DEPOT_TOKEN = $depotToken
-    try {
-        Write-Host '  Looking for the update bundle in Depot CI...' -ForegroundColor DarkGray
-        # Workflow list, not run list: the run list JSON has no ref field, so
-        # a main-only filter there skipped every run. The Update bundle
-        # workflow itself only runs on pushes to main, so its finished push
-        # runs are the right source. The path check keeps a renamed or
-        # unrelated workflow out.
-        $wfRaw = & $depotExe ci workflow list --repo $DepotRepo --name 'Update bundle' --status finished --trigger push -n 15 --output json
-        if ($LASTEXITCODE -ne 0 -or -not $wfRaw) { Write-Host '  Depot workflow list failed.' -ForegroundColor Yellow; return $null }
-        # Native output arrives as one string per line. Join it back before
-        # ConvertFrom-Json: piping an array into it yields a single object and
-        # every run_id hides inside that object (seen as "14 args" errors).
-        $wfText = [string]::Join("`n", [string[]]$wfRaw)
-        $wfParsed = $wfText | ConvertFrom-Json
-        $workflows = @($wfParsed)
-        foreach ($wf in $workflows) {
-            if (-not $wf.run_id -or $wf.run_id -isnot [string]) { continue }
-            if ([System.IO.Path]::GetFileName([string]$wf.workflow_path) -ne 'update-bundle.yml') { continue }
-            $artRaw = & $depotExe ci artifacts list $wf.run_id --output json
-            if ($LASTEXITCODE -ne 0 -or -not $artRaw) { continue }
-            $artText = [string]::Join("`n", [string[]]$artRaw)
-            $artParsed = $artText | ConvertFrom-Json
-            $arts = @($artParsed.artifacts)
-            $art = $arts | Where-Object { $_.name -eq 'update-bundle' } | Select-Object -First 1
-            if (-not $art) { continue }
-
-            $workDir = Join-Path $env:TEMP ('mumu-depot-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
-            New-Item -ItemType Directory -Path $workDir -Force | Out-Null
-            $zip = Join-Path $workDir 'update-bundle.zip'
-            & $depotExe ci artifacts download $art.artifact_id --output-file $zip | Out-Null
-            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $zip -PathType Leaf)) {
-                Write-Host '  Depot artifact download failed.' -ForegroundColor Yellow
-                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
-                return $null
-            }
-            Expand-Archive -LiteralPath $zip -DestinationPath $workDir -Force
-
-            $manifest = Join-Path $workDir 'update-bundle.sha256'
-            if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
-                Write-Host '  Depot bundle has no manifest - rejected.' -ForegroundColor Red
-                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
-                return $null
-            }
-            $expected = @{}
-            foreach ($line in (Get-Content -LiteralPath $manifest)) {
-                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$matches[2].Trim()] = $matches[1].ToLowerInvariant() }
-            }
-            $bad = @()
-            foreach ($f in @($Files) + @('.version')) {
-                $p = Join-Path $workDir $f
-                if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { $bad += "$f missing"; continue }
-                if (-not $expected.ContainsKey($f)) { $bad += "$f not in manifest"; continue }
-                if ((Get-FileSha256 -Path $p) -ne $expected[$f]) { $bad += "$f hash mismatch" }
-            }
-            if ($bad.Count -gt 0) {
-                Write-Host ('  Depot bundle rejected: ' + ($bad -join ', ')) -ForegroundColor Red
-                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
-                return $null
-            }
-            $ver = (Get-Content -LiteralPath (Join-Path $workDir '.version') -Raw).Trim()
-            return @{ Dir = $workDir; Version = $ver }
-        }
-        Write-Host '  No update bundle artifact in the last 15 Depot push runs.' -ForegroundColor Yellow
-        return $null
-    } catch {
-        Write-Host "  Depot bundle fetch failed: $($_.Exception.Message)" -ForegroundColor Yellow
-        return $null
-    } finally {
-        $env:DEPOT_TOKEN = $oldToken
-    }
 }
 
 # ── GitFlic source ───────────────────────────────────────────────────
@@ -1335,7 +1205,7 @@ function Get-DepotUpdateBundle {
 # every shipped file must be present, .version must be well-formed and
 # match mumu-menu.ps1's own $scriptVer, and when the synced repository
 # carries update-bundle.sha256 every file must also match it byte for
-# byte (same manifest format as the Depot bundle). Without a manifest the
+# byte (same manifest format as the Layero bundle). Without a manifest the
 # integrity proof is TLS to gitflic.ru plus git's own object hashing
 # during checkout. Anonymous clone first; the saved deploy token ([GF]
 # store type deploy-token, or GITFLIC_DEPLOY_TOKEN) is only a rescue
@@ -1613,77 +1483,165 @@ function Get-GitFlicUpdateBundle {
     }
 }
 
-if ($PreferredSource -eq 'depot') {
+# ── Layero source ────────────────────────────────────────────────────
+# The "layero.ru" option installs the release file set from the project's
+# static site on Layero (https://mumumanager-cli-menu-main.layero.app).
+# The site is built from the repository by `npm run build` (layero.json):
+# dist/ holds the shipped files, .version and update-bundle.sha256. Same
+# gates as the GitLab bundle: every file present, .version == $scriptVer,
+# manifest match when update-bundle.sha256 is served.
+function Get-LayeroBaseUrl {
+    # https for any host; plain http only for loopback (local emulation).
+    param([string]$BaseUrl = $script:LayeroBaseUrl)
+    if (-not $BaseUrl) { return '' }
+    $b = $BaseUrl.Trim().TrimEnd('/')
+    if ($b -match '^https://[^\s''"<>]+$') { return $b }
+    if ($b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/[^\s''"<>]*)?$') { return $b } # DevSkim: ignore DS137138,DS162092
+    return ''
+}
+
+function Get-LayeroUpdateBundle {
+    param([string[]]$Files, [string]$BaseUrl = $script:LayeroBaseUrl)
+    $base = Get-LayeroBaseUrl -BaseUrl $BaseUrl
+    if (-not $base) {
+        Write-Host '  Layero URL is missing or not https (http is allowed only for localhost) - rejected.' -ForegroundColor Yellow
+        return $null
+    }
+    $workDir = Join-Path $env:TEMP ('mumu-layero-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+    try {
+        Write-Host "  Downloading from Layero ($base) ..." -ForegroundColor DarkGray
+        $wanted = @($Files) + @('.version', 'update-bundle.sha256')
+        foreach ($f in $wanted) {
+            $dest = Join-Path $workDir $f
+            $url = "$base/$f"
+            $curlArgs = @('-sS', '--fail', '--connect-timeout', '10', '--max-time', '30') + @($script:CurlRetryArgs)
+            if ($url -match '^https://') { $curlArgs += @('--proto', '=https', '--proto-redir', '=https') }
+            $curlArgs += @('-o', $dest)
+            $null = & $script:CurlExe @curlArgs -- $url
+            if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue }
+        }
+        $missing = @($Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $workDir $_) -PathType Leaf) })
+        if ($missing.Count -gt 0) {
+            Write-Host ('  Layero bundle incomplete (missing: ' + ($missing -join ', ') + ') - rejected.') -ForegroundColor Yellow
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $ver = ''
+        if (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf) {
+            $ver = (Get-Content -LiteralPath (Join-Path $workDir '.version') -Raw).Trim()
+        }
+        if ($ver -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            Write-Host "  Layero .version is malformed ('$ver') - rejected." -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $menuText = [System.IO.File]::ReadAllText((Join-Path $workDir 'mumu-menu.ps1'))
+        $cloneVer = ''
+        foreach ($line in ($menuText -split "`n" | Select-Object -First 320)) {
+            if ($line -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $cloneVer = $Matches[1]; break }
+        }
+        if (-not $cloneVer -or (('v' + $cloneVer) -ne $ver)) {
+            Write-Host "  Layero content version ($cloneVer) does not match its .version marker ($ver) - rejected." -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $manifest = Join-Path $workDir 'update-bundle.sha256'
+        if (Test-Path -LiteralPath $manifest -PathType Leaf) {
+            $expected = @{}
+            foreach ($line in (Get-Content -LiteralPath $manifest)) {
+                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$matches[2].Trim()] = $matches[1].ToLowerInvariant() }
+            }
+            $bad = @()
+            foreach ($f in @($Files) + @('.version')) {
+                if (-not $expected.ContainsKey($f)) { $bad += "$f not in manifest"; continue }
+                if ((Get-FileSha256 -Path (Join-Path $workDir $f)) -ne $expected[$f]) { $bad += "$f hash mismatch" }
+            }
+            if ($bad.Count -gt 0) {
+                Write-Host ('  Layero bundle rejected: ' + ($bad -join ', ')) -ForegroundColor Red
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                return $null
+            }
+        }
+        return @{ Dir = $workDir; Version = $ver }
+    } catch {
+        Write-Host "  Layero bundle fetch failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+        return $null
+    }
+}
+
+if ($PreferredSource -eq 'layero') {
     $versionPath = Join-Path $TargetDir '.version'
     $localVerEarly = ''
     if (Test-Path -LiteralPath $versionPath -PathType Leaf) {
         try { $localVerEarly = (Get-Content -LiteralPath $versionPath -Raw).Trim() } catch { Write-Debug "Version file read failed: $($_.Exception.Message)" }
     }
-    $depotBundle = $null
+    $layeroBundle = $null
     if ($NoVerify) {
-        Write-Host '  -NoVerify does not apply to the Depot source (the manifest is the only check) - using GitHub.' -ForegroundColor Yellow
+        Write-Host '  -NoVerify does not apply to the Layero source (download + version check is the check) - using GitHub.' -ForegroundColor Yellow
     } else {
-        $depotBundle = Get-DepotUpdateBundle -Files $files -DepotRepo $repo
+        $layeroBundle = Get-LayeroUpdateBundle -Files $files
     }
-    if ($depotBundle) {
+    if ($layeroBundle) {
         $latestTag = Get-LatestGitHubTag
         if (-not $latestTag) {
-            Write-Host '  Could not check the latest GitHub release - installing the Depot bundle without a freshness check.' -ForegroundColor Yellow
-        } elseif (Test-MirrorIsBehind -MirrorTag $depotBundle.Version -LatestTag $latestTag) {
-            Write-Host "  Depot bundle is $($depotBundle.Version), but the latest GitHub release is $latestTag." -ForegroundColor Yellow
+            Write-Host '  Could not check the latest GitHub release - installing the Layero bundle without a freshness check.' -ForegroundColor Yellow
+        } elseif (Test-MirrorIsBehind -MirrorTag $layeroBundle.Version -LatestTag $latestTag) {
+            Write-Host "  Layero bundle is $($layeroBundle.Version), but the latest GitHub release is $latestTag." -ForegroundColor Yellow
             Write-Host '  Refusing to install an older version - using GitHub instead.' -ForegroundColor Yellow
-            Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
-            $depotBundle = $null
+            Remove-Item -LiteralPath $layeroBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            $layeroBundle = $null
         }
     }
-    if (-not $depotBundle) {
-        Write-Host '  Depot source unavailable - using GitHub instead.' -ForegroundColor Yellow
+    if (-not $layeroBundle) {
+        Write-Host '  Layero source unavailable - using GitHub instead.' -ForegroundColor Yellow
     } else {
-        $depotTag = $depotBundle.Version
-        $depotMissing = @($files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $TargetDir $_) -PathType Leaf) })
+        $layeroTag = $layeroBundle.Version
+        $layeroMissing = @($files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $TargetDir $_) -PathType Leaf) })
         if ($WhatIf) {
             Write-Host ''
-            Write-Host '=== Dry-run: Depot update plan (nothing was downloaded or changed) ===' -ForegroundColor Cyan
-            Write-Host "  Action:    $localVerEarly -> $depotTag" -ForegroundColor White
+            Write-Host '=== Dry-run: Layero update plan (nothing was downloaded or changed) ===' -ForegroundColor Cyan
+            Write-Host "  Action:    $localVerEarly -> $layeroTag" -ForegroundColor White
             Write-Host "  Target:    $TargetDir"
             Write-Host "  Files:     $($files -join ', ')"
-            Write-Host '  Source:    Depot CI artifact update-bundle, every file checked against update-bundle.sha256' -ForegroundColor DarkGray
-            Write-Host "  .version:  would be set to $depotTag" -ForegroundColor DarkGray
+            Write-Host "  Source:    Layero static site ($script:LayeroBaseUrl), completeness + version consistency checked" -ForegroundColor DarkGray
+            Write-Host "  .version:  would be set to $layeroTag" -ForegroundColor DarkGray
             Write-Host ''
             Write-Host 'Run without -WhatIf to apply.' -ForegroundColor Green
-            Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $layeroBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
             exit 0
         }
-        if ($depotTag -eq $localVerEarly -and -not $Force -and $depotMissing.Count -eq 0) {
+        if ($layeroTag -eq $localVerEarly -and -not $Force -and $layeroMissing.Count -eq 0) {
             Write-Host "  Up to date ($localVerEarly) - nothing to download." -ForegroundColor Green
             Write-Host '  Use -Force to re-download anyway.' -ForegroundColor DarkGray
-            Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $layeroBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
             exit 0
         }
         if (-not (New-UpdateLock -Dir $TargetDir)) { exit 1 }
         try {
             $null = Backup-UpdateFiles -UpdateFiles $files -TargetDir $TargetDir
             Write-Host "  Local:  $localVerEarly" -ForegroundColor DarkGray
-            Write-Host "  Depot:  $depotTag" -ForegroundColor Green
-            $depotOk = 0
+            Write-Host "  Layero: $layeroTag" -ForegroundColor Green
+            $layeroOk = 0
             foreach ($f in $files) {
-                $null = Install-UpdateFile -Source (Join-Path $depotBundle.Dir $f) -Name $f -TargetDir $TargetDir
+                $null = Install-UpdateFile -Source (Join-Path $layeroBundle.Dir $f) -Name $f -TargetDir $TargetDir
                 Write-Host "  $f" -ForegroundColor Yellow -NoNewline
-                Write-Host '  OK  (hash OK)' -ForegroundColor Green
-                $depotOk++
+                Write-Host '  OK  (Layero site verified)' -ForegroundColor Green
+                $layeroOk++
             }
-            [System.IO.File]::WriteAllText($versionPath, $depotTag, (New-Object System.Text.UTF8Encoding($false)))
-            Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $depotTag -Detail "$depotOk file(s) from the Depot CI bundle"
-            if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $depotTag) {
-                Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $depotTag." -ForegroundColor Green
+            [System.IO.File]::WriteAllText($versionPath, $layeroTag, (New-Object System.Text.UTF8Encoding($false)))
+            Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $layeroTag -Detail "$layeroOk file(s) from the Layero site ($script:LayeroBaseUrl)"
+            if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $layeroTag) {
+                Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $layeroTag." -ForegroundColor Green
             } elseif (Test-Path -LiteralPath (Join-Path $TargetDir 'bootstrap-update.ps1.new')) {
                 Write-Host '  Updater .new saved (file busy) - the menu will apply it at startup.' -ForegroundColor Yellow
             }
-            Write-Host "Done: $depotOk file(s) updated to $depotTag (source: Depot CI)" -ForegroundColor Green
+            Write-Host "Done: $layeroOk file(s) updated to $layeroTag (source: layero.ru)" -ForegroundColor Green
             Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
         } finally {
             Remove-UpdateLock -Dir $TargetDir
-            Remove-Item -LiteralPath $depotBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $layeroBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
         }
         exit 0
     }

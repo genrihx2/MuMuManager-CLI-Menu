@@ -3177,7 +3177,7 @@ Describe 'curl argument-array audit (v1.22.4): no string-built cmd /c curl remai
         $code = (($src -split "`r?`n") | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
         ([regex]::Matches($code, [regex]::Escape('cmd /c'))).Count | Should -Be 0
         # every curl launch goes through splatted arrays (curl.exe on Windows,
-        # or the portable $script:CurlExe resolver on Linux/Depot runners)
+        # or the portable $script:CurlExe resolver on Linux runners)
         $arrayLaunches = ([regex]::Matches($code, [regex]::Escape('& curl.exe @'))).Count + ([regex]::Matches($code, [regex]::Escape('& $script:CurlExe @'))).Count
         $arrayLaunches | Should -BeGreaterThan 0
         # no direct curl call with inline string interpolation of retry options
@@ -6524,46 +6524,27 @@ Describe 'Play certification check (Get-PlayCertificationInfo)' {
     }
 }
 
-Describe 'Built-in Depot/Archil token managers (no companion files)' {
+Describe 'Built-in Archil token manager (no companion files)' {
     BeforeAll {
-        foreach ($n in @('Protect-DepotBytes', 'Unprotect-DepotBytes', 'Protect-ArchilBytes', 'Unprotect-ArchilBytes', 'Show-DepotTokenMenu', 'Show-ArchilTokenMenu', 'Get-DepotTokenStorePath', 'Get-ArchilTokenStorePath', 'Save-DepotTokenStore', 'Load-DepotTokenStore', 'Save-ArchilTokenStore', 'Load-ArchilTokenStore', 'Store-DepotToken', 'Get-DepotToken', 'Test-DepotToken', 'Remove-DepotToken', 'Store-ArchilToken', 'Get-ArchilToken', 'Test-ArchilToken', 'Remove-ArchilToken')) {
+        foreach ($n in @('Protect-ArchilBytes', 'Unprotect-ArchilBytes', 'Show-ArchilTokenMenu', 'Get-ArchilTokenStorePath', 'Save-ArchilTokenStore', 'Load-ArchilTokenStore', 'Store-ArchilToken', 'Get-ArchilToken', 'Test-ArchilToken', 'Remove-ArchilToken')) {
             $f = $script:ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $n }, $true) | Select-Object -First 1
             $f | Should -Not -BeNullOrEmpty -Because "built-in manager must define $n"
             . ([scriptblock]::Create($f.Extent.Text))
         }
         foreach ($assign in $script:ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
-            if ($assign.Left.Extent.Text -match 'DepotTokenMetadata|ArchilTokenMetadata') { & ([ScriptBlock]::Create($assign.Extent.Text)) }
+            if ($assign.Left.Extent.Text -match 'ArchilTokenMetadata') { & ([ScriptBlock]::Create($assign.Extent.Text)) }
         }
     }
 
     It 'no companion loader remains in mumu-menu.ps1 (single-file copy works)' {
         $raw = [System.IO.File]::ReadAllText($script:menuPath)
-        $raw | Should -Not -Match 'Join-Path \$ScriptDir ''depot-token\.ps1'''
         $raw | Should -Not -Match 'Join-Path \$ScriptDir ''archil-token\.ps1'''
         $raw | Should -Not -Match 'Test-TokenCompanionLoaded'
         $raw | Should -Not -Match 'not found next to mumu-menu\.ps1'
     }
 
-    It 'Depot store path is .depot-tokens\\tokens.dpapi next to the script' {
-        Get-DepotTokenStorePath | Should -Match '\.depot-tokens[\\/]+tokens\.dpapi$'
-    }
-
     It 'Archil store path is .archil-tokens\\tokens.dpapi next to the script' {
         Get-ArchilTokenStorePath | Should -Match '\.archil-tokens[\\/]+tokens\.dpapi$'
-    }
-
-    It 'Depot round-trip: save then read back the same value' {
-        $dir = Join-Path $env:TEMP ('mumu-depot-test-' + [Guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        try {
-            $path = Join-Path $dir 'tokens.dpapi'
-            $cipher = Protect-DepotBytes -Data ([System.Text.Encoding]::UTF8.GetBytes('test-org-token-value'))
-            Save-DepotTokenStore -TokensByKey @{ 'org-token' = @{ Label = 'Depot organization token'; Cipher = $cipher } } -Path $path
-            $loaded = Load-DepotTokenStore -Path $path
-            [System.Text.Encoding]::UTF8.GetString((Unprotect-DepotBytes -Data $loaded['org-token'].Cipher)) | Should -Be 'test-org-token-value'
-            $rawText = [System.IO.File]::ReadAllBytes($path) -join ','
-            $rawText | Should -Not -Match 'test-org-token-value'
-        } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     It 'Archil round-trip: save then read back the same value' {
@@ -7034,16 +7015,16 @@ Describe 'UpdateSource handling (mumu-menu.ps1)' {
         Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'cdn'
         Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
     }
-    It 'reads depot from settings' {
-        $p = Join-Path ([IO.Path]::GetTempPath()) "us-depot-$([guid]::NewGuid()).json"
-        Set-Content -LiteralPath $p -Value '{"UpdateSource":"depot"}' -Encoding UTF8
-        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'depot'
-        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
-    }
     It 'reads gitflic from settings' {
         $p = Join-Path ([IO.Path]::GetTempPath()) "us-gitflic-$([guid]::NewGuid()).json"
         Set-Content -LiteralPath $p -Value '{"UpdateSource":"gitflic"}' -Encoding UTF8
         Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'gitflic'
+        Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    }
+    It 'reads layero from settings' {
+        $p = Join-Path ([IO.Path]::GetTempPath()) "us-layero-$([guid]::NewGuid()).json"
+        Set-Content -LiteralPath $p -Value '{"UpdateSource":"layero"}' -Encoding UTF8
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'layero'
         Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
     }
     It 'falls back to github on unknown or corrupt value' {

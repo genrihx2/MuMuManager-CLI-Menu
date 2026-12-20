@@ -7,7 +7,6 @@
 # Environment:
 #   GH_TOKEN      GitHub token (required)
 #   REPO          owner/repo (required)
-#   DEPOT_TOKEN   Depot token (optional; Depot mirror skipped if absent)
 #   GITHUB_RUN_ID GitHub run id (optional; used in issue body)
 
 set -u
@@ -26,7 +25,6 @@ SOURCE_ONLY="${SOURCE_ONLY:-0}"
 # ---- fail-fast on missing inputs ----
 : "${GH_TOKEN:?GH_TOKEN is required}"
 : "${REPO:?REPO is required}"
-DEPOT_TOKEN="${DEPOT_TOKEN:-}"
 GITHUB_RUN_ID="${GITHUB_RUN_ID:-unknown}"
 
 TITLE='[mirror-audit] Mirror lag or missing sync secret'
@@ -126,30 +124,7 @@ fi
 
 # ---- main audit ----
 
-# Depot requires a token even for a read-only ls-remote
-# (unauthenticated requests get HTTP 401 "metadata API credential
-# required"). Use the same token form as sync-depot.yml.
-DEPOT_URL='https://26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu'
-DEPOT_AVAILABLE=1
-if [ -n "${DEPOT_TOKEN:-}" ]; then
-  DEPOT_URL="https://x-token:${DEPOT_TOKEN}@26bkgsgx5k.code.depot.dev/genrihx2/MuMuManager-CLI-Menu"
-  depot_out="$(GIT_TERMINAL_PROMPT=0 git ls-remote "$DEPOT_URL" refs/heads/main 2>&1)" && depot_ok=1 || depot_ok=0
-  if [ "$depot_ok" -ne 1 ]; then
-    case "$depot_out" in
-      *"403"*|*"401"*|*expiredTrial*)
-        # The Depot organization status may be expired or the token rejected.
-        # Sync skips this case, so the audit notes it instead of failing.
-        DEPOT_AVAILABLE=0
-        notes+=("Depot: unavailable (HTTP 401/403; token rejected or organization status expired); sync skipped")
-        ;;
-    esac
-  fi
-fi
-if [ "$DEPOT_AVAILABLE" = "1" ]; then
-  check_mirror 'Depot' "$DEPOT_URL" 'refs/heads/main'
-fi
 check_mirror 'GitFlic' 'https://gitflic.ru/project/kinfe331/mumumanager-cli-menu.git' 'refs/heads/master'
-check_sync_secret 'sync-depot.yml' 'Depot'
 check_sync_secret 'sync-gitflic.yml' 'GitFlic'
 check_sync_secret 'sync-gitlab.yml' 'GitLab'
 
@@ -254,7 +229,7 @@ body="$(mktemp)"
   echo "## Mirror audit"
   echo
   if [ "${#problems[@]}" -eq 0 ]; then
-    echo "**Status: CLEAN** - GitHub, Depot, GitFlic, and the CDN mirror agree."
+    echo "**Status: CLEAN** - GitHub, GitFlic, and the CDN mirror agree."
   else
     echo "**Status: ${#problems[@]} PROBLEM(S)**"
     echo
@@ -302,7 +277,7 @@ if [ -n "$existing" ]; then
   if [ "$DRY_RUN" = "1" ]; then
     echo "DRY RUN: would close issue #$existing"
   else
-    gh issue comment "$existing" --repo "$REPO" --body "The mirror audit is clean again. GitHub, Depot, GitFlic, and the CDN mirror agree at \`$MAIN_SHA\`." || true
+    gh issue comment "$existing" --repo "$REPO" --body "The mirror audit is clean again. GitHub, GitFlic, and the CDN mirror agree at \`$MAIN_SHA\`." || true
     gh issue close "$existing" --repo "$REPO" || true
     echo "Closed issue #$existing"
   fi

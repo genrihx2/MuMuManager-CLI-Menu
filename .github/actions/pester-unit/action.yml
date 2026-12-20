@@ -58,7 +58,7 @@ runs:
         Write-Host "engine=$exe pester=$env:PESTER_VERSION dir=$dir"
 
     # Prepare the private Pester copy once, with pwsh. The module is fetched
-    # from NuGet (PSGallery blocks the Depot runner IP range with 403) and
+    # from NuGet (PSGallery blocks the runner IP range with 403) and
     # extracted into $PESTER_DIR\Pester. PESTER_VERSION comes from the input
     # context; PESTER_DIR flows through GITHUB_ENV from step 1.
     - shell: pwsh
@@ -68,7 +68,7 @@ runs:
       run: |
         $ErrorActionPreference = 'Stop'
         if (Test-Path -LiteralPath (Join-Path $env:PESTER_DIR 'Pester\Pester.psd1')) { Write-Host 'Pester already saved'; return }
-        # PSGallery blocks the Depot runner IP range (403), so fetch the
+        # PSGallery blocks the runner IP range (403), so fetch the
         # pinned module from NuGet instead. The nupkg ships the module files
         # under tools/, which we extract straight into $PESTER_DIR\Pester.
         New-Item -ItemType Directory -Path $env:PESTER_DIR -Force | Out-Null

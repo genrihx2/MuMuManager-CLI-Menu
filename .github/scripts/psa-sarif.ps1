@@ -45,8 +45,8 @@ $diagnostics = @()
 $skipped = @()
 foreach ($file in $files) {
     # PSScriptAnalyzer 1.25 throws "Object reference not set to an instance of
-    # an object" on a file now and then (seen on depot-token.ps1 on the
-    # runner, and it passes when run again). One retry clears that; a file
+    # an object" on a file now and then (seen on the runner, and it passes
+    # when run again). One retry clears that; a file
     # that still throws is skipped with a warning instead of killing the
     # scan, because one bad file must not block the SARIF of all the others.
     for ($attempt = 1; $attempt -le 2; $attempt++) {

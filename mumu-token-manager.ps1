@@ -4,10 +4,10 @@
     MuMu Manager - Token Manager (WPF window).
 
 .DESCRIPTION
-    Stores and removes tokens used by MuMu Manager: GitHub, GitLab, Depot
-    (org/project/pull) and Archil (api-key/mount-token). Tokens use the same
-    DPAPI stores as mumu-menu.ps1, so values are shared between this window
-    and the console menu. Plaintext is never written to disk.
+    Stores and removes tokens used by MuMu Manager: GitHub, GitLab, and
+    Archil (api-key/mount-token). Tokens use the same DPAPI stores as
+    mumu-menu.ps1, so values are shared between this window and the console
+    menu. Plaintext is never written to disk.
 
 .EXAMPLE
     pwsh -NoProfile -STA -File mumu-token-manager.ps1
@@ -21,7 +21,7 @@ Add-Type -AssemblyName PresentationFramework
 $script:BaseDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $script:GitHubTokenFile = Join-Path $script:BaseDir '.github-token.dpapi'
 $script:GitLabStorePath = Join-Path $script:BaseDir '.gitlab-tokens\tokens.dpapi'
-$script:DepotStorePath = Join-Path $script:BaseDir '.depot-tokens\tokens.dpapi'
+
 $script:ArchilStorePath = Join-Path $script:BaseDir '.archil-tokens\tokens.dpapi'
 
 function Protect-Bytes {
@@ -74,9 +74,6 @@ function Write-TokenStore {
 $script:TokenSpecs = [ordered]@{}
 $script:TokenSpecs['github'] = @{ Kind = 'github'; Label = 'Токен GitHub'; Hint = 'Персональный токен доступа (ghp_/github_pat_/gho_).'; Path = $script:GitHubTokenFile }
 $script:TokenSpecs['api-token'] = @{ Kind = 'blob'; Label = 'Токен доступа GitLab'; Hint = 'Токен с областью api или read_api.'; Path = $script:GitLabStorePath }
-$script:TokenSpecs['org-token'] = @{ Kind = 'blob'; Label = 'Токен организации Depot'; Hint = 'Значение для DEPOT_TOKEN.'; Path = $script:DepotStorePath }
-$script:TokenSpecs['project-token'] = @{ Kind = 'blob'; Label = 'Токен проекта Depot'; Hint = 'Токен в рамках проекта.'; Path = $script:DepotStorePath }
-$script:TokenSpecs['pull-token'] = @{ Kind = 'blob'; Label = 'Токен pull Depot'; Hint = 'Токен только для чтения реестра.'; Path = $script:DepotStorePath }
 $script:TokenSpecs['api-key'] = @{ Kind = 'blob'; Label = 'Ключ API Archil'; Hint = 'Начинается с "key-".'; Path = $script:ArchilStorePath }
 $script:TokenSpecs['mount-token'] = @{ Kind = 'blob'; Label = 'Токен монтирования Archil'; Hint = 'Часто начинается с "adt_".'; Path = $script:ArchilStorePath }
 
@@ -264,8 +261,6 @@ New-TokenRow -Parent $sec -Type 'github'
 $sec = New-Section -Header 'GitLab'
 New-TokenRow -Parent $sec -Type 'api-token'
 
-$sec = New-Section -Header 'Depot'
-foreach ($t in @('org-token','project-token','pull-token')) { New-TokenRow -Parent $sec -Type $t }
 
 $sec = New-Section -Header 'Archil'
 foreach ($t in @('api-key','mount-token')) { New-TokenRow -Parent $sec -Type $t }

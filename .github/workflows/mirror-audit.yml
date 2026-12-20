@@ -2,9 +2,9 @@ name: Mirror audit
 
 # Scheduled, read-only check of every update mirror:
 #   - GitHub main is the source of truth.
-#   - Depot and GitFlic must point at the same commit.
+#   - GitFlic must point at the same commit.
 #   - The CDN must serve every shipped file from that commit.
-#   - The latest Depot and GitFlic sync runs must not report a missing secret.
+#   - The latest GitFlic sync run must not report a missing secret.
 #
 # One issue is kept open while a problem exists. The same issue is updated on
 # later runs and closed automatically when the audit is clean. No mirror is
@@ -18,7 +18,6 @@ on:
   # never mistaken for a mirror lag.
   workflow_run:
     workflows:
-      - 'Sync main to Depot'
       - 'Sync main to GitFlic'
     types:
       - completed
@@ -46,7 +45,6 @@ jobs:
       - name: Audit mirrors and sync secrets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEPOT_TOKEN: ${{ secrets.DEPOT_TOKEN }}
           REPO: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         shell: bash

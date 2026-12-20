@@ -37,10 +37,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      # init stays: it installs the CodeQL CLI and creates the database, and it
-      # works on Depot CI. analyze and upload-sarif do not: both look up the
-      # workflow run by GITHUB_RUN_ID, and a Depot CI run has no GitHub Actions
-      # run, so the API answers 404. The CLI calls below do the same work.
+      # init stays: it installs the CodeQL CLI and creates the database. The CLI
+      # calls below do the same work as analyze and upload-sarif.
       - name: Initialize CodeQL
         id: init
         uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3

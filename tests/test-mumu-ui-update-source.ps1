@@ -8,7 +8,7 @@
         the test runs the real code. The file is never dot-sourced whole
         (it ends with [void]$window.ShowDialog()).
       - Get-UpdateCommand is pure: given a source + paths it returns the
-        updater executable path and argument list, so the depot bootstrap
+        updater executable path and argument list, so the gitflic bootstrap
         invocation can be asserted without launching anything.
       - Save-UiSettings persistence is exercised against a temp settings file
         by temporarily overriding $script:SettingsFile.
@@ -91,20 +91,6 @@ Describe 'mumu-ui.ps1 update source handling' {
         ($cmd.Args -join ' ') | Should -Match '-Update$'
     }
 
-    It 'depot source runs bootstrap-update.ps1 -Source depot -Force' {
-        $cmd = Get-UpdateCommand -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath
-        $cmd.Updater | Should -Be $script:bootstrapPath
-        ($cmd.Args -join ' ') | Should -Match 'bootstrap-update'
-        ($cmd.Args -join ' ') | Should -Match '-Source\s+depot'
-        ($cmd.Args -join ' ') | Should -Match '-Force'
-    }
-
-    It 'depot source falls back to menu when bootstrap is missing' {
-        $missing = Join-Path $script:tempRoot 'no-bootstrap.ps1'
-        $cmd = Get-UpdateCommand -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $missing
-        $cmd.Updater | Should -Be $script:menuPath
-    }
-
     It 'gitflic source runs bootstrap-update.ps1 -Source gitflic -Force' {
         $cmd = Get-UpdateCommand -UpdateSource 'gitflic' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath
         $cmd.Updater | Should -Be $script:bootstrapPath
@@ -122,9 +108,9 @@ Describe 'mumu-ui.ps1 update source handling' {
         $settingsFile = Join-Path $script:tempRoot 'mumu-ui.settings.json'
         # Save-UiSettings reads $script:SettingsFile.
         $script:SettingsFile = $settingsFile
-        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'depot'
+        Save-UiSettings -Language 'ru' -MuMuPath 'C:\x\MuMuManager.exe' -UpdateSource 'gitflic'
         $obj = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
-        $obj.UpdateSource | Should -Be 'depot'
+        $obj.UpdateSource | Should -Be 'gitflic'
         $obj.Language | Should -Be 'ru'
     }
 
@@ -188,20 +174,6 @@ Describe 'mumu-ui.ps1 update source handling' {
         $chain.Count | Should -Be 2
         $chain[0].Source | Should -Be 'cdn'
         $chain[1].Source | Should -Be 'github'
-    }
-
-    It 'fallback chain for depot source tries depot then cdn then github' {
-        $chain = @(Get-UpdateFallbackChain -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
-        $chain.Count | Should -Be 3
-        $chain[0].Source | Should -Be 'depot'
-        $chain[1].Source | Should -Be 'cdn'
-        $chain[2].Source | Should -Be 'github'
-    }
-
-    It 'fallback chain for depot without bootstrap starts at cdn' {
-        $missing = Join-Path $script:tempRoot 'no-bootstrap.ps1'
-        $chain = @(Get-UpdateFallbackChain -UpdateSource 'depot' -MenuPath $script:menuPath -BootstrapPath $missing)
-        $chain[0].Source | Should -Be 'cdn'
     }
 
     It 'never sets a $dlg.Tag property before the About window creates Tag' {
@@ -268,7 +240,7 @@ Describe 'mumu-ui.ps1 update source handling' {
         $updRegion | Should -Not -Match 'mumu-ui\.settings'
 
         # 4. No updater argument names a protected file for any source.
-        foreach ($src in @('github', 'cdn', 'depot', 'gitflic')) {
+        foreach ($src in @('github', 'cdn', 'gitflic')) {
             foreach ($step in @(Get-UpdateFallbackChain -UpdateSource $src -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)) {
                 ($step.Args -join ' ') | Should -Not -Match 'github-token|mumu-ui\.settings' -Because "the $src step must not pass a protected file"
             }
@@ -285,7 +257,6 @@ Describe 'mumu-ui.ps1 update source handling' {
     It 'Get-UpdateSourceLabel names every source and shows the GitLab host' {
         Get-UpdateSourceLabel -Source 'github' | Should -Be 'GitHub'
         Get-UpdateSourceLabel -Source 'cdn' | Should -Be 'CDN (jsDelivr)'
-        Get-UpdateSourceLabel -Source 'depot' | Should -Be 'depot.dev'
         Get-UpdateSourceLabel -Source 'gitflic' | Should -Be 'gitflic.ru'
         Get-UpdateSourceLabel -Source 'gitlab' -GitLabUrl 'https://gitlab.example.com' | Should -Be 'GitLab: gitlab.example.com'
     }
@@ -294,7 +265,6 @@ Describe 'mumu-ui.ps1 update source handling' {
         (Get-UpdateStage -Lines @()).Stage | Should -Be 'Проверка обновлений'
         (Get-UpdateStage -Lines @('  Cloning the GitFlic repository (gitflic.ru) ...')).Stage | Should -Be 'Клонирование репозитория GitFlic'
         (Get-UpdateStage -Lines @('  Downloading from GitLab (https://gl, project 1, ref main) ...')).Stage | Should -Be 'Загрузка с GitLab'
-        (Get-UpdateStage -Lines @('  Looking for the update bundle in Depot CI...')).Stage | Should -Be 'Поиск сборки в Depot CI'
         (Get-UpdateStage -Lines @('  Verifying downloaded files:')).Stage | Should -Be 'Проверка скачанных файлов'
     }
 

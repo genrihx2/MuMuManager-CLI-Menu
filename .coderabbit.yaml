@@ -37,7 +37,7 @@ reviews:
         and PowerShell 5.1 compatibility.
     - path: 'mumu-menu.ps1'
       instructions: |
-        Built-in Depot/Archil/GitFlic token managers live here too (formerly depot-token.ps1 / archil-token.ps1 companions). Focus on DPAPI token storage correctness: no plaintext secrets on disk, correct store/rotate/remove behavior.
+        Built-in Archil/GitFlic token managers live here too (formerly archil-token.ps1 companion). Focus on DPAPI token storage correctness: no plaintext secrets on disk, correct store/rotate/remove behavior.
 
   auto_review:
     enabled: true

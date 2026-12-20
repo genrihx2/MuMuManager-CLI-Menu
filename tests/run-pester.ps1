@@ -155,7 +155,8 @@ $config.Run.Path = @(
     (Join-Path $PSScriptRoot 'test-verify-network-bridge-ui.ps1'),
     (Join-Path $PSScriptRoot 'test-gitlab-update-source.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-gitlab.ps1'),
-    (Join-Path $PSScriptRoot 'test-gitlab-repo-download.ps1')
+    (Join-Path $PSScriptRoot 'test-gitlab-repo-download.ps1'),
+    (Join-Path $PSScriptRoot 'test-layero-update-source.ps1')
 )
 $config.Run.PassThru = $true
 # Exit only after the -Filter checks below: Run.Exit = $true would end the

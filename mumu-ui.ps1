@@ -210,9 +210,9 @@ $script:LangStrings = @{
     RestoreConfigMissing = 'Резервная копия .bak не найдена'
     UpdateSourceGithubHint = 'Обновление с GitHub (основной источник)'
     UpdateSourceCdnHint = 'Обновление через CDN jsDelivr (быстрее при блокировках)'
-    UpdateSourceDepotHint = 'Обновление через depot.dev (CI-артефакты)'
     UpdateSourceGitflicHint = 'Обновление через gitflic.ru (зеркало)'
     UpdateSourceGitlabHint = 'Обновление с self-hosted GitLab (GitLab API)'
+    UpdateSourceLayeroHint = 'Обновление со статического сайта layero.ru (mumumanager-cli-menu-main.layero.app)'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'Проект GitLab:'
     GitLabTokenLabel = 'Токен GitLab:'
@@ -323,9 +323,9 @@ $script:LangStrings = @{
     RestoreConfigMissing = 'No .bak backup found'
     UpdateSourceGithubHint = 'Update from GitHub (primary source)'
     UpdateSourceCdnHint = 'Update via jsDelivr CDN (faster when blocked)'
-    UpdateSourceDepotHint = 'Update via depot.dev (CI artifacts)'
     UpdateSourceGitflicHint = 'Update via gitflic.ru (mirror)'
     UpdateSourceGitlabHint = 'Update from self-hosted GitLab (GitLab API)'
+    UpdateSourceLayeroHint = 'Update from the static site on layero.ru (mumumanager-cli-menu-main.layero.app)'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'GitLab project:'
     GitLabTokenLabel = 'GitLab token:'
@@ -383,7 +383,7 @@ function Load-UiSettings {
         }
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
-        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'depot' -or $obj.UpdateSource -eq 'gitflic' -or $obj.UpdateSource -eq 'gitlab')) { $script:UpdateSource = $obj.UpdateSource }
+        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'gitflic' -or $obj.UpdateSource -eq 'gitlab' -or $obj.UpdateSource -eq 'layero')) { $script:UpdateSource = $obj.UpdateSource }
         if ($obj.UpdateChannel -in @('stable', 'beta')) { $script:UpdateChannel = $obj.UpdateChannel }
         if ($obj.GitLabUrl) { $script:GitLabUrl = [string]$obj.GitLabUrl }
         if ($obj.GitLabProject) { $script:GitLabProject = [string]$obj.GitLabProject }
@@ -485,17 +485,12 @@ function Save-InstanceMeta {
     } catch { Write-UiError "Save-InstanceMeta failed: $($_.Exception.Message)" }
 }
 function Get-UpdateCommand {
-    # Picks the updater to launch for the chosen update source. 'depot' and
-    # 'gitflic' run bootstrap-update.ps1 (Depot CI artifact / gitflic.ru
-    # clone); everything else runs mumu-menu.ps1, which reads 'cdn' from
-    # the settings itself.
+    # Picks the updater to launch for the chosen update source. 'gitflic',
+    # 'gitlab' and 'layero' run bootstrap-update.ps1; everything else runs
+    # mumu-menu.ps1, which reads 'cdn' from the settings itself.
     param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath)
     $updater = $MenuPath
     $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update')
-    if ($UpdateSource -eq 'depot' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
-        $updater = $BootstrapPath
-        $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force')
-    }
     if ($UpdateSource -eq 'gitflic' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
         $updater = $BootstrapPath
         $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitflic', '-Force')
@@ -504,23 +499,28 @@ function Get-UpdateCommand {
         $updater = $BootstrapPath
         $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitlab', '-Force')
     }
+    if ($UpdateSource -eq 'layero' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $updater = $BootstrapPath
+        $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'layero', '-Force')
+    }
     return [pscustomobject]@{ Updater = $updater; Args = $updaterArgs }
 }
 function Get-UpdateFallbackChain {
     # Ordered list of updater commands to try for the chosen source. A failed
-    # step falls through to the next one: depot -> cdn -> github, or
-    # gitflic -> cdn -> github when gitflic.ru is the chosen source.
+    # step falls through to the next one: gitflic -> cdn -> github,
+    # gitlab -> cdn -> github or layero -> cdn -> github when that is the
+    # chosen source.
     param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath, [bool]$RetryFailed = $false)
     $retryFlag = if ($RetryFailed) { @('-RetryFailed') } else { @() }
     $chain = @()
-    if ($UpdateSource -eq 'depot' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
-        $chain += [pscustomobject]@{ Source = 'depot'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'depot', '-Force') + $retryFlag }
-    }
     if ($UpdateSource -eq 'gitflic' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
         $chain += [pscustomobject]@{ Source = 'gitflic'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitflic', '-Force') + $retryFlag }
     }
     if ($UpdateSource -eq 'gitlab' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
         $chain += [pscustomobject]@{ Source = 'gitlab'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'gitlab', '-Force') + $retryFlag }
+    }
+    if ($UpdateSource -eq 'layero' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $chain += [pscustomobject]@{ Source = 'layero'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'layero', '-Force') + $retryFlag }
     }
     $chain += [pscustomobject]@{ Source = 'cdn'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'cdn') + $retryFlag }
     $chain += [pscustomobject]@{ Source = 'github'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'github') + $retryFlag }
@@ -543,8 +543,8 @@ function Get-UpdateSourceLabel {
     param([string]$Source, [string]$GitLabUrl = '')
     switch ($Source) {
         'cdn' { return 'CDN (jsDelivr)' }
-        'depot' { return 'depot.dev' }
         'gitflic' { return 'gitflic.ru' }
+        'layero' { return 'layero.ru' }
         'gitlab' {
             $name = 'GitLab'
             try { if ($GitLabUrl) { $name = 'GitLab: ' + ([uri]$GitLabUrl).Host } } catch { Write-Debug "GitLab URL parse failed: $($_.Exception.Message)" }
@@ -571,8 +571,8 @@ function Get-UpdateStage {
             continue
         }
         if ($line -match 'Downloading from GitLab') { $stage = 'Загрузка с GitLab'; continue }
+        if ($line -match 'Downloading from Layero') { $stage = 'Загрузка с Layero'; continue }
         if ($line -match 'Cloning the GitFlic') { $stage = 'Клонирование репозитория GitFlic'; continue }
-        if ($line -match 'Looking for the update bundle in Depot') { $stage = 'Поиск сборки в Depot CI'; continue }
         if ($line -match 'Verifying downloaded files|hash OK|HASH MISMATCH|MISSING after download') { $stage = 'Проверка скачанных файлов'; continue }
         if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading') { $stage = 'Подготовка файлов'; continue }
         if ($line -match '=== Verify installation vs') { $stage = 'Проверка установки'; continue }
@@ -671,10 +671,10 @@ function Show-AppSettingsWindow {
     $cbSrc = New-Object System.Windows.Controls.ComboBox
     $cbSrc.Items.Add('GitHub') | Out-Null
     $cbSrc.Items.Add('CDN (jsDelivr)') | Out-Null
-    $cbSrc.Items.Add('depot.dev') | Out-Null
     $cbSrc.Items.Add('gitflic.ru') | Out-Null
     $cbSrc.Items.Add('GitLab (self-hosted)') | Out-Null
-    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'depot') { 2 } elseif ($script:UpdateSource -eq 'gitflic') { 3 } elseif ($script:UpdateSource -eq 'gitlab') { 4 } else { 0 }
+    $cbSrc.Items.Add('layero.ru') | Out-Null
+    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'gitflic') { 2 } elseif ($script:UpdateSource -eq 'gitlab') { 3 } elseif ($script:UpdateSource -eq 'layero') { 4 } else { 0 }
     [System.Windows.Controls.Grid]::SetRow($cbSrc, 3)
     [System.Windows.Controls.Grid]::SetColumn($cbSrc, 1)
     $cbSrc.Margin = '0,6'
@@ -739,7 +739,7 @@ function Show-AppSettingsWindow {
         if (-not (& $validatePath)) { return }
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
         $script:Mgr = $tb.Text.Trim().Trim('"')
-        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'depot' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitflic' } elseif ($cbSrc.SelectedIndex -eq 4) { 'gitlab' } else { 'github' }
+        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'gitflic' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitlab' } elseif ($cbSrc.SelectedIndex -eq 4) { 'layero' } else { 'github' }
         $script:UpdateChannel = if ($cbCh.SelectedIndex -eq 1) { 'beta' } else { 'stable' }
         $script:GitLabUrl = $tbGlUrl.Text.Trim()
         $script:GitLabProject = $tbGlProj.Text.Trim()
@@ -4002,9 +4002,9 @@ function Show-AboutWindow {
             $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
             $proc = $null
             # The chosen source must be the source that runs: the menu updater
-            # reads 'cdn' from the settings itself, and depot.dev lives in
-            # bootstrap-update.ps1 (CI artifact + Depot CLI), so that source
-            # runs the bootstrap instead of the menu updater.
+            # reads 'cdn' from the settings itself, and layero/gitflic/gitlab
+            # live in bootstrap-update.ps1, so those sources run the bootstrap
+            # instead of the menu updater.
             $bootstrap = Join-Path $PSScriptRoot 'bootstrap-update.ps1'
             # If a previous update failed, retry only the failed files.
             $retryFailed = Test-Path -LiteralPath (Join-Path $PSScriptRoot '.update-failed')
@@ -4012,7 +4012,7 @@ function Show-AboutWindow {
             $dlg.Tag.Chain = $chain
             $dlg.Tag.ChainIndex = 0
             # Run the first step; on failure the tick handler continues
-            # with the next source (depot -> cdn -> github).
+            # with the next source (layero -> cdn -> github).
             $step = $chain[0]
             Write-Host ("--- trying {0} ---" -f $step.Source)
             $updater = $exe
@@ -4170,7 +4170,7 @@ function Show-AboutWindow {
                     }
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
                     $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing|Done: \d+ file')
-                    # A bootstrap GitFlic/Depot run that fell back inside
+                    # A bootstrap GitFlic/Layero run that fell back inside
                     # itself can exit 0 without installing (version line
                     # only). Treat "no install line" as failure too, so the
                     # chain continues (gitflic -> cdn -> github) instead of

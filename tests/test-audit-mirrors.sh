@@ -73,12 +73,12 @@ cat > "$BIN/git" << 'MOCK'
 echo "abc123"
 MOCK
 chmod +x "$BIN/git"
-OUT=$(GH_TOKEN="" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+OUT=$(GH_TOKEN="" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
 assert_exit "$RC" 1 "missing GH_TOKEN exits 1"
 assert_contains "GH_TOKEN is required" "$OUT" "missing GH_TOKEN message"
 teardown_tmp
 
-echo "=== Test 2: DEPOT_TOKEN is optional (no fail-fast) ==="
+echo "=== Test 2: GH_TOKEN alone passes fail-fast ==="
 setup_tmp
 BIN=$(make_mock_bin)
 cat > "$BIN/git" << 'MOCK'
@@ -90,7 +90,7 @@ case "$1 $2" in
 esac
 MOCK
 chmod +x "$BIN/git"
-# Just verify fail-fast does not complain about DEPOT_TOKEN
+# Just verify fail-fast does not require another secret
 cat > "$BIN/gh" << 'MOCK'
 #!/usr/bin/env bash
 echo "[]"
@@ -100,8 +100,8 @@ cat > "$BIN/curl" << 'MOCK'
 echo ""
 MOCK
 chmod +x "$BIN/gh" "$BIN/curl"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" --dry-run 2>&1); RC=$?
-assert_not_contains "DEPOT_TOKEN is required" "$OUT" "no DEPOT_TOKEN fail-fast"
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" --dry-run 2>&1); RC=$?
+assert_not_contains "is required" "$OUT" "no extra secret required"
 teardown_tmp
 
 echo "=== Test 3: missing REPO fails fast ==="
@@ -112,7 +112,7 @@ cat > "$BIN/git" << 'MOCK'
 echo "abc123"
 MOCK
 chmod +x "$BIN/git"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+OUT=$(GH_TOKEN="x" REPO="" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
 assert_exit "$RC" 1 "missing REPO exits 1"
 assert_contains "REPO is required" "$OUT" "missing REPO message"
 teardown_tmp
@@ -129,7 +129,7 @@ case "$1 $2" in
 esac
 MOCK
 chmod +x "$BIN/git"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash -c 'source "$1" --source-only; type check_mirror; type count_lines' _ "$AUDIT_SCRIPT" 2>&1); RC=$?
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash -c 'source "$1" --source-only; type check_mirror; type count_lines' _ "$AUDIT_SCRIPT" 2>&1); RC=$?
 # source-only returns 0
 assert_contains "check_mirror" "$OUT" "check_mirror defined after source"
 assert_contains "count_lines" "$OUT" "count_lines defined after source"
@@ -200,7 +200,7 @@ cat > "$BIN/gh" << 'MOCK'
 echo "[]"
 MOCK
 chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" --dry-run 2>&1); RC=$?
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" --dry-run 2>&1); RC=$?
 echo "  (dry-run exit=$RC)"
 teardown_tmp
 
@@ -216,8 +216,7 @@ case "$args" in
   *"fetch"*) exit 0 ;;
   *"merge-base"*diverged*) exit 1 ;;
   *"merge-base"*) exit 0 ;;
-  *"ls-remote"*depot*) printf 'def456\trefs/heads/main\n' ;;
-  *"ls-remote"*gitflic*) printf 'abc123\trefs/heads/master\n' ;;
+  *"ls-remote"*gitflic*) printf 'def456\trefs/heads/master\n' ;;
   *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121\trefs/tags/v10.4.121\n' ;;
   *"ls-remote"*github.com*tags*) printf 'v10.4.121\trefs/tags/v10.4.121\n' ;;
   *":"*) echo "MATCHED" ;;
@@ -267,10 +266,10 @@ MOCK
 chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
 SUMMARY="$TEST_TMP/summary.txt"
 : > "$SUMMARY"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" GITHUB_STEP_SUMMARY="$SUMMARY" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" GITHUB_STEP_SUMMARY="$SUMMARY" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
 assert_exit "$RC" 1 "lagging mirror exits 1"
 SUMMARY_OUT=$(cat "$SUMMARY" 2>/dev/null || echo "")
-assert_contains "Depot mirror is at def456" "$SUMMARY_OUT" "reports lagging Depot mirror"
+assert_contains "GitFlic mirror is at def456" "$SUMMARY_OUT" "reports lagging GitFlic mirror"
 assert_contains "Opened a new issue" "$OUT" "creates issue on failure"
 teardown_tmp
 
@@ -286,8 +285,7 @@ case "$args" in
   *"fetch"*) exit 0 ;;
   *"merge-base"*diverged*) exit 1 ;;
   *"merge-base"*) exit 0 ;;
-  *"ls-remote"*depot*) printf 'def456\trefs/heads/main\n' ;;
-  *"ls-remote"*gitflic*) printf 'abc123\trefs/heads/master\n' ;;
+  *"ls-remote"*gitflic*) printf 'def456\trefs/heads/master\n' ;;
   *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121\trefs/tags/v10.4.121\n' ;;
   *"ls-remote"*github.com*tags*) printf 'v10.4.121\trefs/tags/v10.4.121\n' ;;
   *":"*) echo "MATCHED" ;;
@@ -335,7 +333,7 @@ case "$args" in
 esac
 MOCK
 chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
 assert_exit "$RC" 1 "lagging mirror (existing issue) exits 1"
 assert_contains "Updated issue #37" "$OUT" "updates existing issue on failure"
 teardown_tmp
@@ -352,8 +350,6 @@ case "$args" in
   *"fetch"*) exit 0 ;;
   *"merge-base"*diverged*) exit 1 ;;
   *"merge-base"*) exit 0 ;;
-  *"ls-remote"*depot*) printf 'abc123	refs/heads/main
-' ;;
   *"ls-remote"*gitflic*) printf 'abc123	refs/heads/master
 ' ;;
   *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121	refs/tags/v10.4.121
@@ -406,7 +402,7 @@ case "$args" in
 esac
 MOCK
 chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
 assert_exit "$RC" 0 "success path exits 0"
 assert_contains "Closed issue #37" "$OUT" "closes existing issue on success"
 teardown_tmp
@@ -423,8 +419,6 @@ case "$args" in
   *"fetch"*) exit 0 ;;
   *"merge-base"*diverged*) exit 1 ;;
   *"merge-base"*) exit 0 ;;
-  *"ls-remote"*depot*) printf 'abc123	refs/heads/main
-' ;;
   *"ls-remote"*gitflic*) printf 'abc123	refs/heads/master
 ' ;;
   *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121	refs/tags/v10.4.121
@@ -475,7 +469,7 @@ case "$args" in
 esac
 MOCK
 chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
 assert_exit "$RC" 0 "success (no issue) exits 0"
 assert_contains "All mirrors match; no open issue to close." "$OUT" "reports no open issue on success"
 teardown_tmp
@@ -492,9 +486,7 @@ case "$args" in
   *"fetch"*) exit 0 ;;
   *"merge-base"*diverged*) exit 1 ;;
   *"merge-base"*) exit 0 ;;
-  *"ls-remote"*depot*) printf 'diverged123	refs/heads/main
-' ;;
-  *"ls-remote"*gitflic*) printf 'abc123	refs/heads/master
+  *"ls-remote"*gitflic*) printf 'diverged123	refs/heads/master
 ' ;;
   *"ls-remote"*gitlab.com*tags*) printf 'v10.4.121	refs/tags/v10.4.121
 ' ;;
@@ -547,7 +539,7 @@ MOCK
 chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
 SUMMARY="$TEST_TMP/summary.txt"
 : > "$SUMMARY"
-OUT=$(GH_TOKEN="x" DEPOT_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" GITHUB_STEP_SUMMARY="$SUMMARY" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" GITHUB_STEP_SUMMARY="$SUMMARY" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
 assert_exit "$RC" 1 "divergence exits 1"
 SUMMARY_OUT=$(cat "$SUMMARY" 2>/dev/null || echo "")
 assert_contains "read-only violation" "$SUMMARY_OUT" "reports read-only divergence"

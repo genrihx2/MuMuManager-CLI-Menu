@@ -231,7 +231,7 @@ if ($SelfTest) {
     $script:stProbeRe = [regex]::Escape($script:stProbe)
     # Every scenario re-runs this script as a child process. Use the engine
     # that is running now: a bare `powershell` does not exist on pwsh-only
-    # hosts (a Depot runner failed with "'powershell' is not recognized").
+    # hosts (a CI runner failed with "'powershell' is not recognized").
     function Invoke-SameEngine {
         param([string[]]$Arguments)
         $engineExe = (Get-Process -Id $PID).Path
