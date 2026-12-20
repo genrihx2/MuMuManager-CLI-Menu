@@ -290,4 +290,43 @@ if ($args -contains 'setting') {
         { Restore-CustomerConfigBackup } | Should -Not -Throw
         (Get-Content -LiteralPath $cfgPath -Raw).Trim() | Should -Be '{"customer":{"network_bridge_opened":"true"}}'
     }
+
+    It 'End-to-end: toggling bridge mode syncs customer_config and Get-SettingsMap (on then off)' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-3'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_bridge_opened = 'false'
+                network_current_bridge_card = 'Old Adapter'
+            }
+            nxdevice = [ordered]@{
+                network_setting = [ordered]@{
+                    bridge_mode = '0'
+                }
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $env:MUMU_FAKE_ENABLED = 'false'
+        $script:Mgr = $script:fakeMgrPs1
+        $script:SettingsIndex = '3'
+
+        # Toggle ON
+        Sync-BridgeModeToCustomerConfig -Enabled $true
+        $savedOn = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        $savedOn.customer.network_bridge_opened | Should -Be 'true'
+        $savedOn.nxdevice.network_setting.bridge_mode | Should -Be '1'
+        $mapOn = Get-SettingsMap -Index '3'
+        $mapOn['net_bridge.enabled'] | Should -Be 'true'
+
+        # Toggle OFF
+        Sync-BridgeModeToCustomerConfig -Enabled $false
+        $savedOff = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        $savedOff.customer.network_bridge_opened | Should -Be 'false'
+        $savedOff.nxdevice.network_setting.bridge_mode | Should -Be '0'
+        $mapOff = Get-SettingsMap -Index '3'
+        $mapOff['net_bridge.enabled'] | Should -Be 'false'
+    }
 }

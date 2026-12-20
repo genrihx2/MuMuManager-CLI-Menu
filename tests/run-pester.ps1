@@ -153,6 +153,7 @@ $config.Run.Path = @(
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings-render.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-localization.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-network.ps1'),
+    (Join-Path $PSScriptRoot 'test-mumu-ui-settings-persistence.ps1'),
     (Join-Path $PSScriptRoot 'test-verify-network-bridge-ui.ps1'),
     (Join-Path $PSScriptRoot 'test-gitlab-update-source.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-gitlab.ps1'),
