@@ -679,21 +679,23 @@ function Show-AppSettingsWindow {
     $cbSrc.Items.Add('gitflic.ru') | Out-Null
     $cbSrc.Items.Add('GitLab (self-hosted)') | Out-Null
     $cbSrc.Items.Add('mumumanager-cli-menu-main.layero.app') | Out-Null
-    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'gitflic') { 2 } elseif ($script:UpdateSource -eq 'gitlab') { 3 } elseif ($script:UpdateSource -eq 'layero') { 4 } else { 0 }
     [System.Windows.Controls.Grid]::SetRow($cbSrc, 3)
     [System.Windows.Controls.Grid]::SetColumn($cbSrc, 1)
     $cbSrc.Margin = '0,6'
     $root.Children.Add($cbSrc) | Out-Null
+    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'gitflic') { 2 } elseif ($script:UpdateSource -eq 'gitlab') { 3 } elseif ($script:UpdateSource -eq 'layero') { 4 } else { 0 }
+    $cbSrc.UpdateLayout()
 
     & $mkLabel (L 'UpdateChannel') 4
     $cbCh = New-Object System.Windows.Controls.ComboBox
     $cbCh.Items.Add('Stable') | Out-Null
     $cbCh.Items.Add('Beta') | Out-Null
-    $cbCh.SelectedIndex = if ($script:UpdateChannel -eq 'beta') { 1 } else { 0 }
     [System.Windows.Controls.Grid]::SetRow($cbCh, 4)
     [System.Windows.Controls.Grid]::SetColumn($cbCh, 1)
     $cbCh.Margin = '0,6'
     $root.Children.Add($cbCh) | Out-Null
+    $cbCh.SelectedIndex = if ($script:UpdateChannel -eq 'beta') { 1 } else { 0 }
+    $cbCh.UpdateLayout()
 
     & $mkLabel (L 'GitLabUrlLabel') 5
     $tbGlUrl = New-Object System.Windows.Controls.TextBox
