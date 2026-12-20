@@ -619,11 +619,12 @@ function Show-AppSettingsWindow {
     $cb = New-Object System.Windows.Controls.ComboBox
     $cb.Items.Add('Русский') | Out-Null
     $cb.Items.Add('English') | Out-Null
-    $cb.SelectedIndex = if ($script:CurrentLang -eq 'en') { 1 } else { 0 }
     [System.Windows.Controls.Grid]::SetRow($cb, 0)
     [System.Windows.Controls.Grid]::SetColumn($cb, 1)
     $cb.Margin = '0,6'
     $root.Children.Add($cb) | Out-Null
+    $cb.SelectedIndex = if ($script:CurrentLang -eq 'en') { 1 } else { 0 }
+    $cb.UpdateLayout()
 
     & $mkLabel (L 'ManagerPath') 1
     $pathPanel = New-Object System.Windows.Controls.Grid
