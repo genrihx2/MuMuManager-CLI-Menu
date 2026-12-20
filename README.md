@@ -285,6 +285,14 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.133 (20.12.2026)
+
+- UI: About window dark theme, button hover/press styles, checkboxes and settings window repainted.
+- UI: stable download progress (no jumps), guarded null timers.
+- Tests: Pester 625 passed / 0 failed.
+
+**EN summary (v10.4.133):** About window redesign and stable update progress.
+
 ### v10.4.132 (18.12.2026)
 
 - UI: retry-failed mode — updater saves failed files to .update-failed sidecar; 'Повторить' re-downloads only those files.
@@ -1363,6 +1371,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.133 | 20.12.2026 | UI: About window redesign + stable download progress |
 | v10.4.132 | 18.12.2026 | UI: retry-failed mode (sidecar + selective re-download) |
 | v10.4.131 | 18.12.2026 | UI: Invoke-Mgr + Create converted to background jobs |
 | v10.4.130 | 18.12.2026 | UI: setProgress no longer re-triggers indeterminate animation |

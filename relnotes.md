@@ -142,6 +142,12 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.133 (2026-12-20)
+
+- UI: About window dark theme, button hover/press styles, checkboxes and settings window repainted.
+- UI: stable download progress (no jumps), guarded null timers.
+- Tests: Pester 625 passed / 0 failed.
+
 ## v10.4.132 (2026-12-18)
 
 - UI: retry-failed mode — updater saves failed files to .update-failed sidecar; 'Повторить' re-downloads only those files.
