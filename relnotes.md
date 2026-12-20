@@ -142,6 +142,11 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.134 (2026-12-20)
+
+- UI: settings window ComboBoxes (Language, Update source, Update channel) now display selected value text.
+- Fix: moved SelectedIndex assignment after ComboBox is added to visual tree + UpdateLayout().
+
 ## v10.4.133 (2026-12-20)
 
 - UI: About window dark theme, button hover/press styles, checkboxes and settings window repainted.
