@@ -144,7 +144,7 @@ Describe 'bootstrap-update.ps1 Layero source' {
         $raw = [System.IO.File]::ReadAllText($script:bootstrapPath)
         $raw | Should -Match "UpdateSource -eq 'layero'"
         $raw | Should -Match "PreferredSource -eq 'layero'"
-        $raw | Should -Match 'mumumanager-cli-menu-main\.layero\.app'
+        $raw | Should -Match 'mumumanager-cli-menu\.layero\.app'
         $raw | Should -Match 'function Get-LayeroUpdateBundle'
     }
 }
