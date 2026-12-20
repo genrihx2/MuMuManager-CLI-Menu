@@ -4035,9 +4035,10 @@ function Show-AboutWindow {
         if ($actionText -and $prog) { $prog.Visibility = 'Collapsed'; $prog.IsIndeterminate = $false }
         # Show the cancel button only while an update is running.
         if ($cancelBtn) { $cancelBtn.Visibility = if ($actionText) { 'Collapsed' } else { 'Visible' } }
-        # Paint without blocking the tick: a synchronous Invoke at Background
-        # priority could deadlock with the running timer tick.
-        if ($dlg -and $dlg.Dispatcher) { $null = $dlg.Dispatcher.BeginInvoke([Action] { }, 'Background') }
+        # Paint without blocking the tick. Pass the priority as an enum value
+        # first so PowerShell does not treat 'Background' as an argument to the
+        # delegate (which caused TargetParameterCountException).
+        if ($dlg -and $dlg.Dispatcher) { $null = $dlg.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action] { }) }
     }
 
     # $null = indeterminate (work started, no count yet), -1 = hide,
