@@ -285,6 +285,13 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.134 (20.12.2026)
+
+- UI: настройки — выпадающие списки (Язык, Источник обновлений, Канал обновлений) теперь показывают выбранный текст.
+- Fix: установка SelectedIndex после добавления ComboBox в визуальное дерево + UpdateLayout().
+
+**EN summary (v10.4.134):** Settings ComboBoxes now display selected value text.
+
 ### v10.4.133 (20.12.2026)
 
 - UI: About window dark theme, button hover/press styles, checkboxes and settings window repainted.
@@ -1371,6 +1378,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.134 | 20.12.2026 | UI: settings ComboBoxes show selected value text |
 | v10.4.133 | 20.12.2026 | UI: About window redesign + stable download progress |
 | v10.4.132 | 18.12.2026 | UI: retry-failed mode (sidecar + selective re-download) |
 | v10.4.131 | 18.12.2026 | UI: Invoke-Mgr + Create converted to background jobs |
