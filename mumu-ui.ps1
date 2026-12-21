@@ -1480,17 +1480,21 @@ function Set-DarkWindowFrame {
                       VerticalAlignment="Center" HorizontalAlignment="Center"
                       Foreground="#8CC4FF" Margin="0,0,4,0"/>
 
-            <Border Grid.Column="1" Width="40" Height="40" CornerRadius="10"
+            <Border Grid.Column="1" Width="46" Height="46" CornerRadius="12"
                     Background="{Binding IndexBrush}" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Index}" Foreground="#FFFFFF" FontSize="16" FontWeight="Bold"
+              <TextBlock Text="{Binding Index}" Foreground="#FFFFFF" FontSize="18" FontWeight="Bold"
                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
 
-            <StackPanel Grid.Column="2" Margin="6,0,10,0" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="#EDEFF5"/>
+            <StackPanel Grid.Column="2" Margin="8,4,12,4" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="#EDEFF5"/>
+              <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <TextBlock Text="{Binding AdbLabel}" FontSize="11" Foreground="#7FC7FF" Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding PidLabel}" FontSize="11" Foreground="#8A8F9E" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
               <TextBlock Text="{Binding Note}" FontSize="11" Foreground="#8A8F9E" FontStyle="Italic" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
               <TextBlock Text="{Binding TagText}" FontSize="10" Foreground="#8CC4FF" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
-              <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+              <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                 <Border Style="{StaticResource Chip}" Margin="0,0,6,0">
                   <TextBlock Text="{Binding AndroidLabel}" FontSize="11" Foreground="#8CC4FF"/>
                 </Border>
@@ -2034,6 +2038,8 @@ function Convert-InstanceRows {
             Note           = (Get-InstanceNote -Index ([string]$prop.Name))
             TagText        = ((Get-InstanceTags -Index ([string]$prop.Name)) -join ", ")
             AndroidLabel   = $(if ($hasAndroidVersion) { "Android " + [string]$inst.android_version } else { 'Android' })
+            AdbLabel       = $(if ($inst.PSObject.Properties.Name -contains 'adb_port') { "ADB " + $(if ($inst.PSObject.Properties.Name -contains 'adb_host_ip') { [string]$inst.adb_host_ip } else { '127.0.0.1' }) + ":" + [string]$inst.adb_port } else { '' })
+            PidLabel       = $(if ($inst.PSObject.Properties.Name -contains 'pid') { "PID " + [string]$inst.pid } else { '' })
             StateKey       = $stateKey
             StateLabel     = $label
             FpsLabel       = $(if ($fps) { "FPS $fps" } else { 'FPS —' })
