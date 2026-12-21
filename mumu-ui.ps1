@@ -5279,6 +5279,7 @@ function Invoke-RepairInstance {
         if (-not $hasFlags -and -not $ps) { $running = $false }
         return $running
     }
+    Set-Status ("Починка {0}: остановка..." -f $Index)
     $down = $false
     for ($stopAttempt = 1; $stopAttempt -le 2 -and -not $down; $stopAttempt++) {
         $shutdown = Invoke-Mgr -Arguments @('control', '-v', $Index, 'shutdown') -Label ("shutdown {0} (repair, попытка {1})" -f $Index, $stopAttempt)
@@ -5296,6 +5297,7 @@ function Invoke-RepairInstance {
         Add-DeviceLog -Key 'LogDeviceStillRunning' -Arguments @($Index)
         return [pscustomobject]@{ Deleted = $false; Created = $false; Result = 'не удалось остановить' }
     }
+    Set-Status ("Починка {0}: удаление..." -f $Index)
     $deleted = $false
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $null = Invoke-Mgr -Arguments @('delete', '-v', $Index) -Label ("delete {0} (попытка {1})" -f $Index, $attempt)
@@ -5309,6 +5311,7 @@ function Invoke-RepairInstance {
         return [pscustomobject]@{ Deleted = $false; Created = $false; Result = 'не удалось удалить' }
     }
     Add-DeviceLog -Key 'LogDeviceRemoved' -Arguments @($Index)
+    Set-Status ("Починка {0}: создание..." -f $Index)
     $created = $false
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $c = Invoke-Mgr -Arguments @('create', '-ver', $Version) -Label ("create -ver {0} (попытка {1})" -f $Version, $attempt)
@@ -5318,6 +5321,7 @@ function Invoke-RepairInstance {
     if ($created) {
         # First launch creates the VM files of the new instance. Then stop it
         # again: repair used to leave the fresh instance stopped.
+        Set-Status ("Починка {0}: первый запуск..." -f $Index)
         $launch = Invoke-Mgr -Arguments @('control', '-v', $Index, 'launch') -Label ("launch {0} (первый запуск после починки)" -f $Index)
         $booted = $false
         if ($launch.Ok) {
