@@ -209,6 +209,8 @@ $script:LangStrings = @{
     Restore = 'Восстановить'
     Repair = 'Починить устройство'
     RepairAll = 'Починить сломанные'
+    RepairAllDevices = 'Починить все'
+
     BrokenLabel = 'Сломан'
     FixEnvironment = 'Исправить среду'
     FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти для работы MuMu. Нужны права администратора и перезагрузка.'
@@ -330,6 +332,8 @@ $script:LangStrings = @{
     Restore = 'Restore'
     Repair = 'Repair device'
     RepairAll = 'Repair broken'
+    RepairAllDevices = 'Repair all'
+
     BrokenLabel = 'Broken'
     FixEnvironment = 'Fix environment'
     FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity so MuMu can run. Needs administrator rights and a restart.'
@@ -1535,7 +1539,8 @@ function Set-DarkWindowFrame {
           <Button x:Name="BackupAllButton" Content="Копия всех" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
-          <Button x:Name="RepairAllButton" Content="Починить сломанные" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
+                     <Button x:Name="RepairAllButton" Content="Починить сломанные" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
+           <Button x:Name="RepairAllDevicesButton" Content="Починить все" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
           <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
           <Button x:Name="NoteButton" Content="Заметка" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         </WrapPanel>
@@ -1676,7 +1681,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton',
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -1759,6 +1764,7 @@ function Apply-Language {
     Set-UiValue $ui.RestoreButton (L 'Restore')
     Set-UiValue $ui.RepairButton (L 'Repair')
     Set-UiValue $ui.RepairAllButton (L 'RepairAll')
+    Set-UiValue $ui.RepairAllDevicesButton (L 'RepairAllDevices')
     Set-UiValue $ui.DeleteButton (L 'Delete')
     Set-UiValue $ui.NoteButton (L 'Note')
     Set-UiValue $ui.BatchLaunchButton (L 'BatchLaunch')
@@ -5400,6 +5406,20 @@ $ui.RepairAllButton.Add_Click({
             'Починить сломанные', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
         $report = @(Invoke-RepairBrokenInstances -Broken $broken)
+        $summary = ($report -join "`n")
+        Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
+        [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
+    })
+
+$ui.RepairAllDevicesButton.Add_Click({
+        $rows = @(Get-Instances)
+        if (-not $rows) { Set-Status 'Устройств не найдено'; return }
+        $names = ($rows | ForEach-Object { "{0} (Android {1})" -f $_.Name, $_.AndroidLabel }) -join ', '
+        $answer = [System.Windows.MessageBox]::Show(
+            ("Все устройства будут удалены и созданы заново: {0}.`n`nДанные пропадут. Продолжить?" -f $names),
+            'Починить все', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
+        $report = @(Invoke-RepairBrokenInstances -Broken $rows)
         $summary = ($report -join "`n")
         Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
         [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
