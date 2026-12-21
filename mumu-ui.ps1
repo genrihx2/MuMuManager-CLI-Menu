@@ -2019,6 +2019,8 @@ function Convert-InstanceRows {
         $reason = ''
         $hasAndroidProp = $inst.PSObject.Properties.Name -contains 'is_android_started'
         $hasProcessProp = $inst.PSObject.Properties.Name -contains 'is_process_started'
+        $androidStarted = $hasAndroidProp -and ($inst.is_android_started -eq $true -or [string]$inst.is_android_started -match '^(?i:true|1)$')
+        $processStarted = $hasProcessProp -and ($inst.is_process_started -eq $true -or [string]$inst.is_process_started -match '^(?i:true|1)$')
         $hasErrorCode = $inst.PSObject.Properties.Name -contains 'error_code'
         $hasLaunchErrCode = $inst.PSObject.Properties.Name -contains 'launch_err_code'
         $hasLaunchErrMsg = $inst.PSObject.Properties.Name -contains 'launch_err_msg'
@@ -2034,9 +2036,9 @@ function Convert-InstanceRows {
             $broken = $true; $reason = ("ошибка player_state: {0}" -f $inst.player_state)
         } elseif ($state -match '(?i)error|crash|abnormal|fail') {
             $broken = $true; $reason = ("ошибка состояния: {0}" -f $state)
-        } elseif ($hasAndroidProp -and $inst.is_android_started -ne $true -and $hasPlayerState -and [string]$inst.player_state -match '(?i)start_finished|running') {
+        } elseif ($hasAndroidProp -and -not $androidStarted -and $hasPlayerState -and [string]$inst.player_state -match '(?i)start_finished|running') {
             $broken = $true; $reason = 'Android не запущен (проверка состояния не удалась)'
-        } elseif ($hasProcessProp -and $state -in @('starting','start_finished') -and $inst.is_process_started -ne $true) {
+        } elseif (($hasProcessProp -and ($state -in @('starting','start_finished')) -and -not $processStarted) -or (-not $hasProcessProp -and $hasPlayerState -and [string]$inst.player_state -match '(?i)start_finished|running')) {
             $broken = $true; $reason = 'процесс не запущен (проверка состояния не удалась)'
         } elseif ($state -notin @('running','starting','start_finished','stopped','shutting_down','shutting') -and $state -notmatch '(?i)^start') {
             $broken = $true; $reason = ("неизвестное состояние: {0}" -f $state)
