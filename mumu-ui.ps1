@@ -208,6 +208,7 @@ $script:LangStrings = @{
     BackupAll = 'Копия всех устройств'
     Restore = 'Восстановить'
     Repair = 'Починить устройство'
+    Prodeystvit = 'Продействить'
     RepairAll = 'Починить сломанные'
     RepairAllDevices = 'Починить все'
 
@@ -331,6 +332,7 @@ $script:LangStrings = @{
     BackupAll = 'Backup all devices'
     Restore = 'Restore'
     Repair = 'Repair device'
+    Prodeystvit = 'Prodeystvit'
     RepairAll = 'Repair broken'
     RepairAllDevices = 'Repair all'
 
@@ -1538,7 +1540,8 @@ function Set-DarkWindowFrame {
           <Button x:Name="BackupButton" Content="Резервная копия" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="BackupAllButton" Content="Копия всех" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
-          <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
+                     <Button x:Name="RepairButton" Content="Починить устройство" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
+           <Button x:Name="ProdeystvitButton" Content="Продействить" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
                      <Button x:Name="RepairAllButton" Content="Починить сломанные" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
            <Button x:Name="RepairAllDevicesButton" Content="Починить все" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
           <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
@@ -1681,7 +1684,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton',
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -1763,6 +1766,7 @@ function Apply-Language {
     Set-UiValue $ui.BackupAllButton (L 'BackupAll')
     Set-UiValue $ui.RestoreButton (L 'Restore')
     Set-UiValue $ui.RepairButton (L 'Repair')
+    Set-UiValue $ui.ProdeystvitButton (L 'Prodeystvit')
     Set-UiValue $ui.RepairAllButton (L 'RepairAll')
     Set-UiValue $ui.RepairAllDevicesButton (L 'RepairAllDevices')
     Set-UiValue $ui.DeleteButton (L 'Delete')
@@ -5427,6 +5431,10 @@ $ui.RepairAllDevicesButton.Add_Click({
         $summary = ($report -join "`n")
         Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
         [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
+    })
+
+$ui.ProdeystvitButton.Add_Click({
+        $ui.LaunchButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Button]::ClickEvent))
     })
 
 # FPS box accepts digits only: reject letters and symbols on input and paste.
