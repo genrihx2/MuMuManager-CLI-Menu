@@ -1647,8 +1647,10 @@ function Set-DarkWindowFrame {
                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
     </Border>
 
-    <TextBlock x:Name="StatusText" Grid.Row="6" Margin="4,4,0,0" FontSize="12"
-                Text="Готово"/>
+    <StackPanel Grid.Row="6" Orientation="Horizontal" Margin="4,4,0,0">
+      <TextBlock x:Name="SpinnerText" Width="16" FontSize="12" Text="" Margin="0,0,6,0"/>
+      <TextBlock x:Name="StatusText" FontSize="12" Text="Готово"/>
+    </StackPanel>
   </Grid>
 </Window>
 '@
@@ -1675,7 +1677,7 @@ $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
         'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton',
-        'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
+        'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
     $ui[$name] = $window.FindName($name)
@@ -5603,6 +5605,21 @@ $window.Add_Loaded({
             try { Update-View } catch { Write-UiError ("startup refresh failed: " + $_.Exception.Message) }
         })
         $script:StartupTimer.Start()
+        # Small spinner next to the status text so long operations are visible.
+        $script:SpinnerChars = @('|', '/', '-', '\')
+        $script:SpinnerIndex = 0
+        $script:SpinnerTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $script:SpinnerTimer.Interval = [TimeSpan]::FromMilliseconds(120)
+        $script:SpinnerTimer.Add_Tick({
+            $busy = ($script:InstallBusy -eq $true) -or ($null -ne $script:CreateStartedAt) -or ($null -ne $script:ViewRefreshJob) -or ($script:AutoFollowTimer -and $script:AutoFollowTimer.IsEnabled)
+            if ($busy) {
+                $script:SpinnerIndex = ($script:SpinnerIndex + 1) % $script:SpinnerChars.Count
+                $ui.SpinnerText.Text = $script:SpinnerChars[$script:SpinnerIndex]
+            } else {
+                $ui.SpinnerText.Text = ''
+            }
+        })
+        $script:SpinnerTimer.Start()
         # Silent update check in background.
         $body = {
             try { (Invoke-RestMethod -Uri 'https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/releases/latest' -TimeoutSec 10).tag_name } catch { $null }
