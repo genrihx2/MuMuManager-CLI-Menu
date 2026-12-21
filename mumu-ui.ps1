@@ -4981,6 +4981,7 @@ $ui.BatchStopButton.Add_Click({
             param($r)
             $rows = @($r)
             foreach ($x in $rows) { Add-DeviceLog ("batch stop {0} -> {1}" -f $x.Index, $x.Text) }
+            Update-View
             $ok = @($rows | Where-Object { $_.Ok }).Count
             Set-Status ("Остановлено: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
@@ -5147,7 +5148,7 @@ $ui.StopButton.Add_Click({
         Set-Status "Останавливаю инстанс${i}..."
         $ui.StopButton.IsEnabled = $false
         $body = {
-            param($mgr, $argLine)
+            param($mgr, $argLine, $index)
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
             $proc = $null
@@ -5160,7 +5161,18 @@ $ui.StopButton.Add_Click({
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
             Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
+            $stoppedOk = ($proc.ExitCode -eq 0)
+            if ($stoppedOk) {
+                $waitDeadline = (Get-Date).AddSeconds(30)
+                while ((Get-Date) -lt $waitDeadline) {
+                    try {
+                        $raw = (& $mgr info -v $index 2>$null | Out-String)
+                        if ($raw -notmatch '"is_process_started"\s*:\s*true') { break }
+                    } catch { Write-UiError ("stop wait failed: " + $_.Exception.Message) }
+                    Start-Sleep -Milliseconds 1000
+                }
+            }
+            [pscustomobject]@{ Ok = $stoppedOk; Text = $text.Trim() }
         }
         $argLine = 'control -v ' + $i + ' shutdown'
         $done = {
@@ -5170,7 +5182,7 @@ $ui.StopButton.Add_Click({
             Set-Status $(if ($r.Ok) { "Инстанс ${i} остановлен" } else { "Инстанс ${i}: остановка не удалась — см. лог" })
         }.GetNewClosure()
         $fail = { param($m) $ui.StopButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: остановка не удалась — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $i) -OnComplete $done -OnFail $fail
     })
 
 $ui.RestartButton.Add_Click({
