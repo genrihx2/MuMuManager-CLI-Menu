@@ -93,13 +93,23 @@ function Test-OneInstance {
         $scope = [System.Windows.Automation.TreeScope]::Descendants
 
         $toggleCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'net_bridge.enabled')
-        $toggleEl = $rootEl.FindFirst($scope, $toggleCond)
+        # The window appears before the settings rows finish rendering, so wait
+        # for the control instead of failing on the first lookup.
+        $toggleEl = $null
+        for ($try = 0; $try -lt 40 -and -not $toggleEl; $try++) {
+            if ($try -gt 0) { Start-Sleep -Milliseconds 250 }
+            $toggleEl = $rootEl.FindFirst($scope, $toggleCond)
+        }
         if (-not $toggleEl) { throw 'bridge toggle control was not found in the settings window' }
         $togglePattern = $toggleEl.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
         $result.UiOpened = ($togglePattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
 
         $cardCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'net_bridge_card')
-        $cardEl = $rootEl.FindFirst($scope, $cardCond)
+        $cardEl = $null
+        for ($try = 0; $try -lt 40 -and -not $cardEl; $try++) {
+            if ($try -gt 0) { Start-Sleep -Milliseconds 250 }
+            $cardEl = $rootEl.FindFirst($scope, $cardCond)
+        }
         if (-not $cardEl) { throw 'bridge adapter control was not found in the settings window' }
         $uiCard = ''
         $selPattern = $null
@@ -124,7 +134,22 @@ function Test-OneInstance {
         $cfgPath = Join-Path $instanceDir.FullName 'configs\customer_config.json'
         if (-not (Test-Path -LiteralPath $cfgPath)) { throw "customer_config.json was not found for instance $InstanceIndex" }
         $cfg = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json
-        $result.CfgOpened = ([string]$cfg.customer.network_bridge_opened -eq 'true')
+        # MuMu's own device screen and mumu-ui.ps1 read the switch from
+        # setting.network_setting.bridge_mode ('1'/'0'). The legacy
+        # customer.network_bridge_opened field can be stale after MuMu saves
+        # its own copy of the config, so use it only when the real key is absent.
+        $cfgOpened = $null
+        $ns = $null
+        if ($cfg.setting -and $cfg.setting.PSObject.Properties['network_setting']) { $ns = $cfg.setting.network_setting }
+        if ($ns -and ($ns.PSObject.Properties.Name -contains 'bridge_mode')) {
+            $bm = ([string]$ns.bridge_mode).Trim()
+            if ($bm -eq '1' -or $bm -ieq 'true') { $cfgOpened = $true }
+            elseif ($bm -eq '0' -or $bm -ieq 'false') { $cfgOpened = $false }
+        }
+        if ($null -eq $cfgOpened) {
+            $cfgOpened = (([string]$cfg.customer.network_bridge_opened).Trim() -ieq 'true')
+        }
+        $result.CfgOpened = $cfgOpened
         $result.CfgCard = [string]$cfg.customer.network_current_bridge_card
 
         if ($result.UiOpened -ne $result.CfgOpened) { throw "bridge toggle mismatch: UI=$($result.UiOpened), config=$($result.CfgOpened)" }

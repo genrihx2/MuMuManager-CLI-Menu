@@ -1,113 +1,182 @@
-# bump-version.ps1 - automate the 6-file + changelog version bump.
-# Usage: .\scripts\bump-version.ps1 -Version 10.4.78 [-Notes "release notes line"]
-# UTF-8 BOM (PowerShell script convention).
+#requires -Version 5.1
+<#
+.SYNOPSIS
+    Bumps the release version in all version sources, then checks the result.
 
+.DESCRIPTION
+    Updates these files in one step:
+      - .version                        (vX.Y.Z)
+      - mumu-menu.ps1                   ($scriptVer = 'X.Y.Z')
+      - relnotes.md                     (new ## vX.Y.Z section and table row)
+      - README.md                       (new ### vX.Y.Z section and table row)
+      - package.json                    (version)
+      - package-lock.json               (root version and packages[""].version)
+    Every file is read and validated before any write happens, so a missing
+    marker stops the run without half-bumped files.
+
+    After the writes the script runs tests/test-changelog-sync.ps1 with the
+    same PowerShell engine and exits with its exit code.
+
+.PARAMETER Version
+    New version in X.Y.Z form (a leading v is accepted).
+
+.PARAMETER Notes
+    Short changelog line for the new release. It goes into README.md and
+    relnotes.md. Must be one line.
+
+.EXAMPLE
+    pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/bump-version.ps1 -Version 10.4.138 -Notes "Fix: example change"
+#>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version,
 
     [string]$Notes = 'Release.'
 )
 
 $ErrorActionPreference = 'Stop'
-$root = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot '..')).Path } else { $PWD.Path }
-$utf8Bom = [System.Text.UTF8Encoding]::new($true)
-$utf8 = [System.Text.UTF8Encoding]::new($false)
 
-function ReadText($p) { [System.IO.File]::ReadAllText($p, $utf8) }
-function WriteText($p, $c) { [System.IO.File]::WriteAllText($p, $c, $utf8) }
+$Version = $Version.Trim()
+if ($Version.StartsWith('v') -or $Version.StartsWith('V')) { $Version = $Version.Substring(1) }
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid version '$Version': expected X.Y.Z" }
+if ($Notes -match '[\r\n]') { throw '-Notes must be a single line' }
 
-$verFile = Join-Path $root '.version'
-$curRaw = (Get-Content -LiteralPath $verFile -Raw).Trim()
-$cur = $curRaw.TrimStart('v')
+$root = Split-Path -Parent $PSScriptRoot
+$pathVersion = Join-Path $root '.version'
+$pathMenu    = Join-Path $root 'mumu-menu.ps1'
+$pathRel     = Join-Path $root 'relnotes.md'
+$pathReadme  = Join-Path $root 'README.md'
+$pathPkg     = Join-Path $root 'package.json'
+$pathLock    = Join-Path $root 'package-lock.json'
+
+foreach ($p in @($pathVersion, $pathMenu, $pathRel, $pathReadme, $pathPkg, $pathLock)) {
+    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "File not found: $p" }
+}
+
+function Read-Utf8Text {
+    param([string]$Path)
+    return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+}
+
+function Test-HasBom {
+    param([string]$Path)
+    $b = [System.IO.File]::ReadAllBytes($Path)
+    return ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)
+}
+
+function Write-Utf8Text {
+    param([string]$Path, [string]$Text, [bool]$Bom)
+    $enc = New-Object System.Text.UTF8Encoding -ArgumentList $Bom
+    [System.IO.File]::WriteAllText($Path, $Text, $enc)
+}
+
+function Get-Newline {
+    param([string]$Text)
+    if ($Text.Contains("`r`n")) { return "`r`n" }
+    return "`n"
+}
+
+$curRaw = (Read-Utf8Text $pathVersion).Trim()
+if ($curRaw -notmatch '^v?(\d+\.\d+\.\d+)$') { throw "Unexpected content in .version: '$curRaw'" }
+$cur = $Matches[1]
 if ($Version -eq $cur) { throw "Already at $Version" }
 if ([version]$Version -le [version]$cur) { throw "New version $Version must be greater than current $cur" }
 
-$todayIso = (Get-Date).ToString('yyyy-MM-dd')
-$todayDdMm = (Get-Date).ToString('dd.MM.yyyy')
+$todayIso  = (Get-Date).ToString('yyyy-MM-dd')
+$todayDot  = (Get-Date).ToString('dd.MM.yyyy')
 
-# 1. .version
-WriteText $verFile ("v$Version")
+# --- 1. mumu-menu.ps1 ($scriptVer) ---
+$menuText = Read-Utf8Text $pathMenu
+$rxMenu = New-Object System.Text.RegularExpressions.Regex ('(?m)^([ \t]*\$scriptVer[ \t]*=[ \t]*'')[0-9]+\.[0-9]+\.[0-9]+('')')
+if (-not $rxMenu.IsMatch($menuText)) { throw "mumu-menu.ps1: no `$scriptVer = 'X.Y.Z' line found" }
+$menuNew = $rxMenu.Replace($menuText, '${1}' + $Version + '${2}', 1)
+$menuBom = Test-HasBom $pathMenu
 
-# 2. mumu-menu.ps1
-$menuPath = Join-Path $root 'mumu-menu.ps1'
-$menu = ReadText $menuPath
-$pattern = '(?m)^([ \t]*\$scriptVer[ \t]*=[ \t]*'')[\d.]+('')'
-$replacement = '${1}' + $Version + '${2}'
-$menu = [regex]::Replace($menu, $pattern, $replacement)
-[System.IO.File]::WriteAllText($menuPath, $menu, $utf8Bom)
+# --- 2. package.json ---
+$pkgText = Read-Utf8Text $pathPkg
+$rxPkg = New-Object System.Text.RegularExpressions.Regex ('"version"\s*:\s*"' + [regex]::Escape($cur) + '"')
+if (-not $rxPkg.IsMatch($pkgText)) { throw "package.json: no `"version`": `"$cur`" field found" }
+$pkgNew = $rxPkg.Replace($pkgText, '"version": "' + $Version + '"', 1)
 
-# 3. package.json
-$pkgPath = Join-Path $root 'package.json'
-$pkg = ReadText $pkgPath
-$pkg = $pkg -replace '"version"\s*:\s*"[^"]+"', "`"version`": `"$Version`""
-WriteText $pkgPath $pkg
-
-# 4. package-lock.json (all occurrences)
-$lockPath = Join-Path $root 'package-lock.json'
-$lock = ReadText $lockPath
-$lock = $lock -replace [regex]::Escape($cur), $Version
-WriteText $lockPath $lock
-
-# 5. relnotes.md
-$relPath = Join-Path $root 'relnotes.md'
-$rel = ReadText $relPath
-# mark old latest -> '-'
-$rel = $rel -replace "\| v$([regex]::Escape($cur)) \| ([^|]+) \| Latest \|", "| v$cur | `$1 | - |"
-# add new latest row after the header row of the table (first '| v' line)
-$rel = $rel -replace "(\| v$([regex]::Escape($cur)) \| [^`n]*`n)", "| v$Version | $todayIso | Latest |`n`$1"
-# insert new section before old section
-$oldSection = "## v$cur ($todayIso)"
-# find actual old section header (date may differ); search by version token
-$marker = [regex]::Match($rel, "## v$([regex]::Escape($cur)) \(\d{4}-\d{2}-\d{2}\)")
-if ($marker.Success) {
-    $newSection = "## v$Version ($todayIso)`n`n- $Notes`n- Tests: Pester - 436 passed / 0 failed; PSScriptAnalyzer - 0 findings.`n`n"
-    $rel = $rel.Substring(0, $marker.Index) + $newSection + $rel.Substring($marker.Index)
+# --- 3. package-lock.json (top-level version + packages[""].version) ---
+$lockText = Read-Utf8Text $pathLock
+$rxLock = New-Object System.Text.RegularExpressions.Regex ('"version"\s*:\s*"' + [regex]::Escape($cur) + '"')
+if ($rxLock.Matches($lockText).Count -lt 2) {
+    throw "package-lock.json: expected at least 2 `"version`": `"$cur`" fields (root and packages[""`"])"
 }
-WriteText $relPath $rel
+$lockNew = $rxLock.Replace($lockText, '"version": "' + $Version + '"', 2)
 
-# 5b. mumu-ui.ps1 - offline release notes block.
-# The About window reads $script:ChangelogText, so the fix list must ship
-# inside the UI file: relnotes.md stays repo-only. Take the newest sections
-# from relnotes.md and drop the test line, which the reader does not need.
-$uiPath = Join-Path $root 'mumu-ui.ps1'
-if (Test-Path -LiteralPath $uiPath -PathType Leaf) {
-    $ui = ReadText $uiPath
-    $parts = $rel -split "(?m)^## "
-    $sections = @($parts | Select-Object -Skip 1 |
-            Where-Object { $_ -match '^v\d+\.\d+\.\d+ \(\d{4}-\d{2}-\d{2}\)' } |
-            Select-Object -First 12)
-    $blocks = foreach ($sec in $sections) {
-        # Keep it short enough to read in the window: no test line, at most
-        # 12 lines per release.
-        $keep = @(($sec -split "`r?`n") | Where-Object { $_.Trim() -ne '' -and $_ -notmatch '^- Tests:' } | Select-Object -First 12 | ForEach-Object { $_.TrimEnd() })
-        ('## ' + ($keep -join "`n"))
-    }
-    $chText = ($blocks -join "`n`n")
-    $pattern = "(?ms)(# BEGIN RELEASE NOTES\r?\n\`$script:ChangelogText = @'\r?\n).*?(\r?\n'@\r?\n# END RELEASE NOTES)"
-    if ($ui -match $pattern -and $chText) {
-        $ui = [regex]::Replace($ui, $pattern, { param($m) $m.Groups[1].Value + $chText + $m.Groups[2].Value })
-        # BOM, not plain UTF-8: Windows PowerShell 5.1 reads a BOM-less file as
-        # ANSI, and every Cyrillic string in mumu-ui.ps1 then fails to parse.
-        [System.IO.File]::WriteAllText($uiPath, $ui, $utf8Bom)
-    } else {
-        Write-Warning 'Release notes block not refreshed in mumu-ui.ps1'
-    }
+# --- 4. README.md (### vX.Y.Z section + changelog table row) ---
+$readmeText = Read-Utf8Text $pathReadme
+$nlReadme = Get-Newline $readmeText
+$rxReadmeRow = New-Object System.Text.RegularExpressions.Regex ('(?m)^\|\s*v' + [regex]::Escape($cur) + '\s*\|')
+$rxReadmeSec = New-Object System.Text.RegularExpressions.Regex ('(?m)^###\s+v' + [regex]::Escape($cur) + '\b')
+$mRow = $rxReadmeRow.Match($readmeText)
+$mSec = $rxReadmeSec.Match($readmeText)
+if (-not $mRow.Success) { throw "README.md: no changelog table row for v$cur" }
+if (-not $mSec.Success) { throw "README.md: no changelog section for v$cur (### v$cur)" }
+$tableNotes = $Notes.Replace('|', '\|')
+$rowLine = '| v' + $Version + ' | ' + $todayDot + ' | ' + $tableNotes + ' |' + $nlReadme
+$sectionReadme = '### v' + $Version + ' (' + $todayDot + ')' + $nlReadme + $nlReadme +
+    '- ' + $Notes + $nlReadme + $nlReadme +
+    '**EN summary (v' + $Version + '):** ' + $Notes + $nlReadme + $nlReadme
+# Insert at the larger offset first so the smaller offset stays valid.
+$readmeNew = $readmeText
+if ($mSec.Index -ge $mRow.Index) {
+    $readmeNew = $readmeNew.Insert($mSec.Index, $sectionReadme)
+    $readmeNew = $readmeNew.Insert($mRow.Index, $rowLine)
+} else {
+    $readmeNew = $readmeNew.Insert($mRow.Index, $rowLine)
+    $readmeNew = $readmeNew.Insert($mSec.Index, $sectionReadme)
 }
+$readmeBom = Test-HasBom $pathReadme
 
-# 6. README.md
-$readmePath = Join-Path $root 'README.md'
-$readme = ReadText $readmePath
-# insert table row before first old-version row
-$readme = $readme -replace "(\| v$([regex]::Escape($cur)) \|)", "| v$Version | $todayDdMm | $Notes Pester 436 passed / 0 failed |`n`$1"
-# insert new section before old section
-$rm = [regex]::Match($readme, "### v$([regex]::Escape($cur)) \(\d{2}\.\d{2}\.\d{4}\)")
-if ($rm.Success) {
-    $newSec = "### v$Version ($todayDdMm)`n`n- $Notes`n- Tests: Pester - **436 passed / 0 failed**; PSScriptAnalyzer - 0 findings.`n`n**EN summary (v$Version):** $Notes Pester 436 passed / 0 failed; PSScriptAnalyzer clean.`n`n"
-    $readme = $readme.Substring(0, $rm.Index) + $newSec + $readme.Substring($rm.Index)
+# --- 5. relnotes.md (## vX.Y.Z section + table row) ---
+$relText = Read-Utf8Text $pathRel
+$nlRel = Get-Newline $relText
+$rxRelRow = New-Object System.Text.RegularExpressions.Regex ('(?m)^\|\s*v' + [regex]::Escape($cur) + '\s*\|')
+$rxRelSec = New-Object System.Text.RegularExpressions.Regex ('(?m)^##\s+v' + [regex]::Escape($cur) + '\b')
+$mRelSec = $rxRelSec.Match($relText)
+if (-not $mRelSec.Success) { throw "relnotes.md: no section for v$cur (## v$cur)" }
+$sectionRel = '## v' + $Version + ' (' + $todayIso + ')' + $nlRel + $nlRel + '- ' + $Notes + $nlRel + $nlRel
+$relNew = $relText
+$mRelSec = $rxRelSec.Match($relNew)
+$relNew = $relNew.Insert($mRelSec.Index, $sectionRel)
+# Keep the top table in sync: demote an old "Latest" cell and add the new row.
+$rxRelTableRow = New-Object System.Text.RegularExpressions.Regex ('(?m)^\|\s*v\d+\.\d+\.\d+\s*\|')
+$mRelRow = $rxRelTableRow.Match($relNew)
+if ($mRelRow.Success) {
+    $rxLatest = New-Object System.Text.RegularExpressions.Regex ('\|\s*Latest\s*\|')
+    $relNew = $rxLatest.Replace($relNew, '| - |')
+    $mRelRow = $rxRelTableRow.Match($relNew)
+    $relNew = $relNew.Insert($mRelRow.Index, '| v' + $Version + ' | ' + $todayIso + ' | Latest |' + $nlRel)
 }
-WriteText $readmePath $readme
+$relBom = Test-HasBom $pathRel
 
-Write-Host "Bumped $cur -> $Version" -ForegroundColor Green
+# --- All checks passed: write the files ---
+$utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+[System.IO.File]::WriteAllText($pathVersion, "v$Version`n", $utf8NoBom)
+Write-Utf8Text $pathMenu $menuNew $menuBom
+Write-Utf8Text $pathPkg $pkgNew $false
+Write-Utf8Text $pathLock $lockNew $false
+Write-Utf8Text $pathReadme $readmeNew $readmeBom
+Write-Utf8Text $pathRel $relNew $relBom
+
+Write-Host "Bumped $cur -> $Version in .version, mumu-menu.ps1, relnotes.md, README.md, package.json, package-lock.json" -ForegroundColor Green
+
+# --- 6. Run the changelog consistency check with the same engine ---
+$checkPath = Join-Path $root 'tests/test-changelog-sync.ps1'
+if (-not (Test-Path -LiteralPath $checkPath -PathType Leaf)) { throw "Check script not found: $checkPath" }
+$engine = (Get-Process -Id $PID).Path
+$engineArgs = @('-NoProfile')
+if ($PSVersionTable.PSEdition -ne 'Core') { $engineArgs += @('-ExecutionPolicy', 'Bypass') }
+$engineArgs += @('-File', $checkPath)
+& $engine @engineArgs
+$checkExit = $LASTEXITCODE
+if ($checkExit -ne 0) {
+    Write-Host "Changelog sync check FAILED (exit $checkExit). Review the files before commit." -ForegroundColor Red
+    exit $checkExit
+}
+Write-Host 'Version bump complete and changelog sync check passed.' -ForegroundColor Green
+exit 0

@@ -2879,22 +2879,34 @@ function Get-SettingsMap {
             if ($m.Success) {$map[$m.Groups[1].Value] = $m.Groups[2].Value }
         }
     } catch { Write-UiError "settings read failed:$($_.Exception.Message)" }
-    # MuMuManager reports net_bridge.enabled as a read-only VM flag, but the
-    # device screen and the config file use customer_config.json. Reflect the
-    # config value here so the UI toggle matches what MuMu actually shows.
+    # MuMuManager reports net_bridge.enabled as a read-only VM flag. MuMu's own
+    # device screen reads the switch from customer_config.json, and the real
+    # store is setting.network_setting.bridge_mode ('1'/'0'): MuMu rewrites the
+    # legacy customer.network_bridge_opened field from memory, so reading only
+    # that field showed the wrong state. Prefer the real key, fall back to the
+    # legacy one for configs that only have it.
     try {
-        if ($map.Contains('net_bridge.enabled')) {
-            $folder = Get-InstanceFolder -Index $Index -Thumb ''
-            if ($folder) {
-                $cfgPath = Join-Path $folder 'configs\customer_config.json'
-                if (Test-Path -LiteralPath $cfgPath) {
-                    $cfg = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json
-                    if ($cfg.customer -and $cfg.customer.network_bridge_opened) {
-                        $map['net_bridge.enabled'] = [string]$cfg.customer.network_bridge_opened
-                    }
+        $bridgeVal = ''
+        $folder = Get-InstanceFolder -Index $Index -Thumb ''
+        if ($folder) {
+            $cfgPath = Join-Path $folder 'configs\customer_config.json'
+            if (Test-Path -LiteralPath $cfgPath) {
+                $cfg = [System.IO.File]::ReadAllText($cfgPath, (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json
+                $ns = $null
+                if ($cfg.setting -and $cfg.setting.PSObject.Properties['network_setting']) { $ns = $cfg.setting.network_setting }
+                if ($ns -and ($ns.PSObject.Properties.Name -contains 'bridge_mode')) {
+                    $bm = ([string]$ns.bridge_mode).Trim()
+                    if ($bm -eq '1' -or $bm -ieq 'true') { $bridgeVal = 'true' }
+                    elseif ($bm -eq '0' -or $bm -ieq 'false') { $bridgeVal = 'false' }
+                }
+                if (-not $bridgeVal -and $cfg.customer -and ($cfg.customer.PSObject.Properties.Name -contains 'network_bridge_opened')) {
+                    $opened = ([string]$cfg.customer.network_bridge_opened).Trim()
+                    if ($opened -ieq 'true') { $bridgeVal = 'true' }
+                    elseif ($opened -ieq 'false') { $bridgeVal = 'false' }
                 }
             }
         }
+        if ($bridgeVal) { $map['net_bridge.enabled'] = $bridgeVal }
     } catch { Write-UiError "settings bridge override failed:$($_.Exception.Message)" }
     return $map
 }
@@ -2922,6 +2934,17 @@ function Sync-BridgeCardToCustomerConfig {
             $cfg.customer | Add-Member -MemberType NoteProperty -Name network_current_bridge_card -Value '' -Force
         }
         $cfg.customer.network_current_bridge_card = $Card
+        # MuMu's own device screen reads the card from setting.network_setting.
+        if (-not ($cfg.setting -is [System.Management.Automation.PSObject]) -or ($cfg.setting -is [string]) -or ($cfg.setting -is [System.Collections.IEnumerable] -and -not ($cfg.setting -is [System.Collections.IDictionary]))) {
+            $cfg | Add-Member -MemberType NoteProperty -Name setting -Value ([pscustomobject]@{}) -Force
+        }
+        if (-not ($cfg.setting.network_setting -is [System.Management.Automation.PSObject]) -or ($cfg.setting.network_setting -is [string]) -or ($cfg.setting.network_setting -is [System.Collections.IEnumerable] -and -not ($cfg.setting.network_setting -is [System.Collections.IDictionary]))) {
+            $cfg.setting | Add-Member -MemberType NoteProperty -Name network_setting -Value ([pscustomobject]@{}) -Force
+        }
+        if (-not ($cfg.setting.network_setting.PSObject.Properties.Name -contains 'current_bridge_card')) {
+            $cfg.setting.network_setting | Add-Member -MemberType NoteProperty -Name current_bridge_card -Value '' -Force
+        }
+        $cfg.setting.network_setting.current_bridge_card = $Card
         $out = $cfg | ConvertTo-Json -Depth 12
         [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-UiError "customer_config sync failed: $($_.Exception.Message)" }
@@ -2975,7 +2998,26 @@ function Sync-BridgeModeToCustomerConfig {
             $cfg.nxdevice.network_setting | Add-Member -MemberType NoteProperty -Name bridge_mode -Value '' -Force
         }
         $cfg.nxdevice.network_setting.bridge_mode = if ($Enabled) { '1' } else { '0' }
-        if ($card) { $cfg.customer.network_current_bridge_card = $card }
+        # MuMu's own device screen reads setting.network_setting.bridge_mode
+        # ('1'/'0'); the customer and nxdevice fields above are kept in sync
+        # for MuMuManager and for configs that still read them.
+        if (-not ($cfg.setting -is [System.Management.Automation.PSObject]) -or ($cfg.setting -is [string]) -or ($cfg.setting -is [System.Collections.IEnumerable] -and -not ($cfg.setting -is [System.Collections.IDictionary]))) {
+            $cfg | Add-Member -MemberType NoteProperty -Name setting -Value ([pscustomobject]@{}) -Force
+        }
+        if (-not ($cfg.setting.network_setting -is [System.Management.Automation.PSObject]) -or ($cfg.setting.network_setting -is [string]) -or ($cfg.setting.network_setting -is [System.Collections.IEnumerable] -and -not ($cfg.setting.network_setting -is [System.Collections.IDictionary]))) {
+            $cfg.setting | Add-Member -MemberType NoteProperty -Name network_setting -Value ([pscustomobject]@{}) -Force
+        }
+        if (-not ($cfg.setting.network_setting.PSObject.Properties.Name -contains 'bridge_mode')) {
+            $cfg.setting.network_setting | Add-Member -MemberType NoteProperty -Name bridge_mode -Value '' -Force
+        }
+        $cfg.setting.network_setting.bridge_mode = if ($Enabled) { '1' } else { '0' }
+        if ($card) {
+            $cfg.customer.network_current_bridge_card = $card
+            if (-not ($cfg.setting.network_setting.PSObject.Properties.Name -contains 'current_bridge_card')) {
+                $cfg.setting.network_setting | Add-Member -MemberType NoteProperty -Name current_bridge_card -Value '' -Force
+            }
+            $cfg.setting.network_setting.current_bridge_card = $card
+        }
         $out = $cfg | ConvertTo-Json -Depth 12
         [System.IO.File]::WriteAllText($cfgPath, $out, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-Debug "customer_config bridge mode sync failed: $($_.Exception.Message)" }

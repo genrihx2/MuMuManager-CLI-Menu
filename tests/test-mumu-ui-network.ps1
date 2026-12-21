@@ -109,6 +109,7 @@ if ($args -contains 'setting') {
 
         $saved = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
         $saved.customer.network_current_bridge_card | Should -Be 'Realtek PCIe GbE Family Controller'
+        $saved.setting.network_setting.current_bridge_card | Should -Be 'Realtek PCIe GbE Family Controller'
     }
 
     It 'Sync-BridgeCardToCustomerConfig creates a .bak backup before writing' {
@@ -161,6 +162,9 @@ if ($args -contains 'setting') {
         $saved.customer.network_bridge_opened | Should -Be 'true'
         $saved.nxdevice.network_setting.bridge_mode | Should -Be '1'
         $saved.customer.network_current_bridge_card | Should -Be 'Fake Adapter'
+        # MuMu's own device screen reads this key, not customer.network_bridge_opened.
+        $saved.setting.network_setting.bridge_mode | Should -Be '1'
+        $saved.setting.network_setting.current_bridge_card | Should -Be 'Fake Adapter'
     }
 
     It 'Sync-BridgeModeToCustomerConfig disables bridge mode for instance 1' {
@@ -177,6 +181,12 @@ if ($args -contains 'setting') {
                     bridge_mode = '1'
                 }
             }
+            setting = [ordered]@{
+                network_setting = [ordered]@{
+                    bridge_mode = '1'
+                    current_bridge_card = 'Old Adapter'
+                }
+            }
         }
         ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
 
@@ -189,6 +199,40 @@ if ($args -contains 'setting') {
         $saved.customer.network_bridge_opened | Should -Be 'false'
         $saved.nxdevice.network_setting.bridge_mode | Should -Be '0'
         $saved.customer.network_current_bridge_card | Should -Be 'Old Adapter'
+        $saved.setting.network_setting.bridge_mode | Should -Be '0'
+        $saved.setting.network_setting.current_bridge_card | Should -Be 'Old Adapter'
+    }
+
+    It 'Get-SettingsMap prefers setting.network_setting.bridge_mode over the legacy customer field' {
+        $instanceDir = Join-Path $script:vmsRoot 'MuMuPlayerGlobal-15.0-1'
+        $configDir = Join-Path $instanceDir 'configs'
+        New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+        $cfgPath = Join-Path $configDir 'customer_config.json'
+        $cfg = [ordered]@{
+            customer = [ordered]@{
+                network_bridge_opened = 'false'
+            }
+            setting = [ordered]@{
+                network_setting = [ordered]@{
+                    bridge_mode = '1'
+                }
+            }
+        }
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $env:MUMU_FAKE_ENABLED = 'false'
+        $script:Mgr = $script:fakeMgrPs1
+        $script:SettingsIndex = '1'
+
+        $map = Get-SettingsMap -Index '1'
+        $map['net_bridge.enabled'] | Should -Be 'true'
+
+        $cfg.setting.network_setting.bridge_mode = '0'
+        $cfg.customer.network_bridge_opened = 'true'
+        ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
+
+        $map = Get-SettingsMap -Index '1'
+        $map['net_bridge.enabled'] | Should -Be 'false'
     }
 
     It 'Get-SettingsMap reflects opened true from customer_config.json' {
@@ -306,6 +350,12 @@ if ($args -contains 'setting') {
                     bridge_mode = '0'
                 }
             }
+            setting = [ordered]@{
+                network_setting = [ordered]@{
+                    bridge_mode = '0'
+                    current_bridge_card = 'Old Adapter'
+                }
+            }
         }
         ($cfg | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $cfgPath -Encoding UTF8
 
@@ -318,6 +368,7 @@ if ($args -contains 'setting') {
         $savedOn = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
         $savedOn.customer.network_bridge_opened | Should -Be 'true'
         $savedOn.nxdevice.network_setting.bridge_mode | Should -Be '1'
+        $savedOn.setting.network_setting.bridge_mode | Should -Be '1'
         $mapOn = Get-SettingsMap -Index '3'
         $mapOn['net_bridge.enabled'] | Should -Be 'true'
 
@@ -326,6 +377,7 @@ if ($args -contains 'setting') {
         $savedOff = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
         $savedOff.customer.network_bridge_opened | Should -Be 'false'
         $savedOff.nxdevice.network_setting.bridge_mode | Should -Be '0'
+        $savedOff.setting.network_setting.bridge_mode | Should -Be '0'
         $mapOff = Get-SettingsMap -Index '3'
         $mapOff['net_bridge.enabled'] | Should -Be 'false'
     }
