@@ -199,6 +199,7 @@ $script:LangStrings = @{
     Restore = 'Восстановить'
     Repair = 'Починить устройство'
     RepairAll = 'Починить сломанные'
+    BrokenLabel = 'Сломан'
     FixHyperV = 'Выключить Hyper-V/VBS'
     FixHyperVHint = 'Выключить Hyper-V, VBS и целостность памяти для работы MuMu. Нужны права администратора и перезагрузка.'
     LogHyperVStarted = 'Открыто окно выключения Hyper-V/VBS. После перезагрузки запустите MuMu от администратора.'
@@ -319,6 +320,7 @@ $script:LangStrings = @{
     Restore = 'Restore'
     Repair = 'Repair device'
     RepairAll = 'Repair broken'
+    BrokenLabel = 'Broken'
     FixHyperV = 'Turn off Hyper-V/VBS'
     FixHyperVHint = 'Turn off Hyper-V, VBS and Memory integrity so MuMu can run. Needs administrator rights and a restart.'
     LogHyperVStarted = 'Hyper-V/VBS turn-off window opened. After the restart, start MuMu as administrator.'
@@ -1490,6 +1492,8 @@ function Set-DarkWindowFrame {
                              FontWeight="SemiBold"/>
                 </Border>
               </StackPanel>
+              <TextBlock Text="{Binding BrokenLabel}" FontSize="11" Foreground="#FF8A8A" FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
             </StackPanel>
 
             <Border Grid.Column="3" Width="4" CornerRadius="2" Background="{Binding StateBrush}"
@@ -2028,9 +2032,34 @@ function Convert-InstanceRows {
             IndexBrush     = (Get-Brush $idx)
             Broken         = $broken
             BrokenReason   = $reason
+            BrokenLabel    = $(if ($broken) { (L 'BrokenLabel') + ': ' + $reason } else { '' })
         }
     }
     return $rows
+}
+
+# MuMuManager reports a half-created instance (no VM files on disk) as a
+# normal stopped one, so `info` alone never calls it broken. Check the VM
+# folder: a missing <folder>.nemu or data.vdi means the device was never
+# initialized and will not start until it is created and launched again.
+function Test-InstanceVmFiles {
+    param([string]$Index)
+    if (-not $script:Mgr -or -not $Index) { return '' }
+    $vms = Join-Path (Split-Path -Parent (Split-Path -Parent $script:Mgr)) 'vms'
+    if (-not (Test-Path -LiteralPath $vms)) { return '' }
+    $hit = $null
+    try {
+        $hit = Get-ChildItem -LiteralPath $vms -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match ('-' + [regex]::Escape($Index) + '$') } | Select-Object -First 1
+    } catch { Write-UiError "vms scan failed: $($_.Exception.Message)"; return '' }
+    if (-not $hit) { return '' }
+    $must = @(($hit.Name + '.nemu'), 'data.vdi')
+    foreach ($f in $must) {
+        if (-not (Test-Path -LiteralPath (Join-Path $hit.FullName $f))) {
+            return ("инстанс создан не полностью: нет файла {0}" -f $f)
+        }
+    }
+    return ''
 }
 
 function Get-Instances {
@@ -2045,6 +2074,14 @@ function Get-Instances {
         if ([string]$row.FpsLabel -eq 'FPS —') {
             $v = Get-FrameLimit -Index $row.Index
             if ($v -ne '') { $row.FpsLabel = "FPS $v" }
+        }
+        if (-not $row.Broken) {
+            $vmIssue = Test-InstanceVmFiles -Index $row.Index
+            if ($vmIssue) {
+                $row.Broken = $true
+                $row.BrokenReason = $vmIssue
+                $row.BrokenLabel = ((L 'BrokenLabel') + ': ' + $vmIssue)
+            }
         }
     }
     return $rows

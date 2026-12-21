@@ -68,7 +68,7 @@ Describe 'mumu-ui.ps1 asynchronous view refresh' {
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
         $script:uiFunctions = @{}
-        foreach ($name in @('Get-Brush', 'Apply-InstanceRows', 'Convert-InstanceRows', 'Get-Instances', 'Get-InstanceNote', 'Get-InstanceTags', 'Set-FpsField', 'Set-Status', 'Start-ViewRefresh', 'Update-View', 'Write-UiLog', 'Write-UiError', 'Add-DeviceLog')) {
+        foreach ($name in @('Get-Brush', 'Apply-InstanceRows', 'Convert-InstanceRows', 'Test-InstanceVmFiles', 'Get-Instances', 'Get-InstanceNote', 'Get-InstanceTags', 'Set-FpsField', 'Set-Status', 'Start-ViewRefresh', 'Update-View', 'Write-UiLog', 'Write-UiError', 'Add-DeviceLog')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name

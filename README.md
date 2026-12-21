@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.142 (21.12.2026)
+
+- UI: 'Repair broken' now finds devices with missing VM files (.nemu or data.vdi), and the device card shows the broken reason in red
+
+**EN summary (v10.4.142):** UI: 'Repair broken' now finds devices with missing VM files (.nemu or data.vdi), and the device card shows the broken reason in red
+
 ### v10.4.141 (21.12.2026)
 
 - UI: added the 'Turn off Hyper-V/VBS' button (bottom bar, before Close). It asks for administrator rights, turns off Hyper-V, VBS, Memory integrity, Credential Guard, the hypervisor at boot, the Hyper-V features and the HvHost service, then offers a PC restart
@@ -1421,6 +1427,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.142 | 21.12.2026 | UI: 'Repair broken' now finds devices with missing VM files (.nemu or data.vdi), and the device card shows the broken reason in red |
 | v10.4.141 | 21.12.2026 | UI: added the 'Turn off Hyper-V/VBS' button (bottom bar, before Close). It asks for administrator rights, turns off Hyper-V, VBS, Memory integrity, Credential Guard, the hypervisor at boot, the Hyper-V features and the HvHost service, then offers a PC restart |
 | v10.4.140 | 21.12.2026 | Repair device makes the first launch of the recreated instance and waits for Android boot, so VM files are created and the Startup failed window does not appear; added scripts/disable-hyperv.cmd to turn off or check Hyper-V/VBS (CHECK argument) |
 | v10.4.139 | 21.12.2026 | Fix: repair waits for the instance to stop before delete, retries shutdown, and uses shutdown_player fallback; live test on MuMu 6.8.20 passed |
