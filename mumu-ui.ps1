@@ -40,19 +40,29 @@
 param(
     # Full path to MuMuManager.exe. Empty = auto-detect.
     [string]$MumuPath = '',
-    # One-shot elevated action started by the "Turn off Hyper-V/VBS" button:
-    # turns off Hyper-V, VBS and Memory integrity in a console window, then
-    # offers a restart. No WPF window is opened in this mode.
-    [switch]$FixVirtualization
+    # One-shot elevated action started by the "Fix environment" button:
+    # stops VMware services, turns off Hyper-V, VBS and Memory integrity in a
+    # console window, then offers a restart. No WPF window is opened in this
+    # mode.
+    [switch]$FixEnvironment
 )
 
 $ErrorActionPreference = 'Stop'
 
-function Invoke-FixVirtualizationElevated {
+function Invoke-FixEnvironmentElevated {
     $ErrorActionPreference = 'Continue'
     Write-Host ''
-    Write-Host '=== Disabling Hyper-V and VBS ==='
+    Write-Host '=== Fixing runtime environment (VMware + Hyper-V/VBS) ==='
     Write-Host ''
+    Write-Host '[0/6] VMware services and tray...'
+    foreach ($proc in @('vmware-tray', 'vmware-authd')) {
+        Get-Process -Name $proc -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
+    Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'VMware|vmware' -or $_.DisplayName -match 'VMware' } | ForEach-Object {
+        try { Stop-Service -Name $_.Name -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
+        try { Set-Service -Name $_.Name -StartupType Disabled -ErrorAction SilentlyContinue } catch { $null = $_ }
+        Write-Host ("   {0} - stopped and disabled" -f $_.Name)
+    }
     Write-Host '[1/6] Memory integrity (HVCI)...'
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
     Write-Host '[2/6] VBS and Credential Guard...'
@@ -81,15 +91,15 @@ function Invoke-FixVirtualizationElevated {
     $answer = Read-Host 'Restart the PC now? [Y/N]'
     if ($answer -match '^(?i)y') {
         Write-Host 'Restarting in 10 seconds. Run "shutdown /a" to cancel.'
-        & shutdown.exe /r /t 10 /c 'Disable Hyper-V and VBS: restart to apply'
+        & shutdown.exe /r /t 10 /c 'Fix runtime environment: restart to apply'
     } else {
         Write-Host 'Restart the PC manually later.'
         $null = Read-Host 'Press Enter to close'
     }
 }
 
-if ($FixVirtualization) {
-    Invoke-FixVirtualizationElevated
+if ($FixEnvironment) {
+    Invoke-FixEnvironmentElevated
     exit 0
 }
 
@@ -200,10 +210,10 @@ $script:LangStrings = @{
     Repair = 'Починить устройство'
     RepairAll = 'Починить сломанные'
     BrokenLabel = 'Сломан'
-    FixHyperV = 'Выключить Hyper-V/VBS'
-    FixHyperVHint = 'Выключить Hyper-V, VBS и целостность памяти для работы MuMu. Нужны права администратора и перезагрузка.'
-    LogHyperVStarted = 'Открыто окно выключения Hyper-V/VBS. После перезагрузки запустите MuMu от администратора.'
-    LogHyperVCancelled = 'Выключение Hyper-V/VBS не запущено: {0}'
+    FixEnvironment = 'Исправить среду'
+    FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти для работы MuMu. Нужны права администратора и перезагрузка.'
+    LogEnvironmentStarted = 'Открыто окно исправления среды. После перезагрузки запустите MuMu от администратора.'
+    LogEnvironmentCancelled = 'Исправление среды не запущено: {0}'
     Delete = 'Удалить'
     Note = 'Заметка'
     NoteTitle = 'Заметка и теги'
@@ -321,10 +331,10 @@ $script:LangStrings = @{
     Repair = 'Repair device'
     RepairAll = 'Repair broken'
     BrokenLabel = 'Broken'
-    FixHyperV = 'Turn off Hyper-V/VBS'
-    FixHyperVHint = 'Turn off Hyper-V, VBS and Memory integrity so MuMu can run. Needs administrator rights and a restart.'
-    LogHyperVStarted = 'Hyper-V/VBS turn-off window opened. After the restart, start MuMu as administrator.'
-    LogHyperVCancelled = 'Hyper-V/VBS turn-off was not started: {0}'
+    FixEnvironment = 'Fix environment'
+    FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity so MuMu can run. Needs administrator rights and a restart.'
+    LogEnvironmentStarted = 'Environment fix window opened. After the restart, start MuMu as administrator.'
+    LogEnvironmentCancelled = 'Environment fix was not started: {0}'
     Delete = 'Delete'
     Note = 'Note'
     NoteTitle = 'Note and tags'
@@ -1621,7 +1631,7 @@ function Set-DarkWindowFrame {
           <ComboBoxItem Content="English"/>
         </ComboBox>
         <Button x:Name="AppSettingsButton" Content="Настройки" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
-        <Button x:Name="FixHyperVButton" Content="Выключить Hyper-V/VBS" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="FixEnvironmentButton" Content="Исправить среду" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,3"/>
       </WrapPanel>
     </Border>
@@ -1660,7 +1670,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixHyperVButton',
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -1764,8 +1774,8 @@ function Apply-Language {
     Set-UiValue $ui.ApplyFpsButton (L 'Apply')
     Set-UiValue $ui.UpdateButton (L 'About')
     Set-UiValue $ui.CheckUpdatesButton (L 'CheckUpdates')
-    Set-UiValue $ui.FixHyperVButton (L 'FixHyperV')
-    Set-UiValue $ui.FixHyperVButton (L 'FixHyperVHint') 'ToolTip'
+    Set-UiValue $ui.FixEnvironmentButton (L 'FixEnvironment')
+    Set-UiValue $ui.FixEnvironmentButton (L 'FixEnvironmentHint') 'ToolTip'
     Set-UiValue $ui.CliButton (L 'Console')
     Set-UiValue $ui.JournalButton (L 'Journal')
     Set-UiValue $ui.AppSettingsButton (L 'Settings')
@@ -5379,20 +5389,20 @@ $ui.ApplyFpsButton.Add_Click({
 $ui.UpdateButton.Add_Click({ Show-AboutWindow })
 $ui.CheckUpdatesButton.Add_Click({ Show-AboutWindow -AutoCheck })
 
-$ui.FixHyperVButton.Add_Click({
+$ui.FixEnvironmentButton.Add_Click({
         $answer = [System.Windows.MessageBox]::Show(
-            'Будут выключены Hyper-V, VBS, целостность памяти и служба HvHost. Понадобятся права администратора и перезагрузка ПК. Продолжить?',
-            'Выключить Hyper-V/VBS', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
-        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Выключение Hyper-V/VBS отменено'; return }
+            'Будут остановлены службы VMware, выключены Hyper-V, VBS, целостность памяти и служба HvHost. Понадобятся права администратора и перезагрузка ПК. Продолжить?',
+            'Исправить среду', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Исправление среды отменено'; return }
         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
         try {
-            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixVirtualization' -f $PSCommandPath
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixEnvironment' -f $PSCommandPath
             Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
-            Add-DeviceLog -Key 'LogHyperVStarted'
-            Set-Status 'Окно выключения Hyper-V/VBS открыто — ответьте на запрос прав администратора'
+            Add-DeviceLog -Key 'LogEnvironmentStarted'
+            Set-Status 'Окно исправления среды открыто — ответьте на запрос прав администратора'
         } catch {
-            Add-DeviceLog -Key 'LogHyperVCancelled' -Arguments @($_.Exception.Message)
-            Set-Status 'Выключение Hyper-V/VBS не запущено — см. лог'
+            Add-DeviceLog -Key 'LogEnvironmentCancelled' -Arguments @($_.Exception.Message)
+            Set-Status 'Исправление среды не запущено — см. лог'
         }
     })
 
