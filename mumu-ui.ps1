@@ -1987,7 +1987,7 @@ function Convert-InstanceRows {
         elseif ($hasPlayerState -and $inst.player_state) { $state = [string]$inst.player_state }
 
         $stateKey = if ($state -eq 'running') { 'running' }
-                    elseif ($state -eq 'starting' -or $state -eq 'start_finished') { 'starting' }
+                    elseif ($state -eq 'starting' -or $state -eq 'start_finished' -or $state -match '(?i)^starting') { 'starting' }
                     else { 'stopped' }
         switch ($stateKey) {
             'running' { $label = L 'StateRunning'; $dot = '#5BE39B'; $chip = '#173A28'; $idx = '#1F6F4A' }
@@ -2018,11 +2018,11 @@ function Convert-InstanceRows {
             $broken = $true; $reason = ("ошибка player_state: {0}" -f $inst.player_state)
         } elseif ($state -match '(?i)error|crash|abnormal|fail') {
             $broken = $true; $reason = ("ошибка состояния: {0}" -f $state)
-        } elseif ($hasAndroidProp -and $state -in @('running','start_finished','starting') -and $inst.is_android_started -ne $true) {
+        } elseif ($hasAndroidProp -and $inst.is_android_started -ne $true -and $hasPlayerState -and [string]$inst.player_state -match '(?i)start_finished|running') {
             $broken = $true; $reason = 'Android не запущен (проверка состояния не удалась)'
         } elseif ($hasProcessProp -and $state -in @('starting','start_finished') -and $inst.is_process_started -ne $true) {
             $broken = $true; $reason = 'процесс не запущен (проверка состояния не удалась)'
-        } elseif ($state -notin @('running','starting','start_finished','stopped','shutting_down','shutting')) {
+        } elseif ($state -notin @('running','starting','start_finished','stopped','shutting_down','shutting') -and $state -notmatch '(?i)^start') {
             $broken = $true; $reason = ("неизвестное состояние: {0}" -f $state)
         } elseif ($hasAndroidProp -and $inst.is_android_started -eq $true -and $state -eq 'stopped') {
             $broken = $true; $reason = 'несовпадение состояния: Android работает, но состояние stopped'
@@ -4958,6 +4958,7 @@ $ui.BatchLaunchButton.Add_Click({
             param($r)
             $rows = @($r)
             foreach ($x in $rows) { Add-DeviceLog ("batch launch {0} -> {1}" -f $x.Index, $x.Text) }
+            Update-View
             $ok = @($rows | Where-Object { $_.Ok }).Count
             Set-Status ("Запущено: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
@@ -5102,7 +5103,7 @@ $ui.LaunchButton.Add_Click({
         Set-Status "Запускаю инстанс${i}..."
         $ui.LaunchButton.IsEnabled = $false
         $body = {
-            param($mgr, $argLine)
+            param($mgr, $argLine, $index)
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
             $proc = $null
@@ -5115,7 +5116,20 @@ $ui.LaunchButton.Add_Click({
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
             Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
+            $launchedOk = ($proc.ExitCode -eq 0)
+            # Wait until Android actually reports started, so the card switches
+            # from "starting" to "running" without a manual refresh.
+            if ($launchedOk) {
+                $waitDeadline = (Get-Date).AddSeconds(30)
+                while ((Get-Date) -lt $waitDeadline) {
+                    try {
+                        $raw = (& $mgr info -v $index 2>$null | Out-String)
+                        if ($raw -match '"is_android_started"\s*:\s*true') { break }
+                    } catch { Write-UiError ("launch wait failed: " + $_.Exception.Message) }
+                    Start-Sleep -Milliseconds 1000
+                }
+            }
+            [pscustomobject]@{ Ok = $launchedOk; Text = $text.Trim() }
         }
         $argLine = 'control -v ' + $i + ' launch'
         $done = {
@@ -5125,7 +5139,7 @@ $ui.LaunchButton.Add_Click({
             Set-Status $(if ($r.Ok) { "Инстанс ${i}: команда запуска принята" } else { "Инстанс ${i}: запуск не удался — см. лог" })
         }.GetNewClosure()
         $fail = { param($m) $ui.LaunchButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: запуск не удался — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $i) -OnComplete $done -OnFail $fail
     })
 
 $ui.StopButton.Add_Click({
@@ -5164,7 +5178,7 @@ $ui.RestartButton.Add_Click({
         Set-Status "Перезапускаю инстанс${i}..."
         $ui.RestartButton.IsEnabled = $false
         $body = {
-            param($mgr, $argLine)
+            param($mgr, $argLine, $index)
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
             $proc = $null
@@ -5177,7 +5191,18 @@ $ui.RestartButton.Add_Click({
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
             Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
+            $restartedOk = ($proc.ExitCode -eq 0)
+            if ($restartedOk) {
+                $waitDeadline = (Get-Date).AddSeconds(30)
+                while ((Get-Date) -lt $waitDeadline) {
+                    try {
+                        $raw = (& $mgr info -v $index 2>$null | Out-String)
+                        if ($raw -match '"is_android_started"\s*:\s*true') { break }
+                    } catch { Write-UiError ("restart wait failed: " + $_.Exception.Message) }
+                    Start-Sleep -Milliseconds 1000
+                }
+            }
+            [pscustomobject]@{ Ok = $restartedOk; Text = $text.Trim() }
         }
         $argLine = 'control -v ' + $i + ' restart'
         $done = {
@@ -5187,7 +5212,7 @@ $ui.RestartButton.Add_Click({
             Set-Status $(if ($r.Ok) { "Инстанс ${i} перезапущен" } else { "Инстанс ${i}: перезапуск не удался — см. лог" })
         }.GetNewClosure()
         $fail = { param($m) $ui.RestartButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: перезапуск не удался — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $i) -OnComplete $done -OnFail $fail
     })
 
 function Invoke-RepairInstance {
