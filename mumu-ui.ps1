@@ -2038,7 +2038,7 @@ function Convert-InstanceRows {
             Note           = (Get-InstanceNote -Index ([string]$prop.Name))
             TagText        = ((Get-InstanceTags -Index ([string]$prop.Name)) -join ", ")
             AndroidLabel   = $(if ($hasAndroidVersion) { "Android " + [string]$inst.android_version } else { 'Android' })
-            AdbLabel       = $(if ($inst.PSObject.Properties.Name -contains 'adb_port') { "ADB " + $(if ($inst.PSObject.Properties.Name -contains 'adb_host_ip') { [string]$inst.adb_host_ip } else { '127.0.0.1' }) + ":" + [string]$inst.adb_port } else { '' })
+            AdbLabel       = $(if ($inst.PSObject.Properties.Name -contains 'adb_port') { "ADB " + $(if ($inst.PSObject.Properties.Name -contains 'adb_host_ip') { [string]$inst.adb_host_ip } else { '127.0.0.1' }) + ":" + [string]$inst.adb_port } else { '' }) # DevSkim: ignore DS162092 - default ADB host for the MuMu emulator
             PidLabel       = $(if ($inst.PSObject.Properties.Name -contains 'pid') { "PID " + [string]$inst.pid } else { '' })
             StateKey       = $stateKey
             StateLabel     = $label
@@ -2221,6 +2221,30 @@ function Start-ViewRefresh {
 
 function Update-View {
     Start-ViewRefresh
+}
+
+# Repeatedly refresh the cards after a launch/stop/restart so the user does
+# not have to press "Refresh" manually: the state flips to its final value
+# a few seconds later and the card follows it.
+$script:AutoFollowTimer    = $null
+$script:AutoFollowDeadline = $null
+function Start-AutoFollow {
+    if (-not $script:AutoFollowTimer) {
+        $script:AutoFollowTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $script:AutoFollowTimer.Interval = [TimeSpan]::FromSeconds(2)
+        $tick = {
+            if (-not $script:AutoFollowDeadline -or (Get-Date) -gt $script:AutoFollowDeadline) {
+                if ($script:AutoFollowTimer) { $script:AutoFollowTimer.Stop() }
+                $script:AutoFollowDeadline = $null
+                return
+            }
+            try { Update-View } catch { Write-UiError ("auto-follow failed: " + $_.Exception.Message) }
+        }
+        $script:AutoFollowTick = $tick
+        $script:AutoFollowTimer.Add_Tick($tick)
+    }
+    $script:AutoFollowDeadline = (Get-Date).AddSeconds(20)
+    $script:AutoFollowTimer.Start()
 }
 
 function Get-SelectedIndex {
@@ -4965,6 +4989,7 @@ $ui.BatchLaunchButton.Add_Click({
             $rows = @($r)
             foreach ($x in $rows) { Add-DeviceLog ("batch launch {0} -> {1}" -f $x.Index, $x.Text) }
             Update-View
+            Start-AutoFollow
             $ok = @($rows | Where-Object { $_.Ok }).Count
             Set-Status ("Запущено: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
@@ -4988,6 +5013,7 @@ $ui.BatchStopButton.Add_Click({
             $rows = @($r)
             foreach ($x in $rows) { Add-DeviceLog ("batch stop {0} -> {1}" -f $x.Index, $x.Text) }
             Update-View
+            Start-AutoFollow
             $ok = @($rows | Where-Object { $_.Ok }).Count
             Set-Status ("Остановлено: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
@@ -5110,7 +5136,7 @@ $ui.LaunchButton.Add_Click({
         Set-Status "Запускаю инстанс${i}..."
         $ui.LaunchButton.IsEnabled = $false
         $body = {
-            param($mgr, $argLine, $index)
+            param($mgr, $argLine)
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
             $proc = $null
@@ -5123,30 +5149,18 @@ $ui.LaunchButton.Add_Click({
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
             Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            $launchedOk = ($proc.ExitCode -eq 0)
-            # Wait until Android actually reports started, so the card switches
-            # from "starting" to "running" without a manual refresh.
-            if ($launchedOk) {
-                $waitDeadline = (Get-Date).AddSeconds(30)
-                while ((Get-Date) -lt $waitDeadline) {
-                    try {
-                        $raw = (& $mgr info -v $index 2>$null | Out-String)
-                        if ($raw -match '"is_android_started"\s*:\s*true') { break }
-                    } catch { Write-UiError ("launch wait failed: " + $_.Exception.Message) }
-                    Start-Sleep -Milliseconds 1000
-                }
-            }
-            [pscustomobject]@{ Ok = $launchedOk; Text = $text.Trim() }
+            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
         }
         $argLine = 'control -v ' + $i + ' launch'
         $done = {
             param($r)
             Update-View
+            Start-AutoFollow
             $ui.LaunchButton.IsEnabled = $true
             Set-Status $(if ($r.Ok) { "Инстанс ${i}: команда запуска принята" } else { "Инстанс ${i}: запуск не удался — см. лог" })
         }.GetNewClosure()
         $fail = { param($m) $ui.LaunchButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: запуск не удался — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $i) -OnComplete $done -OnFail $fail
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
     })
 
 $ui.StopButton.Add_Click({
@@ -5154,7 +5168,7 @@ $ui.StopButton.Add_Click({
         Set-Status "Останавливаю инстанс${i}..."
         $ui.StopButton.IsEnabled = $false
         $body = {
-            param($mgr, $argLine, $index)
+            param($mgr, $argLine)
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
             $proc = $null
@@ -5167,28 +5181,18 @@ $ui.StopButton.Add_Click({
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
             Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            $stoppedOk = ($proc.ExitCode -eq 0)
-            if ($stoppedOk) {
-                $waitDeadline = (Get-Date).AddSeconds(30)
-                while ((Get-Date) -lt $waitDeadline) {
-                    try {
-                        $raw = (& $mgr info -v $index 2>$null | Out-String)
-                        if ($raw -notmatch '"is_process_started"\s*:\s*true') { break }
-                    } catch { Write-UiError ("stop wait failed: " + $_.Exception.Message) }
-                    Start-Sleep -Milliseconds 1000
-                }
-            }
-            [pscustomobject]@{ Ok = $stoppedOk; Text = $text.Trim() }
+            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
         }
         $argLine = 'control -v ' + $i + ' shutdown'
         $done = {
             param($r)
             Update-View
+            Start-AutoFollow
             $ui.StopButton.IsEnabled = $true
             Set-Status $(if ($r.Ok) { "Инстанс ${i} остановлен" } else { "Инстанс ${i}: остановка не удалась — см. лог" })
         }.GetNewClosure()
         $fail = { param($m) $ui.StopButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: остановка не удалась — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $i) -OnComplete $done -OnFail $fail
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
     })
 
 $ui.RestartButton.Add_Click({
@@ -5196,7 +5200,7 @@ $ui.RestartButton.Add_Click({
         Set-Status "Перезапускаю инстанс${i}..."
         $ui.RestartButton.IsEnabled = $false
         $body = {
-            param($mgr, $argLine, $index)
+            param($mgr, $argLine)
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
             $proc = $null
@@ -5209,28 +5213,18 @@ $ui.RestartButton.Add_Click({
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
             Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
-            $restartedOk = ($proc.ExitCode -eq 0)
-            if ($restartedOk) {
-                $waitDeadline = (Get-Date).AddSeconds(30)
-                while ((Get-Date) -lt $waitDeadline) {
-                    try {
-                        $raw = (& $mgr info -v $index 2>$null | Out-String)
-                        if ($raw -match '"is_android_started"\s*:\s*true') { break }
-                    } catch { Write-UiError ("restart wait failed: " + $_.Exception.Message) }
-                    Start-Sleep -Milliseconds 1000
-                }
-            }
-            [pscustomobject]@{ Ok = $restartedOk; Text = $text.Trim() }
+            [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
         }
         $argLine = 'control -v ' + $i + ' restart'
         $done = {
             param($r)
             Update-View
+            Start-AutoFollow
             $ui.RestartButton.IsEnabled = $true
             Set-Status $(if ($r.Ok) { "Инстанс ${i} перезапущен" } else { "Инстанс ${i}: перезапуск не удался — см. лог" })
         }.GetNewClosure()
         $fail = { param($m) $ui.RestartButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: перезапуск не удался — см. лог") }.GetNewClosure()
-        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $i) -OnComplete $done -OnFail $fail
+        Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
     })
 
 function Invoke-RepairInstance {
