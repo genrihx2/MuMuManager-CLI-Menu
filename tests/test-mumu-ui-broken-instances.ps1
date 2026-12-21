@@ -177,6 +177,26 @@ Describe 'mumu-ui.ps1 Convert-InstanceRows broken detection' {
         $rows[0].Broken | Should -Be $false
     }
 
+    It 'does not flag a transitional starting_rom instance (process up, Android not yet up)' {
+        $json = '{"0":{"name":"Android Device","android_version":"15.0","is_android_started":false,"is_process_started":true,"player_state":"starting_rom"}}'
+        $rows = @(& $script:Run -InfoJson $json)
+        $rows[0].Broken | Should -Be $false
+        $rows[0].StateKey | Should -Be 'starting'
+    }
+
+    It 'does not flag a transitional starting instance (process up, Android not yet up)' {
+        $json = '{"0":{"name":"Android Device","android_version":"15.0","is_android_started":false,"is_process_started":true,"player_state":"starting"}}'
+        $rows = @(& $script:Run -InfoJson $json)
+        $rows[0].Broken | Should -Be $false
+    }
+
+    It 'flags a stuck start_finished instance (claims finished but Android not up)' {
+        $json = '{"0":{"name":"Android Device","android_version":"15.0","is_android_started":false,"is_process_started":true,"player_state":"start_finished"}}'
+        $rows = @(& $script:Run -InfoJson $json)
+        $rows[0].Broken | Should -Be $true
+        $rows[0].BrokenReason | Should -Match 'Android не запущен'
+    }
+
     It 'handles a real multi-instance MuMu info sample' {
         $json = @'
 {

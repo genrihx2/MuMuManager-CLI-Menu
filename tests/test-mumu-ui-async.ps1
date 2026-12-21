@@ -68,7 +68,7 @@ Describe 'mumu-ui.ps1 asynchronous view refresh' {
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
         $script:uiFunctions = @{}
-        foreach ($name in @('Get-Brush', 'Apply-InstanceRows', 'Convert-InstanceRows', 'Test-InstanceVmFiles', 'Get-Instances', 'Get-InstanceNote', 'Get-InstanceTags', 'Set-FpsField', 'Set-Status', 'Start-ViewRefresh', 'Update-View', 'Write-UiLog', 'Write-UiError', 'Add-DeviceLog')) {
+        foreach ($name in @('Get-Brush', 'Apply-InstanceRows', 'Convert-InstanceRows', 'Test-InstanceVmFiles', 'Get-Instances', 'Get-InstanceNote', 'Get-InstanceTags', 'Set-FpsField', 'Set-Status', 'Start-ViewRefresh', 'Update-View', 'Start-AutoFollow', 'Write-UiLog', 'Write-UiError', 'Add-DeviceLog')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -106,6 +106,8 @@ Describe 'mumu-ui.ps1 asynchronous view refresh' {
         $script:Brush = @{}
         $script:ViewRefreshJob = $null
         $script:ViewRefreshTimer = $null
+        $script:AutoFollowTimer = $null
+        $script:AutoFollowDeadline = $null
 
         foreach ($fn in $script:uiFunctions.Values) { . $fn }
 
@@ -163,6 +165,9 @@ if (verb === 'info') {
             if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue }
             $script:ViewRefreshJob = $null
             $script:ViewRefreshTimer = $null
+            if ($script:AutoFollowTimer) { $script:AutoFollowTimer.Stop() }
+            $script:AutoFollowTimer = $null
+            $script:AutoFollowDeadline = $null
         }
 
         # A real job that runs the same commands Start-ViewRefresh starts. The test
@@ -262,6 +267,9 @@ if (verb === 'info') {
             if ($script:ViewRefreshJob) { Remove-Job $script:ViewRefreshJob -Force -ErrorAction SilentlyContinue }
             $script:ViewRefreshJob = $null
             $script:ViewRefreshTimer = $null
+            if ($script:AutoFollowTimer) { $script:AutoFollowTimer.Stop() }
+            $script:AutoFollowTimer = $null
+            $script:AutoFollowDeadline = $null
         }
 
         & $script:Reset
@@ -409,6 +417,32 @@ if (verb === 'info') {
             # A second tick sees a null job and must stop the timer, not reapply.
             { & $script:TickHandler } | Should -Not -Throw
             (& $script:Snapshot).Rows.Count | Should -Be 1
+        }
+    }
+
+    Describe 'Start-AutoFollow' {
+        BeforeEach { & $script:Reset }
+
+        It 'creates a timer and sets a deadline' {
+            Start-AutoFollow
+            $s = & $script:Snapshot
+            $script:AutoFollowTimer | Should -Not -BeNullOrEmpty
+            $script:AutoFollowDeadline | Should -Not -BeNullOrEmpty
+        }
+
+        It 'reuses the same timer on repeated calls' {
+            Start-AutoFollow
+            $first = $script:AutoFollowTimer
+            Start-AutoFollow
+            $script:AutoFollowTimer | Should -Be $first
+        }
+
+        It 'extends the deadline on repeated calls' {
+            Start-AutoFollow
+            $firstDeadline = $script:AutoFollowDeadline
+            Start-Sleep -Milliseconds 50
+            Start-AutoFollow
+            $script:AutoFollowDeadline | Should -BeGreaterThan $firstDeadline
         }
     }
 }
