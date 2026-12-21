@@ -39,10 +39,59 @@
 [CmdletBinding()]
 param(
     # Full path to MuMuManager.exe. Empty = auto-detect.
-    [string]$MumuPath = ''
+    [string]$MumuPath = '',
+    # One-shot elevated action started by the "Turn off Hyper-V/VBS" button:
+    # turns off Hyper-V, VBS and Memory integrity in a console window, then
+    # offers a restart. No WPF window is opened in this mode.
+    [switch]$FixVirtualization
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Invoke-FixVirtualizationElevated {
+    $ErrorActionPreference = 'Continue'
+    Write-Host ''
+    Write-Host '=== Disabling Hyper-V and VBS ==='
+    Write-Host ''
+    Write-Host '[1/6] Memory integrity (HVCI)...'
+    & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
+    Write-Host '[2/6] VBS and Credential Guard...'
+    & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' /v EnableVirtualizationBasedSecurity /t REG_DWORD /d 0 /f | Out-Null
+    & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\CredentialGuard' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
+    & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\Lsa' /v LsaCfgFlags /t REG_DWORD /d 0 /f | Out-Null
+    Write-Host '[3/6] Hypervisor at boot...'
+    & bcdedit.exe /set hypervisorlaunchtype off | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host '   WARNING: bcdedit failed.' }
+    Write-Host '[4/6] Windows features...'
+    foreach ($feature in @('Microsoft-Hyper-V-All', 'VirtualMachinePlatform', 'HypervisorPlatform', 'Containers-DisposableClientVM', 'Microsoft-Windows-Subsystem-Linux')) {
+        Write-Host ("   {0} ..." -f $feature)
+        & dism.exe /online /disable-feature ("/featurename:{0}" -f $feature) /norestart | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Host ("   {0} - skipped or failed" -f $feature) }
+        else { Write-Host ("   {0} - disabled" -f $feature) }
+    }
+    Write-Host '[5/6] HV Host Service...'
+    & sc.exe stop HvHost | Out-Null
+    & sc.exe config HvHost 'start=' 'disabled' | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host '   HvHost is not present or was not changed.' }
+    else { Write-Host '   HvHost disabled.' }
+    Write-Host '[6/6] Done. The changes apply after a restart.'
+    Write-Host ''
+    Write-Host 'Reminder: enable SVM Mode (AMD) or VT-x (Intel) in BIOS.'
+    Write-Host ''
+    $answer = Read-Host 'Restart the PC now? [Y/N]'
+    if ($answer -match '^(?i)y') {
+        Write-Host 'Restarting in 10 seconds. Run "shutdown /a" to cancel.'
+        & shutdown.exe /r /t 10 /c 'Disable Hyper-V and VBS: restart to apply'
+    } else {
+        Write-Host 'Restart the PC manually later.'
+        $null = Read-Host 'Press Enter to close'
+    }
+}
+
+if ($FixVirtualization) {
+    Invoke-FixVirtualizationElevated
+    exit 0
+}
 
 function Write-UiError {
     param([object]$Message)
@@ -150,6 +199,10 @@ $script:LangStrings = @{
     Restore = 'Восстановить'
     Repair = 'Починить устройство'
     RepairAll = 'Починить сломанные'
+    FixHyperV = 'Выключить Hyper-V/VBS'
+    FixHyperVHint = 'Выключить Hyper-V, VBS и целостность памяти для работы MuMu. Нужны права администратора и перезагрузка.'
+    LogHyperVStarted = 'Открыто окно выключения Hyper-V/VBS. После перезагрузки запустите MuMu от администратора.'
+    LogHyperVCancelled = 'Выключение Hyper-V/VBS не запущено: {0}'
     Delete = 'Удалить'
     Note = 'Заметка'
     NoteTitle = 'Заметка и теги'
@@ -266,6 +319,10 @@ $script:LangStrings = @{
     Restore = 'Restore'
     Repair = 'Repair device'
     RepairAll = 'Repair broken'
+    FixHyperV = 'Turn off Hyper-V/VBS'
+    FixHyperVHint = 'Turn off Hyper-V, VBS and Memory integrity so MuMu can run. Needs administrator rights and a restart.'
+    LogHyperVStarted = 'Hyper-V/VBS turn-off window opened. After the restart, start MuMu as administrator.'
+    LogHyperVCancelled = 'Hyper-V/VBS turn-off was not started: {0}'
     Delete = 'Delete'
     Note = 'Note'
     NoteTitle = 'Note and tags'
@@ -1560,6 +1617,7 @@ function Set-DarkWindowFrame {
           <ComboBoxItem Content="English"/>
         </ComboBox>
         <Button x:Name="AppSettingsButton" Content="Настройки" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="FixHyperVButton" Content="Выключить Hyper-V/VBS" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,3"/>
       </WrapPanel>
     </Border>
@@ -1598,7 +1656,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton',
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixHyperVButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -1702,6 +1760,8 @@ function Apply-Language {
     Set-UiValue $ui.ApplyFpsButton (L 'Apply')
     Set-UiValue $ui.UpdateButton (L 'About')
     Set-UiValue $ui.CheckUpdatesButton (L 'CheckUpdates')
+    Set-UiValue $ui.FixHyperVButton (L 'FixHyperV')
+    Set-UiValue $ui.FixHyperVButton (L 'FixHyperVHint') 'ToolTip'
     Set-UiValue $ui.CliButton (L 'Console')
     Set-UiValue $ui.JournalButton (L 'Journal')
     Set-UiValue $ui.AppSettingsButton (L 'Settings')
@@ -5281,6 +5341,23 @@ $ui.ApplyFpsButton.Add_Click({
 
 $ui.UpdateButton.Add_Click({ Show-AboutWindow })
 $ui.CheckUpdatesButton.Add_Click({ Show-AboutWindow -AutoCheck })
+
+$ui.FixHyperVButton.Add_Click({
+        $answer = [System.Windows.MessageBox]::Show(
+            'Будут выключены Hyper-V, VBS, целостность памяти и служба HvHost. Понадобятся права администратора и перезагрузка ПК. Продолжить?',
+            'Выключить Hyper-V/VBS', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Выключение Hyper-V/VBS отменено'; return }
+        $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+        try {
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixVirtualization' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            Add-DeviceLog -Key 'LogHyperVStarted'
+            Set-Status 'Окно выключения Hyper-V/VBS открыто — ответьте на запрос прав администратора'
+        } catch {
+            Add-DeviceLog -Key 'LogHyperVCancelled' -Arguments @($_.Exception.Message)
+            Set-Status 'Выключение Hyper-V/VBS не запущено — см. лог'
+        }
+    })
 
 $ui.CliButton.Add_Click({
         $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'

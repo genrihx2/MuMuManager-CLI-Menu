@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.140 | 2026-12-21 | Latest |
+| v10.4.141 | 2026-12-21 | Latest |
+| v10.4.140 | 2026-12-21 | - |
 | v10.4.139 | 2026-12-21 | - |
 | v10.4.138 | 2026-12-21 | - |
 | v10.4.121 | 2026-12-17 | - |
@@ -144,6 +145,10 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.141 (2026-12-21)
+
+- UI: added the 'Turn off Hyper-V/VBS' button (bottom bar, before Close). It asks for administrator rights, turns off Hyper-V, VBS, Memory integrity, Credential Guard, the hypervisor at boot, the Hyper-V features and the HvHost service, then offers a PC restart
 
 ## v10.4.140 (2026-12-21)
 
