@@ -4929,7 +4929,7 @@ $ui.DeleteButton.Add_Click({
                 $out2 = @(& $mgr 'delete' '-v' $index 2>&1 | ForEach-Object { "$_" })
                 $res.DeleteText = ($out2 -join "`n").Trim()
                 $res.DeleteOk = ($LASTEXITCODE -eq 0)
-                Start-Sleep -Seconds 1
+                Invoke-UiPump -Milliseconds 1000
             } catch { $res.DeleteText = $_.Exception.Message }
             $res
         }
@@ -5280,10 +5280,10 @@ function Invoke-RepairInstance {
             # Same fallback the console stop uses when control shutdown fails.
             $null = Invoke-Mgr -Arguments @('api', '-v', $Index, 'shutdown_player') -Label ("shutdown_player {0} (repair)" -f $Index)
         }
-        Start-Sleep -Seconds 1
+        Invoke-UiPump -Milliseconds 1000
         for ($wait = 0; $wait -lt 15; $wait++) {
             if (-not (Test-RepairStateRunning -State (Get-RepairInstanceState -Id $Index))) { $down = $true; break }
-            Start-Sleep -Seconds 1
+            Invoke-UiPump -Milliseconds 1000
         }
     }
     if (-not $down) {
@@ -5293,11 +5293,11 @@ function Invoke-RepairInstance {
     $deleted = $false
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $null = Invoke-Mgr -Arguments @('delete', '-v', $Index) -Label ("delete {0} (попытка {1})" -f $Index, $attempt)
-        Start-Sleep -Seconds 2
+        Invoke-UiPump -Milliseconds 2000
         $still = @(Get-Instances) | Where-Object { $_.Index -eq $Index }
         if (-not $still) { $deleted = $true; break }
         Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($Index)
-        Start-Sleep -Seconds 2
+        Invoke-UiPump -Milliseconds 2000
     }
     if (-not $deleted) {
         return [pscustomobject]@{ Deleted = $false; Created = $false; Result = 'не удалось удалить' }
@@ -5307,7 +5307,7 @@ function Invoke-RepairInstance {
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $c = Invoke-Mgr -Arguments @('create', '-ver', $Version) -Label ("create -ver {0} (попытка {1})" -f $Version, $attempt)
         if ($c.Ok) { $created = $true; break }
-        Start-Sleep -Seconds 2
+        Invoke-UiPump -Milliseconds 2000
     }
     if ($created) {
         # First launch creates the VM files of the new instance. Then stop it
@@ -5316,7 +5316,7 @@ function Invoke-RepairInstance {
         $booted = $false
         if ($launch.Ok) {
             for ($wait = 0; $wait -lt 60; $wait++) {
-                Start-Sleep -Seconds 1
+                Invoke-UiPump -Milliseconds 1000
                 $state = Get-RepairInstanceState -Id $Index
                 if ($state) {
                     $ps = ''
@@ -5327,7 +5327,7 @@ function Invoke-RepairInstance {
             }
             $null = Invoke-Mgr -Arguments @('control', '-v', $Index, 'shutdown') -Label ("shutdown {0} (после первого запуска)" -f $Index)
             for ($wait = 0; $wait -lt 15; $wait++) {
-                Start-Sleep -Seconds 1
+                Invoke-UiPump -Milliseconds 1000
                 if (-not (Test-RepairStateRunning -State (Get-RepairInstanceState -Id $Index))) { break }
             }
         }
@@ -5375,9 +5375,11 @@ $ui.RepairButton.Add_Click({
             'Починить устройство', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
 
-        Set-Status "Останавливаю устройство${i}..."
+        $ui.RepairButton.IsEnabled = $false
+        Set-Status "Починка устройства ${i}: остановка..."
         $r = Invoke-RepairInstance -Index $i -Version $ver
         Update-View
+        $ui.RepairButton.IsEnabled = $true
         if ($r.Result -eq 'починено') { Set-Status "Устройство пересоздано (Android ${ver})" }
         elseif ($r.Result -eq 'не удалось остановить') { Set-Status "Остановка не удалась — устройство${i} на месте, см. лог" }
         elseif (-not $r.Deleted) { Set-Status "Удаление не удалось — устройство${i} на месте, см. лог" }

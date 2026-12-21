@@ -40,7 +40,7 @@ Describe 'mumu-ui.ps1 repair handlers' {
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
         $script:source = @{}
-        foreach ($name in @('Invoke-RepairInstance', 'Invoke-RepairBrokenInstances')) {
+        foreach ($name in @('Invoke-UiPump', 'Invoke-RepairInstance', 'Invoke-RepairBrokenInstances')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
