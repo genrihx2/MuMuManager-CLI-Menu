@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.139 (21.12.2026)
+
+- Fix: repair waits for the instance to stop before delete, retries shutdown, and uses shutdown_player fallback; live test on MuMu 6.8.20 passed
+
+**EN summary (v10.4.139):** Fix: repair waits for the instance to stop before delete, retries shutdown, and uses shutdown_player fallback; live test on MuMu 6.8.20 passed
+
 ### v10.4.138 (21.12.2026)
 
 - Fix: network bridge toggle writes MuMu's real key setting.network_setting.bridge_mode and reads it; UI check test updated
@@ -1403,6 +1409,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.139 | 21.12.2026 | Fix: repair waits for the instance to stop before delete, retries shutdown, and uses shutdown_player fallback; live test on MuMu 6.8.20 passed |
 | v10.4.138 | 21.12.2026 | Fix: network bridge toggle writes MuMu's real key setting.network_setting.bridge_mode and reads it; UI check test updated |
 | v10.4.137 | 20.12.2026 | Tests: real WPF render test for settings ComboBoxes; dependency bumps |
 | v10.4.136 | 20.12.2026 | Fix: bridge mode sync to customer_config |

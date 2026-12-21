@@ -73,6 +73,8 @@ Describe 'mumu-ui.ps1 repair handlers' {
         $script:Status = ''
         $script:StubbornDeletes = 0
         $script:FailCreates = 0
+        $script:ShutdownDelayPolls = 0
+        $script:NeverStops = $false
 
         $script:Reset = {
             $script:Calls.Clear()
@@ -81,6 +83,8 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $script:Status = ''
             $script:StubbornDeletes = 0
             $script:FailCreates = 0
+            $script:ShutdownDelayPolls = 0
+            $script:NeverStops = $false
         }
 
         $script:AddInst = {
@@ -103,8 +107,24 @@ Describe 'mumu-ui.ps1 repair handlers' {
             [void]$script:Calls.Add((@($Arguments) -join ' '))
             if ($verb -eq 'control' -and $Arguments[3] -eq 'shutdown') {
                 $i = [string]$Arguments[2]
+                if ($script:NeverStops) { return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' } }
+                if ($script:ShutdownDelayPolls -gt 0) {
+                    if ($script:Instances.ContainsKey($i)) { $script:Instances[$i].StopAfterPolls = $script:ShutdownDelayPolls }
+                    return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' }
+                }
                 if ($script:Instances.ContainsKey($i)) { $script:Instances[$i].Running = $false }
                 return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' }
+            }
+            if ($verb -eq 'info') {
+                $i = [string]$Arguments[2]
+                if (-not $script:Instances.ContainsKey($i)) { return [pscustomobject]@{ Ok = $false; Text = '{"errcode":-1}' } }
+                $running = [bool]$script:Instances[$i].Running
+                if ($running -and $script:Instances[$i].StopAfterPolls -gt 0) {
+                    $script:Instances[$i].StopAfterPolls--
+                    if ($script:Instances[$i].StopAfterPolls -eq 0) { $script:Instances[$i].Running = $false; $running = $false }
+                }
+                if ($running) { return [pscustomobject]@{ Ok = $true; Text = ('{"index":"' + $i + '","is_android_started":true,"is_process_started":true}') } }
+                return [pscustomobject]@{ Ok = $true; Text = ('{"index":"' + $i + '","is_android_started":false,"is_process_started":false}') }
             }
             if ($verb -eq 'delete') {
                 $i = [string]$Arguments[2]
@@ -213,10 +233,12 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $r.Created | Should -Be $true
             $r.Result | Should -Be 'починено'
             $s = & $script:GetState
-            $s.Calls.Count | Should -Be 3
-            $s.Calls[0] | Should -Be 'control -v 0 shutdown'
-            $s.Calls[1] | Should -Be 'delete -v 0'
-            $s.Calls[2] | Should -Be 'create -ver 13'
+            # Get-Instances polls `info` while it waits for shutdown to finish.
+            $seq = @($s.Calls | Where-Object { $_ -notlike 'info *' })
+            $seq.Count | Should -Be 3
+            $seq[0] | Should -Be 'control -v 0 shutdown'
+            $seq[1] | Should -Be 'delete -v 0'
+            $seq[2] | Should -Be 'create -ver 13'
             $s.Instances['0'].Version | Should -Be '13'
             $s.Logs | Should -Contain 'LogDeviceRemoved:0'
         }
@@ -231,8 +253,9 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $r = Invoke-RepairInstance -Index '0' -Version '13'
 
             $s = & $script:GetState
-            $s.Calls[0] | Should -Be 'control -v 0 shutdown'
-            $s.Calls[1] | Should -Be 'delete -v 0'
+            $seq = @($s.Calls | Where-Object { $_ -notlike 'info *' })
+            $seq[0] | Should -Be 'control -v 0 shutdown'
+            $seq[1] | Should -Be 'delete -v 0'
             $r.Deleted | Should -Be $true
             $r.Result | Should -Be 'починено'
         }
@@ -264,6 +287,38 @@ Describe 'mumu-ui.ps1 repair handlers' {
             @($s.Calls | Where-Object { $_ -like 'delete *' }).Count | Should -Be 3
             @($s.Calls | Where-Object { $_ -like 'create *' }).Count | Should -Be 0
             $s.Instances.ContainsKey('0') | Should -Be $true
+        }
+
+        It 'waits for a slow shutdown before delete instead of failing on a running player' {
+            & $script:AddInst -Index '0' -Version '13'
+            $script:ShutdownDelayPolls = 3
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Deleted | Should -Be $true
+            $r.Created | Should -Be $true
+            $r.Result | Should -Be 'починено'
+            $s = & $script:GetState
+            $seq = @($s.Calls | Where-Object { $_ -notlike 'info *' })
+            $seq[0] | Should -Be 'control -v 0 shutdown'
+            $seq[1] | Should -Be 'delete -v 0'
+            @($s.Calls | Where-Object { $_ -eq 'info -v 0' }).Count | Should -Be 3
+        }
+
+        It 'stops before delete when the player never goes down and does not create' {
+            & $script:AddInst -Index '0' -Version '13'
+            $script:NeverStops = $true
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Deleted | Should -Be $false
+            $r.Created | Should -Be $false
+            $r.Result | Should -Be 'не удалось остановить'
+            $s = & $script:GetState
+            @($s.Calls | Where-Object { $_ -like 'delete *' }).Count | Should -Be 0
+            @($s.Calls | Where-Object { $_ -like 'create *' }).Count | Should -Be 0
+            $s.Logs | Should -Contain 'LogDeviceStillRunning:0'
+            $s.Instances['0'].Running | Should -Be $true
         }
 
         It 'retries create and reports success' {

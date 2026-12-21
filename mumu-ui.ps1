@@ -230,6 +230,7 @@ $script:LangStrings = @{
     LogUpdateStartFailed = 'Ошибка запуска обновления: {0}'
     LogEngineNotInstalled = 'Движок Android {0} не установлен. Установлено: {1}. Поставьте движок через установщик MuMu или выберите доступную версию.'
     LogDeviceStillInList = 'Устройство{0} осталось в списке менеджера — создавать заново небезопасно.'
+    LogDeviceStillRunning = 'Устройство{0} всё ещё запущено после остановки — починка прекращена, удаление не выполнялось.'
     LogDeviceRemoved = 'MuMu убрал устройство{0} из списка.'
     LogInstallReason = 'install {0} -> причина: {1}'
     LogNoApkIn = 'в {0} нет .apk'
@@ -343,6 +344,7 @@ $script:LangStrings = @{
     LogUpdateStartFailed = 'Update start failed: {0}'
     LogEngineNotInstalled = 'Android engine {0} is not installed. Installed: {1}. Install the engine via the MuMu installer or choose an available version.'
     LogDeviceStillInList = 'Device{0} is still in the manager list - recreating is unsafe.'
+    LogDeviceStillRunning = 'Device{0} is still running after shutdown - repair stopped before delete.'
     LogDeviceRemoved = 'MuMu removed device{0} from the list.'
     LogInstallReason = 'install {0} -> reason: {1}'
     LogNoApkIn = 'no .apk in {0}'
@@ -5079,11 +5081,42 @@ $ui.RestartButton.Add_Click({
 
 function Invoke-RepairInstance {
     # Repairs one instance: stop, delete (with retry), create (with retry).
-    # MuMu refuses to delete a running player (errcode -103), so the shutdown
-    # must come first. Returns Deleted, Created and Result for the callers.
+    # MuMu refuses to delete a running player (errcode -103 "player is
+    # running, command not allowed"), so repair waits until the manager
+    # really reports the instance down before it calls delete. A fixed short
+    # sleep was not enough for a slow shutdown.
     param([string]$Index, [string]$Version = 'auto')
-    $null = Invoke-Mgr -Arguments @('control', '-v', $Index, 'shutdown') -Label "shutdown $Index (repair)"
-    Start-Sleep -Seconds 4
+    $down = $false
+    for ($stopAttempt = 1; $stopAttempt -le 2 -and -not $down; $stopAttempt++) {
+        $shutdown = Invoke-Mgr -Arguments @('control', '-v', $Index, 'shutdown') -Label ("shutdown {0} (repair, попытка {1})" -f $Index, $stopAttempt)
+        if (-not $shutdown.Ok) {
+            # Same fallback the console stop uses when control shutdown fails.
+            $null = Invoke-Mgr -Arguments @('api', '-v', $Index, 'shutdown_player') -Label ("shutdown_player {0} (repair)" -f $Index)
+        }
+        Start-Sleep -Seconds 1
+        for ($wait = 0; $wait -lt 15; $wait++) {
+            $info = Invoke-Mgr -Arguments @('info', '-v', $Index) -Quiet
+            $state = $null
+            if ($info.Text) {
+                try { $state = $info.Text | ConvertFrom-Json } catch { $state = $null }
+            }
+            if ($state -and ($state.PSObject.Properties.Name -contains $Index)) { $state = $state.$Index }
+            $stillRunning = $true
+            if ($state) {
+                $ps = ''
+                if ($state.PSObject.Properties.Name -contains 'player_state') { $ps = [string]$state.player_state }
+                $hasFlags = ($state.PSObject.Properties.Name -contains 'is_android_started') -or ($state.PSObject.Properties.Name -contains 'is_process_started')
+                $stillRunning = ($state.is_android_started -eq $true) -or ($state.is_process_started -eq $true) -or ($ps -match '(?i)running|starting|start_finished|shutting|stopping')
+                if (-not $hasFlags -and -not $ps) { $stillRunning = $false }
+            }
+            if (-not $stillRunning) { $down = $true; break }
+            Start-Sleep -Seconds 1
+        }
+    }
+    if (-not $down) {
+        Add-DeviceLog -Key 'LogDeviceStillRunning' -Arguments @($Index)
+        return [pscustomobject]@{ Deleted = $false; Created = $false; Result = 'не удалось остановить' }
+    }
     $deleted = $false
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $null = Invoke-Mgr -Arguments @('delete', '-v', $Index) -Label ("delete {0} (попытка {1})" -f $Index, $attempt)
@@ -5148,6 +5181,7 @@ $ui.RepairButton.Add_Click({
         $r = Invoke-RepairInstance -Index $i -Version $ver
         Update-View
         if ($r.Result -eq 'починено') { Set-Status "Устройство пересоздано (Android ${ver})" }
+        elseif ($r.Result -eq 'не удалось остановить') { Set-Status "Остановка не удалась — устройство${i} на месте, см. лог" }
         elseif (-not $r.Deleted) { Set-Status "Удаление не удалось — устройство${i} на месте, см. лог" }
         else { Set-Status 'Создание не удалось — подробности в логе' }
     })
