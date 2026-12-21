@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.139 | 2026-12-21 | Latest |
+| v10.4.140 | 2026-12-21 | Latest |
+| v10.4.139 | 2026-12-21 | - |
 | v10.4.138 | 2026-12-21 | - |
 | v10.4.121 | 2026-12-17 | - |
 | v10.4.120 | 2026-12-17 | - |
@@ -143,6 +144,10 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.140 (2026-12-21)
+
+- Repair device makes the first launch of the recreated instance and waits for Android boot, so VM files are created and the Startup failed window does not appear; added scripts/disable-hyperv.cmd to turn off or check Hyper-V/VBS (CHECK argument)
 
 ## v10.4.139 (2026-12-21)
 

@@ -75,6 +75,8 @@ Describe 'mumu-ui.ps1 repair handlers' {
         $script:FailCreates = 0
         $script:ShutdownDelayPolls = 0
         $script:NeverStops = $false
+        $script:NeverBoots = $false
+        $script:LaunchFails = $false
 
         $script:Reset = {
             $script:Calls.Clear()
@@ -85,6 +87,8 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $script:FailCreates = 0
             $script:ShutdownDelayPolls = 0
             $script:NeverStops = $false
+            $script:NeverBoots = $false
+            $script:LaunchFails = $false
         }
 
         $script:AddInst = {
@@ -110,9 +114,16 @@ Describe 'mumu-ui.ps1 repair handlers' {
                 if ($script:NeverStops) { return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' } }
                 if ($script:ShutdownDelayPolls -gt 0) {
                     if ($script:Instances.ContainsKey($i)) { $script:Instances[$i].StopAfterPolls = $script:ShutdownDelayPolls }
+                    $script:ShutdownDelayPolls = 0
                     return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' }
                 }
                 if ($script:Instances.ContainsKey($i)) { $script:Instances[$i].Running = $false }
+                return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' }
+            }
+            if ($verb -eq 'control' -and $Arguments[3] -eq 'launch') {
+                $i = [string]$Arguments[2]
+                if ($script:LaunchFails) { return [pscustomobject]@{ Ok = $false; Text = '{"errcode":7}' } }
+                if ($script:Instances.ContainsKey($i)) { $script:Instances[$i].Running = $true; $script:Instances[$i].StopAfterPolls = 0 }
                 return [pscustomobject]@{ Ok = $true; Text = '{"errcode":0}' }
             }
             if ($verb -eq 'info') {
@@ -123,7 +134,10 @@ Describe 'mumu-ui.ps1 repair handlers' {
                     $script:Instances[$i].StopAfterPolls--
                     if ($script:Instances[$i].StopAfterPolls -eq 0) { $script:Instances[$i].Running = $false; $running = $false }
                 }
-                if ($running) { return [pscustomobject]@{ Ok = $true; Text = ('{"index":"' + $i + '","is_android_started":true,"is_process_started":true}') } }
+                if ($running) {
+                    if ($script:NeverBoots) { return [pscustomobject]@{ Ok = $true; Text = ('{"index":"' + $i + '","is_android_started":false,"is_process_started":true,"player_state":"starting"}') } }
+                    return [pscustomobject]@{ Ok = $true; Text = ('{"index":"' + $i + '","is_android_started":true,"is_process_started":true}') }
+                }
                 return [pscustomobject]@{ Ok = $true; Text = ('{"index":"' + $i + '","is_android_started":false,"is_process_started":false}') }
             }
             if ($verb -eq 'delete') {
@@ -219,6 +233,8 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $iShutdown | Should -BeGreaterThan -1
             $iDelete | Should -BeGreaterThan $iShutdown
             $iCreate | Should -BeGreaterThan $iDelete
+            $iLaunch = $body.IndexOf("'launch'")
+            $iLaunch | Should -BeGreaterThan $iCreate
         }
     }
 
@@ -233,14 +249,63 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $r.Created | Should -Be $true
             $r.Result | Should -Be 'починено'
             $s = & $script:GetState
-            # Get-Instances polls `info` while it waits for shutdown to finish.
+            # info is polled while repair waits for shutdown, first boot and stop.
             $seq = @($s.Calls | Where-Object { $_ -notlike 'info *' })
-            $seq.Count | Should -Be 3
+            $seq.Count | Should -Be 5
             $seq[0] | Should -Be 'control -v 0 shutdown'
             $seq[1] | Should -Be 'delete -v 0'
             $seq[2] | Should -Be 'create -ver 13'
+            $seq[3] | Should -Be 'control -v 0 launch'
+            $seq[4] | Should -Be 'control -v 0 shutdown'
             $s.Instances['0'].Version | Should -Be '13'
+            $s.Instances['0'].Running | Should -Be $false
             $s.Logs | Should -Contain 'LogDeviceRemoved:0'
+            $s.Logs | Should -Contain 'LogDeviceFirstLaunch:0'
+        }
+
+        It 'launches the recreated instance once so VM files are created, then stops it' {
+            & $script:AddInst -Index '0' -Version '13'
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Result | Should -Be 'починено'
+            $s = & $script:GetState
+            $seq = @($s.Calls | Where-Object { $_ -notlike 'info *' })
+            $seq[2] | Should -Be 'create -ver 13'
+            $seq[3] | Should -Be 'control -v 0 launch'
+            $seq[4] | Should -Be 'control -v 0 shutdown'
+            @($s.Calls | Where-Object { $_ -eq 'control -v 0 launch' }).Count | Should -Be 1
+            $s.Instances['0'].Running | Should -Be $false
+            $s.Logs | Should -Contain 'LogDeviceFirstLaunch:0'
+        }
+
+        It 'keeps the repair result and logs a failed first launch' {
+            & $script:AddInst -Index '0' -Version '13'
+            $script:LaunchFails = $true
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Deleted | Should -Be $true
+            $r.Created | Should -Be $true
+            $r.Result | Should -Be 'починено'
+            $s = & $script:GetState
+            $s.Calls | Should -Contain 'control -v 0 launch'
+            $s.Logs | Should -Contain 'LogDeviceFirstLaunchFailed:0'
+            $s.Logs | Should -Not -Contain 'LogDeviceFirstLaunch:0'
+            $s.Instances['0'].Running | Should -Be $false
+        }
+
+        It 'stops waiting for the first boot after the timeout and still stops the player' {
+            & $script:AddInst -Index '0' -Version '13'
+            $script:NeverBoots = $true
+
+            $r = Invoke-RepairInstance -Index '0' -Version '13'
+
+            $r.Result | Should -Be 'починено'
+            $s = & $script:GetState
+            $s.Calls | Should -Contain 'control -v 0 launch'
+            $s.Logs | Should -Contain 'LogDeviceFirstLaunchFailed:0'
+            $s.Instances['0'].Running | Should -Be $false
         }
 
         It 'shuts the instance down first so delete is not rejected (delete-on-running regression)' {
@@ -302,7 +367,8 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $seq = @($s.Calls | Where-Object { $_ -notlike 'info *' })
             $seq[0] | Should -Be 'control -v 0 shutdown'
             $seq[1] | Should -Be 'delete -v 0'
-            @($s.Calls | Where-Object { $_ -eq 'info -v 0' }).Count | Should -Be 3
+            # 3 polls wait for the slow shutdown, then one for first boot, one after final stop.
+            @($s.Calls | Where-Object { $_ -eq 'info -v 0' }).Count | Should -Be 5
         }
 
         It 'stops before delete when the player never goes down and does not create' {
@@ -369,15 +435,20 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $s.Instances['1'].Version | Should -Be '14'
             $s.Instances['2'].Version | Should -Be '12'
 
-            # Each instance: shutdown -> delete -> create, and no delete before shutdown.
-            $seq = @($s.Calls | Where-Object { $_ -match '^(control -v [02] shutdown|delete -v [02]|create -ver 1[23])$' })
-            $seq.Count | Should -Be 6
+            # Each instance: shutdown -> delete -> create -> first launch -> stop,
+            # and no delete before shutdown.
+            $seq = @($s.Calls | Where-Object { $_ -notlike 'info *' })
+            $seq.Count | Should -Be 10
             $seq[0] | Should -Be 'control -v 0 shutdown'
             $seq[1] | Should -Be 'delete -v 0'
             $seq[2] | Should -Be 'create -ver 13'
-            $seq[3] | Should -Be 'control -v 2 shutdown'
-            $seq[4] | Should -Be 'delete -v 2'
-            $seq[5] | Should -Be 'create -ver 12'
+            $seq[3] | Should -Be 'control -v 0 launch'
+            $seq[4] | Should -Be 'control -v 0 shutdown'
+            $seq[5] | Should -Be 'control -v 2 shutdown'
+            $seq[6] | Should -Be 'delete -v 2'
+            $seq[7] | Should -Be 'create -ver 12'
+            $seq[8] | Should -Be 'control -v 2 launch'
+            $seq[9] | Should -Be 'control -v 2 shutdown'
         }
 
         It 'does nothing for an empty broken list' {

@@ -232,6 +232,8 @@ $script:LangStrings = @{
     LogDeviceStillInList = 'Устройство{0} осталось в списке менеджера — создавать заново небезопасно.'
     LogDeviceStillRunning = 'Устройство{0} всё ещё запущено после остановки — починка прекращена, удаление не выполнялось.'
     LogDeviceRemoved = 'MuMu убрал устройство{0} из списка.'
+    LogDeviceFirstLaunch = 'Устройство{0}: первый запуск после пересоздания выполнен, файлы ВМ созданы.'
+    LogDeviceFirstLaunchFailed = 'Устройство{0}: первый запуск после пересоздания не удался — запустите устройство вручную.'
     LogInstallReason = 'install {0} -> причина: {1}'
     LogNoApkIn = 'в {0} нет .apk'
     LogHintNoAbi = 'APK не подходит по процессору: в нём нет библиотек для этого эмулятора. Возьмите сборку для arm64-v8a или x86_64 (обычно есть пометка arm, x86 или universal).'
@@ -346,6 +348,8 @@ $script:LangStrings = @{
     LogDeviceStillInList = 'Device{0} is still in the manager list - recreating is unsafe.'
     LogDeviceStillRunning = 'Device{0} is still running after shutdown - repair stopped before delete.'
     LogDeviceRemoved = 'MuMu removed device{0} from the list.'
+    LogDeviceFirstLaunch = 'Device{0}: first launch after recreate done, VM files are ready.'
+    LogDeviceFirstLaunchFailed = 'Device{0}: first launch after recreate failed - start the device manually.'
     LogInstallReason = 'install {0} -> reason: {1}'
     LogNoApkIn = 'no .apk in {0}'
     LogHintNoAbi = 'APK is not compatible with this CPU: it has no libraries for this emulator. Get a build for arm64-v8a or x86_64 (usually marked arm, x86 or universal).'
@@ -5080,12 +5084,36 @@ $ui.RestartButton.Add_Click({
     })
 
 function Invoke-RepairInstance {
-    # Repairs one instance: stop, delete (with retry), create (with retry).
+    # Repairs one instance: stop, delete (with retry), create (with retry),
+    # then first launch of the new instance and stop it again.
     # MuMu refuses to delete a running player (errcode -103 "player is
     # running, command not allowed"), so repair waits until the manager
     # really reports the instance down before it calls delete. A fixed short
     # sleep was not enough for a slow shutdown.
+    # The first launch creates the VM files of the recreated instance. Without
+    # it the MuMuPlayer window shows "Startup failed: an abnormal runtime
+    # environment was detected" until the instance is started once.
     param([string]$Index, [string]$Version = 'auto')
+    function Get-RepairInstanceState {
+        param([string]$Id)
+        $info = Invoke-Mgr -Arguments @('info', '-v', $Id) -Quiet
+        $state = $null
+        if ($info.Text) {
+            try { $state = $info.Text | ConvertFrom-Json } catch { $state = $null }
+        }
+        if ($state -and ($state.PSObject.Properties.Name -contains $Id)) { $state = $state.$Id }
+        return $state
+    }
+    function Test-RepairStateRunning {
+        param($State)
+        if (-not $State) { return $true }
+        $ps = ''
+        if ($State.PSObject.Properties.Name -contains 'player_state') { $ps = [string]$State.player_state }
+        $hasFlags = ($State.PSObject.Properties.Name -contains 'is_android_started') -or ($State.PSObject.Properties.Name -contains 'is_process_started')
+        $running = ($State.is_android_started -eq $true) -or ($State.is_process_started -eq $true) -or ($ps -match '(?i)running|starting|start_finished|shutting|stopping')
+        if (-not $hasFlags -and -not $ps) { $running = $false }
+        return $running
+    }
     $down = $false
     for ($stopAttempt = 1; $stopAttempt -le 2 -and -not $down; $stopAttempt++) {
         $shutdown = Invoke-Mgr -Arguments @('control', '-v', $Index, 'shutdown') -Label ("shutdown {0} (repair, попытка {1})" -f $Index, $stopAttempt)
@@ -5095,21 +5123,7 @@ function Invoke-RepairInstance {
         }
         Start-Sleep -Seconds 1
         for ($wait = 0; $wait -lt 15; $wait++) {
-            $info = Invoke-Mgr -Arguments @('info', '-v', $Index) -Quiet
-            $state = $null
-            if ($info.Text) {
-                try { $state = $info.Text | ConvertFrom-Json } catch { $state = $null }
-            }
-            if ($state -and ($state.PSObject.Properties.Name -contains $Index)) { $state = $state.$Index }
-            $stillRunning = $true
-            if ($state) {
-                $ps = ''
-                if ($state.PSObject.Properties.Name -contains 'player_state') { $ps = [string]$state.player_state }
-                $hasFlags = ($state.PSObject.Properties.Name -contains 'is_android_started') -or ($state.PSObject.Properties.Name -contains 'is_process_started')
-                $stillRunning = ($state.is_android_started -eq $true) -or ($state.is_process_started -eq $true) -or ($ps -match '(?i)running|starting|start_finished|shutting|stopping')
-                if (-not $hasFlags -and -not $ps) { $stillRunning = $false }
-            }
-            if (-not $stillRunning) { $down = $true; break }
+            if (-not (Test-RepairStateRunning -State (Get-RepairInstanceState -Id $Index))) { $down = $true; break }
             Start-Sleep -Seconds 1
         }
     }
@@ -5135,6 +5149,31 @@ function Invoke-RepairInstance {
         $c = Invoke-Mgr -Arguments @('create', '-ver', $Version) -Label ("create -ver {0} (попытка {1})" -f $Version, $attempt)
         if ($c.Ok) { $created = $true; break }
         Start-Sleep -Seconds 2
+    }
+    if ($created) {
+        # First launch creates the VM files of the new instance. Then stop it
+        # again: repair used to leave the fresh instance stopped.
+        $launch = Invoke-Mgr -Arguments @('control', '-v', $Index, 'launch') -Label ("launch {0} (первый запуск после починки)" -f $Index)
+        $booted = $false
+        if ($launch.Ok) {
+            for ($wait = 0; $wait -lt 60; $wait++) {
+                Start-Sleep -Seconds 1
+                $state = Get-RepairInstanceState -Id $Index
+                if ($state) {
+                    $ps = ''
+                    if ($state.PSObject.Properties.Name -contains 'player_state') { $ps = [string]$state.player_state }
+                    $hasAndroid = $state.PSObject.Properties.Name -contains 'is_android_started'
+                    if (($hasAndroid -and $state.is_android_started -eq $true) -or (-not $hasAndroid -and $ps -match '(?i)start_finished|running')) { $booted = $true; break }
+                }
+            }
+            $null = Invoke-Mgr -Arguments @('control', '-v', $Index, 'shutdown') -Label ("shutdown {0} (после первого запуска)" -f $Index)
+            for ($wait = 0; $wait -lt 15; $wait++) {
+                Start-Sleep -Seconds 1
+                if (-not (Test-RepairStateRunning -State (Get-RepairInstanceState -Id $Index))) { break }
+            }
+        }
+        if ($booted) { Add-DeviceLog -Key 'LogDeviceFirstLaunch' -Arguments @($Index) }
+        else { Add-DeviceLog -Key 'LogDeviceFirstLaunchFailed' -Arguments @($Index) }
     }
     $result = if ($created) { 'починено' } else { 'удалено, создание не удалось' }
     return [pscustomobject]@{ Deleted = $true; Created = $created; Result = $result }

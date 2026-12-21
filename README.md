@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.140 (21.12.2026)
+
+- Repair device makes the first launch of the recreated instance and waits for Android boot, so VM files are created and the Startup failed window does not appear; added scripts/disable-hyperv.cmd to turn off or check Hyper-V/VBS (CHECK argument)
+
+**EN summary (v10.4.140):** Repair device makes the first launch of the recreated instance and waits for Android boot, so VM files are created and the Startup failed window does not appear; added scripts/disable-hyperv.cmd to turn off or check Hyper-V/VBS (CHECK argument)
+
 ### v10.4.139 (21.12.2026)
 
 - Fix: repair waits for the instance to stop before delete, retries shutdown, and uses shutdown_player fallback; live test on MuMu 6.8.20 passed
@@ -1409,6 +1415,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.140 | 21.12.2026 | Repair device makes the first launch of the recreated instance and waits for Android boot, so VM files are created and the Startup failed window does not appear; added scripts/disable-hyperv.cmd to turn off or check Hyper-V/VBS (CHECK argument) |
 | v10.4.139 | 21.12.2026 | Fix: repair waits for the instance to stop before delete, retries shutdown, and uses shutdown_player fallback; live test on MuMu 6.8.20 passed |
 | v10.4.138 | 21.12.2026 | Fix: network bridge toggle writes MuMu's real key setting.network_setting.bridge_mode and reads it; UI check test updated |
 | v10.4.137 | 20.12.2026 | Tests: real WPF render test for settings ComboBoxes; dependency bumps |
