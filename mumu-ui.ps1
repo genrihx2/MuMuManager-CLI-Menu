@@ -4698,6 +4698,17 @@ $ui.CreateButton.Add_Click({
         $argLine = $createArgs -join ' '
         Set-Status ("Создаю устройство: Android {0}, количество {1}..." -f $choice.Version, $choice.Count)
         $ui.CreateButton.IsEnabled = $false
+        $script:CreateStartedAt = Get-Date
+        if (-not $script:CreateProgressTimer) {
+            $script:CreateProgressTimer = New-Object System.Windows.Threading.DispatcherTimer
+            $script:CreateProgressTimer.Interval = [TimeSpan]::FromSeconds(1)
+            $script:CreateProgressTimer.Add_Tick({
+                if (-not $script:CreateStartedAt) { return }
+                $waited = [int]((Get-Date) - $script:CreateStartedAt).TotalSeconds
+                Set-Status ("Создаю устройство: Android {0}, количество {1}... {2} с" -f $choice.Version, $choice.Count, $waited)
+            })
+        }
+        $script:CreateProgressTimer.Start()
         $before = @(Get-Instances).Count
         $body = {
             param($mgr, $argLine)
@@ -4722,6 +4733,8 @@ $ui.CreateButton.Add_Click({
         $done = {
             param($r)
             $res = @($r)[0]
+            if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
+            $script:CreateStartedAt = $null
             Add-DeviceLog ("create -> " + $res.Text)
             $after = @(Get-Instances).Count
             Update-View
@@ -4737,7 +4750,7 @@ $ui.CreateButton.Add_Click({
             Set-Status ("Android {0}: движок не установлен - создание невозможно" -f $choice.Version)
         } else { Set-Status 'Создание не удалось — подробности в логе' }
     }.GetNewClosure()
-    $fail = { param($m) $ui.CreateButton.IsEnabled = $true; Set-Status 'Создание не удалось — подробности в логе' }.GetNewClosure()
+    $fail = { param($m) if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }; $script:CreateStartedAt = $null; $ui.CreateButton.IsEnabled = $true; Set-Status 'Создание не удалось — подробности в логе' }.GetNewClosure()
     Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail -OnFinally { $ui.CreateButton.IsEnabled = $true }
 })
 
