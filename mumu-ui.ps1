@@ -5458,7 +5458,10 @@ $ui.RepairAllButton.Add_Click({
         foreach ($rr in $rows) {
             Add-DeviceLog ("RepairAll: инстанс {0} состояние={1} Broken={2} причина={3} Android={4}" -f $rr.Index, $rr.StateKey, $rr.Broken, $rr.BrokenReason, $rr.AndroidLabel)
         }
-        $rows = @(Invoke-ProbeStoppedDevices -Rows $rows)
+        # Do not launch stopped devices to probe them. Rely on the launch
+        # errors the manager already recorded (launch_err_code / launch_err_msg)
+        # and on the VM-file check below, so only devices that actually failed
+        # to start are marked broken.
         $broken = @($rows | Where-Object { $_.Broken })
         if (-not $broken) { Set-Status 'Сломанных устройств не найдено'; return }
         $names = ($broken | ForEach-Object { "{0} ({1})" -f $_.Name, $_.BrokenReason }) -join ', '
