@@ -5017,7 +5017,7 @@ $ui.BatchLaunchButton.Add_Click({
             foreach ($x in $rows) { Add-DeviceLog ("batch launch {0} -> {1}" -f $x.Index, $x.Text) }
             Update-View
             Start-AutoFollow
-            $runtimeFail = @($rows | Where-Object { [string]$_.Text -match '(?i)abnormal runtime environment|invalid runtime environment|неисправность среды выполнения|недопустимая среда выполнения|运行环境异常' })
+            $runtimeFail = @($rows | Where-Object { [string]$_.Text -match '(?i)(abnormal|invalid) runtime environment|неисправность среды выполнения|运行环境异常' })
             if ($runtimeFail.Count -gt 0) {
                 [System.Windows.MessageBox]::Show(
                     "MuMu отказал в запуске: проверка среды выполнения не пройдена (VT-x/Hyper-V/VBS).`n`nНажмите кнопку Исправить среду, затем перезагрузите ПК.",
@@ -5191,7 +5191,7 @@ $ui.LaunchButton.Add_Click({
             Start-AutoFollow
             $ui.LaunchButton.IsEnabled = $true
             $text = [string]$r.Text
-            if ($text -match '(?i)abnormal runtime environment|invalid runtime environment|неисправность среды выполнения|недопустимая среда выполнения|运行环境异常') {
+            if ($text -match '(?i)(abnormal|invalid) runtime environment|неисправность среды выполнения|运行环境异常') {
                 [System.Windows.MessageBox]::Show(
                     "MuMu отказал в запуске: проверка среды выполнения не пройдена (VT-x/Hyper-V/VBS).`n`nНажмите кнопку Исправить среду (остановит службы VMware, выключит Hyper-V/VBS и целостность памяти), затем перезагрузите ПК. Восстановление устройства на этом экране не помогает.",
                     'Среда выполнения', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
