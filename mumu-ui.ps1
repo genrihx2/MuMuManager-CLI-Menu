@@ -5408,6 +5408,43 @@ $ui.RepairAllButton.Add_Click({
         foreach ($rr in $rows) {
             Add-DeviceLog ("RepairAll: инстанс {0} состояние={1} Broken={2} причина={3} Android={4}" -f $rr.Index, $rr.StateKey, $rr.Broken, $rr.BrokenReason, $rr.AndroidLabel)
         }
+        # Probe stopped devices: try to launch them; if a device does not reach
+        # the running state, mark it broken so it gets repaired.
+        foreach ($rr in $rows) {
+            if ($rr.Broken -or $rr.StateKey -ne 'stopped') { continue }
+            Add-DeviceLog ("Probe: запуск инстанса {0}" -f $rr.Index)
+            $launch = Invoke-Mgr -Arguments @('control', '-v', $rr.Index, 'launch') -Label ("probe launch {0}" -f $rr.Index) -TimeoutSec 30
+            $started = $false
+            if ($launch.Ok) {
+                for ($p = 0; $p -lt 5 -and -not $started; $p++) {
+                    Start-Sleep -Seconds 1
+                    $inf = (& $script:Mgr info -v $rr.Index 2>$null | Out-String).Trim()
+                    try {
+                        $j = $inf | ConvertFrom-Json
+                        $prop = $j.PSObject.Properties | Select-Object -First 1
+                        if ($prop -and $prop.Value.is_android_started -eq $true) { $started = $true }
+                    } catch { Write-UiError ("probe info parse failed: " + $_.Exception.Message) }
+                }
+            }
+            if (-not $started) {
+                $rr.Broken = $true
+                $rr.BrokenReason = 'не запускается'
+                $rr.BrokenLabel = ((L 'BrokenLabel') + ': не запускается')
+                Add-DeviceLog ("Probe: инстанс {0} не запустился — помечен как сломанный" -f $rr.Index)
+            } else {
+                Add-DeviceLog ("Probe: инстанс {0} запустился — останавливаем обратно" -f $rr.Index)
+                [void](Invoke-Mgr -Arguments @('control', '-v', $rr.Index, 'shutdown') -Label ("probe shutdown {0}" -f $rr.Index) -TimeoutSec 30)
+                for ($p = 0; $p -lt 5; $p++) {
+                    Start-Sleep -Seconds 1
+                    $inf = (& $script:Mgr info -v $rr.Index 2>$null | Out-String).Trim()
+                    try {
+                        $j = $inf | ConvertFrom-Json
+                        $prop = $j.PSObject.Properties | Select-Object -First 1
+                        if (-not $prop -or $prop.Value.is_process_started -ne $true) { break }
+                    } catch { Write-UiError ("probe shutdown info parse failed: " + $_.Exception.Message); break }
+                }
+            }
+        }
         $broken = @($rows | Where-Object { $_.Broken })
         if (-not $broken) { Set-Status 'Сломанных устройств не найдено'; return }
         $names = ($broken | ForEach-Object { "{0} ({1})" -f $_.Name, $_.BrokenReason }) -join ', '
