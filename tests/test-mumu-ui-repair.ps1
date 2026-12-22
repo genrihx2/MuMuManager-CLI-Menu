@@ -40,7 +40,7 @@ Describe 'mumu-ui.ps1 repair handlers' {
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
         $script:source = @{}
-        foreach ($name in @('Invoke-UiPump', 'Invoke-RepairInstance', 'Invoke-RepairBrokenInstances')) {
+        foreach ($name in @('Invoke-UiPump', 'Invoke-RepairInstance', 'Invoke-RepairBrokenInstances', 'Invoke-ProbeStoppedDevices')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -174,6 +174,7 @@ Describe 'mumu-ui.ps1 repair handlers' {
                     Index        = [string]$k
                     Name         = ('Sim' + $k)
                     AndroidLabel = ('Android ' + $script:Instances[$k].Version)
+                    StateKey     = $(if ($script:Instances[$k].Running) { 'running' } else { 'stopped' })
                     Broken       = $false
                 }
             }
@@ -189,6 +190,15 @@ Describe 'mumu-ui.ps1 repair handlers' {
         function Add-DeviceLog {
             param([string]$Message = '', [string]$Key = '', [object[]]$Arguments = @())
             $script:Logs += $(if ($Key) { "${Key}:$($Arguments -join ',')" } else { $Message })
+        }
+
+        function Write-UiError {
+            param([string]$Message = '')
+        }
+
+        function L {
+            param([string]$Key)
+            return $Key
         }
 
         function Set-Status {
@@ -481,6 +491,68 @@ Describe 'mumu-ui.ps1 repair handlers' {
 
             $report[0] | Should -Be '0: не удалось удалить'
             $report[1] | Should -Be '1: починено'
+        }
+    }
+
+    Describe 'Invoke-ProbeStoppedDevices (stopped-device launch probe)' {
+
+        BeforeEach { & $script:Reset }
+
+        It 'marks a stopped device as broken when launch fails' {
+            & $script:AddInst -Index '0' -Version '13' -Stopped
+            $script:LaunchFails = $true
+            $rows = @([pscustomobject]@{ Index = '0'; Name = 'Sim0'; AndroidLabel = 'Android 13'; StateKey = 'stopped'; Broken = $false })
+
+            $out = @(Invoke-ProbeStoppedDevices -Rows $rows)
+
+            $out[0].Broken | Should -Be $true
+            $out[0].BrokenReason | Should -Be 'не запускается'
+            (& $script:GetState).Calls | Should -Contain 'control -v 0 launch'
+        }
+
+        It 'marks a stopped device as broken when it never reaches running' {
+            & $script:AddInst -Index '0' -Version '13' -Stopped
+            $script:NeverBoots = $true
+            $rows = @([pscustomobject]@{ Index = '0'; Name = 'Sim0'; AndroidLabel = 'Android 13'; StateKey = 'stopped'; Broken = $false })
+
+            $out = @(Invoke-ProbeStoppedDevices -Rows $rows)
+
+            $out[0].Broken | Should -Be $true
+            $out[0].BrokenReason | Should -Be 'не запускается'
+        }
+
+        It 'leaves a stopped device unbroken when it launches successfully' {
+            & $script:AddInst -Index '0' -Version '13' -Stopped
+            $rows = @([pscustomobject]@{ Index = '0'; Name = 'Sim0'; AndroidLabel = 'Android 13'; StateKey = 'stopped'; Broken = $false })
+
+            $out = @(Invoke-ProbeStoppedDevices -Rows $rows)
+
+            $out[0].Broken | Should -Be $false
+            (& $script:GetState).Calls | Should -Contain 'control -v 0 launch'
+            (& $script:GetState).Calls | Should -Contain 'control -v 0 shutdown'
+        }
+
+        It 'skips already-broken rows' {
+            & $script:AddInst -Index '0' -Version '13' -Stopped
+            $script:LaunchFails = $true
+            $rows = @([pscustomobject]@{ Index = '0'; Name = 'Sim0'; AndroidLabel = 'Android 13'; StateKey = 'stopped'; Broken = $true; BrokenReason = 'x' })
+
+            $out = @(Invoke-ProbeStoppedDevices -Rows $rows)
+
+            $out[0].Broken | Should -Be $true
+            $out[0].BrokenReason | Should -Be 'x'
+            (& $script:GetState).Calls.Count | Should -Be 0
+        }
+
+        It 'skips non-stopped rows' {
+            & $script:AddInst -Index '0' -Version '13'
+            $script:LaunchFails = $true
+            $rows = @([pscustomobject]@{ Index = '0'; Name = 'Sim0'; AndroidLabel = 'Android 13'; StateKey = 'running'; Broken = $false })
+
+            $out = @(Invoke-ProbeStoppedDevices -Rows $rows)
+
+            $out[0].Broken | Should -Be $false
+            (& $script:GetState).Calls.Count | Should -Be 0
         }
     }
 }
