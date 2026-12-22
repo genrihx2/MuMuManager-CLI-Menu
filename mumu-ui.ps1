@@ -5011,12 +5011,18 @@ $ui.BatchLaunchButton.Add_Click({
             }
             $res
         }
-        $done = {
+                    $done = {
             param($r)
             $rows = @($r)
             foreach ($x in $rows) { Add-DeviceLog ("batch launch {0} -> {1}" -f $x.Index, $x.Text) }
             Update-View
             Start-AutoFollow
+            $runtimeFail = @($rows | Where-Object { [string]$_.Text -match '(?i)abnormal runtime environment|invalid runtime environment|неисправность среды выполнения|недопустимая среда выполнения|运行环境异常' })
+            if ($runtimeFail.Count -gt 0) {
+                [System.Windows.MessageBox]::Show(
+                    "MuMu отказал в запуске: проверка среды выполнения не пройдена (VT-x/Hyper-V/VBS).`n`nНажмите кнопку Исправить среду, затем перезагрузите ПК.",
+                    'Среда выполнения', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
+            }
             $ok = @($rows | Where-Object { $_.Ok }).Count
             Set-Status ("Запущено: {0} из {1}" -f $ok, $rows.Count)
         }.GetNewClosure()
@@ -5077,7 +5083,7 @@ $ui.BatchDeleteButton.Add_Click({
         if (-not (Test-HasSelection)) { return }
         $idx = Get-SelectedIndices
         $answer = [System.Windows.MessageBox]::Show(
-            ("Удалить {0} отмеченных устройств?\n\nДа = создать резервную копию каждого, затем удалить.\nНет = удалить без копий.\nОтмена = не удалять." -f $idx.Count),
+            ("Удалить {0} отмеченных устройств?`n`nДа = создать резервную копию каждого, затем удалить.\nНет = удалить без копий.\nОтмена = не удалять." -f $idx.Count),
             'Удалить устройства', [System.Windows.MessageBoxButton]::YesNoCancel, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -eq [System.Windows.MessageBoxResult]::Cancel) { Set-Status 'Удаление отменено'; return }
         $doBackup = ($answer -eq [System.Windows.MessageBoxResult]::Yes)
@@ -5179,12 +5185,20 @@ $ui.LaunchButton.Add_Click({
             [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
         }
         $argLine = 'control -v ' + $i + ' launch'
-        $done = {
+                    $done = {
             param($r)
             Update-View
             Start-AutoFollow
             $ui.LaunchButton.IsEnabled = $true
-            Set-Status $(if ($r.Ok) { "Инстанс ${i}: команда запуска принята" } else { "Инстанс ${i}: запуск не удался — см. лог" })
+            $text = [string]$r.Text
+            if ($text -match '(?i)abnormal runtime environment|invalid runtime environment|неисправность среды выполнения|недопустимая среда выполнения|运行环境异常') {
+                [System.Windows.MessageBox]::Show(
+                    "MuMu отказал в запуске: проверка среды выполнения не пройдена (VT-x/Hyper-V/VBS).`n`nНажмите кнопку Исправить среду (остановит службы VMware, выключит Hyper-V/VBS и целостность памяти), затем перезагрузите ПК. Восстановление устройства на этом экране не помогает.",
+                    'Среда выполнения', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
+                Set-Status "Инстанс ${i}: ошибка среды выполнения — нажмите \"Исправить среду\""
+            } else {
+                Set-Status $(if ($r.Ok) { "Инстанс ${i}: команда запуска принята" } else { "Инстанс ${i}: запуск не удался — см. лог" })
+            }
         }.GetNewClosure()
         $fail = { param($m) $ui.LaunchButton.IsEnabled = $true; Set-Status ("Инстанс ${i}: запуск не удался — см. лог") }.GetNewClosure()
         Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail

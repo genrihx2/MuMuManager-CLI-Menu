@@ -7457,7 +7457,7 @@ function Test-MumuRuntimeFailure {
     # hint list is free to grow without changing that decision.
     param([string]$Text)
     if (-not $Text) { return $false }
-    return [bool]($Text -match '(?i)abnormal runtime environment|неисправность среды выполнения|运行环境异常|\bHyper-V\b')
+    return [bool]($Text -match '(?i)abnormal runtime environment|invalid runtime environment|неисправность среды выполнения|недопустимая среда выполнения|运行环境异常|\bHyper-V\b')
 }
 
 function Get-MumuLaunchFailureHint {
@@ -7468,7 +7468,7 @@ function Get-MumuLaunchFailureHint {
     # yields no hint: guessing a cause is worse than the bare failure.
     param([string]$Text)
     if (-not $Text) { return @() }
-    if ($Text -match '(?i)abnormal runtime environment|неисправность среды выполнения|运行环境异常') {
+    if ($Text -match '(?i)abnormal runtime environment|invalid runtime environment|неисправность среды выполнения|недопустимая среда выполнения|运行环境异常') {
         return @(
             'MuMu refused to start the VM: its runtime environment check failed.'
             'Restore on that screen does not fix this. What does: rebuild the instance - [RF] deletes only its folder under "vms" (e.g. MuMuPlayerGlobal-15.0-0) and recreates it; by hand that is New > Create Device > Android 15. Do NOT delete "nx_device\<version>" (e.g. nx_device\15.0): that is the Android engine shared by every instance, and removing it makes MuMu answer "android engine not installed" (errcode 60014) until it is reinstalled.'
