@@ -5630,8 +5630,24 @@ Describe 'Get-MumuLaunchFailureHint (MuMu startup refusal)' {
         (Test-MumuRuntimeFailure -Text $text) | Should -BeTrue
     }
 
+    It 'explains the invalid-runtime-environment refusal' {
+        # Newer MuMu builds report 'An invalid runtime environment has been
+        # detected. We recommend resolving this issue immediately.' instead of
+        # the older 'abnormal' wording.
+        $hints = @(Get-MumuLaunchFailureHint -Text 'An invalid runtime environment has been detected. We recommend resolving this issue immediately.')
+        $hints.Count | Should -Be 4
+        $joined = $hints -join ' '
+        $joined | Should -Match 'runtime environment check failed'
+        (Test-MumuRuntimeFailure -Text 'An invalid runtime environment has been detected. We recommend resolving this issue immediately.') | Should -BeTrue
+    }
+
+    It 'matches the invalid wording in any case and anywhere in the reply' {
+        @(Get-MumuLaunchFailureHint -Text "player exited`r`nSTARTUP FAILED: AN INVALID RUNTIME ENVIRONMENT WAS DETECTED IN 15").Count | Should -Be 4
+    }
+
     It 'recognises a runtime failure in the languages it ships and nothing else' {
         (Test-MumuRuntimeFailure -Text 'Startup failed: An abnormal runtime environment was detected') | Should -BeTrue
+        (Test-MumuRuntimeFailure -Text 'An invalid runtime environment has been detected. We recommend resolving this issue immediately.') | Should -BeTrue
         (Test-MumuRuntimeFailure -Text '运行环境异常') | Should -BeTrue
         (Test-MumuRuntimeFailure -Text 'Please disable Hyper-V first') | Should -BeTrue
         (Test-MumuRuntimeFailure -Text 'launch_player: errcode 0') | Should -BeFalse
