@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.152 | 2026-12-23 | Latest |
+| v10.4.153 | 2026-12-23 | Latest |
+| v10.4.152 | 2026-12-23 | - |
 | v10.4.151 | 2026-12-23 | - |
 | v10.4.150 | 2026-12-23 | - |
 | v10.4.149 | 2026-12-23 | - |
@@ -156,6 +157,10 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.153 (2026-12-23)
+
+- UI: «Исправить среду» also runs the safe MuMu startup steps from the official help article: MuMuVMMSVC.exe, SupInstall.exe, PATH garbled entries check, .MUMUVMM write access, Oleaut32 registry repair, Shell Folders check, PingFang fonts and AlibabaProtect checks
 
 ## v10.4.152 (2026-12-23)
 

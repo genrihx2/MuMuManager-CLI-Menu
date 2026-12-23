@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.153 (23.12.2026)
+
+- UI: «Исправить среду» also runs the safe MuMu startup steps from the official help article: MuMuVMMSVC.exe, SupInstall.exe, PATH garbled entries check, .MUMUVMM write access, Oleaut32 registry repair, Shell Folders check, PingFang fonts and AlibabaProtect checks
+
+**EN summary (v10.4.153):** UI: «Исправить среду» also runs the safe MuMu startup steps from the official help article: MuMuVMMSVC.exe, SupInstall.exe, PATH garbled entries check, .MUMUVMM write access, Oleaut32 registry repair, Shell Folders check, PingFang fonts and AlibabaProtect checks
+
 ### v10.4.152 (23.12.2026)
 
 - Fix: auto-detect any running MuMu emulator process before VMM registration
@@ -1487,6 +1493,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.153 | 23.12.2026 | UI: «Исправить среду» also runs the safe MuMu startup steps from the official help article: MuMuVMMSVC.exe, SupInstall.exe, PATH garbled entries check, .MUMUVMM write access, Oleaut32 registry repair, Shell Folders check, PingFang fonts and AlibabaProtect checks |
 | v10.4.152 | 23.12.2026 | Fix: auto-detect any running MuMu emulator process before VMM registration |
 | v10.4.151 | 23.12.2026 | Fix: close MuMuPlayer before VMM registration |
 | v10.4.150 | 23.12.2026 | Fix: save the VMM registration summary (folders, timeouts) to mumu-ui.log |

@@ -41,9 +41,11 @@ param(
     # Full path to MuMuManager.exe. Empty = auto-detect.
     [string]$MumuPath = '',
     # One-shot elevated action started by the "Fix environment" button:
-    # stops VMware services, turns off Hyper-V, VBS and Memory integrity in a
-    # console window, then offers a restart. No WPF window is opened in this
-    # mode.
+    # stops VMware services, turns off Hyper-V, VBS and Memory integrity, runs
+    # comregister.cmd and the safe MuMu startup checks from the official help
+    # article (MuMuVMMSVC.exe, SupInstall.exe, PATH, .MUMUVMM, Oleaut32, Shell
+    # Folders, PingFang fonts, AlibabaProtect) in a console window, then offers
+    # a restart. No WPF window is opened in this mode.
     [switch]$FixEnvironment,
     # One-shot elevated action started by the "Register VMM" button: runs
     # comregister.cmd from the MuMu Hypervisor folders. No WPF window is
@@ -56,9 +58,9 @@ $ErrorActionPreference = 'Stop'
 function Invoke-FixEnvironmentElevated {
     $ErrorActionPreference = 'Continue'
     Write-Host ''
-    Write-Host '=== Fixing runtime environment (VMware + Hyper-V/VBS) ==='
+    Write-Host '=== Fixing runtime environment (VMware + Hyper-V/VBS + MuMu checks) ==='
     Write-Host ''
-    Write-Host '[0/7] VMware services and tray...'
+    Write-Host '[0/15] VMware services and tray...'
     foreach ($proc in @('vmware-tray', 'vmware-authd')) {
         Get-Process -Name $proc -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
@@ -67,35 +69,52 @@ function Invoke-FixEnvironmentElevated {
         try { Set-Service -Name $_.Name -StartupType Disabled -ErrorAction SilentlyContinue } catch { $null = $_ }
         Write-Host ("   {0} - stopped and disabled" -f $_.Name)
     }
-    Write-Host '[1/7] Memory integrity (HVCI)...'
+    Write-Host '[1/15] Memory integrity (HVCI)...'
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
-    Write-Host '[2/7] VBS and Credential Guard...'
+    Write-Host '[2/15] VBS and Credential Guard...'
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' /v EnableVirtualizationBasedSecurity /t REG_DWORD /d 0 /f | Out-Null
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\CredentialGuard' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\Lsa' /v LsaCfgFlags /t REG_DWORD /d 0 /f | Out-Null
-    Write-Host '[3/7] Hypervisor at boot...'
+    Write-Host '[3/15] Hypervisor at boot...'
     & bcdedit.exe /set hypervisorlaunchtype off | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Host '   WARNING: bcdedit failed.' }
-    Write-Host '[4/7] Windows features...'
+    Write-Host '[4/15] Windows features...'
     foreach ($feature in @('Microsoft-Hyper-V-All', 'VirtualMachinePlatform', 'HypervisorPlatform', 'Containers-DisposableClientVM', 'Microsoft-Windows-Subsystem-Linux')) {
         Write-Host ("   {0} ..." -f $feature)
         & dism.exe /online /disable-feature ("/featurename:{0}" -f $feature) /norestart | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Host ("   {0} - skipped or failed" -f $feature) }
         else { Write-Host ("   {0} - disabled" -f $feature) }
     }
-    Write-Host '[5/7] HV Host Service...'
+    Write-Host '[5/15] HV Host Service...'
     & sc.exe stop HvHost | Out-Null
     & sc.exe config HvHost 'start=' 'disabled' | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Host '   HvHost is not present or was not changed.' }
     else { Write-Host '   HvHost disabled.' }
-    Write-Host '[6/7] MuMu VMM drivers (comregister.cmd)...'
+    Write-Host '[6/15] MuMu VMM drivers (comregister.cmd)...'
     $regPaths = @(Get-MumuComRegisterPaths)
     if ($regPaths.Count -gt 0) {
         [void](Invoke-MumuComRegisterAll -Paths $regPaths -Indent '   ')
     } else {
         Write-Host '   comregister.cmd not found in MuMu Hypervisor folders - skipped.'
     }
-    Write-Host '[7/7] Done. The changes apply after a restart.'
+    Write-Host '[7/15] MuMuVMMSVC.exe...'
+    Start-MumuVmmSvc -Indent '   '
+    Write-Host '[8/15] SupInstall.exe...'
+    Invoke-MumuSupInstall -Indent '   '
+    Write-Host '[9/15] PATH garbled entries...'
+    Show-PathGarbageCheck -Indent '   '
+    Write-Host '[10/15] Folder .MUMUVMM write access...'
+    Test-MumuVmmFolderAccess -Indent '   '
+    Write-Host '[11/15] Oleaut32 registry...'
+    Repair-Oleaut32Registry -Indent '   '
+    Write-Host '[12/15] Shell Folders Personal path...'
+    Show-MumuShellFolderCheck -Indent '   '
+    Write-Host '[13/15] PingFang fonts...'
+    Show-MumuPingFangFonts -Indent '   '
+    Write-Host '[14/15] AlibabaProtect driver...'
+    Show-AlibabaProtectCheck -Indent '   '
+    Write-ComRegisterLog 'Fix environment: MuMu startup checks done.'
+    Write-Host '[15/15] Done. The changes apply after a restart.'
     Write-Host ''
     Write-Host 'Reminder: enable SVM Mode (AMD) or VT-x (Intel) in BIOS.'
     Write-Host ''
@@ -141,6 +160,204 @@ function Get-MumuComRegisterPaths {
         }
     }
     @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -Unique)
+}
+
+function Get-MumuHypervisorFolders {
+    # Every MuMu Hypervisor folder that can hold MuMuVMMSVC.exe or SupInstall.exe.
+    $candidates = @()
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if (-not $base) { continue }
+        $candidates += (Join-Path $base 'MuMuVMMVbox\Hypervisor')
+        $candidates += (Join-Path $base 'MuMuNxVbox\Hypervisor')
+        $nxRoot = Join-Path $base 'Netease\MuMuPlayer\nx_device'
+        if (Test-Path -LiteralPath $nxRoot -PathType Container) {
+            Get-ChildItem -LiteralPath $nxRoot -Directory -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending |
+                ForEach-Object { $candidates += (Join-Path $_.FullName 'hypervisor') }
+        }
+    }
+    @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Container } | Select-Object -Unique)
+}
+
+function Start-MumuVmmSvc {
+    # Official help step: run MuMuVMMSVC.exe from the Hypervisor folder.
+    param([string]$Indent = '')
+    $found = @()
+    foreach ($dir in @(Get-MumuHypervisorFolders)) {
+        $exe = Join-Path $dir 'MuMuVMMSVC.exe'
+        if (Test-Path -LiteralPath $exe -PathType Leaf) { $found += $exe }
+    }
+    if ($found.Count -eq 0) {
+        Write-Host ("{0}MuMuVMMSVC.exe not found - skipped." -f $Indent)
+        return
+    }
+    foreach ($exe in $found) {
+        try {
+            Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -WindowStyle Hidden -ErrorAction Stop | Out-Null
+            Write-Host ("{0}Started: {1}" -f $Indent, $exe)
+        } catch {
+            Write-Host ("{0}Could not start {1}: {2}" -f $Indent, $exe, $_.Exception.Message)
+        }
+    }
+}
+
+function Invoke-MumuSupInstall {
+    # Official help step: run SupInstall.exe from the Hypervisor folder to
+    # reinstall the MuMu VMM drivers. Stops a hung run by timeout.
+    param([string]$Indent = '', [int]$TimeoutSeconds = 60)
+    $found = @()
+    foreach ($dir in @(Get-MumuHypervisorFolders)) {
+        $exe = Join-Path $dir 'SupInstall.exe'
+        if (Test-Path -LiteralPath $exe -PathType Leaf) { $found += $exe }
+    }
+    if ($found.Count -eq 0) {
+        Write-Host ("{0}SupInstall.exe not found - skipped." -f $Indent)
+        return
+    }
+    foreach ($exe in $found) {
+        Write-Host ("{0}Running: {1}" -f $Indent, $exe)
+        $proc = $null
+        try {
+            $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', '.\SupInstall.exe' -WorkingDirectory (Split-Path -Parent $exe) -NoNewWindow -PassThru
+            $null = $proc.Handle
+        } catch {
+            Write-Host ("{0}SupInstall.exe failed: {1}" -f $Indent, $_.Exception.Message)
+            continue
+        }
+        if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
+            & taskkill.exe /PID $proc.Id /T /F | Out-Null
+            Write-Host ("{0}SupInstall.exe did not finish in {1} s - stopped." -f $Indent, $TimeoutSeconds)
+            continue
+        }
+        $proc.WaitForExit()
+        if ($proc.ExitCode -ne 0) { Write-Host ("{0}SupInstall.exe exit code: {1}" -f $Indent, $proc.ExitCode) }
+        else { Write-Host ("{0}SupInstall.exe done." -f $Indent) }
+    }
+}
+
+function Show-PathGarbageCheck {
+    # Official help step: show PATH entries with non-ASCII (garbled) text.
+    # Nothing is removed automatically.
+    param([string]$Indent = '')
+    $bad = @()
+    foreach ($scope in @('User', 'Machine')) {
+        $raw = [Environment]::GetEnvironmentVariable('Path', $scope)
+        if (-not $raw) { continue }
+        foreach ($entry in ($raw -split ';')) {
+            $e = $entry.Trim()
+            if (-not $e) { continue }
+            if ($e -match '[^\x20-\x7E]') { $bad += ("[{0}] {1}" -f $scope, $e) }
+        }
+    }
+    if ($bad.Count -eq 0) {
+        Write-Host ("{0}PATH: no garbled entries." -f $Indent)
+        return
+    }
+    Write-Host ("{0}WARNING: PATH has {1} garbled entr(y/ies). Remove them in Environment Variables:" -f $Indent, $bad.Count)
+    foreach ($b in ($bad | Select-Object -First 10)) { Write-Host ("{0}  {1}" -f $Indent, $b) }
+}
+
+function Test-MumuVmmFolderAccess {
+    # Official help step: MuMu needs write access to %USERPROFILE%\.MUMUVMM.
+    param([string]$Indent = '')
+    $dir = Join-Path $env:USERPROFILE '.MUMUVMM'
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+        Write-Host ("{0}{1} not found - skipped." -f $Indent, $dir)
+        return
+    }
+    $probe = Join-Path $dir ('.write-test-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [System.IO.File]::WriteAllText($probe, 'test')
+        Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+        Write-Host ("{0}{1} - write access OK." -f $Indent, $dir)
+    } catch {
+        Write-Host ("{0}WARNING: no write access to {1}. Allow write in folder Properties > Security." -f $Indent, $dir)
+    }
+}
+
+function Repair-Oleaut32Registry {
+    # Official help step: the two CLSID keys must point to oleaut32.dll.
+    param([string]$Indent = '')
+    $dll = Join-Path $env:SystemRoot 'system32\oleaut32.dll'
+    $changed = 0
+    foreach ($clsid in @('{00020424-0000-0000-C000-000000000046}', '{00020420-0000-0000-C000-000000000046}')) {
+        $key = "HKCU:\Software\Classes\CLSID\$clsid\InprocServer32"
+        $current = ''
+        try { $current = [string](Get-Item -LiteralPath $key -ErrorAction Stop).GetValue('') } catch { $current = '' }
+        if ($current -and ($current.Trim().Trim('"') -ieq $dll)) { continue }
+        try {
+            if (-not (Test-Path -LiteralPath $key)) { $null = New-Item -Path $key -Force -ErrorAction Stop }
+            Set-ItemProperty -LiteralPath $key -Name '(default)' -Value $dll -ErrorAction Stop
+            $changed++
+        } catch {
+            Write-Host ("{0}Could not repair Oleaut32 key {1}: {2}" -f $Indent, $clsid, $_.Exception.Message)
+        }
+    }
+    if ($changed -eq 0) { Write-Host ("{0}Oleaut32 registry: OK." -f $Indent) }
+    else { Write-Host ("{0}Oleaut32 registry: repaired {1} key(s) -> {2}" -f $Indent, $changed, $dll) }
+}
+
+function Show-MumuShellFolderCheck {
+    # Official help step: the Personal shell folder should be the Documents folder.
+    # Only reported, because a moved Documents folder can be a normal setup.
+    param([string]$Indent = '')
+    $expected = Join-Path $env:USERPROFILE 'Documents'
+    $current = ''
+    try { $current = [string](Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders' -Name 'Personal' -ErrorAction Stop).Personal } catch { $current = '' }
+    if ($current -and ($current.TrimEnd('\') -ieq $expected.TrimEnd('\'))) {
+        Write-Host ("{0}Shell Folders Personal: OK ({1})." -f $Indent, $current)
+    } elseif (-not $current) {
+        Write-Host ("{0}WARNING: Shell Folders Personal is empty. Set it to {1} if MuMu fails to start." -f $Indent, $expected)
+    } else {
+        Write-Host ("{0}WARNING: Shell Folders Personal is {1} (expected {2}). Change it only if MuMu fails to start." -f $Indent, $current, $expected)
+    }
+}
+
+function Show-MumuPingFangFonts {
+    # Official help step: PingFang fonts break MuMu startup. Only reported,
+    # nothing is deleted automatically.
+    param([string]$Indent = '')
+    $hits = @()
+    try {
+        $props = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts' -ErrorAction Stop).PSObject.Properties |
+            Where-Object { $_.Name -match 'pingfang' }
+        foreach ($p in $props) { $hits += [string]$p.Name }
+    } catch { Write-Debug ("font registry read failed: " + $_.Exception.Message) }
+    foreach ($dir in @((Join-Path $env:WINDIR 'Fonts'), (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'))) {
+        if (Test-Path -LiteralPath $dir -PathType Container) {
+            Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match 'pingfang' } |
+                ForEach-Object { $hits += $_.Name }
+        }
+    }
+    $hits = @($hits | Select-Object -Unique)
+    if ($hits.Count -eq 0) { Write-Host ("{0}PingFang fonts: not found." -f $Indent) }
+    else {
+        Write-Host ("{0}WARNING: PingFang fonts found ({1}). Remove them in Control Panel > Fonts and restart the PC." -f $Indent, ($hits -join ', '))
+    }
+}
+
+function Show-AlibabaProtectCheck {
+    # Official help step: AlibabaProtect breaks MuMu startup. Only reported,
+    # nothing is deleted automatically.
+    param([string]$Indent = '')
+    $svc = @(Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'AlibabaProtect' -or $_.DisplayName -match 'AlibabaProtect' })
+    $dirs = @()
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if (-not $base) { continue }
+        $d = Join-Path $base 'AlibabaProtect'
+        if (Test-Path -LiteralPath $d -PathType Container) { $dirs += $d }
+    }
+    if ($svc.Count -eq 0 -and $dirs.Count -eq 0) {
+        Write-Host ("{0}AlibabaProtect: not found." -f $Indent)
+        return
+    }
+    $names = @($svc | ForEach-Object { $_.Name })
+    if ($names.Count -gt 0) {
+        Write-Host ("{0}WARNING: AlibabaProtect service found ({1}). To remove it run as administrator: sc.exe delete AlibabaProtect" -f $Indent, ($names -join ', '))
+    } else {
+        Write-Host ("{0}WARNING: AlibabaProtect folder found ({1}). Remove it if MuMu fails to start." -f $Indent, ($dirs -join ', '))
+    }
 }
 
 function Write-ComRegisterLog {
@@ -418,7 +635,7 @@ $script:LangStrings = @{
 
     BrokenLabel = 'Сломан'
     FixEnvironment = 'Исправить среду'
-    FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти для работы MuMu. Нужны права администратора и перезагрузка.'
+    FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти, зарегистрировать VMM и проверить среду по статье MuMu. Нужны права администратора и перезагрузка.'
     ComRegister = 'Регистрация VMM'
     ComRegisterHint = 'Запустить comregister.cmd в папках Hypervisor (MuMu VMM и движки nx_device). Нужны права администратора.'
     LogComRegisterStarted = 'Открыто окно регистрации VMM.'
@@ -546,7 +763,7 @@ $script:LangStrings = @{
 
     BrokenLabel = 'Broken'
     FixEnvironment = 'Fix environment'
-    FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity so MuMu can run. Needs administrator rights and a restart.'
+    FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity, register VMM and check the MuMu startup list. Needs administrator rights and a restart.'
     ComRegister = 'Register VMM'
     ComRegisterHint = 'Run comregister.cmd in the Hypervisor folders (MuMu VMM and nx_device engines). Needs administrator rights.'
     LogComRegisterStarted = 'VMM registration window opened.'
