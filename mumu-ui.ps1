@@ -91,7 +91,7 @@ function Invoke-FixEnvironmentElevated {
     Write-Host '[6/7] MuMu VMM drivers (comregister.cmd)...'
     $regPaths = @(Get-MumuComRegisterPaths)
     if ($regPaths.Count -gt 0) {
-        foreach ($p in $regPaths) { [void](Invoke-MumuComRegister -Path $p -Indent '   ') }
+        [void](Invoke-MumuComRegisterAll -Paths $regPaths -Indent '   ')
     } else {
         Write-Host '   comregister.cmd not found in MuMu Hypervisor folders - skipped.'
     }
@@ -172,6 +172,33 @@ function Invoke-MumuComRegister {
     return $true
 }
 
+function Invoke-MumuComRegisterAll {
+    # First pass over every folder, then one retry for the folders that failed
+    # or timed out. Prints a short summary and returns the failed count.
+    param([string[]]$Paths = @(), [string]$Indent = '', [int]$TimeoutSeconds = 60)
+    $failed = @()
+    foreach ($p in $Paths) {
+        if (-not (Invoke-MumuComRegister -Path $p -Indent $Indent -TimeoutSeconds $TimeoutSeconds)) { $failed += $p }
+    }
+    if ($failed.Count -gt 0) {
+        Write-Host ''
+        Write-Host ("{0}Retrying {1} folder(s) at the end..." -f $Indent, $failed.Count)
+        Start-Sleep -Seconds 2
+        $retry = @($failed)
+        $failed = @()
+        foreach ($p in $retry) {
+            if (-not (Invoke-MumuComRegister -Path $p -Indent $Indent -TimeoutSeconds $TimeoutSeconds)) { $failed += $p }
+        }
+    }
+    Write-Host ''
+    Write-Host 'Summary:'
+    foreach ($p in $Paths) {
+        $mark = if ($failed -contains $p) { 'FAILED' } else { 'OK' }
+        Write-Host ("{0}  [{1}] {2}" -f $Indent, $mark, $p)
+    }
+    return $failed.Count
+}
+
 function Invoke-ComRegisterElevated {
     $ErrorActionPreference = 'Continue'
     Write-Host ''
@@ -183,10 +210,7 @@ function Invoke-ComRegisterElevated {
         $null = Read-Host 'Press Enter to close'
         return
     }
-    $failed = 0
-    foreach ($p in $regPaths) {
-        if (-not (Invoke-MumuComRegister -Path $p)) { $failed++ }
-    }
+    $failed = Invoke-MumuComRegisterAll -Paths $regPaths
     Write-Host ''
     if ($failed -gt 0) { Write-Host ("comregister.cmd failed in {0} of {1} folder(s)." -f $failed, $regPaths.Count) }
     else { Write-Host 'comregister.cmd done for all folders.' }

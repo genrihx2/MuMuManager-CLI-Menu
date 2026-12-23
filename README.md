@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.148 (23.12.2026)
+
+- Fix: retry failed comregister.cmd folders once at the end and print a summary
+
+**EN summary (v10.4.148):** Fix: retry failed comregister.cmd folders once at the end and print a summary
+
 ### v10.4.147 (23.12.2026)
 
 - Fix: stop a hung comregister.cmd run after 60 s and continue with other folders
@@ -1457,6 +1463,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.148 | 23.12.2026 | Fix: retry failed comregister.cmd folders once at the end and print a summary |
 | v10.4.147 | 23.12.2026 | Fix: stop a hung comregister.cmd run after 60 s and continue with other folders |
 | v10.4.146 | 23.12.2026 | UI: «Регистрация VMM» и «Исправить среду» запускают comregister.cmd без аргумента repair из папок Hypervisor (MuMuVMMVbox, MuMuNxVbox, nx_device 15.0/12.0) и показывают ход выполнения |
 | v10.4.145 | 23.12.2026 | UI: добавлена кнопка «Регистрация VMM» — сразу запускает comregister.cmd repair от администратора; «Исправить среду» тоже выполняет этот шаг и сама поднимает права |
