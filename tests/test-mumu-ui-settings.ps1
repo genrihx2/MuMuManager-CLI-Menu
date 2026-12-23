@@ -60,10 +60,10 @@ Describe 'mumu-ui.ps1 Show-AppSettingsWindow' {
         $script:region | Should -Match 'Save-UiSettings'
     }
 
-    It 'applies DarkCombo style to the three settings ComboBoxes' {
+    It 'applies DarkCombo style to the four settings ComboBoxes' {
         $script:region | Should -Match "DarkCombo"
-        # All three ComboBoxes must receive the style.
-        $script:region | Should -Match 'foreach \(\$ctrl in @\(\$cb, \$cbSrc, \$cbCh\)\) \{ if \(\$darkComboStyle\)'
+        # All four ComboBoxes must receive the style.
+        $script:region | Should -Match 'foreach \(\$ctrl in @\(\$cb, \$cbSrc, \$cbCh, \$cbGitHubProxy\)\) \{ if \(\$darkComboStyle\)'
     }
 
     It 'sets SelectedIndex after Children.Add and calls UpdateLayout' {

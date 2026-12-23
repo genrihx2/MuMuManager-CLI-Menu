@@ -88,14 +88,14 @@ Describe 'mumu-ui.ps1 settings window renders ComboBox text' {
         Remove-Item -LiteralPath $script:testRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    It 'settings window has 3 ComboBoxes with visible selected text' {
+    It 'settings window has 4 ComboBoxes with visible selected text' {
         $script:testWindow | Should -Not -BeNullOrEmpty
         try { $script:testWindow.Show() } catch { Write-Debug $_.Exception.Message }
         $script:testWindow.UpdateLayout()
         try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] {}, [System.Windows.Threading.DispatcherPriority]::Render) } catch { Write-Debug $_.Exception.Message }
 
         $combos = @($script:testWindow.Content.Children | Where-Object { $_ -is [System.Windows.Controls.ComboBox] })
-        $combos.Count | Should -Be 3
+        $combos.Count | Should -Be 4
 
         # The Language ComboBox should show the selected language.
         $combos[0].Text | Should -Not -BeNullOrEmpty

@@ -70,7 +70,7 @@ $script:UpdateSourceParam = $Source
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.158'
+$scriptVer = '10.4.159'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -4055,6 +4055,38 @@ function Test-MirrorFirst {
     # 'cdn' forces the mirror; a failed api.github.com probe falls back to it.
     param([string]$UpdateSourceSetting, [string]$MirrorUrl, [object]$GitHubApiDirectOk)
     return [bool]($MirrorUrl -and (($UpdateSourceSetting -eq 'cdn') -or ($GitHubApiDirectOk -eq $false)))
+}
+
+function Get-GitHubProxySetting {
+    # Reads the GitHub proxy mirror chosen in the settings window
+    # (mumu-ui.ps1), stored in mumu-ui.settings.json as 'GitHubProxy'.
+    # Returns the domain (e.g. 'gh-proxy.com') or '' when none is chosen.
+    param([string]$SettingsPath)
+    $result = ''
+    if (-not $SettingsPath) {
+        $base = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+        $SettingsPath = Join-Path $base 'mumu-ui.settings.json'
+    }
+    if (Test-Path -LiteralPath $SettingsPath -PathType Leaf) {
+        try {
+            $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
+            $p = [string]$uiSettings.GitHubProxy
+            if (-not $p) { $p = [string]$uiSettings.GhProxy }
+            if (-not $p) { $p = [string]$uiSettings.Proxy }
+            if ($p -in @('gh-proxy.com','gh-proxy.org','ghfast.top')) { $result = $p }
+        } catch { Write-Debug "GitHub proxy setting read failed: $($_.Exception.Message)" }
+    }
+    return $result
+}
+
+function Get-GitHubProxyUrl {
+    # Wraps a GitHub URL with the chosen proxy mirror when one is set.
+    param([string]$Url, [string]$Proxy)
+    if (-not $Url) { return $Url }
+    if (-not $Proxy) { $Proxy = Get-GitHubProxySetting }
+    if (-not $Proxy) { return $Url }
+    if ($Url -notmatch 'github\.com') { return $Url }
+    return ("https://{0}/{1}" -f $Proxy, $Url)
 }
 
 function Get-UpdateChannelSetting {

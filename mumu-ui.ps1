@@ -613,6 +613,7 @@ $script:UpdateChannel = 'stable'
 $script:GitLabUrl = 'https://gitlab.com'
 $script:GitLabProject = 'mumumanager-cli/mumu-manager-cli-menu'
 $script:GitLabToken = ''
+$script:GitHubProxy = ''
 # Offline release notes, newest first. scripts/bump-version.ps1 rewrites the
 # block between the markers from relnotes.md at every release. The About
 # window reads it, so the fix list works with no network and no extra file in
@@ -765,6 +766,7 @@ $script:LangStrings = @{
     GitLabProjectLabel = 'Проект GitLab:'
     GitLabTokenLabel = 'Токен GitLab:'
     ProxyLabel = 'Прокси для Git-зеркал:'
+    GitHubProxyLabel = 'GitHub-прокси:'
     LogRefreshTimeout = 'Обновление списка устройств: таймаут 15 с, список пуст'
     LogSkipNotApk = 'пропуск (не .apk/.apkm): {0}'
     LogSkipNotApkm = 'пропуск (не .apkm/.apks/.xapk): {0}'
@@ -893,6 +895,7 @@ $script:LangStrings = @{
     GitLabProjectLabel = 'GitLab project:'
     GitLabTokenLabel = 'GitLab token:'
     ProxyLabel = 'Git mirror proxy:'
+    GitHubProxyLabel = 'GitHub proxy:'
     LogRefreshTimeout = 'Device list update: 15 s timeout, list empty'
     LogSkipNotApk = 'skip (not .apk/.apkm): {0}'
     LogSkipNotApkm = 'skip (not .apkm/.apks/.xapk): {0}'
@@ -954,11 +957,14 @@ function Load-UiSettings {
         if ($obj.GitLabUrl) { $script:GitLabUrl = [string]$obj.GitLabUrl }
         if ($obj.GitLabProject) { $script:GitLabProject = [string]$obj.GitLabProject }
         if ($obj.GitLabToken) { $script:GitLabToken = [string]$obj.GitLabToken }
+        if ($obj.GitHubProxy) { $script:GitHubProxy = [string]$obj.GitHubProxy }
+        elseif ($obj.GhProxy) { $script:GitHubProxy = [string]$obj.GhProxy }
+        elseif ($obj.Proxy) { $script:GitHubProxy = [string]$obj.Proxy }
     } catch { Write-UiError "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'layero', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [switch]$DryRun)
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'layero', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [string]$GitHubProxy, [switch]$DryRun)
     if ($DryRun -or -not $PSCmdlet.ShouldProcess($script:SettingsFile, 'Write UI settings')) {
         if ($DryRun) { Write-Host "Dry run: would save UI settings to $script:SettingsFile" }
         return
@@ -978,7 +984,7 @@ function Save-UiSettings {
         # GitLab values are only replaced when the caller passes them:
         # a partial save (language change) must not wipe them. They are always
         # written to the file, empty string when never set.
-        foreach ($key in @('GitLabUrl', 'GitLabProject', 'GitLabToken')) {
+        foreach ($key in @('GitLabUrl', 'GitLabProject', 'GitLabToken', 'GitHubProxy')) {
             if ($PSBoundParameters.ContainsKey($key)) { $obj[$key] = [string]$PSBoundParameters[$key] }
             elseif (-not $obj.Contains($key)) { $obj[$key] = '' }
         }
@@ -1163,7 +1169,7 @@ function Show-AppSettingsWindow {
 
     $root = New-Object System.Windows.Controls.Grid
     $root.Margin = '16'
-    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
+    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
     $c0 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = 'Auto' }
     $c1 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' }
     $root.ColumnDefinitions.Add($c0) | Out-Null
@@ -1289,6 +1295,20 @@ function Show-AppSettingsWindow {
     [System.Windows.Controls.Grid]::SetColumn($tbGlToken, 1)
     $root.Children.Add($tbGlToken) | Out-Null
 
+    & $mkLabel (L 'GitHubProxyLabel') 8
+    $cbGitHubProxy = New-Object System.Windows.Controls.ComboBox
+    $cbGitHubProxy.Items.Add('') | Out-Null
+    $cbGitHubProxy.Items.Add('gh-proxy.com') | Out-Null
+    $cbGitHubProxy.Items.Add('gh-proxy.org') | Out-Null
+    $cbGitHubProxy.Items.Add('ghfast.top') | Out-Null
+    [System.Windows.Controls.Grid]::SetRow($cbGitHubProxy, 8)
+    [System.Windows.Controls.Grid]::SetColumn($cbGitHubProxy, 1)
+    $cbGitHubProxy.Margin = '0,6'
+    $root.Children.Add($cbGitHubProxy) | Out-Null
+    $cbGitHubProxy.SelectedIndex = switch ($script:GitHubProxy) { 'gh-proxy.com' { 1 } 'gh-proxy.org' { 2 } 'ghfast.top' { 3 } default { 0 } }
+    $cbGitHubProxy.UpdateLayout()
+    $cbProxy = $cbGitHubProxy
+
     $btnPanel = New-Object System.Windows.Controls.StackPanel
     $btnPanel.Orientation = 'Horizontal'
     $btnPanel.HorizontalAlignment = 'Right'
@@ -1305,7 +1325,7 @@ function Show-AppSettingsWindow {
     $cancelBtn.IsCancel = $true
     $btnPanel.Children.Add($saveBtn) | Out-Null
     $btnPanel.Children.Add($cancelBtn) | Out-Null
-    [System.Windows.Controls.Grid]::SetRow($btnPanel, 8)
+    [System.Windows.Controls.Grid]::SetRow($btnPanel, 9)
     [System.Windows.Controls.Grid]::SetColumn($btnPanel, 1)
     $root.Children.Add($btnPanel) | Out-Null
 
@@ -1318,7 +1338,8 @@ function Show-AppSettingsWindow {
         $script:GitLabUrl = $tbGlUrl.Text.Trim()
         $script:GitLabProject = $tbGlProj.Text.Trim()
         $script:GitLabToken = $tbGlToken.Password.Trim()
-        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken
+        $script:GitHubProxy = switch ($cbGitHubProxy.SelectedIndex) { 1 { 'gh-proxy.com' } 2 { 'gh-proxy.org' } 3 { 'ghfast.top' } default { '' } }
+        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -GitHubProxy $script:GitHubProxy
         Apply-Language
         Update-View
         $w.Close()
@@ -1334,12 +1355,12 @@ function Show-AppSettingsWindow {
         $ctrl.BorderBrush = Get-Brush '#2A2C38'
         if ($ctrl -is [System.Windows.Controls.TextBox]) { $ctrl.CaretBrush = Get-Brush '#8CC4FF' }
     }
-    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $tb, $tbGlUrl, $tbGlProj, $tbGlToken)) { & $darkBox $ctrl }
+    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $tb, $tbGlUrl, $tbGlProj, $tbGlToken, $cbGitHubProxy)) { & $darkBox $ctrl }
     # Use the DarkCombo template so the selected item text is visible on the dark
     # background (the default ComboBox template renders it with poor contrast).
     $darkComboStyle = $window.Resources['DarkCombo']
-    foreach ($ctrl in @($cb, $cbSrc, $cbCh)) { if ($darkComboStyle) { $ctrl.Style = $darkComboStyle } }
-    foreach ($ctrl in @($cb, $cbSrc, $cbCh)) { $ctrl.Padding = '6,4' }
+    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $cbGitHubProxy)) { if ($darkComboStyle) { $ctrl.Style = $darkComboStyle } }
+    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $cbGitHubProxy)) { $ctrl.Padding = '6,4' }
     foreach ($ctrl in @($tb, $tbGlUrl, $tbGlProj, $tbGlToken)) { $ctrl.Padding = '6,4' }
     $saveBtn.Background = Get-Brush '#2F7DF6'
     $saveBtn.Foreground = Get-Brush '#FFFFFF'
@@ -6180,7 +6201,7 @@ $ui.LanguageBox.Add_SelectionChanged({
     $newLang = if ($ui.LanguageBox.SelectedIndex -eq 1) { 'en' } else { 'ru' }
     if ($script:ApplyingLanguage -or $newLang -eq $script:CurrentLang) { return }
     $script:CurrentLang = $newLang
-    Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken
+    Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -GitHubProxy $script:GitHubProxy
     Apply-Language
     Update-View
 })

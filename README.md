@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.159 (23.12.2026)
+
+- Add GitHub proxy settings (gh-proxy.com, gh-proxy.org, ghfast.top) in UI and menu
+
+**EN summary (v10.4.159):** Add GitHub proxy settings (gh-proxy.com, gh-proxy.org, ghfast.top) in UI and menu
+
 ### v10.4.158 (23.12.2026)
 
 - Fix: wrap the step 16 optional-features query in try/catch so a failure does not abort the whole Fix environment run
@@ -1523,6 +1529,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.159 | 23.12.2026 | Add GitHub proxy settings (gh-proxy.com, gh-proxy.org, ghfast.top) in UI and menu |
 | v10.4.158 | 23.12.2026 | Fix: guard step 16 optional-features query with try/catch so it cannot abort the run |
 | v10.4.157 | 23.12.2026 | Fix: step 16 (VT check) no longer hangs on the optional-features query (10s timeout) |
 | v10.4.156 | 23.12.2026 | Fix: clear DevSkim DS162092 in `-Diagnose` (loopback literal and debug call) |
