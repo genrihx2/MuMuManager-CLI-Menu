@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.144 (23.12.2026)
+
+- UI: «Исправить среду» теперь также запускает comregister.cmd repair для драйверов MuMu VMM
+
+**EN summary (v10.4.144):** UI: «Исправить среду» теперь также запускает comregister.cmd repair для драйверов MuMu VMM
+
 ### v10.4.143 (21.12.2026)
 
 - UI: renamed button to 'Fix environment'; it now also stops VMware services before disabling Hyper-V/VBS
@@ -1433,6 +1439,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.144 | 23.12.2026 | UI: «Исправить среду» теперь также запускает comregister.cmd repair для драйверов MuMu VMM |
 | v10.4.143 | 21.12.2026 | UI: renamed button to 'Fix environment'; it now also stops VMware services before disabling Hyper-V/VBS |
 | v10.4.142 | 21.12.2026 | UI: 'Repair broken' now finds devices with missing VM files (.nemu or data.vdi), and the device card shows the broken reason in red |
 | v10.4.141 | 21.12.2026 | UI: added the 'Turn off Hyper-V/VBS' button (bottom bar, before Close). It asks for administrator rights, turns off Hyper-V, VBS, Memory integrity, Credential Guard, the hypervisor at boot, the Hyper-V features and the HvHost service, then offers a PC restart |

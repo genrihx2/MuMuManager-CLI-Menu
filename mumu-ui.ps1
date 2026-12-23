@@ -54,7 +54,7 @@ function Invoke-FixEnvironmentElevated {
     Write-Host ''
     Write-Host '=== Fixing runtime environment (VMware + Hyper-V/VBS) ==='
     Write-Host ''
-    Write-Host '[0/6] VMware services and tray...'
+    Write-Host '[0/7] VMware services and tray...'
     foreach ($proc in @('vmware-tray', 'vmware-authd')) {
         Get-Process -Name $proc -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
@@ -63,28 +63,40 @@ function Invoke-FixEnvironmentElevated {
         try { Set-Service -Name $_.Name -StartupType Disabled -ErrorAction SilentlyContinue } catch { $null = $_ }
         Write-Host ("   {0} - stopped and disabled" -f $_.Name)
     }
-    Write-Host '[1/6] Memory integrity (HVCI)...'
+    Write-Host '[1/7] Memory integrity (HVCI)...'
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
-    Write-Host '[2/6] VBS and Credential Guard...'
+    Write-Host '[2/7] VBS and Credential Guard...'
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' /v EnableVirtualizationBasedSecurity /t REG_DWORD /d 0 /f | Out-Null
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\CredentialGuard' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\Lsa' /v LsaCfgFlags /t REG_DWORD /d 0 /f | Out-Null
-    Write-Host '[3/6] Hypervisor at boot...'
+    Write-Host '[3/7] Hypervisor at boot...'
     & bcdedit.exe /set hypervisorlaunchtype off | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Host '   WARNING: bcdedit failed.' }
-    Write-Host '[4/6] Windows features...'
+    Write-Host '[4/7] Windows features...'
     foreach ($feature in @('Microsoft-Hyper-V-All', 'VirtualMachinePlatform', 'HypervisorPlatform', 'Containers-DisposableClientVM', 'Microsoft-Windows-Subsystem-Linux')) {
         Write-Host ("   {0} ..." -f $feature)
         & dism.exe /online /disable-feature ("/featurename:{0}" -f $feature) /norestart | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Host ("   {0} - skipped or failed" -f $feature) }
         else { Write-Host ("   {0} - disabled" -f $feature) }
     }
-    Write-Host '[5/6] HV Host Service...'
+    Write-Host '[5/7] HV Host Service...'
     & sc.exe stop HvHost | Out-Null
     & sc.exe config HvHost 'start=' 'disabled' | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Host '   HvHost is not present or was not changed.' }
     else { Write-Host '   HvHost disabled.' }
-    Write-Host '[6/6] Done. The changes apply after a restart.'
+    Write-Host '[6/7] MuMu VMM drivers (comregister repair)...'
+    $candidates = @()
+    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'MuMuVMMVbox\Hypervisor\comregister.cmd') }
+    if (${env:ProgramFiles(x86)}) { $candidates += (Join-Path ${env:ProgramFiles(x86)} 'MuMuVMMVbox\Hypervisor\comregister.cmd') }
+    $regCmd = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if ($regCmd) {
+        & cmd.exe /c "`"$regCmd`" repair"
+        if ($LASTEXITCODE -ne 0) { Write-Host ("   comregister.cmd repair failed (exit {0})" -f $LASTEXITCODE) }
+        else { Write-Host '   comregister.cmd repair done.' }
+    } else {
+        Write-Host '   comregister.cmd not found in MuMuVMMVbox\Hypervisor - skipped.'
+    }
+    Write-Host '[7/7] Done. The changes apply after a restart.'
     Write-Host ''
     Write-Host 'Reminder: enable SVM Mode (AMD) or VT-x (Intel) in BIOS.'
     Write-Host ''
