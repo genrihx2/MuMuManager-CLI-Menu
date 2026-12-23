@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.145 (23.12.2026)
+
+- UI: добавлена кнопка «Регистрация VMM» — сразу запускает comregister.cmd repair от администратора; «Исправить среду» тоже выполняет этот шаг и сама поднимает права
+
+**EN summary (v10.4.145):** UI: добавлена кнопка «Регистрация VMM» — сразу запускает comregister.cmd repair от администратора; «Исправить среду» тоже выполняет этот шаг и сама поднимает права
+
 ### v10.4.144 (23.12.2026)
 
 - UI: «Исправить среду» теперь также запускает comregister.cmd repair для драйверов MuMu VMM
@@ -1439,6 +1445,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.145 | 23.12.2026 | UI: добавлена кнопка «Регистрация VMM» — сразу запускает comregister.cmd repair от администратора; «Исправить среду» тоже выполняет этот шаг и сама поднимает права |
 | v10.4.144 | 23.12.2026 | UI: «Исправить среду» теперь также запускает comregister.cmd repair для драйверов MuMu VMM |
 | v10.4.143 | 21.12.2026 | UI: renamed button to 'Fix environment'; it now also stops VMware services before disabling Hyper-V/VBS |
 | v10.4.142 | 21.12.2026 | UI: 'Repair broken' now finds devices with missing VM files (.nemu or data.vdi), and the device card shows the broken reason in red |

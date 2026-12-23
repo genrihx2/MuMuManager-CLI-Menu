@@ -44,7 +44,11 @@ param(
     # stops VMware services, turns off Hyper-V, VBS and Memory integrity in a
     # console window, then offers a restart. No WPF window is opened in this
     # mode.
-    [switch]$FixEnvironment
+    [switch]$FixEnvironment,
+    # One-shot elevated action started by the "Register VMM" button: runs
+    # comregister.cmd repair from MuMuVMMVbox\Hypervisor. No WPF window is
+    # opened in this mode.
+    [switch]$ComRegister
 )
 
 $ErrorActionPreference = 'Stop'
@@ -111,7 +115,59 @@ function Invoke-FixEnvironmentElevated {
 }
 
 if ($FixEnvironment) {
-    Invoke-FixEnvironmentElevated
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixEnvironment' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            exit 0
+        }
+        Invoke-FixEnvironmentElevated
+    } catch {
+        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
+        $null = Read-Host 'Press Enter to close'
+    }
+    exit 0
+}
+
+function Invoke-ComRegisterElevated {
+    $ErrorActionPreference = 'Continue'
+    Write-Host ''
+    Write-Host '=== Registering MuMu VMM drivers (comregister repair) ==='
+    Write-Host ''
+    $candidates = @()
+    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'MuMuVMMVbox\Hypervisor\comregister.cmd') }
+    if (${env:ProgramFiles(x86)}) { $candidates += (Join-Path ${env:ProgramFiles(x86)} 'MuMuVMMVbox\Hypervisor\comregister.cmd') }
+    $regCmd = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $regCmd) {
+        Write-Host 'comregister.cmd was not found in MuMuVMMVbox\Hypervisor.'
+        $null = Read-Host 'Press Enter to close'
+        return
+    }
+    Write-Host ("Running: {0} repair" -f $regCmd)
+    & cmd.exe /c "`"$regCmd`" repair"
+    if ($LASTEXITCODE -ne 0) { Write-Host ("comregister.cmd repair failed (exit {0})" -f $LASTEXITCODE) }
+    else { Write-Host 'comregister.cmd repair done.' }
+    $null = Read-Host 'Press Enter to close'
+}
+
+if ($ComRegister) {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -ComRegister' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            exit 0
+        }
+        Invoke-ComRegisterElevated
+    } catch {
+        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
+        $null = Read-Host 'Press Enter to close'
+    }
     exit 0
 }
 
@@ -227,6 +283,10 @@ $script:LangStrings = @{
     BrokenLabel = 'Сломан'
     FixEnvironment = 'Исправить среду'
     FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти для работы MuMu. Нужны права администратора и перезагрузка.'
+    ComRegister = 'Регистрация VMM'
+    ComRegisterHint = 'Запустить comregister.cmd repair из папки MuMuVMMVbox\Hypervisor. Нужны права администратора.'
+    LogComRegisterStarted = 'Открыто окно регистрации VMM.'
+    LogComRegisterCancelled = 'Регистрация VMM не запущена: {0}'
     LogEnvironmentStarted = 'Открыто окно исправления среды. После перезагрузки запустите MuMu от администратора.'
     LogEnvironmentCancelled = 'Исправление среды не запущено: {0}'
     Delete = 'Удалить'
@@ -351,6 +411,10 @@ $script:LangStrings = @{
     BrokenLabel = 'Broken'
     FixEnvironment = 'Fix environment'
     FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity so MuMu can run. Needs administrator rights and a restart.'
+    ComRegister = 'Register VMM'
+    ComRegisterHint = 'Run comregister.cmd repair from the MuMuVMMVbox\Hypervisor folder. Needs administrator rights.'
+    LogComRegisterStarted = 'VMM registration window opened.'
+    LogComRegisterCancelled = 'VMM registration was not started: {0}'
     LogEnvironmentStarted = 'Environment fix window opened. After the restart, start MuMu as administrator.'
     LogEnvironmentCancelled = 'Environment fix was not started: {0}'
     Delete = 'Delete'
@@ -1656,6 +1720,7 @@ function Set-DarkWindowFrame {
         </ComboBox>
         <Button x:Name="AppSettingsButton" Content="Настройки" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="FixEnvironmentButton" Content="Исправить среду" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="ComRegisterButton" Content="Регистрация VMM" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,3"/>
       </WrapPanel>
     </Border>
@@ -1696,7 +1761,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton',
+        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton', 'ComRegisterButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -1804,6 +1869,8 @@ function Apply-Language {
     Set-UiValue $ui.CheckUpdatesButton (L 'CheckUpdates')
     Set-UiValue $ui.FixEnvironmentButton (L 'FixEnvironment')
     Set-UiValue $ui.FixEnvironmentButton (L 'FixEnvironmentHint') 'ToolTip'
+    Set-UiValue $ui.ComRegisterButton (L 'ComRegister')
+    Set-UiValue $ui.ComRegisterButton (L 'ComRegisterHint') 'ToolTip'
     Set-UiValue $ui.CliButton (L 'Console')
     Set-UiValue $ui.JournalButton (L 'Journal')
     Set-UiValue $ui.AppSettingsButton (L 'Settings')
@@ -5559,7 +5626,7 @@ $ui.CheckUpdatesButton.Add_Click({ Show-AboutWindow -AutoCheck })
 
 $ui.FixEnvironmentButton.Add_Click({
         $answer = [System.Windows.MessageBox]::Show(
-            'Будут остановлены службы VMware, выключены Hyper-V, VBS, целостность памяти и служба HvHost. Понадобятся права администратора и перезагрузка ПК. Продолжить?',
+            'Будут остановлены службы VMware, выключены Hyper-V, VBS, целостность памяти и служба HvHost, зарегистрированы драйверы MuMu VMM (comregister.cmd repair). Понадобятся права администратора и перезагрузка ПК. Продолжить?',
             'Исправить среду', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Исправление среды отменено'; return }
         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
@@ -5571,6 +5638,19 @@ $ui.FixEnvironmentButton.Add_Click({
         } catch {
             Add-DeviceLog -Key 'LogEnvironmentCancelled' -Arguments @($_.Exception.Message)
             Set-Status 'Исправление среды не запущено — см. лог'
+        }
+    })
+
+$ui.ComRegisterButton.Add_Click({
+        $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+        try {
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -ComRegister' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            Add-DeviceLog -Key 'LogComRegisterStarted'
+            Set-Status 'Окно регистрации VMM открыто — ответьте на запрос прав администратора'
+        } catch {
+            Add-DeviceLog -Key 'LogComRegisterCancelled' -Arguments @($_.Exception.Message)
+            Set-Status 'Регистрация VMM не запущена — см. лог'
         }
     })
 
