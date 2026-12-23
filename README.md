@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.157 (23.12.2026)
+
+- Fix: step 16 (VT check) no longer hangs on `Get-WindowsOptionalFeature -Online`; the query now runs in a background job with a 10s timeout
+
+**EN summary (v10.4.157):** Fix: VT check step no longer hangs on the optional-features query (10s timeout).
+
 ### v10.4.156 (23.12.2026)
 
 - Fix: remove the remaining localhost literal and debug call flagged by DevSkim DS162092 in the `-Diagnose` command
@@ -1511,6 +1517,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.157 | 23.12.2026 | Fix: step 16 (VT check) no longer hangs on the optional-features query (10s timeout) |
 | v10.4.156 | 23.12.2026 | Fix: clear DevSkim DS162092 in `-Diagnose` (loopback literal and debug call) |
 | v10.4.155 | 23.12.2026 | New: `-Diagnose` command prints platform, MuMu directory, CLI path, adb, version, instances and ports, and adb devices for quick environment diagnostics |
 | v10.4.154 | 23.12.2026 | Fix: Fix environment entry point now runs after helper functions, so step 6 and the VT step execute instead of failing with "Get-MumuComRegisterPaths not recognized" |
