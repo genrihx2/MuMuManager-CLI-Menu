@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.146 (23.12.2026)
+
+- UI: «Регистрация VMM» и «Исправить среду» запускают comregister.cmd без аргумента repair из папок Hypervisor (MuMuVMMVbox, MuMuNxVbox, nx_device 15.0/12.0) и показывают ход выполнения
+
+**EN summary (v10.4.146):** UI: «Регистрация VMM» и «Исправить среду» запускают comregister.cmd без аргумента repair из папок Hypervisor (MuMuVMMVbox, MuMuNxVbox, nx_device 15.0/12.0) и показывают ход выполнения
+
 ### v10.4.145 (23.12.2026)
 
 - UI: добавлена кнопка «Регистрация VMM» — сразу запускает comregister.cmd repair от администратора; «Исправить среду» тоже выполняет этот шаг и сама поднимает права
@@ -1445,6 +1451,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.146 | 23.12.2026 | UI: «Регистрация VMM» и «Исправить среду» запускают comregister.cmd без аргумента repair из папок Hypervisor (MuMuVMMVbox, MuMuNxVbox, nx_device 15.0/12.0) и показывают ход выполнения |
 | v10.4.145 | 23.12.2026 | UI: добавлена кнопка «Регистрация VMM» — сразу запускает comregister.cmd repair от администратора; «Исправить среду» тоже выполняет этот шаг и сама поднимает права |
 | v10.4.144 | 23.12.2026 | UI: «Исправить среду» теперь также запускает comregister.cmd repair для драйверов MuMu VMM |
 | v10.4.143 | 21.12.2026 | UI: renamed button to 'Fix environment'; it now also stops VMware services before disabling Hyper-V/VBS |

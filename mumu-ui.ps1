@@ -46,7 +46,7 @@ param(
     # mode.
     [switch]$FixEnvironment,
     # One-shot elevated action started by the "Register VMM" button: runs
-    # comregister.cmd repair from MuMuVMMVbox\Hypervisor. No WPF window is
+    # comregister.cmd from the MuMu Hypervisor folders. No WPF window is
     # opened in this mode.
     [switch]$ComRegister
 )
@@ -88,17 +88,12 @@ function Invoke-FixEnvironmentElevated {
     & sc.exe config HvHost 'start=' 'disabled' | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Host '   HvHost is not present or was not changed.' }
     else { Write-Host '   HvHost disabled.' }
-    Write-Host '[6/7] MuMu VMM drivers (comregister repair)...'
-    $candidates = @()
-    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'MuMuVMMVbox\Hypervisor\comregister.cmd') }
-    if (${env:ProgramFiles(x86)}) { $candidates += (Join-Path ${env:ProgramFiles(x86)} 'MuMuVMMVbox\Hypervisor\comregister.cmd') }
-    $regCmd = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-    if ($regCmd) {
-        & cmd.exe /c "`"$regCmd`" repair"
-        if ($LASTEXITCODE -ne 0) { Write-Host ("   comregister.cmd repair failed (exit {0})" -f $LASTEXITCODE) }
-        else { Write-Host '   comregister.cmd repair done.' }
+    Write-Host '[6/7] MuMu VMM drivers (comregister.cmd)...'
+    $regPaths = @(Get-MumuComRegisterPaths)
+    if ($regPaths.Count -gt 0) {
+        foreach ($p in $regPaths) { [void](Invoke-MumuComRegister -Path $p -Indent '   ') }
     } else {
-        Write-Host '   comregister.cmd not found in MuMuVMMVbox\Hypervisor - skipped.'
+        Write-Host '   comregister.cmd not found in MuMu Hypervisor folders - skipped.'
     }
     Write-Host '[7/7] Done. The changes apply after a restart.'
     Write-Host ''
@@ -132,24 +127,59 @@ if ($FixEnvironment) {
     exit 0
 }
 
+function Get-MumuComRegisterPaths {
+    $candidates = @()
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if (-not $base) { continue }
+        $candidates += (Join-Path $base 'MuMuVMMVbox\Hypervisor\comregister.cmd')
+        $candidates += (Join-Path $base 'MuMuNxVbox\Hypervisor\comregister.cmd')
+        $nxRoot = Join-Path $base 'Netease\MuMuPlayer\nx_device'
+        if (Test-Path -LiteralPath $nxRoot -PathType Container) {
+            Get-ChildItem -LiteralPath $nxRoot -Directory -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending |
+                ForEach-Object { $candidates += (Join-Path $_.FullName 'hypervisor\comregister.cmd') }
+        }
+    }
+    @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -Unique)
+}
+
+function Invoke-MumuComRegister {
+    # comregister.cmd finds itself by %0 and fails when started with a quoted full path.
+    # Start it by its relative name from the Hypervisor folder, without arguments.
+    param([string]$Path, [string]$Indent = '')
+    Write-Host ("{0}Running: {1}" -f $Indent, $Path)
+    Push-Location -LiteralPath (Split-Path -Parent $Path)
+    try {
+        & cmd.exe /c '.\comregister.cmd'
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ("{0}comregister.cmd failed (exit {1})" -f $Indent, $LASTEXITCODE)
+            return $false
+        }
+        Write-Host ("{0}comregister.cmd done." -f $Indent)
+        return $true
+    } finally {
+        Pop-Location
+    }
+}
+
 function Invoke-ComRegisterElevated {
     $ErrorActionPreference = 'Continue'
     Write-Host ''
-    Write-Host '=== Registering MuMu VMM drivers (comregister repair) ==='
+    Write-Host '=== Registering MuMu VMM drivers (comregister.cmd) ==='
     Write-Host ''
-    $candidates = @()
-    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'MuMuVMMVbox\Hypervisor\comregister.cmd') }
-    if (${env:ProgramFiles(x86)}) { $candidates += (Join-Path ${env:ProgramFiles(x86)} 'MuMuVMMVbox\Hypervisor\comregister.cmd') }
-    $regCmd = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-    if (-not $regCmd) {
-        Write-Host 'comregister.cmd was not found in MuMuVMMVbox\Hypervisor.'
+    $regPaths = @(Get-MumuComRegisterPaths)
+    if ($regPaths.Count -eq 0) {
+        Write-Host 'comregister.cmd was not found in MuMu Hypervisor folders.'
         $null = Read-Host 'Press Enter to close'
         return
     }
-    Write-Host ("Running: {0} repair" -f $regCmd)
-    & cmd.exe /c "`"$regCmd`" repair"
-    if ($LASTEXITCODE -ne 0) { Write-Host ("comregister.cmd repair failed (exit {0})" -f $LASTEXITCODE) }
-    else { Write-Host 'comregister.cmd repair done.' }
+    $failed = 0
+    foreach ($p in $regPaths) {
+        if (-not (Invoke-MumuComRegister -Path $p)) { $failed++ }
+    }
+    Write-Host ''
+    if ($failed -gt 0) { Write-Host ("comregister.cmd failed in {0} of {1} folder(s)." -f $failed, $regPaths.Count) }
+    else { Write-Host 'comregister.cmd done for all folders.' }
     $null = Read-Host 'Press Enter to close'
 }
 
@@ -284,7 +314,7 @@ $script:LangStrings = @{
     FixEnvironment = 'Исправить среду'
     FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти для работы MuMu. Нужны права администратора и перезагрузка.'
     ComRegister = 'Регистрация VMM'
-    ComRegisterHint = 'Запустить comregister.cmd repair из папки MuMuVMMVbox\Hypervisor. Нужны права администратора.'
+    ComRegisterHint = 'Запустить comregister.cmd в папках Hypervisor (MuMu VMM и движки nx_device). Нужны права администратора.'
     LogComRegisterStarted = 'Открыто окно регистрации VMM.'
     LogComRegisterCancelled = 'Регистрация VMM не запущена: {0}'
     LogEnvironmentStarted = 'Открыто окно исправления среды. После перезагрузки запустите MuMu от администратора.'
@@ -412,7 +442,7 @@ $script:LangStrings = @{
     FixEnvironment = 'Fix environment'
     FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity so MuMu can run. Needs administrator rights and a restart.'
     ComRegister = 'Register VMM'
-    ComRegisterHint = 'Run comregister.cmd repair from the MuMuVMMVbox\Hypervisor folder. Needs administrator rights.'
+    ComRegisterHint = 'Run comregister.cmd in the Hypervisor folders (MuMu VMM and nx_device engines). Needs administrator rights.'
     LogComRegisterStarted = 'VMM registration window opened.'
     LogComRegisterCancelled = 'VMM registration was not started: {0}'
     LogEnvironmentStarted = 'Environment fix window opened. After the restart, start MuMu as administrator.'
