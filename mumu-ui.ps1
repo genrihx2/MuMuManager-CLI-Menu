@@ -60,7 +60,7 @@ function Invoke-FixEnvironmentElevated {
     Write-Host ''
     Write-Host '=== Fixing runtime environment (VMware + Hyper-V/VBS + MuMu checks) ==='
     Write-Host ''
-    Write-Host '[0/15] VMware services and tray...'
+    Write-Host '[0/16] VMware services and tray...'
     foreach ($proc in @('vmware-tray', 'vmware-authd')) {
         Get-Process -Name $proc -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
@@ -69,52 +69,54 @@ function Invoke-FixEnvironmentElevated {
         try { Set-Service -Name $_.Name -StartupType Disabled -ErrorAction SilentlyContinue } catch { $null = $_ }
         Write-Host ("   {0} - stopped and disabled" -f $_.Name)
     }
-    Write-Host '[1/15] Memory integrity (HVCI)...'
+    Write-Host '[1/16] Memory integrity (HVCI)...'
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
-    Write-Host '[2/15] VBS and Credential Guard...'
+    Write-Host '[2/16] VBS and Credential Guard...'
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' /v EnableVirtualizationBasedSecurity /t REG_DWORD /d 0 /f | Out-Null
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\CredentialGuard' /v Enabled /t REG_DWORD /d 0 /f | Out-Null
     & reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\Lsa' /v LsaCfgFlags /t REG_DWORD /d 0 /f | Out-Null
-    Write-Host '[3/15] Hypervisor at boot...'
+    Write-Host '[3/16] Hypervisor at boot...'
     & bcdedit.exe /set hypervisorlaunchtype off | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Host '   WARNING: bcdedit failed.' }
-    Write-Host '[4/15] Windows features...'
+    Write-Host '[4/16] Windows features...'
     foreach ($feature in @('Microsoft-Hyper-V-All', 'VirtualMachinePlatform', 'HypervisorPlatform', 'Containers-DisposableClientVM', 'Microsoft-Windows-Subsystem-Linux')) {
         Write-Host ("   {0} ..." -f $feature)
         & dism.exe /online /disable-feature ("/featurename:{0}" -f $feature) /norestart | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Host ("   {0} - skipped or failed" -f $feature) }
         else { Write-Host ("   {0} - disabled" -f $feature) }
     }
-    Write-Host '[5/15] HV Host Service...'
+    Write-Host '[5/16] HV Host Service...'
     & sc.exe stop HvHost | Out-Null
     & sc.exe config HvHost 'start=' 'disabled' | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Host '   HvHost is not present or was not changed.' }
     else { Write-Host '   HvHost disabled.' }
-    Write-Host '[6/15] MuMu VMM drivers (comregister.cmd)...'
+    Write-Host '[6/16] MuMu VMM drivers (comregister.cmd)...'
     $regPaths = @(Get-MumuComRegisterPaths)
     if ($regPaths.Count -gt 0) {
         [void](Invoke-MumuComRegisterAll -Paths $regPaths -Indent '   ')
     } else {
         Write-Host '   comregister.cmd not found in MuMu Hypervisor folders - skipped.'
     }
-    Write-Host '[7/15] MuMuVMMSVC.exe...'
+    Write-Host '[7/16] MuMuVMMSVC.exe...'
     Start-MumuVmmSvc -Indent '   '
-    Write-Host '[8/15] SupInstall.exe...'
+    Write-Host '[8/16] SupInstall.exe...'
     Invoke-MumuSupInstall -Indent '   '
-    Write-Host '[9/15] PATH garbled entries...'
+    Write-Host '[9/16] PATH garbled entries...'
     Show-PathGarbageCheck -Indent '   '
-    Write-Host '[10/15] Folder .MUMUVMM write access...'
+    Write-Host '[10/16] Folder .MUMUVMM write access...'
     Test-MumuVmmFolderAccess -Indent '   '
-    Write-Host '[11/15] Oleaut32 registry...'
+    Write-Host '[11/16] Oleaut32 registry...'
     Repair-Oleaut32Registry -Indent '   '
-    Write-Host '[12/15] Shell Folders Personal path...'
+    Write-Host '[12/16] Shell Folders Personal path...'
     Show-MumuShellFolderCheck -Indent '   '
-    Write-Host '[13/15] PingFang fonts...'
+    Write-Host '[13/16] PingFang fonts...'
     Show-MumuPingFangFonts -Indent '   '
-    Write-Host '[14/15] AlibabaProtect driver...'
+    Write-Host '[14/16] AlibabaProtect driver...'
     Show-AlibabaProtectCheck -Indent '   '
+    Write-Host '[16/16] Virtualization (VT) check...'
+    Show-MumuVtCheck -Indent '   '
     Write-ComRegisterLog 'Fix environment: MuMu startup checks done.'
-    Write-Host '[15/15] Done. The changes apply after a restart.'
+    Write-Host 'Done. The changes apply after a restart.'
     Write-Host ''
     Write-Host 'Reminder: enable SVM Mode (AMD) or VT-x (Intel) in BIOS.'
     Write-Host ''
@@ -126,40 +128,6 @@ function Invoke-FixEnvironmentElevated {
         Write-Host 'Restart the PC manually later.'
         $null = Read-Host 'Press Enter to close'
     }
-}
-
-if ($FixEnvironment) {
-    try {
-        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
-        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixEnvironment' -f $PSCommandPath
-            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
-            exit 0
-        }
-        Invoke-FixEnvironmentElevated
-    } catch {
-        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
-        $null = Read-Host 'Press Enter to close'
-    }
-    exit 0
-}
-
-function Get-MumuComRegisterPaths {
-    $candidates = @()
-    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
-        if (-not $base) { continue }
-        $candidates += (Join-Path $base 'MuMuVMMVbox\Hypervisor\comregister.cmd')
-        $candidates += (Join-Path $base 'MuMuNxVbox\Hypervisor\comregister.cmd')
-        $nxRoot = Join-Path $base 'Netease\MuMuPlayer\nx_device'
-        if (Test-Path -LiteralPath $nxRoot -PathType Container) {
-            Get-ChildItem -LiteralPath $nxRoot -Directory -ErrorAction SilentlyContinue |
-                Sort-Object Name -Descending |
-                ForEach-Object { $candidates += (Join-Path $_.FullName 'hypervisor\comregister.cmd') }
-        }
-    }
-    @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -Unique)
 }
 
 function Get-MumuHypervisorFolders {
@@ -177,6 +145,11 @@ function Get-MumuHypervisorFolders {
         }
     }
     @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Container } | Select-Object -Unique)
+}
+
+function Get-MumuComRegisterPaths {
+    # Thin wrapper: folder search lives only in Get-MumuHypervisorFolders.
+    @(@(Get-MumuHypervisorFolders) | ForEach-Object { Join-Path $_ 'comregister.cmd' } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -Unique)
 }
 
 function Start-MumuVmmSvc {
@@ -360,6 +333,44 @@ function Show-AlibabaProtectCheck {
     }
 }
 
+function Show-MumuVtCheck {
+    # Official help: MuMu needs hardware virtualization (VT-x/AMD-V) and no
+    # competing hypervisor. Report only; enabling VT is done in BIOS.
+    param([string]$Indent = '')
+    try {
+        $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1
+        $fw = $cpu.VirtualizationFirmwareEnabled
+        if ($null -eq $fw) {
+            Write-Host ("{0}VT in firmware: status not reported by this CPU." -f $Indent)
+        } elseif ($fw) {
+            Write-Host ("{0}VT in firmware: enabled." -f $Indent)
+        } else {
+            Write-Host ("{0}WARNING: VT in firmware is DISABLED. Enable Intel VT-x / AMD-V in BIOS, then reboot." -f $Indent)
+        }
+    } catch {
+        Write-Host ("{0}VT firmware status could not be read: {1}" -f $Indent, $_.Exception.Message)
+    }
+    try {
+        $line = & bcdedit.exe /enum 2>$null | Select-String 'hypervisorlaunchtype'
+        if ($line) {
+            Write-Host ("{0}bcdedit: {1}" -f $Indent, $line.ToString().Trim())
+            if ($line.ToString() -match 'Auto') {
+                Write-Host ("{0}WARNING: hypervisor launch type is Auto. Disable Hyper-V features and reboot." -f $Indent)
+            }
+        } else {
+            Write-Host ("{0}bcdedit: hypervisor launch type not set." -f $Indent)
+        }
+    } catch {
+        Write-Host ("{0}bcdedit check failed: {1}" -f $Indent, $_.Exception.Message)
+    }
+    foreach ($feature in @('Microsoft-Hyper-V-All', 'HypervisorPlatform', 'VirtualMachinePlatform', 'Microsoft-Windows-Subsystem-Linux', 'Containers-DisposableClientVM')) {
+        try {
+            $state = (Get-WindowsOptionalFeature -Online -FeatureName $feature -ErrorAction Stop).State
+            Write-Host ("{0}{1}: {2}" -f $Indent, $feature, $state)
+        } catch { Write-Debug $_.Exception.Message }
+    }
+}
+
 function Write-ComRegisterLog {
     # Elevated mode runs before Write-UiLog is defined, so this small writer
     # appends the VMM registration result to mumu-ui.log directly.
@@ -517,6 +528,24 @@ if ($ComRegister) {
             exit 0
         }
         Invoke-ComRegisterElevated
+    } catch {
+        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
+        $null = Read-Host 'Press Enter to close'
+    }
+    exit 0
+}
+
+if ($FixEnvironment) {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixEnvironment' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            exit 0
+        }
+        Invoke-FixEnvironmentElevated
     } catch {
         Write-Host ("ERROR: {0}" -f $_.Exception.Message)
         $null = Read-Host 'Press Enter to close'

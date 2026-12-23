@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.153 | 2026-12-23 | Latest |
+| v10.4.154 | 2026-12-23 | Latest |
+| v10.4.153 | 2026-12-23 | - |
 | v10.4.152 | 2026-12-23 | - |
 | v10.4.151 | 2026-12-23 | - |
 | v10.4.150 | 2026-12-23 | - |
@@ -157,6 +158,10 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.154 (2026-12-23)
+
+- Fix: move the -FixEnvironment one-shot entry point below the helper functions (Get-MumuComRegisterPaths, Show-MumuVtCheck, etc.) so step 6 and the new VT step run instead of aborting with "Get-MumuComRegisterPaths not recognized"
 
 ## v10.4.153 (2026-12-23)
 
