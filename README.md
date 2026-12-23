@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.156 (23.12.2026)
+
+- Fix: remove the remaining localhost literal and debug call flagged by DevSkim DS162092 in the `-Diagnose` command
+
+**EN summary (v10.4.156):** Fix: clear the DevSkim DS162092 finding in `-Diagnose` (loopback literal and debug call).
+
 ### v10.4.155 (23.12.2026)
 
 - New: `-Diagnose` command prints platform, MuMu directory, CLI path, adb, version, instances and ports, and adb devices for quick environment diagnostics
@@ -1505,6 +1511,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.156 | 23.12.2026 | Fix: clear DevSkim DS162092 in `-Diagnose` (loopback literal and debug call) |
 | v10.4.155 | 23.12.2026 | New: `-Diagnose` command prints platform, MuMu directory, CLI path, adb, version, instances and ports, and adb devices for quick environment diagnostics |
 | v10.4.154 | 23.12.2026 | Fix: Fix environment entry point now runs after helper functions, so step 6 and the VT step execute instead of failing with "Get-MumuComRegisterPaths not recognized" |
 | v10.4.153 | 23.12.2026 | UI: «Исправить среду» also runs the safe MuMu startup steps from the official help article: MuMuVMMSVC.exe, SupInstall.exe, PATH garbled entries check, .MUMUVMM write access, Oleaut32 registry repair, Shell Folders check, PingFang fonts and AlibabaProtect checks |
