@@ -24,6 +24,9 @@ param(
     # Non-interactive post-update integrity check: verifies the deployed file
     # set and that .version matches the script's own $scriptVer. Exits 0/1.
     [switch]$CheckIntegrity,
+    # Non-interactive diagnostic dump: prints platform, MuMu directory, CLI path,
+    # adb, version, instances and ports, and adb devices, then exits.
+    [switch]$Diagnose,
     # Retry only the files that failed in the previous update run. Reads the
     # .update-failed sidecar written by the last failed update and re-downloads
     # just those files instead of the whole set.
@@ -6623,6 +6626,87 @@ function Show-ProblemDiagnostics {
 # findings ("no .version marker yet") stay in [DIAG] and never nag. The
 # collector is wrapped in try/catch: diagnostics must never block or
 # break the startup. MUMU_MENU_NO_AUTODIAG=1 suppresses the whole thing.
+function Show-MumuDiagnose {
+    # Non-interactive diagnostic dump for the emulator environment.
+    param(
+        [string]$MumuPath = '',
+        [string]$ScriptDir = '',
+        [string]$ScriptVer = ''
+    )
+    Write-Host ''
+    Write-Host '=== MuMu Diagnose ===' -ForegroundColor Cyan
+
+    # Platform
+    try {
+        $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+        Write-Host ("Platform: {0} ({1})" -f $os.Caption, $os.Version) -ForegroundColor White
+    } catch {
+        Write-Host ("Platform: {0}" -f [Environment]::OSVersion.VersionString) -ForegroundColor White
+    }
+
+    # MuMu directory + CLI path
+    $mumuDir = ''
+    if ($MumuPath) { $mumuDir = Split-Path -Parent $MumuPath }
+    Write-Host ("MuMu directory: {0}" -f $mumuDir) -ForegroundColor White
+    Write-Host ("CLI path: {0}" -f (Join-Path $ScriptDir 'mumu-menu.ps1')) -ForegroundColor White
+
+    # adb
+    $adbPath = ''
+    if ($mumuDir) {
+        foreach ($c in @((Join-Path $mumuDir 'adb.exe'), (Join-Path $mumuDir 'shell\adb.exe'))) {
+            if (Test-Path -LiteralPath $c -PathType Leaf) { $adbPath = $c; break }
+        }
+    }
+    if (-not $adbPath) {
+        $g = Get-Command adb.exe -ErrorAction SilentlyContinue
+        if ($g) { $adbPath = $g.Source }
+    }
+    Write-Host ("adb: {0}" -f $(if ($adbPath) { $adbPath } else { 'not found' })) -ForegroundColor White
+
+    # version
+    Write-Host ("Version: {0}" -f $ScriptVer) -ForegroundColor White
+
+    # instances and ports
+    Write-Host ''
+    Write-Host 'Instances and ports:' -ForegroundColor Cyan
+    $instances = @{}
+    if ($MumuPath -and (Test-Path -LiteralPath $MumuPath -PathType Leaf)) {
+        try {
+            $raw = & $MumuPath info -v all 2>$null | Out-String
+            if ($raw) { $instances = $raw | ConvertFrom-Json }
+        } catch { Write-Debug ("info -v all failed: " + $_.Exception.Message) }
+    }
+    if ($instances -and $instances.PSObject.Properties.Count -gt 0) {
+        foreach ($key in $instances.PSObject.Properties.Name) {
+            $inst = $instances.$key
+            $idx = if ($inst.index) { $inst.index } else { $key }
+            $running = if ($inst.is_process_started) { 'running' } else { 'stopped' }
+            $portStr = 'none'
+            if ($inst.is_process_started) {
+                $port = Find-AdbPort -HostIp '127.0.0.1' -ReportedPort '' -Index ([int]$idx) -ProbePorts @()
+                if ($port.Port -gt 0) { $portStr = $port.Port }
+            }
+            Write-Host ("  [{0}] {1} - {2}, adb port {3}" -f $idx, $inst.name, $running, $portStr) -ForegroundColor White
+        }
+    } else {
+        Write-Host '  (no instances reported)' -ForegroundColor DarkGray
+    }
+
+    # adb devices
+    Write-Host ''
+    Write-Host 'ADB devices:' -ForegroundColor Cyan
+    if ($adbPath) {
+        try {
+            $devOut = & $adbPath devices 2>&1 | Out-String
+            Write-Host $devOut.TrimEnd() -ForegroundColor White
+        } catch {
+            Write-Host ("  failed: " + $_.Exception.Message) -ForegroundColor Red
+        }
+    } else {
+        Write-Host '  adb not found' -ForegroundColor DarkGray
+    }
+}
+
 function Get-DiagSummary {
     # Pure formatter for the [DIAG] verdict line (v1.22.6). A findings list
     # that contains only info entries ("1 of 1 instance(s) running", "no
@@ -16925,6 +17009,11 @@ if ($Action) {
         $script:BatchExitCode = 1
     }
     exit $script:BatchExitCode
+}
+
+if ($Diagnose) {
+    Show-MumuDiagnose -MumuPath $MumuPath -ScriptDir $ScriptDir -ScriptVer $scriptVer
+    exit 0
 }
 
 # Main loop
