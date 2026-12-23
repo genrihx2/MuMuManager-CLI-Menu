@@ -364,33 +364,37 @@ function Show-MumuVtCheck {
         Write-Host ("{0}bcdedit check failed: {1}" -f $Indent, $_.Exception.Message)
     }
     $featureNames = @('Microsoft-Hyper-V-All', 'HypervisorPlatform', 'VirtualMachinePlatform', 'Microsoft-Windows-Subsystem-Linux', 'Containers-DisposableClientVM')
-    $job = Start-Job -ScriptBlock {
-        param($names)
-        Get-WindowsOptionalFeature -Online -ErrorAction Stop |
-            Where-Object { $names -contains $_.FeatureName } |
-            Select-Object -Property FeatureName, State
-    } -ArgumentList (,$featureNames)
-    $done = Wait-Job -Job $job -Timeout 10
-    if ($done) {
-        $jobErrors = @()
-        $results = @(Receive-Job -Job $job -ErrorAction SilentlyContinue -ErrorVariable +jobErrors)
-        Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
-        if ($jobErrors.Count -gt 0) {
-            Write-Host ("{0}Windows optional features query failed: {1}" -f $Indent, $jobErrors[0].Exception.Message)
-        } else {
-            foreach ($feature in $featureNames) {
-                $row = $results | Where-Object { $_.FeatureName -eq $feature } | Select-Object -First 1
-                if ($row) {
-                    Write-Host ("{0}{1}: {2}" -f $Indent, $feature, $row.State)
-                } else {
-                    Write-Host ("{0}{1}: not present" -f $Indent, $feature)
+    try {
+        $job = Start-Job -ScriptBlock {
+            param($names)
+            Get-WindowsOptionalFeature -Online -ErrorAction Stop |
+                Where-Object { $names -contains $_.FeatureName } |
+                Select-Object -Property FeatureName, State
+        } -ArgumentList (,$featureNames)
+        $done = Wait-Job -Job $job -Timeout 10
+        if ($done) {
+            $jobErrors = @()
+            $results = @(Receive-Job -Job $job -ErrorAction SilentlyContinue -ErrorVariable +jobErrors)
+            Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+            if ($jobErrors.Count -gt 0) {
+                Write-Host ("{0}Windows optional features query failed: {1}" -f $Indent, $jobErrors[0].Exception.Message)
+            } else {
+                foreach ($feature in $featureNames) {
+                    $row = $results | Where-Object { $_.FeatureName -eq $feature } | Select-Object -First 1
+                    if ($row) {
+                        Write-Host ("{0}{1}: {2}" -f $Indent, $feature, $row.State)
+                    } else {
+                        Write-Host ("{0}{1}: not present" -f $Indent, $feature)
+                    }
                 }
             }
+        } else {
+            Stop-Job -Job $job -ErrorAction SilentlyContinue
+            Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+            Write-Host ("{0}Windows optional features: query timed out after 10s - skipped." -f $Indent)
         }
-    } else {
-        Stop-Job -Job $job -ErrorAction SilentlyContinue
-        Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
-        Write-Host ("{0}Windows optional features: query timed out after 10s - skipped." -f $Indent)
+    } catch {
+        Write-Host ("{0}Windows optional features check failed: {1}" -f $Indent, $_.Exception.Message)
     }
 }
 
