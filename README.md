@@ -42,7 +42,7 @@
 - 🛡️ Менеджер GitFlic-токена (DPAPI-шифрование) — встроенная функция `Show-GitFlicTokenMenu` в `mumu-menu.ps1`: личный API-токен gitflic.ru хранится зашифрованным через DPAPI (CurrentUser) в `.gitflic-tokens/`. Пункт меню `[GF]` работает и без отдельного файла рядом. Прочитать токен в память: `$token = Get-GitFlicToken -Type api-token` (функция тоже встроена).
 - 🛡️ Менеджер GitLab-токена (DPAPI-шифрование) — встроенная функция `Show-GitLabTokenMenu` в `mumu-menu.ps1`: токен GitLab (личный, проектный или групповой access token с правом `api`/`read_api`) хранится зашифрованным через DPAPI (CurrentUser) в `.gitlab-tokens/`. Пункт меню `[GL]` работает без отдельного файла рядом; токен используется для клона из GitLab и как запасной вариант для источника обновлений, если поле «Токен GitLab» в настройках пустое. Прочитать токен в память: `$token = Get-GitLabToken -Type api-token`.
 - 🛡️ Отдельное окно менеджера токенов — `mumu-token-manager.ps1` (WPF, входит в релизный ZIP): запуск `pwsh -NoProfile -STA -File mumu-token-manager.ps1`. Показывает, сохраняет и удаляет токены GitHub, GitLab и Archil (`api-key`, `mount-token`) в тех же DPAPI-хранилищах, что и `mumu-menu.ps1`; plaintext на диск не пишется.
-- Источники обновлений (по умолчанию — российский **layero.ru**; GitHub и CDN — запасные): **layero.ru** (https://mumumanager-cli-menu-main.layero.app): `bootstrap-update.ps1 -Source layero` скачивает набор файлов со статического сайта проекта на Layero (его собирает `npm run build` по `layero.json` в папку `dist/`); перед установкой проверяются полнота набора, `.version` против `$scriptVer` и `update-bundle.sha256`, при сбое или устаревшей версии — откат на GitHub. **gitflic.ru** (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu): `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и проверяет клон перед установкой — все файлы на месте, `.version` корректен и совпадает с `$scriptVer` в `mumu-menu.ps1`, а если в репозитории лежит `update-bundle.sha256`, каждый файл сверяется с ним байт-в-байт; анонимный клон идёт первым, сохранённый GitFlic-токен ([GF]) — только спасательная попытка, неполный репозиторий откатывается на GitHub. **GitLab** (https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu): `bootstrap-update.ps1 -Source gitlab` получает последний тег (или ветку по умолчанию) и файлы через GitLab API v4; адрес, проект и токен задаются в окне настроек (`GitLabUrl`, `GitLabProject`, `GitLabToken`), токен передаётся только в заголовке `PRIVATE-TOKEN`; перед установкой проверяются полнота набора файлов, версия и `update-bundle.sha256`, при сбое — откат на GitHub. По умолчанию указано зеркало `gitlab.com/mumumanager-cli/mumu-manager-cli-menu`.
+- Источники обновлений (по умолчанию — **layero** (https://mumumanager-cli-menu.layero.app); GitHub и CDN — запасные): **layero** (https://mumumanager-cli-menu.layero.app): `bootstrap-update.ps1 -Source layero` скачивает набор файлов со статического сайта проекта на Layero (его собирает `npm run build` по `layero.json` в папку `dist/`); перед установкой проверяются полнота набора, `.version` против `$scriptVer` и `update-bundle.sha256`, при сбое или устаревшей версии — откат на GitHub. **gitflic.ru** (https://gitflic.ru/project/kinfe331/mumumanager-cli-menu): `bootstrap-update.ps1 -Source gitflic` клонирует репозиторий (ветка master) и проверяет клон перед установкой — все файлы на месте, `.version` корректен и совпадает с `$scriptVer` в `mumu-menu.ps1`, а если в репозитории лежит `update-bundle.sha256`, каждый файл сверяется с ним байт-в-байт; анонимный клон идёт первым, сохранённый GitFlic-токен ([GF]) — только спасательная попытка, неполный репозиторий откатывается на GitHub. **GitLab** (https://gitlab.com/mumumanager-cli/mumu-manager-cli-menu): `bootstrap-update.ps1 -Source gitlab` получает последний тег (или ветку по умолчанию) и файлы через GitLab API v4; адрес, проект и токен задаются в окне настроек (`GitLabUrl`, `GitLabProject`, `GitLabToken`), токен передаётся только в заголовке `PRIVATE-TOKEN`; перед установкой проверяются полнота набора файлов, версия и `update-bundle.sha256`, при сбое — откат на GitHub. По умолчанию указано зеркало `gitlab.com/mumumanager-cli/mumu-manager-cli-menu`.
 - 📊 Информация о версиях
 - ⚡ Автообновление из GitHub
 - 🗄️ Загрузка репозитория (git clone, ZIP, отдельный файл)
@@ -265,7 +265,7 @@ mumu-menu.cmd
 - Обновления берутся только из помеченных тегов релизов GitHub Releases.
 - Перед установкой ZIP проверяется по SHA-256; после установки — сверка локальных файлов с содержимым тега.
 - Алиас `@main` на `cdn.jsdelivr.net` может отдавать старый файл до 12 часов: кэш источника jsDelivr не очищается purge-запросом. Достоверны только точный коммит (`@<commit>`) и тег релиза (`@vX.Y.Z`); старый файл по `@main` — не сбой обновления.
-- Источники **layero.ru**, **gitflic.ru** и **GitLab** сверяют версию зеркала с последним релизом GitHub: если зеркало старее, установка переходит на GitHub. Если GitHub недоступен, обновление предупреждает и продолжает без этой проверки.
+- Источники **layero**, **gitflic.ru** и **GitLab** сверяют версию зеркала с последним релизом GitHub: если зеркало старее, установка переходит на GitHub. Если GitHub недоступен, обновление предупреждает и продолжает без этой проверки.
 - В окне обновлений Layero — последняя запасная попытка: если выбранный источник (GitHub, CDN, GitFlic или GitLab) не сработал, окно запускает `bootstrap-update.ps1 -Source layero -Force`.
 - Подробности — в заголовках `bootstrap-update.ps1` и `mumu-menu.ps1` (функции `Update-FromGitHub`, `Repair-Installation`) и в `RELEASE-RUNBOOK.md`.
 
@@ -284,6 +284,12 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.149 (23.12.2026)
+
+- Update source: rename Layero option to layero and use mumumanager-cli-menu.layero.app
+
+**EN summary (v10.4.149):** Update source: rename Layero option to layero and use mumumanager-cli-menu.layero.app
 
 ### v10.4.148 (23.12.2026)
 
@@ -1463,6 +1469,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.149 | 23.12.2026 | Update source: rename Layero option to layero and use mumumanager-cli-menu.layero.app |
 | v10.4.148 | 23.12.2026 | Fix: retry failed comregister.cmd folders once at the end and print a summary |
 | v10.4.147 | 23.12.2026 | Fix: stop a hung comregister.cmd run after 60 s and continue with other folders |
 | v10.4.146 | 23.12.2026 | UI: «Регистрация VMM» и «Исправить среду» запускают comregister.cmd без аргумента repair из папок Hypervisor (MuMuVMMVbox, MuMuNxVbox, nx_device 15.0/12.0) и показывают ход выполнения |

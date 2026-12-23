@@ -95,7 +95,7 @@ if ($env:GITLAB_TOKEN) { $script:GitLabToken = $env:GITLAB_TOKEN.Trim() }
 if (-not $script:GitLabBaseUrl) { $script:GitLabBaseUrl = 'https://gitlab.com' }
 if (-not $script:GitLabProjectId) { $script:GitLabProjectId = 'mumumanager-cli/mumu-manager-cli-menu' }
 # Layero static host that serves the built release file set (dist/).
-if (-not (Test-Path variable:script:LayeroBaseUrl)) { $script:LayeroBaseUrl = 'https://mumumanager-cli-menu-main.layero.app' }
+if (-not (Test-Path variable:script:LayeroBaseUrl)) { $script:LayeroBaseUrl = 'https://mumumanager-cli-menu.layero.app' }
 $script:PreferredSource = $Source
 # Resolve the curl executable once: Windows ships curl.exe (Schannel), Linux
 # runners (Linux CI) only have `curl`. Production stays on curl.exe because
@@ -1484,8 +1484,8 @@ function Get-GitFlicUpdateBundle {
 }
 
 # ── Layero source ────────────────────────────────────────────────────
-# The "layero.ru" option installs the release file set from the project's
-# static site on Layero (https://mumumanager-cli-menu-main.layero.app).
+# The "layero" option installs the release file set from the project's
+# static site on Layero (https://mumumanager-cli-menu.layero.app).
 # The site is built from the repository by `npm run build` (layero.json):
 # dist/ holds the shipped files, .version and update-bundle.sha256. Same
 # gates as the GitLab bundle: every file present, .version == $scriptVer,
@@ -1637,7 +1637,7 @@ if ($PreferredSource -eq 'layero') {
             } elseif (Test-Path -LiteralPath (Join-Path $TargetDir 'bootstrap-update.ps1.new')) {
                 Write-Host '  Updater .new saved (file busy) - the menu will apply it at startup.' -ForegroundColor Yellow
             }
-            Write-Host "Done: $layeroOk file(s) updated to $layeroTag (source: layero.ru)" -ForegroundColor Green
+            Write-Host "Done: $layeroOk file(s) updated to $layeroTag (source: layero)" -ForegroundColor Green
             Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
         } finally {
             Remove-UpdateLock -Dir $TargetDir

@@ -415,7 +415,7 @@ $script:LangStrings = @{
     UpdateSourceCdnHint = 'Обновление через CDN jsDelivr (быстрее при блокировках)'
     UpdateSourceGitflicHint = 'Обновление через gitflic.ru (зеркало)'
     UpdateSourceGitlabHint = 'Обновление с self-hosted GitLab (GitLab API)'
-    UpdateSourceLayeroHint = 'Обновление с mumumanager-cli-menu-main.layero.app (Россия, основной источник)'
+    UpdateSourceLayeroHint = 'Обновление с layero (mumumanager-cli-menu.layero.app, Россия, основной источник)'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'Проект GitLab:'
     GitLabTokenLabel = 'Токен GitLab:'
@@ -543,7 +543,7 @@ $script:LangStrings = @{
     UpdateSourceCdnHint = 'Update via jsDelivr CDN (faster when blocked)'
     UpdateSourceGitflicHint = 'Update via gitflic.ru (mirror)'
     UpdateSourceGitlabHint = 'Update from self-hosted GitLab (GitLab API)'
-    UpdateSourceLayeroHint = 'Update from mumumanager-cli-menu-main.layero.app (Russia, primary source)'
+    UpdateSourceLayeroHint = 'Update from layero (mumumanager-cli-menu.layero.app, Russia, primary source)'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'GitLab project:'
     GitLabTokenLabel = 'GitLab token:'
@@ -767,7 +767,7 @@ function Get-UpdateSourceLabel {
     switch ($Source) {
         'cdn' { return 'CDN (jsDelivr)' }
         'gitflic' { return 'gitflic.ru' }
-        'layero' { return 'mumumanager-cli-menu-main.layero.app' }
+        'layero' { return 'layero' }
         'gitlab' {
             $name = 'GitLab'
             try { if ($GitLabUrl) { $name = 'GitLab: ' + ([uri]$GitLabUrl).Host } } catch { Write-Debug "GitLab URL parse failed: $($_.Exception.Message)" }
@@ -900,7 +900,7 @@ function Show-AppSettingsWindow {
     $cbSrc.Items.Add('CDN (jsDelivr)') | Out-Null
     $cbSrc.Items.Add('gitflic.ru') | Out-Null
     $cbSrc.Items.Add('GitLab (self-hosted)') | Out-Null
-    $cbSrc.Items.Add('mumumanager-cli-menu-main.layero.app') | Out-Null
+    $cbSrc.Items.Add('layero') | Out-Null
     [System.Windows.Controls.Grid]::SetRow($cbSrc, 3)
     [System.Windows.Controls.Grid]::SetColumn($cbSrc, 1)
     $cbSrc.Margin = '0,6'

@@ -103,7 +103,7 @@ Describe 'mumu-ui.ps1 settings window renders ComboBox text' {
 
         # The UpdateSource ComboBox should show the selected source.
         $combos[1].Text | Should -Not -BeNullOrEmpty
-        $combos[1].Text | Should -Be 'mumumanager-cli-menu-main.layero.app'
+        $combos[1].Text | Should -Be 'layero'
 
         # The UpdateChannel ComboBox should show the selected channel.
         $combos[2].Text | Should -Not -BeNullOrEmpty
