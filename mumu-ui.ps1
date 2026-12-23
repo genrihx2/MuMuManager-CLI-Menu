@@ -186,27 +186,35 @@ function Invoke-MumuComRegister {
 
 function Stop-MumuPlayerForComRegister {
     # comregister.cmd hangs on MuMuVMMSVC.exe /UnregServer while the emulator is
-    # running, so close MuMuPlayer first. A graceful window close is tried first,
-    # then the process tree is terminated.
-    param([string]$Indent = '', [string[]]$ProcessNames = @('MuMuNxMain'))
-    $running = @(Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue)
-    if ($running.Count -eq 0) { return }
+    # running, so close MuMuPlayer first. Emulator processes are found by name:
+    # any MuMu* process except services, backends and the manager. A graceful
+    # window close is tried first, then the process tree is terminated.
+    param([string]$Indent = '', [string[]]$ProcessNames = @())
+    $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            if ($ProcessNames.Count -gt 0) { return ($ProcessNames -contains $_.ProcessName) }
+            return (($_.ProcessName -match '^MuMu') -and ($_.ProcessName -notmatch 'Service|Backend|Healthd|SVC|Manager|Remote|Helper|Updater'))
+        })
+    if ($running.Count -eq 0) {
+        Write-ComRegisterLog 'MuMuPlayer was not found: no running emulator processes.'
+        return
+    }
     $list = ($running | ForEach-Object { "{0} ({1})" -f $_.ProcessName, $_.Id }) -join ', '
     Write-Host ("{0}MuMuPlayer is running - closing it before VMM registration..." -f $Indent)
     Write-ComRegisterLog ("MuMuPlayer was running ({0}); closing it before VMM registration." -f $list)
     foreach ($proc in $running) {
         try { if ($proc.MainWindowHandle -ne 0) { [void]$proc.CloseMainWindow() } } catch { Write-Debug ("close window failed: " + $_.Exception.Message) }
     }
+    $ids = @($running | ForEach-Object { $_.Id })
     $deadline = (Get-Date).AddSeconds(5)
     while ((Get-Date) -lt $deadline) {
-        if (-not (Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue)) { break }
+        if (-not @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.Id })) { break }
         Start-Sleep -Milliseconds 300
     }
-    foreach ($proc in @(Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue)) {
+    foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.Id })) {
         try { & taskkill.exe /PID $proc.Id /T /F | Out-Null } catch { Write-Debug ("taskkill failed: " + $_.Exception.Message) }
     }
     Start-Sleep -Milliseconds 500
-    $left = @(Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue)
+    $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.Id })
     if ($left.Count -eq 0) {
         Write-Host ("{0}MuMuPlayer closed." -f $Indent)
         Write-ComRegisterLog 'MuMuPlayer closed.'

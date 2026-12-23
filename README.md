@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.152 (23.12.2026)
+
+- Fix: auto-detect any running MuMu emulator process before VMM registration
+
+**EN summary (v10.4.152):** Fix: auto-detect any running MuMu emulator process before VMM registration
+
 ### v10.4.151 (23.12.2026)
 
 - Fix: close MuMuPlayer before VMM registration
@@ -1481,6 +1487,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.152 | 23.12.2026 | Fix: auto-detect any running MuMu emulator process before VMM registration |
 | v10.4.151 | 23.12.2026 | Fix: close MuMuPlayer before VMM registration |
 | v10.4.150 | 23.12.2026 | Fix: save the VMM registration summary (folders, timeouts) to mumu-ui.log |
 | v10.4.149 | 23.12.2026 | Update source: rename Layero option to layero and use mumumanager-cli-menu.layero.app |
