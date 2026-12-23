@@ -143,11 +143,23 @@ function Get-MumuComRegisterPaths {
     @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -Unique)
 }
 
+function Write-ComRegisterLog {
+    # Elevated mode runs before Write-UiLog is defined, so this small writer
+    # appends the VMM registration result to mumu-ui.log directly.
+    param([string]$Message)
+    try {
+        $logPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'mumu-ui.log' } else { 'mumu-ui.log' }
+        $line = ("[{0}] [{1}] {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), 'INFO', $Message)
+        [System.IO.File]::AppendAllText($logPath, ($line + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Write-Debug ("comregister log write failed: " + $_.Exception.Message) }
+}
+
 function Invoke-MumuComRegister {
     # comregister.cmd finds itself by %0 and fails when started with a quoted full path.
     # Start it by its relative name from the Hypervisor folder, without arguments.
     # A folder can block for minutes while MuMuPlayer is running, so stop a hung
     # run by timeout and go on with the other folders.
+    # Returns 'ok', 'failed' or 'timeout'.
     param([string]$Path, [string]$Indent = '', [int]$TimeoutSeconds = 60)
     Write-Host ("{0}Running: {1}" -f $Indent, $Path)
     $proc = $null
@@ -156,29 +168,35 @@ function Invoke-MumuComRegister {
         $null = $proc.Handle
     } catch {
         Write-Host ("{0}comregister.cmd failed: {1}" -f $Indent, $_.Exception.Message)
-        return $false
+        return 'failed'
     }
     if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
         & taskkill.exe /PID $proc.Id /T /F | Out-Null
         Write-Host ("{0}comregister.cmd did not finish in {1} s - stopped. Close MuMuPlayer and try again." -f $Indent, $TimeoutSeconds)
-        return $false
+        return 'timeout'
     }
     $proc.WaitForExit()
     if ($proc.ExitCode -ne 0) {
         Write-Host ("{0}comregister.cmd failed (exit {1})" -f $Indent, $proc.ExitCode)
-        return $false
+        return 'failed'
     }
     Write-Host ("{0}comregister.cmd done." -f $Indent)
-    return $true
+    return 'ok'
 }
 
 function Invoke-MumuComRegisterAll {
     # First pass over every folder, then one retry for the folders that failed
-    # or timed out. Prints a short summary and returns the failed count.
+    # or timed out. Prints a short summary, logs it to mumu-ui.log and returns
+    # the failed count.
     param([string[]]$Paths = @(), [string]$Indent = '', [int]$TimeoutSeconds = 60)
+    $round = @{}
+    $retryNote = @{}
     $failed = @()
+    Write-ComRegisterLog ("VMM registration started: {0} folder(s)." -f $Paths.Count)
     foreach ($p in $Paths) {
-        if (-not (Invoke-MumuComRegister -Path $p -Indent $Indent -TimeoutSeconds $TimeoutSeconds)) { $failed += $p }
+        $r = Invoke-MumuComRegister -Path $p -Indent $Indent -TimeoutSeconds $TimeoutSeconds
+        $round[$p] = $r
+        if ($r -ne 'ok') { $failed += $p }
     }
     if ($failed.Count -gt 0) {
         Write-Host ''
@@ -187,7 +205,9 @@ function Invoke-MumuComRegisterAll {
         $retry = @($failed)
         $failed = @()
         foreach ($p in $retry) {
-            if (-not (Invoke-MumuComRegister -Path $p -Indent $Indent -TimeoutSeconds $TimeoutSeconds)) { $failed += $p }
+            $r = Invoke-MumuComRegister -Path $p -Indent $Indent -TimeoutSeconds $TimeoutSeconds
+            $retryNote[$p] = $r
+            if ($r -ne 'ok') { $failed += $p }
         }
     }
     Write-Host ''
@@ -195,6 +215,16 @@ function Invoke-MumuComRegisterAll {
     foreach ($p in $Paths) {
         $mark = if ($failed -contains $p) { 'FAILED' } else { 'OK' }
         Write-Host ("{0}  [{1}] {2}" -f $Indent, $mark, $p)
+    }
+    $timeoutCount = @($Paths | Where-Object { $round[$_] -eq 'timeout' -or $retryNote[$_] -eq 'timeout' }).Count
+    $okCount = $Paths.Count - $failed.Count
+    $timeoutText = if ($timeoutCount -gt 0) { "yes ({0})" -f $timeoutCount } else { 'no' }
+    Write-ComRegisterLog ("VMM registration summary: {0} folder(s), OK: {1}, failed: {2}, timeout: {3}." -f $Paths.Count, $okCount, $failed.Count, $timeoutText)
+    foreach ($p in $Paths) {
+        $mark = if ($failed -contains $p) { 'FAILED' } else { 'OK' }
+        $reason = ''
+        if ($failed -contains $p -and ($round[$p] -eq 'timeout' -or $retryNote[$p] -eq 'timeout')) { $reason = " (timeout after {0} s)" -f $TimeoutSeconds }
+        Write-ComRegisterLog ("VMM registration: [{0}] {1}{2}" -f $mark, $p, $reason)
     }
     return $failed.Count
 }
