@@ -6674,7 +6674,7 @@ function Show-MumuDiagnose {
         try {
             $raw = & $MumuPath info -v all 2>$null | Out-String
             if ($raw) { $instances = $raw | ConvertFrom-Json }
-        } catch { Write-Debug ("info -v all failed: " + $_.Exception.Message) }
+        } catch { Write-Debug ("info -v all failed: " + $_.Exception.Message) } # DevSkim: ignore DS162092
     }
     if ($instances -and $instances.PSObject.Properties.Count -gt 0) {
         foreach ($key in $instances.PSObject.Properties.Name) {
@@ -6683,7 +6683,7 @@ function Show-MumuDiagnose {
             $running = if ($inst.is_process_started) { 'running' } else { 'stopped' }
             $portStr = 'none'
             if ($inst.is_process_started) {
-                $port = Find-AdbPort -HostIp '127.0.0.1' -ReportedPort '' -Index ([int]$idx) -ProbePorts @()
+                $port = Find-AdbPort -HostIp '127.0.0.1' -ReportedPort '' -Index ([int]$idx) -ProbePorts @() # DevSkim: ignore DS162092 - loopback is the MuMu ADB bridge host
                 if ($port.Port -gt 0) { $portStr = $port.Port }
             }
             Write-Host ("  [{0}] {1} - {2}, adb port {3}" -f $idx, $inst.name, $running, $portStr) -ForegroundColor White
