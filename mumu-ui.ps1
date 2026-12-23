@@ -146,20 +146,30 @@ function Get-MumuComRegisterPaths {
 function Invoke-MumuComRegister {
     # comregister.cmd finds itself by %0 and fails when started with a quoted full path.
     # Start it by its relative name from the Hypervisor folder, without arguments.
-    param([string]$Path, [string]$Indent = '')
+    # A folder can block for minutes while MuMuPlayer is running, so stop a hung
+    # run by timeout and go on with the other folders.
+    param([string]$Path, [string]$Indent = '', [int]$TimeoutSeconds = 60)
     Write-Host ("{0}Running: {1}" -f $Indent, $Path)
-    Push-Location -LiteralPath (Split-Path -Parent $Path)
+    $proc = $null
     try {
-        & cmd.exe /c '.\comregister.cmd'
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host ("{0}comregister.cmd failed (exit {1})" -f $Indent, $LASTEXITCODE)
-            return $false
-        }
-        Write-Host ("{0}comregister.cmd done." -f $Indent)
-        return $true
-    } finally {
-        Pop-Location
+        $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', '.\comregister.cmd' -WorkingDirectory (Split-Path -Parent $Path) -NoNewWindow -PassThru
+        $null = $proc.Handle
+    } catch {
+        Write-Host ("{0}comregister.cmd failed: {1}" -f $Indent, $_.Exception.Message)
+        return $false
     }
+    if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
+        & taskkill.exe /PID $proc.Id /T /F | Out-Null
+        Write-Host ("{0}comregister.cmd did not finish in {1} s - stopped. Close MuMuPlayer and try again." -f $Indent, $TimeoutSeconds)
+        return $false
+    }
+    $proc.WaitForExit()
+    if ($proc.ExitCode -ne 0) {
+        Write-Host ("{0}comregister.cmd failed (exit {1})" -f $Indent, $proc.ExitCode)
+        return $false
+    }
+    Write-Host ("{0}comregister.cmd done." -f $Indent)
+    return $true
 }
 
 function Invoke-ComRegisterElevated {
