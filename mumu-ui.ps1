@@ -184,6 +184,39 @@ function Invoke-MumuComRegister {
     return 'ok'
 }
 
+function Stop-MumuPlayerForComRegister {
+    # comregister.cmd hangs on MuMuVMMSVC.exe /UnregServer while the emulator is
+    # running, so close MuMuPlayer first. A graceful window close is tried first,
+    # then the process tree is terminated.
+    param([string]$Indent = '', [string[]]$ProcessNames = @('MuMuNxMain'))
+    $running = @(Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue)
+    if ($running.Count -eq 0) { return }
+    $list = ($running | ForEach-Object { "{0} ({1})" -f $_.ProcessName, $_.Id }) -join ', '
+    Write-Host ("{0}MuMuPlayer is running - closing it before VMM registration..." -f $Indent)
+    Write-ComRegisterLog ("MuMuPlayer was running ({0}); closing it before VMM registration." -f $list)
+    foreach ($proc in $running) {
+        try { if ($proc.MainWindowHandle -ne 0) { [void]$proc.CloseMainWindow() } } catch { Write-Debug ("close window failed: " + $_.Exception.Message) }
+    }
+    $deadline = (Get-Date).AddSeconds(5)
+    while ((Get-Date) -lt $deadline) {
+        if (-not (Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 300
+    }
+    foreach ($proc in @(Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue)) {
+        try { & taskkill.exe /PID $proc.Id /T /F | Out-Null } catch { Write-Debug ("taskkill failed: " + $_.Exception.Message) }
+    }
+    Start-Sleep -Milliseconds 500
+    $left = @(Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue)
+    if ($left.Count -eq 0) {
+        Write-Host ("{0}MuMuPlayer closed." -f $Indent)
+        Write-ComRegisterLog 'MuMuPlayer closed.'
+    } else {
+        $leftList = ($left | ForEach-Object { "{0} ({1})" -f $_.ProcessName, $_.Id }) -join ', '
+        Write-Host ("{0}MuMuPlayer is still running ({1}). Close it yourself if registration times out." -f $Indent, $leftList)
+        Write-ComRegisterLog ("MuMuPlayer is still running after close: {0}" -f $leftList)
+    }
+}
+
 function Invoke-MumuComRegisterAll {
     # First pass over every folder, then one retry for the folders that failed
     # or timed out. Prints a short summary, logs it to mumu-ui.log and returns
@@ -192,6 +225,7 @@ function Invoke-MumuComRegisterAll {
     $round = @{}
     $retryNote = @{}
     $failed = @()
+    Stop-MumuPlayerForComRegister -Indent $Indent
     Write-ComRegisterLog ("VMM registration started: {0} folder(s)." -f $Paths.Count)
     foreach ($p in $Paths) {
         $r = Invoke-MumuComRegister -Path $p -Indent $Indent -TimeoutSeconds $TimeoutSeconds
