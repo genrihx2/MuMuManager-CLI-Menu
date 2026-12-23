@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.155 (23.12.2026)
+
+- New: `-Diagnose` command prints platform, MuMu directory, CLI path, adb, version, instances and ports, and adb devices for quick environment diagnostics
+
+**EN summary (v10.4.155):** New: `-Diagnose` command prints platform, MuMu directory, CLI path, adb, version, instances and ports, and adb devices.
+
 ### v10.4.154 (23.12.2026)
 
 - Fix: move the -FixEnvironment one-shot entry point below the helper functions (Get-MumuComRegisterPaths, Show-MumuVtCheck, etc.) so step 6 and the new VT step run instead of aborting with "Get-MumuComRegisterPaths not recognized"
@@ -1499,6 +1505,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.155 | 23.12.2026 | New: `-Diagnose` command prints platform, MuMu directory, CLI path, adb, version, instances and ports, and adb devices for quick environment diagnostics |
 | v10.4.154 | 23.12.2026 | Fix: Fix environment entry point now runs after helper functions, so step 6 and the VT step execute instead of failing with "Get-MumuComRegisterPaths not recognized" |
 | v10.4.153 | 23.12.2026 | UI: «Исправить среду» also runs the safe MuMu startup steps from the official help article: MuMuVMMSVC.exe, SupInstall.exe, PATH garbled entries check, .MUMUVMM write access, Oleaut32 registry repair, Shell Folders check, PingFang fonts and AlibabaProtect checks |
 | v10.4.152 | 23.12.2026 | Fix: auto-detect any running MuMu emulator process before VMM registration |
