@@ -691,6 +691,8 @@ $script:LangStrings = @{
     RepairAllDevices = 'Починить все'
 
     BrokenLabel = 'Сломан'
+    Relaunch = 'Запустить заново'
+    Crash900Label = 'Был сбой VBoxC.dll при остановке. Нажмите «Запустить заново».'
     FixEnvironment = 'Исправить среду'
     FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти, зарегистрировать VMM и проверить среду по статье MuMu. Нужны права администратора и перезагрузка.'
     ComRegister = 'Регистрация VMM'
@@ -820,6 +822,8 @@ $script:LangStrings = @{
     RepairAllDevices = 'Repair all'
 
     BrokenLabel = 'Broken'
+    Relaunch = 'Start again'
+    Crash900Label = 'VBoxC.dll crashed on stop. Press "Start again".'
     FixEnvironment = 'Fix environment'
     FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity, register VMM and check the MuMu startup list. Needs administrator rights and a restart.'
     ComRegister = 'Register VMM'
@@ -2018,7 +2022,7 @@ function Set-DarkWindowFrame {
                              FontWeight="SemiBold"/>
                 </Border>
               </StackPanel>
-              <TextBlock Text="{Binding BrokenLabel}" FontSize="11" Foreground="#FF8A8A" FontWeight="SemiBold"
+              <TextBlock Text="{Binding BrokenLabel}" FontSize="11" Foreground="{Binding IssueBrush}" FontWeight="SemiBold"
                          TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
             </StackPanel>
 
@@ -2037,6 +2041,7 @@ function Set-DarkWindowFrame {
           <Button x:Name="CreateButton" Content="Создать устройство" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
           <Button x:Name="SettingsButton" Content="Настройки устройства" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="LaunchButton" Content="Запустить" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
+          <Button x:Name="RelaunchButton" Content="Запустить заново" Style="{StaticResource Accent}" Margin="0,0,6,3"/>
           <Button x:Name="StopButton" Content="Остановить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="RestartButton" Content="Перезапустить" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         </WrapPanel>
@@ -2191,7 +2196,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
-        'LaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton', 'ComRegisterButton',
+        'LaunchButton', 'RelaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton', 'ComRegisterButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -2265,6 +2270,7 @@ function Apply-Language {
     Set-UiValue $ui.CreateButton (L 'Create')
     Set-UiValue $ui.SettingsButton (L 'DeviceSettings')
     Set-UiValue $ui.LaunchButton (L 'Launch')
+    Set-UiValue $ui.RelaunchButton (L 'Relaunch')
     Set-UiValue $ui.StopButton (L 'Stop')
     Set-UiValue $ui.RestartButton (L 'Restart')
     Set-UiValue $ui.CloneButton (L 'Clone')
@@ -2314,6 +2320,11 @@ function Apply-Language {
                     'running' { $row.StateLabel = L 'StateRunning' }
                     'starting' { $row.StateLabel = L 'StateStarting' }
                     default { $row.StateLabel = L 'StateStopped' }
+                }
+                if ($row.PSObject.Properties.Name -contains 'NeedsRelaunch' -and $row.NeedsRelaunch) {
+                    $row.BrokenLabel = L 'Crash900Label'
+                } elseif ($row.PSObject.Properties.Name -contains 'Broken' -and $row.Broken) {
+                    $row.BrokenLabel = (L 'BrokenLabel') + ': ' + [string]$row.BrokenReason
                 }
             }
         }
@@ -2525,6 +2536,7 @@ function Convert-InstanceRows {
         # Detect a broken instance: missing Android version, a failed launch or
         # state check, or a player state that reports an error/crash.
         $broken = $false
+        $needsRelaunch = $false
         $reason = ''
         $hasAndroidProp = $inst.PSObject.Properties.Name -contains 'is_android_started'
         $hasProcessProp = $inst.PSObject.Properties.Name -contains 'is_process_started'
@@ -2535,6 +2547,10 @@ function Convert-InstanceRows {
         $hasLaunchErrMsg = $inst.PSObject.Properties.Name -contains 'launch_err_msg'
         if (-not $hasAndroidVersion -or [string]::IsNullOrWhiteSpace([string]$inst.android_version)) {
             $broken = $true; $reason = 'отсутствует версия Android'
+        } elseif ($hasErrorCode -and [int]$inst.error_code -eq 900) {
+            # MuMu reports 900 after VBoxC.dll crashes while stopping the player.
+            # The device itself is fine: it can be started again, not repaired.
+            $needsRelaunch = $true
         } elseif ($hasErrorCode -and [int]$inst.error_code -ne 0) {
             $broken = $true; $reason = ("error_code: {0}" -f $inst.error_code)
         } elseif ($hasLaunchErrCode -and [int]$inst.launch_err_code -ne 0) {
@@ -2570,8 +2586,10 @@ function Convert-InstanceRows {
             StateChipBrush = (Get-Brush $chip)
             IndexBrush     = (Get-Brush $idx)
             Broken         = $broken
+            NeedsRelaunch  = $needsRelaunch
             BrokenReason   = $reason
-            BrokenLabel    = $(if ($broken) { (L 'BrokenLabel') + ': ' + $reason } else { '' })
+            IssueBrush     = (Get-Brush $(if ($broken) { '#FF8A8A' } elseif ($needsRelaunch) { '#F0C64A' } else { '#FF8A8A' }))
+            BrokenLabel    = $(if ($broken) { (L 'BrokenLabel') + ': ' + $reason } elseif ($needsRelaunch) { L 'Crash900Label' } else { '' })
         }
     }
     return $rows
@@ -2618,8 +2636,10 @@ function Get-Instances {
             $vmIssue = Test-InstanceVmFiles -Index $row.Index
             if ($vmIssue) {
                 $row.Broken = $true
+                if ($row.PSObject.Properties.Name -contains 'NeedsRelaunch') { $row.NeedsRelaunch = $false } else { $row | Add-Member -NotePropertyName NeedsRelaunch -NotePropertyValue $false -Force }
                 $row.BrokenReason = $vmIssue
                 $row.BrokenLabel = ((L 'BrokenLabel') + ': ' + $vmIssue)
+                if ($row.PSObject.Properties.Name -contains 'IssueBrush') { $row.IssueBrush = Get-Brush '#FF8A8A' }
             }
         }
     }
@@ -5713,6 +5733,14 @@ $ui.LaunchButton.Add_Click({
         Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
     })
 
+$ui.RelaunchButton.Add_Click({
+        $i = Get-SelectedIndex; if (-not $i) { return }
+        $sel = $ui.InstanceList.SelectedItem
+        if ($sel -and [string]$sel.StateKey -eq 'running') { Set-Status "Инстанс ${i} уже работает"; return }
+        Set-Status "Запускаю инстанс ${i} заново..."
+        $ui.LaunchButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Button]::ClickEvent))
+    })
+
 $ui.StopButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         Set-Status "Останавливаю инстанс${i}..."
@@ -5904,6 +5932,8 @@ function Invoke-ProbeStoppedDevices {
         }
         if (-not $started) {
             $rr.Broken = $true
+            if ($rr.PSObject.Properties.Name -contains 'NeedsRelaunch') { $rr.NeedsRelaunch = $false } else { $rr | Add-Member -NotePropertyName NeedsRelaunch -NotePropertyValue $false -Force }
+            if ($rr.PSObject.Properties.Name -contains 'IssueBrush') { $rr.IssueBrush = Get-Brush '#FF8A8A' }
             if ($rr.PSObject.Properties.Name -contains 'BrokenReason') { $rr.BrokenReason = 'не запускается' } else { $rr | Add-Member -NotePropertyName BrokenReason -NotePropertyValue 'не запускается' -Force }
             $bl = if (Get-Command L -ErrorAction SilentlyContinue) { (L 'BrokenLabel') } else { 'Broken' }
             if ($rr.PSObject.Properties.Name -contains 'BrokenLabel') { $rr.BrokenLabel = ($bl + ': не запускается') } else { $rr | Add-Member -NotePropertyName BrokenLabel -NotePropertyValue ($bl + ': не запускается') -Force }

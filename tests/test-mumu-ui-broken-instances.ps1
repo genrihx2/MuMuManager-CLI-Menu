@@ -245,6 +245,22 @@ Describe 'mumu-ui.ps1 Convert-InstanceRows broken detection' {
         ($rows | Where-Object { $_.Index -eq '4' }).Broken | Should -Be $true
     }
 
+    It 'treats error_code 900 as a VBoxC.dll crash on stop, not a broken device' {
+        $json = '{"0":{"name":"Android Device-1","android_version":"15.0","error_code":900,"is_android_started":false,"is_process_started":false}}'
+        $rows = @(& $script:Run -InfoJson $json)
+        $rows[0].Broken | Should -Be $false
+        $rows[0].NeedsRelaunch | Should -Be $true
+        $rows[0].BrokenLabel | Should -Match 'Crash900Label'
+    }
+
+    It 'still flags other non-zero error_code values as broken' {
+        $json = '{"0":{"name":"Android Device-1","android_version":"15.0","error_code":9001}}'
+        $rows = @(& $script:Run -InfoJson $json)
+        $rows[0].Broken | Should -Be $true
+        $rows[0].NeedsRelaunch | Should -Be $false
+        $rows[0].BrokenReason | Should -Match 'error_code'
+    }
+
     It 'preserves Index, Name and AndroidLabel for a healthy instance' {
         $json = '{"0":{"name":"Sim0","android_version":"13","is_android_started":true}}'
         $rows = @(& $script:Run -InfoJson $json)
