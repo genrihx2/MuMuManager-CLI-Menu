@@ -47,6 +47,10 @@ param(
     # Folders, PingFang fonts, AlibabaProtect) in a console window, then offers
     # a restart. No WPF window is opened in this mode.
     [switch]$FixEnvironment,
+    # The "Repair MuMu" button starts the official MuMuEnvironmentChecker.exe
+    # from the MuMu install folder (next to MuMuManager.exe). The helper is a
+    # separate GUI program with its own repair progress; this window only
+    # launches it elevated.
     # One-shot elevated action started by the "Register VMM" button: runs
     # comregister.cmd from the MuMu Hypervisor folders. No WPF window is
     # opened in this mode.
@@ -695,10 +699,15 @@ $script:LangStrings = @{
     Crash900Label = 'MuMu сообщает ошибку 900 после остановки — это не поломка. Нажмите «Запустить заново».'
     FixEnvironment = 'Исправить среду'
     FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти, зарегистрировать VMM и проверить среду по статье MuMu. Нужны права администратора и перезагрузка.'
+    RepairHelper = 'Восстановление MuMu'
+    RepairHelperHint = 'Открыть официальный помощник по восстановлению MuMu (MuMuEnvironmentChecker.exe): проверка и ремонт окружения MuMu. Нужны права администратора.'
     ComRegister = 'Регистрация VMM'
     ComRegisterHint = 'Запустить comregister.cmd в папках Hypervisor (MuMu VMM и движки nx_device). Нужны права администратора.'
     LogComRegisterStarted = 'Открыто окно регистрации VMM.'
     LogComRegisterCancelled = 'Регистрация VMM не запущена: {0}'
+    LogRepairHelperStarted = 'Окно помощника по восстановлению MuMu открыто. Не запускайте устройства Android, пока идёт ремонт.'
+    LogRepairHelperNotFound = 'MuMuEnvironmentChecker.exe не найден рядом с MuMuManager.exe.'
+    LogRepairHelperCancelled = 'Помощник по восстановлению MuMu не запущен: {0}'
     LogEnvironmentStarted = 'Открыто окно исправления среды. После перезагрузки запустите MuMu от администратора.'
     LogEnvironmentCancelled = 'Исправление среды не запущено: {0}'
     Delete = 'Удалить'
@@ -826,10 +835,15 @@ $script:LangStrings = @{
     Crash900Label = 'MuMu reports error 900 after stop - this is not a broken device. Press "Start again".'
     FixEnvironment = 'Fix environment'
     FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity, register VMM and check the MuMu startup list. Needs administrator rights and a restart.'
+    RepairHelper = 'Repair MuMu'
+    RepairHelperHint = 'Open the official MuMu repair helper (MuMuEnvironmentChecker.exe): checks and repairs the MuMu environment. Needs administrator rights.'
     ComRegister = 'Register VMM'
     ComRegisterHint = 'Run comregister.cmd in the Hypervisor folders (MuMu VMM and nx_device engines). Needs administrator rights.'
     LogComRegisterStarted = 'VMM registration window opened.'
     LogComRegisterCancelled = 'VMM registration was not started: {0}'
+    LogRepairHelperStarted = 'MuMu repair helper window opened. Do not start Android devices while the repair is running.'
+    LogRepairHelperNotFound = 'MuMuEnvironmentChecker.exe was not found next to MuMuManager.exe.'
+    LogRepairHelperCancelled = 'MuMu repair helper was not started: {0}'
     LogEnvironmentStarted = 'Environment fix window opened. After the restart, start MuMu as administrator.'
     LogEnvironmentCancelled = 'Environment fix was not started: {0}'
     Delete = 'Delete'
@@ -1604,6 +1618,36 @@ function Get-MuMuInstalls {
     return @($result)
 }
 
+function Get-MumuEnvironmentCheckerPath {
+    # Locate the official MuMu repair helper. It is installed next to
+    # MuMuManager.exe in nx_main and needs administrator rights (UAC).
+    param([string]$ManagerPath = '')
+    if (-not $ManagerPath) { $ManagerPath = if ($script:Mgr) { [string]$script:Mgr } else { '' } }
+    $dirs = New-Object 'System.Collections.Generic.List[string]'
+    $add = {
+        param([string]$Dir)
+        if (-not $Dir) { return }
+        $Dir = $Dir.Trim('"').TrimEnd('\', '/')
+        if (-not $dirs.Contains($Dir)) { $dirs.Add($Dir) }
+    }
+    if ($ManagerPath) {
+        $dir = Split-Path -Parent $ManagerPath
+        & $add $dir
+        & $add (Join-Path (Split-Path -Parent $dir) 'nx_main')
+    }
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
+        if (-not $base) { continue }
+        foreach ($rel in @('Netease\MuMuPlayer\nx_main', 'Netease\MuMu\nx_main', 'Netease1\MuMu\nx_main')) {
+            & $add (Join-Path $base $rel)
+        }
+    }
+    foreach ($d in $dirs) {
+        $exe = Join-Path $d 'MuMuEnvironmentChecker.exe'
+        if (Test-Path -LiteralPath $exe -PathType Leaf) { return $exe }
+    }
+    return ''
+}
+
 function Find-MumuManager {
     if ($MumuPath -and (Test-Path -LiteralPath $MumuPath -PathType Leaf)) { return $MumuPath }
     $candidates = @()
@@ -2155,6 +2199,7 @@ function Set-DarkWindowFrame {
         </ComboBox>
         <Button x:Name="AppSettingsButton" Content="Настройки" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="FixEnvironmentButton" Content="Исправить среду" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="RepairHelperButton" Content="Восстановление MuMu" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="ComRegisterButton" Content="Регистрация VMM" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,3"/>
       </WrapPanel>
@@ -2196,7 +2241,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
-        'LaunchButton', 'RelaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton', 'ComRegisterButton',
+        'LaunchButton', 'RelaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton', 'RepairHelperButton', 'ComRegisterButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
@@ -2305,6 +2350,8 @@ function Apply-Language {
     Set-UiValue $ui.CheckUpdatesButton (L 'CheckUpdates')
     Set-UiValue $ui.FixEnvironmentButton (L 'FixEnvironment')
     Set-UiValue $ui.FixEnvironmentButton (L 'FixEnvironmentHint') 'ToolTip'
+    Set-UiValue $ui.RepairHelperButton (L 'RepairHelper')
+    Set-UiValue $ui.RepairHelperButton (L 'RepairHelperHint') 'ToolTip'
     Set-UiValue $ui.ComRegisterButton (L 'ComRegister')
     Set-UiValue $ui.ComRegisterButton (L 'ComRegisterHint') 'ToolTip'
     Set-UiValue $ui.CliButton (L 'Console')
@@ -6098,6 +6145,24 @@ $ui.FixEnvironmentButton.Add_Click({
         } catch {
             Add-DeviceLog -Key 'LogEnvironmentCancelled' -Arguments @($_.Exception.Message)
             Set-Status 'Исправление среды не запущено — см. лог'
+        }
+    })
+
+$ui.RepairHelperButton.Add_Click({
+        $exe = Get-MumuEnvironmentCheckerPath
+        if (-not $exe) {
+            Add-DeviceLog -Key 'LogRepairHelperNotFound'
+            Set-Status (L 'LogRepairHelperNotFound')
+            return
+        }
+        try {
+            # The helper has a requireAdministrator manifest: RunAs shows the UAC prompt.
+            Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -Verb RunAs | Out-Null
+            Add-DeviceLog -Key 'LogRepairHelperStarted'
+            Set-Status (L 'LogRepairHelperStarted')
+        } catch {
+            Add-DeviceLog -Key 'LogRepairHelperCancelled' -Arguments @($_.Exception.Message)
+            Set-Status ((L 'LogRepairHelperCancelled') -f $_.Exception.Message)
         }
     })
 

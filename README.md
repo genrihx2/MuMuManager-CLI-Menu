@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.162 (24.12.2026)
+
+- UI: add Repair MuMu button that opens the official MuMuEnvironmentChecker.exe helper
+
+**EN summary (v10.4.162):** UI: add Repair MuMu button that opens the official MuMuEnvironmentChecker.exe helper
+
 ### v10.4.161 (24.12.2026)
 
 - UI: error_code 900 message now says the VM powered off and the device is not broken; press Start again
@@ -1541,6 +1547,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.162 | 24.12.2026 | UI: add Repair MuMu button that opens the official MuMuEnvironmentChecker.exe helper |
 | v10.4.161 | 24.12.2026 | UI: error_code 900 message now says the VM powered off and the device is not broken; press Start again |
 | v10.4.160 | 24.12.2026 | UI: explain error_code 900 (VBoxC.dll crash on stop) and add Start again action |
 | v10.4.159 | 23.12.2026 | Add GitHub proxy settings (gh-proxy.com, gh-proxy.org, ghfast.top) in UI and menu |
