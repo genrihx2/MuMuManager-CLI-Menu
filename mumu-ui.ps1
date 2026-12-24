@@ -2105,6 +2105,7 @@ function Set-DarkWindowFrame {
                      <Button x:Name="RepairAllButton" Content="Починить сломанные" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
            <Button x:Name="RepairAllDevicesButton" Content="Починить все" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
           <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource Danger}" Margin="0,0,6,3"/>
+          <Button x:Name="DiagnosticsButton" Content="Диагностика проблем" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
           <Button x:Name="NoteButton" Content="Заметка" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         </WrapPanel>
         <WrapPanel Margin="6,2,0,0">
@@ -2245,7 +2246,7 @@ if (Test-Path -LiteralPath $externalXaml -PathType Leaf) {
 
 $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
-foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
+foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'DiagnosticsButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
         'LaunchButton', 'RelaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton', 'RepairHelperButton', 'ComRegisterButton',
         'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
@@ -5284,6 +5285,8 @@ $ui.MuMuInstallButton.Add_Click({
 
 $ui.RefreshButton.Add_Click({ Update-View })
 
+$ui.DiagnosticsButton.Add_Click({ Show-DiagnosticsWindow })
+
 $ui.CreateButton.Add_Click({
         $choice = Show-CreateDialog
         if (-not $choice) { Set-Status 'Создание отменено'; return }
@@ -5455,6 +5458,86 @@ $ui.RestoreButton.Add_Click({
         Update-View
         Set-Status $(if ($r.Ok) { 'Устройство восстановлено' } else { 'Импорт не удался — см. лог' })
     })
+
+function Show-DiagnosticsWindow {
+    # Shows emulator information and a problem status.
+    # Problem criteria: MuMu version below the minimum supported (4.0.0.3179).
+    $minVersion = [version]'4.0.0.3179'
+    $mgrPath = [string]$script:Mgr
+    $muMuVersion = ''
+    $instanceCount = 0
+    $runningCount = 0
+    try {
+        if ($mgrPath -and (Test-Path -LiteralPath $mgrPath -PathType Leaf)) {
+            $verText = (& $mgrPath version 2>$null | Out-String)
+            try { $verJson = $verText | ConvertFrom-Json; if ($verJson.version) { $muMuVersion = [string]$verJson.version } } catch { Write-UiError "diagnostics version parse failed: $($_.Exception.Message)" }
+            $infoText = (& $mgrPath info -v all 2>$null | Out-String)
+            try {
+                $info = $infoText | ConvertFrom-Json
+                foreach ($k in $info.PSObject.Properties.Name) {
+                    $instanceCount++
+                    $inst = $info.$k
+                    if ($inst -and $inst.PSObject.Properties['player_state']) {
+                        $st = [string]$inst.player_state
+                        if ($st -notmatch 'stopped|shutting') { $runningCount++ }
+                    }
+                }
+            } catch { Write-UiError "diagnostics info parse failed: $($_.Exception.Message)" }
+        }
+    } catch { Write-UiError "diagnostics failed: $($_.Exception.Message)" }
+
+    $problem = $false
+    $problemReason = ''
+    if (-not $mgrPath -or -not (Test-Path -LiteralPath $mgrPath -PathType Leaf)) {
+        $problem = $true; $problemReason = 'MuMuManager.exe не найден'
+    } elseif (-not $muMuVersion) {
+        $problem = $true; $problemReason = 'Версия MuMu не определена'
+    } else {
+        try {
+            if ([version]$muMuVersion -lt $minVersion) {
+                $problem = $true; $problemReason = ("Версия MuMu {0} ниже минимальной {1}" -f $muMuVersion, $minVersion)
+            }
+        } catch { $problem = $true; $problemReason = "Не удалось сравнить версии: $muMuVersion" }
+    }
+
+    [xml]$dxaml = Expand-XamlNamespace -Text @'
+<Window xmlns="__WPFNS__"
+        xmlns:x="__XAMLNS__"
+        Title="Диагностика проблем" Width="460" Height="360"
+        WindowStyle="None" AllowsTransparency="False" Background="#202020"
+        ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
+        SnapsToDevicePixels="True" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI">
+  <Grid Margin="20">
+    <StackPanel>
+      <TextBlock Text="Диагностика проблем" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,12"/>
+      <TextBlock Text="Информация об эмуляторе" FontSize="14" FontWeight="SemiBold" Foreground="#5AA9FF" Margin="0,0,0,6"/>
+      <TextBlock x:Name="DiagMuMuPath" Text="" FontSize="12" Foreground="#B0B0B0" TextWrapping="Wrap" Margin="0,0,0,4"/>
+      <TextBlock x:Name="DiagMuMuVersion" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,4"/>
+      <TextBlock x:Name="DiagInstances" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,12"/>
+      <TextBlock x:Name="DiagStatus" Text="" FontSize="16" FontWeight="Bold" Margin="0,0,0,16"/>
+      <Button x:Name="DiagClose" Content="Закрыть" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"/>
+    </StackPanel>
+  </Grid>
+</Window>
+'@
+    $dlg = [Windows.Markup.XamlReader]::Parse($dxaml.OuterXml)
+    if (-not $dlg) { Set-Status 'Диагностика: не удалось открыть окно'; return }
+    $dlg.Owner = $window
+    $dlg.FindName('DiagMuMuPath').Text = ("MuMu: {0}" -f $(if ($mgrPath) { $mgrPath } else { 'не найден' }))
+    $dlg.FindName('DiagMuMuVersion').Text = ("Версия MuMu: {0}" -f $(if ($muMuVersion) { $muMuVersion } else { 'не определена' }))
+    $dlg.FindName('DiagInstances').Text = ("Инстансы: {0} всего, {1} запущено" -f $instanceCount, $runningCount)
+    $statusTb = $dlg.FindName('DiagStatus')
+    if ($problem) {
+        $statusTb.Text = ("Проблема выявлена: {0}" -f $problemReason)
+        $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
+    } else {
+        $statusTb.Text = 'Проблема не выявлена'
+        $statusTb.Foreground = [System.Windows.Media.Brushes]::Green
+    }
+    $dlg.FindName('DiagClose').Add_Click({ $dlg.Close() })
+    $dlg.ShowDialog() | Out-Null
+}
 
 # Runs a script block in a background job and calls the handlers on the UI
 # thread. A BackgroundWorker cannot run a PowerShell script block on its

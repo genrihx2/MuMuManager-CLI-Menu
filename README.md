@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.173 (24.12.2026)
+
+- Add: diagnostics window in mumu-ui.ps1 showing emulator info and problem status (MuMu version below minimum)
+
+**EN summary (v10.4.173):** Add: diagnostics window in mumu-ui.ps1 showing emulator info and problem status (MuMu version below minimum)
+
 ### v10.4.172 (24.12.2026)
 
 - UI: удаление устройства больше не падает с «Invoke-UiPump не распознается» — вызов выполнялся в фоновой задаче, где функции нет
@@ -1607,6 +1613,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.173 | 24.12.2026 | Add: diagnostics window in mumu-ui.ps1 showing emulator info and problem status (MuMu version below minimum) |
 | v10.4.172 | 24.12.2026 | UI: удаление устройства больше не падает с «Invoke-UiPump не распознается» |
 | v10.4.171 | 24.12.2026 | UI: default update source restored to layero after its deploy limit reset |
 | v10.4.170 | 24.12.2026 | UI: default update source changed from layero to GitHub because the Layero site is stale |
