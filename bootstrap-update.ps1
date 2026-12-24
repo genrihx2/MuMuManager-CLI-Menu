@@ -78,12 +78,12 @@ if (-not $Source) {
             elseif ($sj.UpdateSource -eq 'gitflic') { $Source = 'gitflic' }
             elseif ($sj.UpdateSource -eq 'gitlab') { $Source = 'gitlab' }
             elseif ($sj.UpdateSource -eq 'layero') { $Source = 'layero' }
-            else { $Source = 'layero' }
+            else { $Source = 'github' }
             if ($sj.GitLabUrl) { $script:GitLabBaseUrl = ([string]$sj.GitLabUrl).Trim() }
             if ($sj.GitLabProject) { $script:GitLabProjectId = ([string]$sj.GitLabProject).Trim() }
             if ($sj.GitLabToken) { $script:GitLabToken = ([string]$sj.GitLabToken).Trim() }
-        } catch { $Source = 'layero' }
-    } else { $Source = 'layero' }
+        } catch { $Source = 'github' }
+    } else { $Source = 'github' }
 }
 if ($GitLabUrl) { $script:GitLabBaseUrl = $GitLabUrl.Trim() }
 if ($GitLabProject) { $script:GitLabProjectId = $GitLabProject.Trim() }

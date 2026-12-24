@@ -74,3 +74,5 @@ dist/
 
 # Archil experiment generated output (regenerated via npm run release:notes in archil/)
 archil/release-notes.json
+
+.layero/

@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.170 (24.12.2026)
+
+- UI: default update source changed from layero to GitHub because the Layero site is stale
+
+**EN summary (v10.4.170):** UI: default update source changed to GitHub
+
 ### v10.4.169 (24.12.2026)
 
 - UI: remove restart verification after MuMu repair helper closes (MuMu's own hold button restarts devices)
@@ -1589,6 +1595,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.170 | 24.12.2026 | UI: default update source changed from layero to GitHub because the Layero site is stale |
 | v10.4.169 | 24.12.2026 | UI: remove restart verification after MuMu repair helper closes (MuMu's own hold button restarts devices) |
 | v10.4.168 | 24.12.2026 | UI: after MuMu repair helper closes, verify restarted Android devices report running, log the result and show a summary |
 | v10.4.167 | 24.12.2026 | UI: after MuMu repair helper closes, offer to restart Android devices (MuMu's own restart button only works after a real repair) |
