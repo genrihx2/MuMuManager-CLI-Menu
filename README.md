@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.163 (24.12.2026)
+
+- UI: Repair MuMu button now uses MuMuEnvironmentChecker.exe from Netease1\MuMu\nx_main first
+
+**EN summary (v10.4.163):** UI: Repair MuMu button now uses MuMuEnvironmentChecker.exe from Netease1\MuMu\nx_main first
+
 ### v10.4.162 (24.12.2026)
 
 - UI: add Repair MuMu button that opens the official MuMuEnvironmentChecker.exe helper
@@ -1547,6 +1553,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.163 | 24.12.2026 | UI: Repair MuMu button now uses MuMuEnvironmentChecker.exe from Netease1\MuMu\nx_main first |
 | v10.4.162 | 24.12.2026 | UI: add Repair MuMu button that opens the official MuMuEnvironmentChecker.exe helper |
 | v10.4.161 | 24.12.2026 | UI: error_code 900 message now says the VM powered off and the device is not broken; press Start again |
 | v10.4.160 | 24.12.2026 | UI: explain error_code 900 (VBoxC.dll crash on stop) and add Start again action |
