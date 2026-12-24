@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.169 (24.12.2026)
+
+- UI: remove restart verification after MuMu repair helper closes (MuMu's own hold button restarts devices)
+
+**EN summary (v10.4.169):** UI: remove restart verification after MuMu repair helper closes
+
 ### v10.4.168 (24.12.2026)
 
 - UI: after MuMu repair helper closes, verify restarted Android devices report running, log the result and show a summary
@@ -1583,6 +1589,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.169 | 24.12.2026 | UI: remove restart verification after MuMu repair helper closes (MuMu's own hold button restarts devices) |
 | v10.4.168 | 24.12.2026 | UI: after MuMu repair helper closes, verify restarted Android devices report running, log the result and show a summary |
 | v10.4.167 | 24.12.2026 | UI: after MuMu repair helper closes, offer to restart Android devices (MuMu's own restart button only works after a real repair) |
 | v10.4.166 | 24.12.2026 | UI: Repair MuMu button now shows helper path and Start-Process/UAC errors in log and MessageBox |
