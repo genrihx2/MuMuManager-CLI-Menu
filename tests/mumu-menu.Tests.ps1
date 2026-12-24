@@ -7020,10 +7020,10 @@ Describe 'Spoof-state backup / restore behavioral (Restore-SpoofState)' {
 
 
 Describe 'UpdateSource handling (mumu-menu.ps1)' {
-    It 'defaults to github when settings file is missing' {
+    It 'defaults to layero when settings file is missing' {
         $p = Join-Path ([IO.Path]::GetTempPath()) "us-missing-$([guid]::NewGuid()).json"
         (Test-Path -LiteralPath $p) | Should -BeFalse
-        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'github'
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'layero'
     }
     It 'reads cdn from settings' {
         $p = Join-Path ([IO.Path]::GetTempPath()) "us-cdn-$([guid]::NewGuid()).json"
@@ -7046,9 +7046,9 @@ Describe 'UpdateSource handling (mumu-menu.ps1)' {
     It 'falls back to github on unknown or corrupt value' {
         $p = Join-Path ([IO.Path]::GetTempPath()) "us-bad-$([guid]::NewGuid()).json"
         Set-Content -LiteralPath $p -Value '{"UpdateSource":"bogus"}' -Encoding UTF8
-        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'github'
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'layero'
         Set-Content -LiteralPath $p -Value '{not json' -Encoding UTF8
-        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'github'
+        Get-UpdateSourceSetting -SettingsPath $p | Should -Be 'layero'
         Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
     }
     It 'Test-MirrorFirst is true for cdn source' {
