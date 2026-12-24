@@ -5522,7 +5522,6 @@ $ui.DeleteButton.Add_Click({
                 $out2 = @(& $mgr 'delete' '-v' $index 2>&1 | ForEach-Object { "$_" })
                 $res.DeleteText = ($out2 -join "`n").Trim()
                 $res.DeleteOk = ($LASTEXITCODE -eq 0)
-                Invoke-UiPump -Milliseconds 1000
             } catch { $res.DeleteText = $_.Exception.Message }
             $res
         }

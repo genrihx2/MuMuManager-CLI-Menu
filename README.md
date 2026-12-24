@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.172 (24.12.2026)
+
+- UI: удаление устройства больше не падает с «Invoke-UiPump не распознается» — вызов выполнялся в фоновой задаче, где функции нет
+
+**EN summary (v10.4.172):** UI: deleting a device no longer fails with «Invoke-UiPump not recognized» — the call ran inside a background job where the function does not exist
+
 ### v10.4.171 (24.12.2026)
 
 - UI: default update source restored to layero after its deploy limit reset
@@ -1601,6 +1607,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.172 | 24.12.2026 | UI: удаление устройства больше не падает с «Invoke-UiPump не распознается» |
 | v10.4.171 | 24.12.2026 | UI: default update source restored to layero after its deploy limit reset |
 | v10.4.170 | 24.12.2026 | UI: default update source changed from layero to GitHub because the Layero site is stale |
 | v10.4.169 | 24.12.2026 | UI: remove restart verification after MuMu repair helper closes (MuMu's own hold button restarts devices) |
