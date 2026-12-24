@@ -705,7 +705,8 @@ $script:LangStrings = @{
     ComRegisterHint = 'Запустить comregister.cmd в папках Hypervisor (MuMu VMM и движки nx_device). Нужны права администратора.'
     LogComRegisterStarted = 'Открыто окно регистрации VMM.'
     LogComRegisterCancelled = 'Регистрация VMM не запущена: {0}'
-    LogRepairHelperStarted = 'Окно помощника по восстановлению MuMu открыто. Не запускайте устройства Android, пока идёт ремонт.'
+    LogRepairHelperStarted = 'Окно помощника по восстановлению MuMu открыто. Дождитесь окончания проверки или ремонта.'
+    LogRepairHelperClosed = 'Окно помощника по восстановлению MuMu закрыто.'
     LogRepairHelperNotFound = 'MuMuEnvironmentChecker.exe не найден рядом с MuMuManager.exe.'
     LogRepairHelperCancelled = 'Помощник по восстановлению MuMu не запущен: {0}'
     LogEnvironmentStarted = 'Открыто окно исправления среды. После перезагрузки запустите MuMu от администратора.'
@@ -841,7 +842,8 @@ $script:LangStrings = @{
     ComRegisterHint = 'Run comregister.cmd in the Hypervisor folders (MuMu VMM and nx_device engines). Needs administrator rights.'
     LogComRegisterStarted = 'VMM registration window opened.'
     LogComRegisterCancelled = 'VMM registration was not started: {0}'
-    LogRepairHelperStarted = 'MuMu repair helper window opened. Do not start Android devices while the repair is running.'
+    LogRepairHelperStarted = 'MuMu repair helper window opened. Wait for the check or repair to finish.'
+    LogRepairHelperClosed = 'MuMu repair helper window closed.'
     LogRepairHelperNotFound = 'MuMuEnvironmentChecker.exe was not found next to MuMuManager.exe.'
     LogRepairHelperCancelled = 'MuMu repair helper was not started: {0}'
     LogEnvironmentStarted = 'Environment fix window opened. After the restart, start MuMu as administrator.'
@@ -6160,9 +6162,33 @@ $ui.RepairHelperButton.Add_Click({
         }
         try {
             # The helper has a requireAdministrator manifest: RunAs shows the UAC prompt.
-            Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -Verb RunAs | Out-Null
+            $proc = $null
+            try { $proc = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -Verb RunAs -PassThru } catch { $proc = $null }
             Add-DeviceLog -Key 'LogRepairHelperStarted'
             Set-Status (L 'LogRepairHelperStarted')
+            $helperPid = 0
+            try { if ($proc -and $proc.Id) { $helperPid = [int]$proc.Id } } catch { $helperPid = 0 }
+            $script:RepairHelperPid = $helperPid
+            if ($helperPid -gt 0) {
+                if (-not $script:RepairHelperTimer) {
+                    $script:RepairHelperTimer = New-Object System.Windows.Threading.DispatcherTimer
+                    $script:RepairHelperTimer.Interval = [TimeSpan]::FromMilliseconds(1000)
+                    $script:RepairHelperTimer.Add_Tick({
+                        $hp = $script:RepairHelperPid
+                        if (-not $hp) { $script:RepairHelperTimer.Stop(); return }
+                        $alive = $false
+                        try { $alive = [bool](Get-Process -Id $hp -ErrorAction SilentlyContinue) } catch { $alive = $false }
+                        if (-not $alive) {
+                            $script:RepairHelperTimer.Stop()
+                            $script:RepairHelperPid = 0
+                            Add-DeviceLog -Key 'LogRepairHelperClosed'
+                            Set-Status (L 'LogRepairHelperClosed')
+                            try { Update-View } catch { Write-UiError ("helper closed refresh failed: " + $_.Exception.Message) }
+                        }
+                    })
+                }
+                $script:RepairHelperTimer.Start()
+            }
         } catch {
             Add-DeviceLog -Key 'LogRepairHelperCancelled' -Arguments @($_.Exception.Message)
             Set-Status ((L 'LogRepairHelperCancelled') -f $_.Exception.Message)
