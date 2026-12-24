@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.166 (24.12.2026)
+
+- UI: Repair MuMu button now shows helper path and Start-Process/UAC errors in log and MessageBox
+
+**EN summary (v10.4.166):** UI: Repair MuMu button now shows helper path and Start-Process/UAC errors in log and MessageBox
+
 ### v10.4.165 (24.12.2026)
 
 - UI: Repair MuMu log now says wait for the check or repair, and logs when the helper window closes
@@ -1565,6 +1571,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.166 | 24.12.2026 | UI: Repair MuMu button now shows helper path and Start-Process/UAC errors in log and MessageBox |
 | v10.4.165 | 24.12.2026 | UI: Repair MuMu log now says wait for the check or repair, and logs when the helper window closes |
 | v10.4.164 | 24.12.2026 | UI: Repair MuMu uses the localized global helper next to the active MuMuManager.exe (Russian UI instead of the Chinese Netease1 helper) |
 | v10.4.163 | 24.12.2026 | UI: Repair MuMu button now uses MuMuEnvironmentChecker.exe from Netease1\MuMu\nx_main first |

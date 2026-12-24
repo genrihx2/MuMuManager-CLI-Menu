@@ -6156,42 +6156,61 @@ $ui.FixEnvironmentButton.Add_Click({
 $ui.RepairHelperButton.Add_Click({
         $exe = Get-MumuEnvironmentCheckerPath
         if (-not $exe) {
+            $msg = (L 'LogRepairHelperNotFound')
             Add-DeviceLog -Key 'LogRepairHelperNotFound'
-            Set-Status (L 'LogRepairHelperNotFound')
+            Set-Status $msg
+            [System.Windows.MessageBox]::Show("MuMu repair helper not found.\n\nSearched: nx_main\MuMuEnvironmentChecker.exe", 'Repair MuMu', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
             return
         }
+        Add-DeviceLog -Text ("MuMu repair helper path: " + $exe)
         try {
             # The helper has a requireAdministrator manifest: RunAs shows the UAC prompt.
             $proc = $null
-            try { $proc = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -Verb RunAs -PassThru } catch { $proc = $null }
-            Add-DeviceLog -Key 'LogRepairHelperStarted'
-            Set-Status (L 'LogRepairHelperStarted')
+            $startError = $null
+            try { $proc = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -Verb RunAs -PassThru -ErrorAction Stop } catch { $proc = $null; $startError = $_.Exception.Message }
+            if ($startError) {
+                $msg = "MuMu repair helper did not start.\n\nPath: $exe\nError: $startError"
+                Add-DeviceLog -Text $msg
+                Set-Status $msg
+                [System.Windows.MessageBox]::Show($msg, 'Repair MuMu', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
+                return
+            }
             $helperPid = 0
             try { if ($proc -and $proc.Id) { $helperPid = [int]$proc.Id } } catch { $helperPid = 0 }
-            $script:RepairHelperPid = $helperPid
-            if ($helperPid -gt 0) {
-                if (-not $script:RepairHelperTimer) {
-                    $script:RepairHelperTimer = New-Object System.Windows.Threading.DispatcherTimer
-                    $script:RepairHelperTimer.Interval = [TimeSpan]::FromMilliseconds(1000)
-                    $script:RepairHelperTimer.Add_Tick({
-                        $hp = $script:RepairHelperPid
-                        if (-not $hp) { $script:RepairHelperTimer.Stop(); return }
-                        $alive = $false
-                        try { $alive = [bool](Get-Process -Id $hp -ErrorAction SilentlyContinue) } catch { $alive = $false }
-                        if (-not $alive) {
-                            $script:RepairHelperTimer.Stop()
-                            $script:RepairHelperPid = 0
-                            Add-DeviceLog -Key 'LogRepairHelperClosed'
-                            Set-Status (L 'LogRepairHelperClosed')
-                            try { Update-View } catch { Write-UiError ("helper closed refresh failed: " + $_.Exception.Message) }
-                        }
-                    })
-                }
-                $script:RepairHelperTimer.Start()
+            if ($helperPid -le 0) {
+                $msg = "MuMu repair helper did not return a process id (UAC cancelled or blocked).\n\nPath: $exe"
+                Add-DeviceLog -Text $msg
+                Set-Status $msg
+                [System.Windows.MessageBox]::Show($msg, 'Repair MuMu', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
+                return
             }
+            $script:RepairHelperPid = $helperPid
+            Add-DeviceLog -Key 'LogRepairHelperStarted'
+            Set-Status (L 'LogRepairHelperStarted')
+            if (-not $script:RepairHelperTimer) {
+                $script:RepairHelperTimer = New-Object System.Windows.Threading.DispatcherTimer
+                $script:RepairHelperTimer.Interval = [TimeSpan]::FromMilliseconds(1000)
+                $script:RepairHelperTimer.Add_Tick({
+                    $hp = $script:RepairHelperPid
+                    if (-not $hp) { $script:RepairHelperTimer.Stop(); return }
+                    $alive = $false
+                    try { $alive = [bool](Get-Process -Id $hp -ErrorAction SilentlyContinue) } catch { $alive = $false }
+                    if (-not $alive) {
+                        $script:RepairHelperTimer.Stop()
+                        $script:RepairHelperPid = 0
+                        Add-DeviceLog -Key 'LogRepairHelperClosed'
+                        Set-Status (L 'LogRepairHelperClosed')
+                        try { Update-View } catch { Write-UiError ("helper closed refresh failed: " + $_.Exception.Message) }
+                    }
+                })
+            }
+            $script:RepairHelperTimer.Start()
         } catch {
+            $msg = "MuMu repair helper failed.\n\nPath: $exe\nError: $($_.Exception.Message)"
             Add-DeviceLog -Key 'LogRepairHelperCancelled' -Arguments @($_.Exception.Message)
+            Add-DeviceLog -Text $msg
             Set-Status ((L 'LogRepairHelperCancelled') -f $_.Exception.Message)
+            [System.Windows.MessageBox]::Show($msg, 'Repair MuMu', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
         }
     })
 
