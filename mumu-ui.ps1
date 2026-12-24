@@ -709,6 +709,13 @@ $script:LangStrings = @{
     LogRepairHelperClosed = 'Окно помощника по восстановлению MuMu закрыто.'
     LogRepairHelperNotFound = 'MuMuEnvironmentChecker.exe не найден рядом с MuMuManager.exe.'
     LogRepairHelperCancelled = 'Помощник по восстановлению MuMu не запущен: {0}'
+    LogRestartingAndroidDevices = 'Перезапуск Android-устройств...'
+    LogRestartingDevice = 'Перезапуск устройства {0}: {1}'
+    LogRestartDeviceFailed = 'Не удалось перезапустить устройство {0}: {1}'
+    LogDeviceRunning = 'Устройство {0} ({1}) запущено.'
+    LogDeviceNotStarted = 'Устройство {0} ({1}) не запустилось.'
+    LogRestartVerification = 'Проверка перезапуска: {0} из {1} устройств запущено.'
+    LogNotRunning = 'Не запущено:'
     LogEnvironmentStarted = 'Открыто окно исправления среды. После перезагрузки запустите MuMu от администратора.'
     LogEnvironmentCancelled = 'Исправление среды не запущено: {0}'
     Delete = 'Удалить'
@@ -846,6 +853,13 @@ $script:LangStrings = @{
     LogRepairHelperClosed = 'MuMu repair helper window closed.'
     LogRepairHelperNotFound = 'MuMuEnvironmentChecker.exe was not found next to MuMuManager.exe.'
     LogRepairHelperCancelled = 'MuMu repair helper was not started: {0}'
+    LogRestartingAndroidDevices = 'Restarting Android devices...'
+    LogRestartingDevice = 'Restarting device {0}: {1}'
+    LogRestartDeviceFailed = 'Failed to restart device {0}: {1}'
+    LogDeviceRunning = 'Device {0} ({1}) is running.'
+    LogDeviceNotStarted = 'Device {0} ({1}) did not start.'
+    LogRestartVerification = 'Restart verification: {0} of {1} devices running.'
+    LogNotRunning = 'Not running:'
     LogEnvironmentStarted = 'Environment fix window opened. After the restart, start MuMu as administrator.'
     LogEnvironmentCancelled = 'Environment fix was not started: {0}'
     Delete = 'Delete'
@@ -6031,6 +6045,62 @@ function Invoke-RepairBrokenInstances {
     return $report
 }
 
+function Invoke-RestartDevicesAfterRepair {
+    # Restarts the given devices after the MuMu repair helper closes, polls each
+    # one until it reports running (or a timeout), logs the result and returns
+    # a summary. MuMu's own restart button only works after a real repair.
+    param($Rows, [int]$TimeoutSec = 120)
+    $items = @($Rows)
+    $names = @{}
+    $launched = @()
+    $failed = @()
+    foreach ($row in $items) {
+        $idx = [string]$row.Index
+        $names[$idx] = [string]$row.Name
+        $result = Invoke-Mgr -Arguments @('control', '-v', $idx, 'launch') -Quiet
+        if ($result.Ok) {
+            Add-DeviceLog -Key 'LogRestartingDevice' -Arguments @($idx, [string]$row.Name)
+            $launched += $idx
+        } else {
+            Add-DeviceLog -Key 'LogRestartDeviceFailed' -Arguments @($idx, $result.Text)
+            $failed += ($idx + ": " + [string]$row.Name)
+        }
+    }
+    Set-Status (L 'LogRestartingAndroidDevices')
+    $pending = @($launched)
+    $running = @()
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    do {
+        $stillPending = @()
+        foreach ($idx in $pending) {
+            if (Test-InstanceRunning -Index $idx) {
+                $running += $idx
+                Add-DeviceLog -Key 'LogDeviceRunning' -Arguments @($idx, $names[$idx])
+            } else {
+                $stillPending += $idx
+            }
+        }
+        $pending = $stillPending
+        if ($pending.Count -gt 0) {
+            Start-Sleep -Seconds 2
+            Invoke-UiPump -Milliseconds 0
+        }
+    } while ($pending.Count -gt 0 -and (Get-Date) -le $deadline)
+    foreach ($idx in $pending) {
+        $failed += ($idx + ": " + $names[$idx])
+        Add-DeviceLog -Key 'LogDeviceNotStarted' -Arguments @($idx, $names[$idx])
+    }
+    $okCount = $running.Count
+    $totalCount = $items.Count
+    $summary = (L 'LogRestartVerification') -f $okCount, $totalCount
+    if ($failed.Count -gt 0) {
+        $summary += "`n`n" + (L 'LogNotRunning') + "`n" + ($failed -join "`n")
+    }
+    Add-DeviceLog -Text $summary
+    Set-Status $summary
+    return [pscustomobject]@{ OkCount = $okCount; TotalCount = $totalCount; Summary = $summary }
+}
+
 $ui.RepairButton.Add_Click({
         $i = Get-SelectedIndex; if (-not $i) { return }
         $sel = $ui.InstanceList.SelectedItem
@@ -6212,17 +6282,9 @@ $ui.RepairHelperButton.Add_Click({
                                         ("MuMu repair finished. Restart Android devices now?\n\n" + $names),
                                         'Repair MuMu', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
                                     if ($answer -eq [System.Windows.MessageBoxResult]::Yes) {
-                                        foreach ($r in $rows) {
-                                            $idx = [string]$r.Index
-                                            try {
-                                                Start-Process -FilePath $script:Mgr -ArgumentList ("control -v " + $idx + " launch") -WindowStyle Hidden | Out-Null
-                                                Add-DeviceLog -Text ("Restarting device " + $idx + ": " + [string]$r.Name)
-                                            } catch {
-                                                Add-DeviceLog -Text ("Failed to restart device " + $idx + ": " + $_.Exception.Message)
-                                            }
-                                        }
-                                        Set-Status 'Restarting Android devices...'
-                                        Start-Sleep -Milliseconds 500
+                                        $result = Invoke-RestartDevicesAfterRepair -Rows $rows
+                                        $icon = if ($result.OkCount -lt $result.TotalCount) { [System.Windows.MessageBoxImage]::Warning } else { [System.Windows.MessageBoxImage]::Information }
+                                        [System.Windows.MessageBox]::Show($result.Summary, 'Repair MuMu', [System.Windows.MessageBoxButton]::OK, $icon) | Out-Null
                                         try { Update-View } catch { Write-UiError ("post-restart refresh failed: " + $_.Exception.Message) }
                                     }
                                 }
