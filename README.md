@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.167 (24.12.2026)
+
+- UI: after MuMu repair helper closes, offer to restart Android devices (MuMu's own restart button only works after a real repair)
+
+**EN summary (v10.4.167):** UI: after MuMu repair helper closes, offer to restart Android devices (MuMu's own restart button only works after a real repair)
+
 ### v10.4.166 (24.12.2026)
 
 - UI: Repair MuMu button now shows helper path and Start-Process/UAC errors in log and MessageBox
@@ -1571,6 +1577,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.167 | 24.12.2026 | UI: after MuMu repair helper closes, offer to restart Android devices (MuMu's own restart button only works after a real repair) |
 | v10.4.166 | 24.12.2026 | UI: Repair MuMu button now shows helper path and Start-Process/UAC errors in log and MessageBox |
 | v10.4.165 | 24.12.2026 | UI: Repair MuMu log now says wait for the check or repair, and logs when the helper window closes |
 | v10.4.164 | 24.12.2026 | UI: Repair MuMu uses the localized global helper next to the active MuMuManager.exe (Russian UI instead of the Chinese Netease1 helper) |

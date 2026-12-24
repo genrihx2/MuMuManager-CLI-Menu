@@ -6195,13 +6195,39 @@ $ui.RepairHelperButton.Add_Click({
                     if (-not $hp) { $script:RepairHelperTimer.Stop(); return }
                     $alive = $false
                     try { $alive = [bool](Get-Process -Id $hp -ErrorAction SilentlyContinue) } catch { $alive = $false }
-                    if (-not $alive) {
-                        $script:RepairHelperTimer.Stop()
-                        $script:RepairHelperPid = 0
-                        Add-DeviceLog -Key 'LogRepairHelperClosed'
-                        Set-Status (L 'LogRepairHelperClosed')
-                        try { Update-View } catch { Write-UiError ("helper closed refresh failed: " + $_.Exception.Message) }
-                    }
+                                            if (-not $alive) {
+                            $script:RepairHelperTimer.Stop()
+                            $script:RepairHelperPid = 0
+                            Add-DeviceLog -Key 'LogRepairHelperClosed'
+                            Set-Status (L 'LogRepairHelperClosed')
+                            try { Update-View } catch { Write-UiError ("helper closed refresh failed: " + $_.Exception.Message) }
+                            # MuMu's own "Restart Android device" button only works after a
+                            # real repair. When nothing was repaired it does nothing, so
+                            # offer the same restart here, using MuMuManager.
+                            try {
+                                $rows = @(Get-Instances)
+                                if ($rows.Count -gt 0) {
+                                    $names = ($rows | ForEach-Object { "$($_.Index): $($_.Name)" }) -join ', '
+                                    $answer = [System.Windows.MessageBox]::Show(
+                                        ("MuMu repair finished. Restart Android devices now?\n\n" + $names),
+                                        'Repair MuMu', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
+                                    if ($answer -eq [System.Windows.MessageBoxResult]::Yes) {
+                                        foreach ($r in $rows) {
+                                            $idx = [string]$r.Index
+                                            try {
+                                                Start-Process -FilePath $script:Mgr -ArgumentList ("control -v " + $idx + " launch") -WindowStyle Hidden | Out-Null
+                                                Add-DeviceLog -Text ("Restarting device " + $idx + ": " + [string]$r.Name)
+                                            } catch {
+                                                Add-DeviceLog -Text ("Failed to restart device " + $idx + ": " + $_.Exception.Message)
+                                            }
+                                        }
+                                        Set-Status 'Restarting Android devices...'
+                                        Start-Sleep -Milliseconds 500
+                                        try { Update-View } catch { Write-UiError ("post-restart refresh failed: " + $_.Exception.Message) }
+                                    }
+                                }
+                            } catch { Write-UiError ("post-helper restart failed: " + $_.Exception.Message) }
+                        }
                 })
             }
             $script:RepairHelperTimer.Start()
