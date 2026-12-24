@@ -1620,9 +1620,10 @@ function Get-MuMuInstalls {
 
 function Get-MumuEnvironmentCheckerPath {
     # Locate the official MuMu repair helper (MuMuEnvironmentChecker.exe).
-    # The legacy Netease1\MuMu install is checked first, then the folder of the
-    # active MuMuManager.exe and the other common MuMu layouts. The helper
-    # needs administrator rights (UAC).
+    # The folder of the active MuMuManager.exe goes first: the overseas build
+    # in Netease\MuMuPlayer picks the system UI language, while the local
+    # Netease1\MuMu build always loads zh_hans. Then the other common MuMu
+    # layouts. The helper needs administrator rights (UAC).
     param([string]$ManagerPath = '')
     if (-not $ManagerPath) { $ManagerPath = if ($script:Mgr) { [string]$script:Mgr } else { '' } }
     $dirs = New-Object 'System.Collections.Generic.List[string]'
@@ -1632,10 +1633,6 @@ function Get-MumuEnvironmentCheckerPath {
         $Dir = $Dir.Trim('"').TrimEnd('\', '/')
         if (-not $dirs.Contains($Dir)) { $dirs.Add($Dir) }
     }
-    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
-        if (-not $base) { continue }
-        & $add (Join-Path $base 'Netease1\MuMu\nx_main')
-    }
     if ($ManagerPath) {
         $dir = Split-Path -Parent $ManagerPath
         & $add $dir
@@ -1643,7 +1640,7 @@ function Get-MumuEnvironmentCheckerPath {
     }
     foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
         if (-not $base) { continue }
-        foreach ($rel in @('Netease\MuMuPlayer\nx_main', 'Netease\MuMu\nx_main')) {
+        foreach ($rel in @('Netease\MuMuPlayer\nx_main', 'Netease\MuMu\nx_main', 'Netease1\MuMu\nx_main')) {
             & $add (Join-Path $base $rel)
         }
     }

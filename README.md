@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.164 (24.12.2026)
+
+- UI: Repair MuMu uses the localized global helper next to the active MuMuManager.exe (Russian UI instead of the Chinese Netease1 helper)
+
+**EN summary (v10.4.164):** UI: Repair MuMu uses the localized global helper next to the active MuMuManager.exe (Russian UI instead of the Chinese Netease1 helper)
+
 ### v10.4.163 (24.12.2026)
 
 - UI: Repair MuMu button now uses MuMuEnvironmentChecker.exe from Netease1\MuMu\nx_main first
@@ -1553,6 +1559,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.164 | 24.12.2026 | UI: Repair MuMu uses the localized global helper next to the active MuMuManager.exe (Russian UI instead of the Chinese Netease1 helper) |
 | v10.4.163 | 24.12.2026 | UI: Repair MuMu button now uses MuMuEnvironmentChecker.exe from Netease1\MuMu\nx_main first |
 | v10.4.162 | 24.12.2026 | UI: add Repair MuMu button that opens the official MuMuEnvironmentChecker.exe helper |
 | v10.4.161 | 24.12.2026 | UI: error_code 900 message now says the VM powered off and the device is not broken; press Start again |
