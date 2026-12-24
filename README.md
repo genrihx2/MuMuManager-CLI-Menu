@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.161 (24.12.2026)
+
+- UI: error_code 900 message now says the VM powered off and the device is not broken; press Start again
+
+**EN summary (v10.4.161):** UI: error_code 900 message now says the VM powered off and the device is not broken; press Start again
+
 ### v10.4.160 (24.12.2026)
 
 - UI: explain error_code 900 (VBoxC.dll crash on stop) and add Start again action
@@ -1535,6 +1541,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.161 | 24.12.2026 | UI: error_code 900 message now says the VM powered off and the device is not broken; press Start again |
 | v10.4.160 | 24.12.2026 | UI: explain error_code 900 (VBoxC.dll crash on stop) and add Start again action |
 | v10.4.159 | 23.12.2026 | Add GitHub proxy settings (gh-proxy.com, gh-proxy.org, ghfast.top) in UI and menu |
 | v10.4.158 | 23.12.2026 | Fix: guard step 16 optional-features query with try/catch so it cannot abort the run |

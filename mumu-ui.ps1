@@ -692,7 +692,7 @@ $script:LangStrings = @{
 
     BrokenLabel = 'Сломан'
     Relaunch = 'Запустить заново'
-    Crash900Label = 'Был сбой VBoxC.dll при остановке. Нажмите «Запустить заново».'
+    Crash900Label = 'MuMu сообщает ошибку 900 после остановки — это не поломка. Нажмите «Запустить заново».'
     FixEnvironment = 'Исправить среду'
     FixEnvironmentHint = 'Остановить службы VMware, выключить Hyper-V, VBS и целостность памяти, зарегистрировать VMM и проверить среду по статье MuMu. Нужны права администратора и перезагрузка.'
     ComRegister = 'Регистрация VMM'
@@ -823,7 +823,7 @@ $script:LangStrings = @{
 
     BrokenLabel = 'Broken'
     Relaunch = 'Start again'
-    Crash900Label = 'VBoxC.dll crashed on stop. Press "Start again".'
+    Crash900Label = 'MuMu reports error 900 after stop - this is not a broken device. Press "Start again".'
     FixEnvironment = 'Fix environment'
     FixEnvironmentHint = 'Stop VMware services, turn off Hyper-V, VBS and Memory integrity, register VMM and check the MuMu startup list. Needs administrator rights and a restart.'
     ComRegister = 'Register VMM'
