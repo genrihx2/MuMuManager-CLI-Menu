@@ -11,7 +11,7 @@ All operations run locally through the official `MuMuManager.exe`.
 
 ## Project Structure
 ```
-mumu-menu.ps1           # Main script (version lives in $scriptVer, line 52)
+mumu-menu.ps1           # Main script (version lives in $scriptVer, line 73)
 mumu-menu.cjs           # JavaScript engine (zero deps): --status/--list/--json, --start/--stop/--restart, --watch, --ps
 mumu-menu.cmd           # Double-click launcher: mumu-menu.ps1 with -ExecutionPolicy Bypass for that process only (repo-only, not in the deployed set)
 bootstrap-update.ps1    # Standalone updater/recovery path (ships inside every release ZIP)
@@ -22,9 +22,9 @@ SECURITY.md             # Security policy, threat model, endpoint table, Sigma F
 RELEASE-RUNBOOK.md      # Release pipeline runbook + Release guard + CDN sync docs
 ISSUE-DRAFT.md          # Historical roadmap / issue draft
 .version                # Install marker, not the reported version: the menu reads it and
-                        # aligns it to $scriptVer (BOM-less, e.g. v1.22.29)
+                        # aligns it to $scriptVer (BOM-less, e.g. v10.4.170)
 tests/
-  mumu-menu.Tests.ps1   # Pester suite (150+ tests; the repo-file-dependent test is tagged RepoFiles)
+  mumu-menu.Tests.ps1   # Pester suite (650+ tests; the repo-file-dependent test is tagged RepoFiles)
   run-pester.ps1        # Test runner
   test-bootstrap-update.ps1
   test-changelog-sync.ps1  # relnotes = .version = scriptVer = package.json/lockfile + README table sync
@@ -179,13 +179,13 @@ other operation over to `mumu-menu.ps1`, which stays the reference implementatio
 
 ### Sanity run on a live install (repo-vs-install drift check)
 - Reproduces the CI deployed-layout leg against a REAL release ZIP; expected result on both
-  engines: **172 Passed / 0 Failed / NotRun 1** (the RepoFiles-tagged BOM test is excluded -
+  engines: all tests pass (0 failed) (the RepoFiles-tagged BOM test is excluded -
   an install never carries relnotes.md/RELEASE-RUNBOOK.md/update-readme.ps1). A red run on a
   healthy install means a test silently needs a repo-only file: tag it `RepoFiles`.
 
 ```powershell
 # 1. Download the release ZIP + sidecar and verify the hash
-$tag = 'v1.22.45'   # <- the tag to sanity-check
+$tag = 'v10.4.170'   # <- the tag to sanity-check
 $dir = "$env:TEMP\menu-sanity"; New-Item -ItemType Directory -Path $dir -Force | Out-Null
 curl.exe -sL -o "$dir\release.zip" "https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/download/$tag/MuMuManager-CLI-Menu-$tag.zip"
 curl.exe -sL -o "$dir\release.zip.sha256" "https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/download/$tag/MuMuManager-CLI-Menu-$tag.zip.sha256"
