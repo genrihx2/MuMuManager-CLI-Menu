@@ -583,6 +583,9 @@ function Invoke-ComRegisterElevated {
     Write-Host ''
     if ($failed -gt 0) { Write-Host ("comregister.cmd failed in {0} of {1} folder(s)." -f $failed, $regPaths.Count) }
     else { Write-Host 'comregister.cmd done for all folders.' }
+    Write-Host ''
+    Write-Host 'MuMuPlayer was closed for the registration. Instances may now report error 900 (VBoxC crash on stop) - this is NOT a broken device.'
+    Write-Host 'In the main window, select each affected instance and press "Start again" (Запустить заново).'
     $null = Read-Host 'Press Enter to close'
 }
 
@@ -7815,15 +7818,28 @@ $ui.RepairHelperButton.Add_Click({
 
 $ui.ComRegisterButton.Add_Click({
         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-        try {
-            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -ComRegister' -f $PSCommandPath
-            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
-            Add-DeviceLog -Key 'LogComRegisterStarted'
-            Set-Status 'Окно регистрации VMM открыто — ответьте на запрос прав администратора'
-        } catch {
-            Add-DeviceLog -Key 'LogComRegisterCancelled' -Arguments @($_.Exception.Message)
-            Set-Status 'Регистрация VMM не запущена — см. лог'
+        $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -ComRegister' -f $PSCommandPath
+        Add-DeviceLog -Key 'LogComRegisterStarted'
+        Set-Status 'Запускаю регистрацию VMM (подтвердите права администратора)...'
+        $ui.ComRegisterButton.IsEnabled = $false
+        $body = {
+            param($exe, $argLine)
+            $proc = Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs -PassThru
+            $null = $proc.Handle
+            $deadline = (Get-Date).AddSeconds(600)
+            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+            if (-not $proc.HasExited) { try { $proc.Kill() } catch { $null = $_ } }
+            $proc.WaitForExit()
+            [pscustomobject]@{ ExitCode = $proc.ExitCode }
         }
+        $done = {
+            param($r)
+            $ui.ComRegisterButton.IsEnabled = $true
+            try { Update-View } catch { $null = $_ }
+            Set-Status 'Регистрация VMM завершена. Если инстансы показывают ошибку 900 — нажмите «Запустить заново».'
+        }.GetNewClosure()
+        $fail = { param($m) $ui.ComRegisterButton.IsEnabled = $true; Add-DeviceLog -Key 'LogComRegisterCancelled' -Arguments @($m); Set-Status 'Регистрация VMM не запущена — см. лог' }.GetNewClosure()
+        Start-UiBackgroundJob -Body $body -Arguments @($exe, $argLine) -OnComplete $done -OnFail $fail
     })
 
 $ui.CliButton.Add_Click({
