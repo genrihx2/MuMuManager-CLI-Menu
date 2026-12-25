@@ -870,6 +870,48 @@ $script:LangStrings = @{
     DiagHostsValueFound = 'записи api.github.com: {0}'
     DiagLowPerfOne = 'Низкие настройки производительности: рекомендуется «Средняя» ({0} ядра, {1} ГБ)'
     DiagLowPerfMany = 'Низкие настройки производительности: устройств {0} — рекомендуется «Средняя» ({1} ядра, {2} ГБ)'
+    DiagNetworkTitle = 'Сетевая информация'
+    DiagSettingsTitle = 'Настройки эмулятора'
+    DiagSettingsTitleDev = 'Настройки эмулятора (устройство {0})'
+    DiagOtherTitle = 'Другая информация'
+    DiagPcTitle = 'Конфигурация компьютера'
+    DiagRowDnsPc = 'DNS компьютера'
+    DiagRowDnsMuMu = 'DNS MuMu'
+    DiagRowRomMac = 'MAC-адрес ROM'
+    DiagRowAdbPorts = 'Порт отладки ADB'
+    DiagSetRenderer = 'Графический рендерер'
+    DiagSetPerf = 'Настройки производительности'
+    DiagSetResolution = 'Разрешение'
+    DiagSetDevice = 'Модель устройства'
+    DiagSetGpu = 'Модель GPU'
+    DiagSetBridge = 'Сетевой мост'
+    DiagSetBackground = 'Оставаться активным в фоне'
+    DiagSetRoot = 'Root'
+    DiagPerfValue = 'Ядер: {0}, память: {1} ГБ'
+    DiagOtherVersion = 'Другая информация о версии'
+    DiagRowManufacturer = 'Производитель'
+    DiagManufacturerValue = 'NetEase'
+    DiagPcBoard = 'Модель материнской платы'
+    DiagPcCpu = 'CPU'
+    DiagPcOs = 'Версия системы'
+    DiagPcGpuStatus = 'Графический драйвер'
+    DiagPcGpuOk = 'Нормально'
+    DiagPcGpuError = 'Ошибка (код {0})'
+    DiagPcGpuDriver = 'Модель графического драйвера'
+    DiagPcGpus = 'Все видеокарты'
+    DiagPcGpuCurrent = 'Текущая видеокарта'
+    DiagPcRam = 'Свободно/всего памяти'
+    DiagRamValue = '{0} / {1} ГБ'
+    DiagOn = 'Включено'
+    DiagOff = 'Отключено'
+    DiagRowHyperV = 'Hyper-V'
+    DiagRowAdmin = 'Запуск от имени администратора'
+    DiagRowDirectX = 'DirectX 11 установлен'
+    DiagRowFirewall = 'Брандмауэр'
+    DiagYes = 'Да'
+    DiagNo = 'Нет'
+    DiagFirewallOn = 'Включено (рекомендуется отключить)'
+    DiagFirewallOff = 'Отключено'
     LogRaw = '{0}'
   }
   en = @{
@@ -1072,6 +1114,48 @@ $script:LangStrings = @{
     DiagHostsValueFound = 'api.github.com entries: {0}'
     DiagLowPerfOne = 'Low performance settings: "Medium" recommended ({0} cores, {1} GB)'
     DiagLowPerfMany = 'Low performance settings: {0} devices — "Medium" recommended ({1} cores, {2} GB)'
+    DiagNetworkTitle = 'Network information'
+    DiagSettingsTitle = 'Emulator settings'
+    DiagSettingsTitleDev = 'Emulator settings (device {0})'
+    DiagOtherTitle = 'Other information'
+    DiagPcTitle = 'Computer configuration'
+    DiagRowDnsPc = 'Computer DNS'
+    DiagRowDnsMuMu = 'MuMu DNS'
+    DiagRowRomMac = 'ROM MAC address'
+    DiagRowAdbPorts = 'ADB debug port'
+    DiagSetRenderer = 'Graphics renderer'
+    DiagSetPerf = 'Performance settings'
+    DiagSetResolution = 'Resolution'
+    DiagSetDevice = 'Device model'
+    DiagSetGpu = 'GPU model'
+    DiagSetBridge = 'Network bridge'
+    DiagSetBackground = 'Stay active in background'
+    DiagSetRoot = 'Root'
+    DiagPerfValue = 'Cores: {0}, RAM: {1} GB'
+    DiagOtherVersion = 'Other version information'
+    DiagRowManufacturer = 'Manufacturer'
+    DiagManufacturerValue = 'NetEase'
+    DiagPcBoard = 'Motherboard model'
+    DiagPcCpu = 'CPU'
+    DiagPcOs = 'System version'
+    DiagPcGpuStatus = 'Graphics driver'
+    DiagPcGpuOk = 'Normal'
+    DiagPcGpuError = 'Error (code {0})'
+    DiagPcGpuDriver = 'Graphics driver version'
+    DiagPcGpus = 'All video cards'
+    DiagPcGpuCurrent = 'Current video card'
+    DiagPcRam = 'Free/total memory'
+    DiagRamValue = '{0} / {1} GB'
+    DiagOn = 'Enabled'
+    DiagOff = 'Disabled'
+    DiagRowHyperV = 'Hyper-V'
+    DiagRowAdmin = 'Running as administrator'
+    DiagRowDirectX = 'DirectX 11 installed'
+    DiagRowFirewall = 'Firewall'
+    DiagYes = 'Yes'
+    DiagNo = 'No'
+    DiagFirewallOn = 'Enabled (recommended to disable)'
+    DiagFirewallOff = 'Disabled'
     LogRaw = '{0}'
   }
 }
@@ -5619,6 +5703,8 @@ function Show-DiagnosticsWindow {
     # in the hosts file.
     $minVersion = [version]'4.0.0.3179'
     $mgrPath = [string]$script:Mgr
+    $selectedIndex = ''
+    try { if ($ui -and $ui.InstanceList -and $ui.InstanceList.SelectedItem) { $selectedIndex = [string]$ui.InstanceList.SelectedItem.Index } } catch { $selectedIndex = '' }
     # Localized strings and brushes are captured before the closures: inside a
     # GetNewClosure() block $script: does not point at the script scope.
     $diag = @{
@@ -5688,6 +5774,48 @@ function Show-DiagnosticsWindow {
         HostsValueFound = L 'DiagHostsValueFound'
         LowPerfOne = L 'DiagLowPerfOne'
         LowPerfMany = L 'DiagLowPerfMany'
+        NetworkTitle = L 'DiagNetworkTitle'
+        SettingsTitle = L 'DiagSettingsTitle'
+        SettingsTitleDev = L 'DiagSettingsTitleDev'
+        OtherTitle = L 'DiagOtherTitle'
+        PcTitle = L 'DiagPcTitle'
+        RowDnsPc = L 'DiagRowDnsPc'
+        RowDnsMuMu = L 'DiagRowDnsMuMu'
+        RowRomMac = L 'DiagRowRomMac'
+        RowAdbPorts = L 'DiagRowAdbPorts'
+        SetRenderer = L 'DiagSetRenderer'
+        SetPerf = L 'DiagSetPerf'
+        SetResolution = L 'DiagSetResolution'
+        SetDevice = L 'DiagSetDevice'
+        SetGpu = L 'DiagSetGpu'
+        SetBridge = L 'DiagSetBridge'
+        SetBackground = L 'DiagSetBackground'
+        SetRoot = L 'DiagSetRoot'
+        PerfValue = L 'DiagPerfValue'
+        OtherVersion = L 'DiagOtherVersion'
+        RowManufacturer = L 'DiagRowManufacturer'
+        ManufacturerValue = L 'DiagManufacturerValue'
+        PcBoard = L 'DiagPcBoard'
+        PcCpu = L 'DiagPcCpu'
+        PcOs = L 'DiagPcOs'
+        PcGpuStatus = L 'DiagPcGpuStatus'
+        PcGpuOk = L 'DiagPcGpuOk'
+        PcGpuError = L 'DiagPcGpuError'
+        PcGpuDriver = L 'DiagPcGpuDriver'
+        PcGpus = L 'DiagPcGpus'
+        PcGpuCurrent = L 'DiagPcGpuCurrent'
+        PcRam = L 'DiagPcRam'
+        RamValue = L 'DiagRamValue'
+        On = L 'DiagOn'
+        Off = L 'DiagOff'
+        RowHyperV = L 'DiagRowHyperV'
+        RowAdmin = L 'DiagRowAdmin'
+        RowDirectX = L 'DiagRowDirectX'
+        RowFirewall = L 'DiagRowFirewall'
+        Yes = L 'DiagYes'
+        No = L 'DiagNo'
+        FirewallOn = L 'DiagFirewallOn'
+        FirewallOff = L 'DiagFirewallOff'
     }
     $diagBrushes = @{
         Ok = (Get-Brush '#5BE39B')
@@ -5835,6 +5963,74 @@ function Show-DiagnosticsWindow {
               <StackPanel x:Name="DiagBasicRows" Margin="14,2,14,4"/>
             </StackPanel>
           </Border>
+          <Border Background="#25262B" CornerRadius="10" Margin="0,0,0,12">
+            <StackPanel>
+              <ToggleButton x:Name="DiagNetworkToggle" Style="{StaticResource CardToggle}" IsChecked="True">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="⇄" FontFamily="Segoe UI Symbol" FontSize="14" Foreground="#C9CAD3" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagNetworkTitle" Grid.Column="1" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagNetworkChevron" Grid.Column="2" Text="▲" FontFamily="Segoe UI Symbol" FontSize="9" Foreground="#B0B0B0" VerticalAlignment="Center"/>
+                </Grid>
+              </ToggleButton>
+              <StackPanel x:Name="DiagNetworkRows" Margin="14,2,14,4"/>
+            </StackPanel>
+          </Border>
+          <Border Background="#25262B" CornerRadius="10" Margin="0,0,0,12">
+            <StackPanel>
+              <ToggleButton x:Name="DiagSettingsToggle" Style="{StaticResource CardToggle}" IsChecked="True">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="⚙" FontFamily="Segoe UI Symbol" FontSize="14" Foreground="#C9CAD3" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagSettingsTitle" Grid.Column="1" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagSettingsChevron" Grid.Column="2" Text="▲" FontFamily="Segoe UI Symbol" FontSize="9" Foreground="#B0B0B0" VerticalAlignment="Center"/>
+                </Grid>
+              </ToggleButton>
+              <StackPanel x:Name="DiagSettingsRows" Margin="14,2,14,4"/>
+            </StackPanel>
+          </Border>
+          <Border Background="#25262B" CornerRadius="10" Margin="0,0,0,12">
+            <StackPanel>
+              <ToggleButton x:Name="DiagOtherToggle" Style="{StaticResource CardToggle}" IsChecked="True">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="ⓘ" FontFamily="Segoe UI Symbol" FontSize="14" Foreground="#C9CAD3" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagOtherTitle" Grid.Column="1" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagOtherChevron" Grid.Column="2" Text="▲" FontFamily="Segoe UI Symbol" FontSize="9" Foreground="#B0B0B0" VerticalAlignment="Center"/>
+                </Grid>
+              </ToggleButton>
+              <StackPanel x:Name="DiagOtherRows" Margin="14,2,14,4"/>
+            </StackPanel>
+          </Border>
+          <Border Background="#25262B" CornerRadius="10" Margin="0,0,0,12">
+            <StackPanel>
+              <ToggleButton x:Name="DiagPcToggle" Style="{StaticResource CardToggle}" IsChecked="True">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="▥" FontFamily="Segoe UI Symbol" FontSize="14" Foreground="#C9CAD3" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagPcTitle" Grid.Column="1" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagPcChevron" Grid.Column="2" Text="▲" FontFamily="Segoe UI Symbol" FontSize="9" Foreground="#B0B0B0" VerticalAlignment="Center"/>
+                </Grid>
+              </ToggleButton>
+              <StackPanel x:Name="DiagPcRows" Margin="14,2,14,4"/>
+            </StackPanel>
+          </Border>
           <Border Background="#25262B" CornerRadius="10">
             <StackPanel>
               <ToggleButton x:Name="DiagRuntimeToggle" Style="{StaticResource CardToggle}" IsChecked="True">
@@ -5870,6 +6066,10 @@ function Show-DiagnosticsWindow {
     $dlg.FindName('DiagCopyBtn').Content = $diag.Copy
     $dlg.FindName('DiagExportBtn').Content = $diag.Export
     $dlg.FindName('DiagBasicTitle').Text = $diag.BasicTitle
+    $dlg.FindName('DiagNetworkTitle').Text = $diag.NetworkTitle
+    $dlg.FindName('DiagSettingsTitle').Text = $diag.SettingsTitle
+    $dlg.FindName('DiagOtherTitle').Text = $diag.OtherTitle
+    $dlg.FindName('DiagPcTitle').Text = $diag.PcTitle
     $dlg.FindName('DiagRuntimeTitle').Text = $diag.RuntimeTitle
     $dlg.FindName('DiagBadgeMark').Text = '…'
     $state = @{ Closed = $false; Report = '' }
@@ -5895,6 +6095,10 @@ function Show-DiagnosticsWindow {
         return $val
     }
     $basicPanel = $dlg.FindName('DiagBasicRows')
+    $networkPanel = $dlg.FindName('DiagNetworkRows')
+    $settingsPanel = $dlg.FindName('DiagSettingsRows')
+    $otherPanel = $dlg.FindName('DiagOtherRows')
+    $pcPanel = $dlg.FindName('DiagPcRows')
     $runtimePanel = $dlg.FindName('DiagRuntimeRows')
     $diagValues = @{}
     $diagValues.Path = & $makeRow $basicPanel $diag.RowPath $(if ($mgrPath) { $mgrPath } else { $diag.NotFound })
@@ -5903,13 +6107,39 @@ function Show-DiagnosticsWindow {
     $diagValues.Android = & $makeRow $basicPanel $diag.RowAndroid $diag.Checking
     $diagValues.Disk = & $makeRow $basicPanel $diag.RowDisk $diag.Checking
     $diagValues.Logs = & $makeRow $basicPanel $diag.RowLogs $diag.Checking
+    $diagValues.NetDnsPc = & $makeRow $networkPanel $diag.RowDnsPc $diag.Checking
+    $diagValues.NetDnsMuMu = & $makeRow $networkPanel $diag.RowDnsMuMu $diag.Checking
+    $diagValues.NetMac = & $makeRow $networkPanel $diag.RowRomMac $diag.Checking
+    $diagValues.NetAdbPorts = & $makeRow $networkPanel $diag.RowAdbPorts $diag.Checking
+    $diagValues.SetRenderer = & $makeRow $settingsPanel $diag.SetRenderer $diag.Checking
+    $diagValues.SetPerf = & $makeRow $settingsPanel $diag.SetPerf $diag.Checking
+    $diagValues.SetResolution = & $makeRow $settingsPanel $diag.SetResolution $diag.Checking
+    $diagValues.SetDevice = & $makeRow $settingsPanel $diag.SetDevice $diag.Checking
+    $diagValues.SetGpu = & $makeRow $settingsPanel $diag.SetGpu $diag.Checking
+    $diagValues.SetBridge = & $makeRow $settingsPanel $diag.SetBridge $diag.Checking
+    $diagValues.SetBackground = & $makeRow $settingsPanel $diag.SetBackground $diag.Checking
+    $diagValues.SetRoot = & $makeRow $settingsPanel $diag.SetRoot $diag.Checking
+    $diagValues.OtherVersion = & $makeRow $otherPanel $diag.OtherVersion $diag.Checking
+    $diagValues.Manufacturer = & $makeRow $otherPanel $diag.RowManufacturer $diag.Checking
+    $diagValues.PcBoard = & $makeRow $pcPanel $diag.PcBoard $diag.Checking
+    $diagValues.PcCpu = & $makeRow $pcPanel $diag.PcCpu $diag.Checking
+    $diagValues.PcOs = & $makeRow $pcPanel $diag.PcOs $diag.Checking
+    $diagValues.PcGpuStatus = & $makeRow $pcPanel $diag.PcGpuStatus $diag.Checking
+    $diagValues.PcGpuDriver = & $makeRow $pcPanel $diag.PcGpuDriver $diag.Checking
+    $diagValues.PcGpus = & $makeRow $pcPanel $diag.PcGpus $diag.Checking
+    $diagValues.PcGpuCurrent = & $makeRow $pcPanel $diag.PcGpuCurrent $diag.Checking
+    $diagValues.PcRam = & $makeRow $pcPanel $diag.PcRam $diag.Checking
     $diagValues.Vt = & $makeRow $runtimePanel $diag.RowVt $diag.Checking
     $diagValues.Engines = & $makeRow $runtimePanel $diag.RowEngines $diag.Checking
     $diagValues.Adb = & $makeRow $runtimePanel $diag.RowAdb $diag.Checking
     $diagValues.Devices = & $makeRow $runtimePanel $diag.RowDevices $diag.Checking
     $diagValues.Hosts = & $makeRow $runtimePanel $diag.RowHosts $diag.Checking
+    $diagValues.HyperV = & $makeRow $runtimePanel $diag.RowHyperV $diag.Checking
+    $diagValues.Admin = & $makeRow $runtimePanel $diag.RowAdmin $diag.Checking
+    $diagValues.DirectX = & $makeRow $runtimePanel $diag.RowDirectX $diag.Checking
+    $diagValues.Firewall = & $makeRow $runtimePanel $diag.RowFirewall $diag.Checking
 
-    foreach ($pair in @(@('DiagBasicToggle', 'DiagBasicRows', 'DiagBasicChevron'), @('DiagRuntimeToggle', 'DiagRuntimeRows', 'DiagRuntimeChevron'))) {
+    foreach ($pair in @(@('DiagBasicToggle', 'DiagBasicRows', 'DiagBasicChevron'), @('DiagNetworkToggle', 'DiagNetworkRows', 'DiagNetworkChevron'), @('DiagSettingsToggle', 'DiagSettingsRows', 'DiagSettingsChevron'), @('DiagOtherToggle', 'DiagOtherRows', 'DiagOtherChevron'), @('DiagPcToggle', 'DiagPcRows', 'DiagPcChevron'), @('DiagRuntimeToggle', 'DiagRuntimeRows', 'DiagRuntimeChevron'))) {
         $toggle = $dlg.FindName($pair[0])
         $panel = $dlg.FindName($pair[1])
         $chevron = $dlg.FindName($pair[2])
@@ -5954,15 +6184,28 @@ function Show-DiagnosticsWindow {
     }.GetNewClosure())
 
     $body = {
-        param($mgr)
+        param($mgr, $targetIndex)
         $res = [pscustomobject]@{
             Exists = $false; Version = ''; ProgramVersion = ''; AndroidVersions = ''
             InstanceCount = 0; RunningCount = 0; BrokenCount = 0; NeedsRelaunchCount = 0
             Engines = ''; Adb = ''; LogsPath = ''; Vt = ''
             LowPerfCount = 0; RecCpu = 0; RecMem = 0
             FreeKnown = $false; FreeGb = 0; DiskTotalGb = 0; HostsEntries = 0; Notes = ''
+            NetDnsPc = ''; NetDnsMuMu = ''; NetMac = ''; NetAdbPorts = ''
+            HasSettings = $false; TargetIndex = ''; SetRenderer = ''; SetCpu = ''; SetMem = ''
+            SetResolution = ''; SetDevice = ''; SetGpu = ''; SetBridge = ''; SetBackground = ''; SetRoot = ''
+            VmVersion = ''; HypervisorVersion = ''
+            PcBoard = ''; PcCpu = ''; PcOs = ''; PcGpuOk = $false; PcGpuError = ''; PcGpuDriver = ''
+            PcGpus = ''; PcGpuCurrent = ''
+            RamKnown = $false; RamFreeGb = 0; RamTotalGb = 0
+            HyperVState = 'unknown'; IsAdmin = $false; DirectX11 = $false; FirewallState = 'unknown'
         }
         $notes = @()
+        $jsonVal = {
+            param([string]$text, [string]$key)
+            if ($text -match ('"' + [regex]::Escape($key) + '"\s*:\s*"([^"]*)"')) { return $Matches[1] }
+            return ''
+        }
         # Free space, runtime virtualization and hosts are checked even when
         # MuMu is not installed.
         try {
@@ -5998,6 +6241,88 @@ function Show-DiagnosticsWindow {
                 if ($fw -eq $true) { $res.Vt = 'on' } elseif ($fw -eq $false) { $res.Vt = 'off' } else { $res.Vt = 'unknown' }
             }
         } catch { $notes += ("vt check failed: " + $_.Exception.Message) }
+        # Network, computer configuration and runtime checks work even when
+        # MuMu is not installed.
+        try {
+            $dns = @()
+            try {
+                $dns = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { $_.ServerAddresses } | Where-Object { $_ } | Sort-Object -Unique)
+            } catch {
+                foreach ($line in @(& netsh interface ipv4 show dnsservers 2>$null)) {
+                    if ([string]$line -match '^\s*(\d+\.\d+\.\d+\.\d+)\s*$') { $dns += $Matches[1] }
+                }
+                $dns = @($dns | Sort-Object -Unique)
+            }
+            if ($dns.Count -gt 0) {
+                $res.NetDnsPc = ($dns -join ', ')
+                $res.NetDnsMuMu = $res.NetDnsPc
+            }
+        } catch { $notes += ("dns check failed: " + $_.Exception.Message) }
+        try {
+            $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+            if ($os) {
+                $freeKb = 0.0; $totalKb = 0.0
+                try { $freeKb = [double]$os.FreePhysicalMemory } catch { $freeKb = 0.0 }
+                try { $totalKb = [double]$os.TotalVisibleMemorySize } catch { $totalKb = 0.0 }
+                if ($totalKb -gt 0) {
+                    $res.RamKnown = $true
+                    $res.RamFreeGb = [Math]::Round($freeKb / 1MB, 1)
+                    $res.RamTotalGb = [Math]::Round($totalKb / 1MB, 1)
+                }
+                if ($os.Caption) {
+                    $cap = ([string]$os.Caption).Trim() -replace '^(?i:Майкрософт|Microsoft)\s+', ''
+                    $bits = if ([Environment]::Is64BitOperatingSystem) { '64-bit' } else { '32-bit' }
+                    $res.PcOs = ($cap + ' ' + $bits + ' Kernel ' + ([string]$os.Version)).Trim()
+                }
+            }
+        } catch { $notes += ("os info failed: " + $_.Exception.Message) }
+        try {
+            $bb = Get-CimInstance -ClassName Win32_BaseBoard -ErrorAction Stop
+            if ($bb -and ($bb.Manufacturer -or $bb.Product)) {
+                $res.PcBoard = ("Manufacturer: {0} Product: {1}" -f ([string]$bb.Manufacturer).Trim(), ([string]$bb.Product).Trim())
+            }
+        } catch { $notes += ("board info failed: " + $_.Exception.Message) }
+        try {
+            $cpuInfo = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop) | Select-Object -First 1
+            if ($cpuInfo -and $cpuInfo.Name) { $res.PcCpu = ([string]$cpuInfo.Name).Trim() }
+        } catch { $notes += ("cpu info failed: " + $_.Exception.Message) }
+        try {
+            $allGpus = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop)
+            $realGpus = @($allGpus | Where-Object { $_.Name -and $_.Name -notmatch '(?i)Virtual Display' })
+            $res.PcGpus = (@($realGpus | ForEach-Object { ([string]$_.Name).Trim() } | Where-Object { $_ }) -join ', ')
+            $currentGpu = @($realGpus | Where-Object { $_.Name -match '(?i)NVIDIA|GeForce|Radeon|Intel|Arc' } | Select-Object -First 1)
+            if (-not $currentGpu) { $currentGpu = @($realGpus | Where-Object { $_.Name -notmatch 'Basic' } | Select-Object -First 1) }
+            if (-not $currentGpu) { $currentGpu = @($allGpus | Select-Object -First 1) }
+            foreach ($gpu in $currentGpu) {
+                $res.PcGpuCurrent = ([string]$gpu.Name).Trim()
+                $gpuErr = 0
+                try { if ($null -ne $gpu.ConfigManagerErrorCode) { $gpuErr = [int]$gpu.ConfigManagerErrorCode } } catch { $gpuErr = 0 }
+                if ($gpuErr -ne 0) { $res.PcGpuError = [string]$gpuErr } else { $res.PcGpuOk = $true }
+                $dv = ''
+                if ($gpu.DriverVersion) { $dv = ([string]$gpu.DriverVersion).Trim() }
+                $dt = ''
+                try { if ($gpu.DriverDate) { $dt = ([datetime]$gpu.DriverDate).ToString('yyyyMMdd') } } catch { $dt = '' }
+                if ($dv -and $dt) { $res.PcGpuDriver = ($dv + ' (' + $dt + ')') } elseif ($dv) { $res.PcGpuDriver = $dv }
+                break
+            }
+        } catch { $notes += ("gpu info failed: " + $_.Exception.Message) }
+        try {
+            $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+            $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+            $res.IsAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        } catch { $notes += ("admin check failed: " + $_.Exception.Message) }
+        try {
+            $res.DirectX11 = Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\d3d11.dll') -PathType Leaf
+        } catch { $notes += ("directx check failed: " + $_.Exception.Message) }
+        try {
+            $res.HyperVState = 'off'
+            $opt = Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='Microsoft-Hyper-V-All'" -ErrorAction Stop
+            if ($opt -and [int]$opt.InstallState -eq 1) { $res.HyperVState = 'on' }
+        } catch { $res.HyperVState = 'unknown'; $notes += ("hyperv check failed: " + $_.Exception.Message) }
+        try {
+            $profiles = @(Get-NetFirewallProfile -ErrorAction Stop)
+            if (@($profiles | Where-Object { $_.Enabled }).Count -gt 0) { $res.FirewallState = 'on' } else { $res.FirewallState = 'off' }
+        } catch { $res.FirewallState = 'unknown'; $notes += ("firewall check failed: " + $_.Exception.Message) }
         if (-not $mgr -or -not (Test-Path -LiteralPath $mgr -PathType Leaf)) { $res.Notes = ($notes -join '; '); return $res }
         $res.Exists = $true
         $mgrDir = Split-Path -Parent $mgr
@@ -6016,6 +6341,7 @@ function Show-DiagnosticsWindow {
                 $info = $infoText | ConvertFrom-Json
                 $androidVers = @()
                 $instanceKeys = @()
+                $adbPorts = @()
                 foreach ($k in @($info.PSObject.Properties.Name)) {
                     $res.InstanceCount++
                     $instanceKeys += [string]$k
@@ -6023,6 +6349,7 @@ function Show-DiagnosticsWindow {
                     if (-not $inst) { continue }
                     $props = @($inst.PSObject.Properties.Name)
                     if ($props -contains 'android_version' -and $inst.android_version) { $androidVers += [string]$inst.android_version }
+                    if ($props -contains 'adb_port' -and $inst.adb_port) { $adbPorts += [string]$inst.adb_port }
                     $st = ''
                     if ($props -contains 'player_state' -and $inst.player_state) { $st = [string]$inst.player_state }
                     elseif ($props -contains 'is_android_started' -and $inst.is_android_started -eq $true) { $st = 'running' }
@@ -6038,6 +6365,10 @@ function Show-DiagnosticsWindow {
                     elseif ($errCode -ne 0 -or $launchCode -ne 0 -or $hasLaunchMsg -or ($st -match '(?i)error|crash|abnormal|fail')) { $res.BrokenCount++ }
                 }
                 $res.AndroidVersions = (@($androidVers | Sort-Object -Unique) -join ', ')
+                $targetKey = ''
+                if ($targetIndex -and ($instanceKeys -contains [string]$targetIndex)) { $targetKey = [string]$targetIndex }
+                elseif ($instanceKeys.Count -gt 0) { $targetKey = [string]$instanceKeys[0] }
+                $res.TargetIndex = $targetKey
                 # Performance optimisation check, like MuMu's own diagnostics page:
                 # an instance below the recommended CPU/RAM (best preset) gets a
                 # recommendation to switch to "Medium" (4 cores, 6 GB).
@@ -6063,8 +6394,37 @@ function Show-DiagnosticsWindow {
                             if ($res.RecCpu -le 0 -or $recCpu -gt $res.RecCpu) { $res.RecCpu = $recCpu }
                             if ($res.RecMem -le 0 -or $recMem -gt $res.RecMem) { $res.RecMem = $recMem }
                         }
+                        if ($targetKey -and ([string]$ik -eq $targetKey)) {
+                            $res.HasSettings = $true
+                            $rm = & $jsonVal $setText 'renderer_mode'
+                            if ($rm -match '(?i)^vk|vulkan') { $res.SetRenderer = 'Vulkan' }
+                            elseif ($rm -match '(?i)^dx|d3d|direct') { $res.SetRenderer = 'DirectX' }
+                            elseif ($rm) { $res.SetRenderer = $rm }
+                            $inv = [System.Globalization.CultureInfo]::InvariantCulture
+                            if ($cpu -gt 0) { $res.SetCpu = [string]::Format($inv, '{0:0.#}', $cpu) }
+                            if ($mem -gt 0) { $res.SetMem = [string]::Format($inv, '{0:0.#}', $mem) }
+                            $rw = & $jsonVal $setText 'resolution_width'
+                            $rh = & $jsonVal $setText 'resolution_height'
+                            try {
+                                $rwn = [int][double]::Parse($rw, $inv)
+                                $rhn = [int][double]::Parse($rh, $inv)
+                                if ($rwn -gt 0 -and $rhn -gt 0) { $res.SetResolution = ('{0} × {1}' -f $rwn, $rhn) }
+                            } catch { $res.SetResolution = '' }
+                            $brand = (& $jsonVal $setText 'phone_brand').Trim()
+                            $model = (& $jsonVal $setText 'phone_model').Trim()
+                            $res.SetDevice = (($brand + ' ' + $model).Trim())
+                            $gpuMode = & $jsonVal $setText 'gpu_mode'
+                            $gpuName = ''
+                            if ($gpuMode) { $gpuName = & $jsonVal $setText ('gpu_model.' + $gpuMode) }
+                            if (-not $gpuName) { $gpuName = & $jsonVal $setText 'gpu_model.custom' }
+                            $res.SetGpu = $gpuName
+                            $res.SetBridge = if ((& $jsonVal $setText 'net_bridge_open') -match '^(?i:true|1)$') { 'on' } else { 'off' }
+                            $res.SetBackground = if ((& $jsonVal $setText 'app_keptlive') -match '^(?i:true|1)$') { 'on' } else { 'off' }
+                            $res.SetRoot = if ((& $jsonVal $setText 'root_permission') -match '^(?i:true|1)$') { 'on' } else { 'off' }
+                        }
                     } catch { $notes += ("performance read failed: " + $_.Exception.Message) }
                 }
+                $res.NetAdbPorts = (@($adbPorts | Sort-Object -Unique) -join ', ')
             } catch { $notes += ("info parse failed: " + $_.Exception.Message) }
         } catch { $notes += ("info call failed: " + $_.Exception.Message) }
         try {
@@ -6084,6 +6444,57 @@ function Show-DiagnosticsWindow {
                 if ($playerDir) { $res.LogsPath = (Join-Path $playerDir.FullName 'logs') + '\' }
             }
         } catch { $notes += ("log path scan failed: " + $_.Exception.Message) }
+        # Network details from the VM folders: ADB host ports of all devices,
+        # the ROM MAC address and the VM version of the target device.
+        try {
+            $vmsRoot2 = Join-Path (Split-Path -Parent $mgrDir) 'vms'
+            if (Test-Path -LiteralPath $vmsRoot2 -PathType Container) {
+                $ports = @()
+                foreach ($d in @(Get-ChildItem -LiteralPath $vmsRoot2 -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'MuMuPlayerGlobal-*' })) {
+                    $vc = Join-Path $d.FullName 'configs\vm_config.json'
+                    if (Test-Path -LiteralPath $vc -PathType Leaf) {
+                        try {
+                            $vtxt = [System.IO.File]::ReadAllText($vc)
+                            if ($vtxt -match '"adb"\s*:\s*\{\s*"host_port"\s*:\s*"(\d+)"') { $ports += [int]$Matches[1] }
+                        } catch { $null = $_ }
+                    }
+                    if ($res.TargetIndex -and ($d.Name -like ('*-' + $res.TargetIndex))) {
+                        $macFile = Join-Path $d.FullName 'macaddress'
+                        if (Test-Path -LiteralPath $macFile -PathType Leaf) {
+                            try {
+                                $rawMac = ([System.IO.File]::ReadAllText($macFile) -replace '[^0-9A-Fa-f]', '')
+                                if ($rawMac.Length -eq 12) {
+                                    $pairs = @()
+                                    for ($mi = 0; $mi -lt 12; $mi += 2) { $pairs += $rawMac.Substring($mi, 2).ToLowerInvariant() }
+                                    $res.NetMac = ($pairs -join ':')
+                                }
+                            } catch { $null = $_ }
+                        }
+                        $vboxLog = Join-Path $d.FullName 'logs\VBox.log'
+                        if (Test-Path -LiteralPath $vboxLog -PathType Leaf) {
+                            try {
+                                $head = @([System.IO.File]::ReadLines($vboxLog) | Select-Object -First 3)
+                                foreach ($ln in $head) {
+                                    if ([string]$ln -match 'VirtualBox VM\s+([0-9][0-9.]*)') { $res.VmVersion = $Matches[1]; break }
+                                }
+                            } catch { $null = $_ }
+                        }
+                    }
+                }
+                if ($ports.Count -gt 0) { $res.NetAdbPorts = ((@($ports | Sort-Object -Unique)) -join ', ') }
+            }
+        } catch { $notes += ("vm config scan failed: " + $_.Exception.Message) }
+        try {
+            $nxCandidates = @()
+            if ($env:ProgramW6432) { $nxCandidates += (Join-Path $env:ProgramW6432 'MuMuNxVbox\Hypervisor\MuMuNxSVC.exe') }
+            if ($env:ProgramFiles) { $nxCandidates += (Join-Path $env:ProgramFiles 'MuMuNxVbox\Hypervisor\MuMuNxSVC.exe') }
+            foreach ($hx in $nxCandidates) {
+                if (Test-Path -LiteralPath $hx -PathType Leaf) {
+                    $hvi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($hx)
+                    if ($hvi -and $hvi.FileVersion) { $res.HypervisorVersion = ([string]$hvi.FileVersion).Trim(); break }
+                }
+            }
+        } catch { $notes += ("hypervisor version read failed: " + $_.Exception.Message) }
         foreach ($c in @((Join-Path $mgrDir 'adb.exe'), (Join-Path $mgrDir 'shell\adb.exe'))) {
             if (Test-Path -LiteralPath $c -PathType Leaf) { $res.Adb = $c; break }
         }
@@ -6122,6 +6533,37 @@ function Show-DiagnosticsWindow {
         $diagValues.Android.Text = $(if ($res.AndroidVersions) { [string]$res.AndroidVersions } else { $diag.VersionUnknown })
         $diagValues.Disk.Text = $(if ($res.FreeKnown) { [string]($diag.DiskValue -f $res.FreeGb, $res.DiskTotalGb) } else { '—' })
         $diagValues.Logs.Text = $(if ($res.LogsPath) { [string]$res.LogsPath } else { $diag.NotFound })
+        $emptyVal = '—'
+        $onOff = { param($v) if ([string]$v -eq 'on') { $diag.On } elseif ([string]$v -eq 'off') { $diag.Off } else { $emptyVal } }
+        $diagValues.NetDnsPc.Text = $(if ($res.NetDnsPc) { [string]$res.NetDnsPc } else { $emptyVal })
+        $diagValues.NetDnsMuMu.Text = $(if ($res.NetDnsMuMu) { [string]$res.NetDnsMuMu } else { $emptyVal })
+        $diagValues.NetMac.Text = $(if ($res.NetMac) { [string]$res.NetMac } else { $emptyVal })
+        $diagValues.NetAdbPorts.Text = $(if ($res.NetAdbPorts) { [string]$res.NetAdbPorts } else { $emptyVal })
+        $settingsTitle = if ($res.HasSettings -and $res.TargetIndex) { ($diag.SettingsTitleDev -f [string]$res.TargetIndex) } else { $diag.SettingsTitle }
+        $dlg.FindName('DiagSettingsTitle').Text = $settingsTitle
+        $diagValues.SetRenderer.Text = $(if ($res.SetRenderer) { [string]$res.SetRenderer } else { $emptyVal })
+        $diagValues.SetPerf.Text = $(if ($res.SetCpu -and $res.SetMem) { [string]($diag.PerfValue -f $res.SetCpu, $res.SetMem) } else { $emptyVal })
+        $diagValues.SetResolution.Text = $(if ($res.SetResolution) { [string]$res.SetResolution } else { $emptyVal })
+        $diagValues.SetDevice.Text = $(if ($res.SetDevice) { [string]$res.SetDevice } else { $emptyVal })
+        $diagValues.SetGpu.Text = $(if ($res.SetGpu) { [string]$res.SetGpu } else { $emptyVal })
+        $diagValues.SetBridge.Text = (& $onOff $res.SetBridge)
+        $diagValues.SetBackground.Text = (& $onOff $res.SetBackground)
+        $diagValues.SetRoot.Text = (& $onOff $res.SetRoot)
+        $verParts = @()
+        if ($res.VmVersion) { $verParts += ('vm: ' + [string]$res.VmVersion) }
+        if ($res.HypervisorVersion) { $verParts += ('hyperv: ' + [string]$res.HypervisorVersion) }
+        $diagValues.OtherVersion.Text = $(if ($verParts.Count -gt 0) { ($verParts -join ', ') } else { $emptyVal })
+        $diagValues.Manufacturer.Text = [string]$diag.ManufacturerValue
+        $diagValues.PcBoard.Text = $(if ($res.PcBoard) { [string]$res.PcBoard } else { $emptyVal })
+        $diagValues.PcCpu.Text = $(if ($res.PcCpu) { [string]$res.PcCpu } else { $emptyVal })
+        $diagValues.PcOs.Text = $(if ($res.PcOs) { [string]$res.PcOs } else { $emptyVal })
+        if ($res.PcGpuError) { $diagValues.PcGpuStatus.Text = [string]($diag.PcGpuError -f $res.PcGpuError) }
+        elseif ($res.PcGpuOk) { $diagValues.PcGpuStatus.Text = [string]$diag.PcGpuOk }
+        else { $diagValues.PcGpuStatus.Text = $emptyVal }
+        $diagValues.PcGpuDriver.Text = $(if ($res.PcGpuDriver) { [string]$res.PcGpuDriver } else { $emptyVal })
+        $diagValues.PcGpus.Text = $(if ($res.PcGpus) { [string]$res.PcGpus } else { $emptyVal })
+        $diagValues.PcGpuCurrent.Text = $(if ($res.PcGpuCurrent) { [string]$res.PcGpuCurrent } else { $emptyVal })
+        $diagValues.PcRam.Text = $(if ($res.RamKnown) { [string]($diag.RamValue -f $res.RamFreeGb, $res.RamTotalGb) } else { $emptyVal })
         $vtText = switch ([string]$res.Vt) { 'on' { $diag.VtOn } 'off' { $diag.VtOff } default { $diag.VtUnknown } }
         $diagValues.Vt.Text = [string]$vtText
         if ($res.Exists) {
@@ -6134,6 +6576,10 @@ function Show-DiagnosticsWindow {
             $diagValues.Devices.Text = '—'
         }
         $diagValues.Hosts.Text = $(if ([int]$res.HostsEntries -gt 0) { [string]($diag.HostsValueFound -f $res.HostsEntries) } else { $diag.HostsValueOk })
+        $diagValues.HyperV.Text = switch ([string]$res.HyperVState) { 'on' { [string]$diag.On } 'off' { [string]$diag.Off } default { [string]$diag.VtUnknown } }
+        $diagValues.Admin.Text = $(if ($res.IsAdmin) { [string]$diag.Yes } else { [string]$diag.No })
+        $diagValues.DirectX.Text = $(if ($res.DirectX11) { [string]$diag.Yes } else { [string]$diag.No })
+        $diagValues.Firewall.Text = switch ([string]$res.FirewallState) { 'on' { [string]$diag.FirewallOn } 'off' { [string]$diag.FirewallOff } default { $emptyVal } }
         $checks = @()
         if (-not $res.Exists) {
             $checks += [pscustomobject]@{ Severity = 'error'; Text = $diag.MgrMissing }
@@ -6233,7 +6679,43 @@ function Show-DiagnosticsWindow {
         $report += ($diag.RowAndroid + ': ' + [string]$diagValues.Android.Text)
         $report += ($diag.RowDisk + ': ' + [string]$diagValues.Disk.Text)
         $report += ($diag.RowLogs + ': ' + [string]$diagValues.Logs.Text)
+        $report += ''
+        $report += ($diag.NetworkTitle + ':')
+        $report += ($diag.RowDnsPc + ': ' + [string]$diagValues.NetDnsPc.Text)
+        $report += ($diag.RowDnsMuMu + ': ' + [string]$diagValues.NetDnsMuMu.Text)
+        $report += ($diag.RowRomMac + ': ' + [string]$diagValues.NetMac.Text)
+        $report += ($diag.RowAdbPorts + ': ' + [string]$diagValues.NetAdbPorts.Text)
+        $report += ''
+        $report += ($settingsTitle + ':')
+        $report += ($diag.SetRenderer + ': ' + [string]$diagValues.SetRenderer.Text)
+        $report += ($diag.SetPerf + ': ' + [string]$diagValues.SetPerf.Text)
+        $report += ($diag.SetResolution + ': ' + [string]$diagValues.SetResolution.Text)
+        $report += ($diag.SetDevice + ': ' + [string]$diagValues.SetDevice.Text)
+        $report += ($diag.SetGpu + ': ' + [string]$diagValues.SetGpu.Text)
+        $report += ($diag.SetBridge + ': ' + [string]$diagValues.SetBridge.Text)
+        $report += ($diag.SetBackground + ': ' + [string]$diagValues.SetBackground.Text)
+        $report += ($diag.SetRoot + ': ' + [string]$diagValues.SetRoot.Text)
+        $report += ''
+        $report += ($diag.OtherTitle + ':')
+        $report += ($diag.OtherVersion + ': ' + [string]$diagValues.OtherVersion.Text)
+        $report += ($diag.RowManufacturer + ': ' + [string]$diagValues.Manufacturer.Text)
+        $report += ''
+        $report += ($diag.PcTitle + ':')
+        $report += ($diag.PcBoard + ': ' + [string]$diagValues.PcBoard.Text)
+        $report += ($diag.PcCpu + ': ' + [string]$diagValues.PcCpu.Text)
+        $report += ($diag.PcOs + ': ' + [string]$diagValues.PcOs.Text)
+        $report += ($diag.PcGpuStatus + ': ' + [string]$diagValues.PcGpuStatus.Text)
+        $report += ($diag.PcGpuDriver + ': ' + [string]$diagValues.PcGpuDriver.Text)
+        $report += ($diag.PcGpus + ': ' + [string]$diagValues.PcGpus.Text)
+        $report += ($diag.PcGpuCurrent + ': ' + [string]$diagValues.PcGpuCurrent.Text)
+        $report += ($diag.PcRam + ': ' + [string]$diagValues.PcRam.Text)
+        $report += ''
+        $report += ($diag.RuntimeTitle + ':')
         $report += ($diag.RowVt + ': ' + [string]$diagValues.Vt.Text)
+        $report += ($diag.RowHyperV + ': ' + [string]$diagValues.HyperV.Text)
+        $report += ($diag.RowAdmin + ': ' + [string]$diagValues.Admin.Text)
+        $report += ($diag.RowDirectX + ': ' + [string]$diagValues.DirectX.Text)
+        $report += ($diag.RowFirewall + ': ' + [string]$diagValues.Firewall.Text)
         $report += ($diag.RowEngines + ': ' + [string]$diagValues.Engines.Text)
         $report += ($diag.RowAdb + ': ' + [string]$diagValues.Adb.Text)
         $report += ($diag.RowDevices + ': ' + [string]$diagValues.Devices.Text)
@@ -6266,7 +6748,7 @@ function Show-DiagnosticsWindow {
         $state.Report = ($diag.Title + [Environment]::NewLine + [string]$statusTb.Text)
     }.GetNewClosure()
 
-    Start-UiBackgroundJob -Body $body -Arguments @($mgrPath) -OnComplete $done -OnFail $fail
+    Start-UiBackgroundJob -Body $body -Arguments @($mgrPath, $selectedIndex) -OnComplete $done -OnFail $fail
     try { $null = $dlg.ShowDialog() } catch { Write-UiError ("diagnostics dialog failed: " + $_.Exception.Message) }
     $state.Closed = $true
 }
