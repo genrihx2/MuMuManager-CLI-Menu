@@ -54,10 +54,48 @@ param(
     # One-shot elevated action started by the "Register VMM" button: runs
     # comregister.cmd from the MuMu Hypervisor folders. No WPF window is
     # opened in this mode.
-    [switch]$ComRegister
+    [switch]$ComRegister,
+    # One-shot elevated action started by the "Fix hosts" button in the
+    # diagnostics window: pins api.github.com to 140.82.121.6 in the hosts
+    # file (overriding a tunnel DNS hijack that blocks updates), makes a
+    # backup, and flushes the DNS cache. No WPF window is opened.
+    [switch]$FixGithubHosts
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Invoke-FixGithubHostsElevated {
+    $ErrorActionPreference = 'Continue'
+    Write-Host ''
+    Write-Host '=== Fixing GitHub hosts entries ==='
+    Write-Host ''
+    $hostsPath = 'C:\Windows\System32\drivers\etc\hosts'
+    $backup = $hostsPath + '.bak-ghhosts-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    try {
+        Copy-Item -LiteralPath $hostsPath -Destination $backup -Force
+        Write-Host ("Backup: {0}" -f $backup)
+    } catch {
+        Write-Host ("WARNING: could not back up hosts: {0}" -f $_.Exception.Message)
+    }
+    $lines = @()
+    try { $lines = Get-Content -LiteralPath $hostsPath -ErrorAction Stop } catch { $lines = @() }
+    # Remove any existing api.github.com entries (pinned or foreign).
+    $filtered = @($lines | Where-Object { $_ -notmatch '(?i)\bapi\.github\.com\b' })
+    # Pin api.github.com to the address that bypasses the tunnel DNS hijack.
+    $filtered += '140.82.121.6  api.github.com'
+    try {
+        [System.IO.File]::WriteAllLines($hostsPath, $filtered, [System.Text.Encoding]::ASCII)
+        Write-Host 'Pinned api.github.com -> 140.82.121.6'
+    } catch {
+        Write-Host ("ERROR writing hosts: {0}" -f $_.Exception.Message)
+        $null = Read-Host 'Press Enter to close'
+        return
+    }
+    try { & ipconfig.exe /flushdns | Out-Null; Write-Host 'DNS cache flushed.' } catch { $null = $_ }
+    Write-Host ''
+    Write-Host 'Done. Re-run the diagnostics to confirm.'
+    $null = Read-Host 'Press Enter to close'
+}
 
 function Invoke-FixEnvironmentElevated {
     $ErrorActionPreference = 'Continue'
@@ -577,6 +615,24 @@ if ($FixEnvironment) {
             exit 0
         }
         Invoke-FixEnvironmentElevated
+    } catch {
+        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
+        $null = Read-Host 'Press Enter to close'
+    }
+    exit 0
+}
+
+if ($FixGithubHosts) {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixGithubHosts' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            exit 0
+        }
+        Invoke-FixGithubHostsElevated
     } catch {
         Write-Host ("ERROR: {0}" -f $_.Exception.Message)
         $null = Read-Host 'Press Enter to close'
@@ -6159,16 +6215,12 @@ function Show-DiagnosticsWindow {
     $state = @{ Closed = $false; Report = '' }
     $dlg.FindName('DiagClose').Add_Click({ $state.Closed = $true; $dlg.Close() }.GetNewClosure())
     $fixHostsBtn.Add_Click({
-        $scriptPath = Join-Path $PSScriptRoot 'scripts\fix-github-hosts.ps1'
-        if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
-            [System.Windows.MessageBox]::Show('fix-github-hosts.ps1 not found.', 'MuMu Manager', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
-            return
-        }
-        $answer = [System.Windows.MessageBox]::Show('Fix the GitHub hosts entries (api.github.com -> 140.82.121.6 and Copilot fake-IPs) with administrator rights?', 'Fix hosts', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
+        $answer = [System.Windows.MessageBox]::Show('Pin api.github.com to 140.82.121.6 in the hosts file (overrides a tunnel DNS hijack that blocks updates)? Administrator rights required.', 'Fix hosts', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { return }
         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
         try {
-            Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scriptPath, '-Apply') -Verb RunAs | Out-Null
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixGithubHosts' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
             Set-Status 'Hosts fix started — approve the UAC prompt'
         } catch {
             [System.Windows.MessageBox]::Show($_.Exception.Message, 'Fix hosts', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null

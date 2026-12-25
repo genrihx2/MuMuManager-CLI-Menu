@@ -24,4 +24,3 @@ mumu-f11-probe.ps1
 mumu-token-manager.ps1
 mumu-ui.ps1
 mumu-ui.cmd
-scripts/fix-github-hosts.ps1
