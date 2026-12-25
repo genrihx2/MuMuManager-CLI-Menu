@@ -292,7 +292,7 @@ jobs:
               echo "- ZIP has $ENTRY_COUNT entries, expected $EXPECTED_COUNT" >> zip-violations.txt
             fi
             for f in $FILES; do
-              EXPECTED_HASH=$(git archive "$LATEST" "$f" | tar -xO | sha256sum | cut -d' ' -f1)
+              EXPECTED_HASH=$(git show "$LATEST:$f" | sha256sum | cut -d' ' -f1)
               if [ ! -f "extracted/$f" ]; then
                 echo "- \`$f\`: missing from the ZIP" >> zip-violations.txt
                 continue
