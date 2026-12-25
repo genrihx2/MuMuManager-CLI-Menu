@@ -805,6 +805,27 @@ $script:LangStrings = @{
     LogHintNewerAndroid = 'Приложение требует более новый Android, чем в этом инстансе.'
     LogHintBadApk = 'APK повреждён или это не установочный файл.'
     LogHintAdb = 'ADB не видит инстанс: запустите его и повторите.'
+    Diagnostics = 'Диагностика проблем'
+    DiagInfo = 'Информация об эмуляторе'
+    DiagChecking = 'Проверка...'
+    DiagVersionChecking = 'Версия MuMu: проверка...'
+    DiagInstancesChecking = 'Инстансы: проверка...'
+    DiagMuMuLine = 'MuMu: {0}'
+    DiagNotFound = 'не найден'
+    DiagVersionLine = 'Версия MuMu: {0}'
+    DiagVersionUnknown = 'не определена'
+    DiagVersionMissing = 'Версия MuMu не определена'
+    DiagVersionNotDetected = 'Версия MuMu: не определена'
+    DiagInstancesLine = 'Инстансы: {0} всего, {1} запущено'
+    DiagInstancesNotDetected = 'Инстансы: не определены'
+    DiagMgrMissing = 'MuMuManager.exe не найден'
+    DiagVersionLow = 'Версия MuMu {0} ниже минимальной {1}'
+    DiagVersionCompare = 'Не удалось сравнить версии: {0}'
+    DiagNoData = 'проверка не вернула данные'
+    DiagProblem = 'Проблема выявлена: {0}'
+    DiagNoProblem = 'Проблема не выявлена'
+    DiagCheckFailed = 'Проблема выявлена: проверка не удалась — {0}'
+    DiagOpenFailed = 'Диагностика: не удалось открыть окно'
     LogRaw = '{0}'
   }
   en = @{
@@ -942,6 +963,27 @@ $script:LangStrings = @{
     LogHintNewerAndroid = 'The app requires a newer Android than this instance.'
     LogHintBadApk = 'APK is damaged or not an installer.'
     LogHintAdb = 'ADB does not see the instance: start it and retry.'
+    Diagnostics = 'Diagnostics'
+    DiagInfo = 'Emulator information'
+    DiagChecking = 'Checking...'
+    DiagVersionChecking = 'MuMu version: checking...'
+    DiagInstancesChecking = 'Instances: checking...'
+    DiagMuMuLine = 'MuMu: {0}'
+    DiagNotFound = 'not found'
+    DiagVersionLine = 'MuMu version: {0}'
+    DiagVersionUnknown = 'not determined'
+    DiagVersionMissing = 'MuMu version is not determined'
+    DiagVersionNotDetected = 'MuMu version: not determined'
+    DiagInstancesLine = 'Instances: {0} total, {1} running'
+    DiagInstancesNotDetected = 'Instances: not determined'
+    DiagMgrMissing = 'MuMuManager.exe not found'
+    DiagVersionLow = 'MuMu version {0} is below the minimum {1}'
+    DiagVersionCompare = 'Could not compare versions: {0}'
+    DiagNoData = 'the check returned no data'
+    DiagProblem = 'Problem found: {0}'
+    DiagNoProblem = 'No problem found'
+    DiagCheckFailed = 'Problem found: the check failed — {0}'
+    DiagOpenFailed = 'Diagnostics: could not open the window'
     LogRaw = '{0}'
   }
 }
@@ -2334,6 +2376,7 @@ function Apply-Language {
     Set-UiValue $ui.RepairAllButton (L 'RepairAll')
     Set-UiValue $ui.RepairAllDevicesButton (L 'RepairAllDevices')
     Set-UiValue $ui.DeleteButton (L 'Delete')
+    Set-UiValue $ui.DiagnosticsButton (L 'Diagnostics')
     Set-UiValue $ui.NoteButton (L 'Note')
     Set-UiValue $ui.BatchLaunchButton (L 'BatchLaunch')
     Set-UiValue $ui.BatchStopButton (L 'BatchStop')
@@ -5466,11 +5509,37 @@ function Show-DiagnosticsWindow {
     # Problem criteria: MuMu version below the minimum supported (4.0.0.3179).
     $minVersion = [version]'4.0.0.3179'
     $mgrPath = [string]$script:Mgr
+    # Localized strings are captured before the closures: inside a
+    # GetNewClosure() block $script: does not point at the script scope.
+    $diag = @{
+        Title = L 'Diagnostics'
+        Info = L 'DiagInfo'
+        Checking = L 'DiagChecking'
+        VersionChecking = L 'DiagVersionChecking'
+        InstancesChecking = L 'DiagInstancesChecking'
+        MuMuLine = L 'DiagMuMuLine'
+        NotFound = L 'DiagNotFound'
+        Close = L 'Close'
+        VersionLine = L 'DiagVersionLine'
+        VersionUnknown = L 'DiagVersionUnknown'
+        VersionMissing = L 'DiagVersionMissing'
+        VersionNotDetected = L 'DiagVersionNotDetected'
+        InstancesLine = L 'DiagInstancesLine'
+        InstancesNotDetected = L 'DiagInstancesNotDetected'
+        MgrMissing = L 'DiagMgrMissing'
+        VersionLow = L 'DiagVersionLow'
+        VersionCompare = L 'DiagVersionCompare'
+        NoData = L 'DiagNoData'
+        Problem = L 'DiagProblem'
+        NoProblem = L 'DiagNoProblem'
+        CheckFailed = L 'DiagCheckFailed'
+        OpenFailed = L 'DiagOpenFailed'
+    }
 
     [xml]$dxaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
-        Title="Диагностика проблем" Width="460" Height="360"
+        Title="" Width="460" Height="360"
         WindowStyle="None" AllowsTransparency="False" Background="#202020"
         ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
         SnapsToDevicePixels="True" WindowStartupLocation="CenterOwner"
@@ -5503,21 +5572,28 @@ function Show-DiagnosticsWindow {
   </Window.Resources>
   <Grid Margin="20">
     <StackPanel>
-      <TextBlock Text="Диагностика проблем" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,12"/>
-      <TextBlock Text="Информация об эмуляторе" FontSize="14" FontWeight="SemiBold" Foreground="#5AA9FF" Margin="0,0,0,6"/>
+      <TextBlock x:Name="DiagHeading" Text="" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,12"/>
+      <TextBlock x:Name="DiagInfo" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#5AA9FF" Margin="0,0,0,6"/>
       <TextBlock x:Name="DiagMuMuPath" Text="" FontSize="12" Foreground="#B0B0B0" TextWrapping="Wrap" Margin="0,0,0,4"/>
-      <TextBlock x:Name="DiagMuMuVersion" Text="Версия MuMu: проверка..." FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,4"/>
-      <TextBlock x:Name="DiagInstances" Text="Инстансы: проверка..." FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,12"/>
-      <TextBlock x:Name="DiagStatus" Text="Проверка..." FontSize="16" FontWeight="Bold" Foreground="#B0B0B0" Margin="0,0,0,16"/>
-      <Button x:Name="DiagClose" Content="Закрыть" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"/>
+      <TextBlock x:Name="DiagMuMuVersion" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,4"/>
+      <TextBlock x:Name="DiagInstances" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,12"/>
+      <TextBlock x:Name="DiagStatus" Text="" FontSize="16" FontWeight="Bold" Foreground="#B0B0B0" Margin="0,0,0,16"/>
+      <Button x:Name="DiagClose" Content="" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"/>
     </StackPanel>
   </Grid>
 </Window>
 '@
     $dlg = [Windows.Markup.XamlReader]::Parse($dxaml.OuterXml)
-    if (-not $dlg) { Set-Status 'Диагностика: не удалось открыть окно'; return }
+    if (-not $dlg) { Set-Status $diag.OpenFailed; return }
     $dlg.Owner = $window
-    $dlg.FindName('DiagMuMuPath').Text = ("MuMu: {0}" -f $(if ($mgrPath) { $mgrPath } else { 'не найден' }))
+    $dlg.Title = $diag.Title
+    $dlg.FindName('DiagHeading').Text = $diag.Title
+    $dlg.FindName('DiagInfo').Text = $diag.Info
+    $dlg.FindName('DiagMuMuPath').Text = ($diag.MuMuLine -f $(if ($mgrPath) { $mgrPath } else { $diag.NotFound }))
+    $dlg.FindName('DiagMuMuVersion').Text = $diag.VersionChecking
+    $dlg.FindName('DiagInstances').Text = $diag.InstancesChecking
+    $dlg.FindName('DiagStatus').Text = $diag.Checking
+    $dlg.FindName('DiagClose').Content = $diag.Close
     $state = @{ Closed = $false }
     $dlg.FindName('DiagClose').Add_Click({ $state.Closed = $true; $dlg.Close() }.GetNewClosure())
 
@@ -5558,33 +5634,33 @@ function Show-DiagnosticsWindow {
         $instTb = $dlg.FindName('DiagInstances')
         $statusTb = $dlg.FindName('DiagStatus')
         if (-not $res) {
-            $versionTb.Text = 'Версия MuMu: не определена'
-            $instTb.Text = 'Инстансы: не определены'
-            $statusTb.Text = 'Проблема выявлена: проверка не вернула данные'
+            $versionTb.Text = $diag.VersionNotDetected
+            $instTb.Text = $diag.InstancesNotDetected
+            $statusTb.Text = ($diag.Problem -f $diag.NoData)
             $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
             return
         }
         if ($res.Notes) { Write-UiError ("diagnostics job notes: " + $res.Notes) }
-        $versionTb.Text = ("Версия MuMu: {0}" -f $(if ($res.Version) { $res.Version } else { 'не определена' }))
-        $instTb.Text = ("Инстансы: {0} всего, {1} запущено" -f $res.InstanceCount, $res.RunningCount)
+        $versionTb.Text = ($diag.VersionLine -f $(if ($res.Version) { $res.Version } else { $diag.VersionUnknown }))
+        $instTb.Text = ($diag.InstancesLine -f $res.InstanceCount, $res.RunningCount)
         $problem = $false
         $problemReason = ''
         if (-not $res.Exists) {
-            $problem = $true; $problemReason = 'MuMuManager.exe не найден'
+            $problem = $true; $problemReason = $diag.MgrMissing
         } elseif (-not $res.Version) {
-            $problem = $true; $problemReason = 'Версия MuMu не определена'
+            $problem = $true; $problemReason = $diag.VersionMissing
         } else {
             try {
                 if ([version]$res.Version -lt $minVersion) {
-                    $problem = $true; $problemReason = ("Версия MuMu {0} ниже минимальной {1}" -f $res.Version, $minVersion)
+                    $problem = $true; $problemReason = ($diag.VersionLow -f $res.Version, $minVersion)
                 }
-            } catch { $problem = $true; $problemReason = "Не удалось сравнить версии: $($res.Version)" }
+            } catch { $problem = $true; $problemReason = ($diag.VersionCompare -f $res.Version) }
         }
         if ($problem) {
-            $statusTb.Text = ("Проблема выявлена: {0}" -f $problemReason)
+            $statusTb.Text = ($diag.Problem -f $problemReason)
             $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
         } else {
-            $statusTb.Text = 'Проблема не выявлена'
+            $statusTb.Text = $diag.NoProblem
             $statusTb.Foreground = [System.Windows.Media.Brushes]::Green
         }
     }.GetNewClosure()
@@ -5592,10 +5668,10 @@ function Show-DiagnosticsWindow {
     $fail = {
         param($msg)
         if ($state.Closed) { return }
-        $dlg.FindName('DiagMuMuVersion').Text = 'Версия MuMu: не определена'
-        $dlg.FindName('DiagInstances').Text = 'Инстансы: не определены'
+        $dlg.FindName('DiagMuMuVersion').Text = $diag.VersionNotDetected
+        $dlg.FindName('DiagInstances').Text = $diag.InstancesNotDetected
         $statusTb = $dlg.FindName('DiagStatus')
-        $statusTb.Text = ("Проблема выявлена: проверка не удалась — {0}" -f $msg)
+        $statusTb.Text = ($diag.CheckFailed -f $msg)
         $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
     }.GetNewClosure()
 
