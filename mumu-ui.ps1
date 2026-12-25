@@ -7963,11 +7963,14 @@ $ui.RepairHelperButton.Add_Click({
                             # real repair. When nothing was repaired it does nothing, so
                             # offer the same restart here, using MuMuManager.
                             try {
-                                $rows = @(Get-Instances)
+                                # Restart only the selected device, not every instance.
+                                $selIdx = Get-SelectedIndex
+                                if (-not $selIdx) { return }
+                                $rows = @(Get-Instances | Where-Object { [string]$_.Index -eq $selIdx })
                                 if ($rows.Count -gt 0) {
                                     $names = ($rows | ForEach-Object { "$($_.Index): $($_.Name)" }) -join ', '
                                     $answer = [System.Windows.MessageBox]::Show(
-                                        ("MuMu repair finished. Restart Android devices now?\n\n" + $names),
+                                        ("MuMu repair finished. Restart Android device now?\n\n" + $names),
                                         'Repair MuMu', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
                                     if ($answer -eq [System.Windows.MessageBoxResult]::Yes) {
                                         $result = Invoke-RestartDevicesAfterRepair -Rows $rows
