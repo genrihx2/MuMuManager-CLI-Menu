@@ -2776,7 +2776,11 @@ function Invoke-Mgr {
         }
         $deadline = (Get-Date).AddSeconds($timeout)
         while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
-        if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("Invoke-Mgr kill failed: " + $_.Exception.Message) } ; $timedOut = $true }
+        if (-not $proc.HasExited) {
+            try { Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -Wait | Out-Null } catch { Write-UiError ("Invoke-Mgr taskkill failed: " + $_.Exception.Message) }
+            try { if (-not $proc.HasExited) { $proc.Kill() } } catch { Write-UiError ("Invoke-Mgr kill failed: " + $_.Exception.Message) }
+            $timedOut = $true
+        }
         $text = ''
         for ($_ri = 0; $_ri -lt 20; $_ri++) {
             try {
@@ -5784,7 +5788,11 @@ $ui.CreateButton.Add_Click({
             if ($proc) {
                 $deadline = (Get-Date).AddSeconds(300)
                 while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
-                if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("create kill failed: " + $_.Exception.Message) } ; $timedOut = $true }
+                if (-not $proc.HasExited) {
+                    try { Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -Wait | Out-Null } catch { Write-UiError ("create taskkill failed: " + $_.Exception.Message) }
+                    try { if (-not $proc.HasExited) { $proc.Kill() } } catch { Write-UiError ("create kill failed: " + $_.Exception.Message) }
+                    $timedOut = $true
+                }
             }
             $text = ''
             try { if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) } } catch { Write-UiError ("create log read failed: " + $_.Exception.Message) }
