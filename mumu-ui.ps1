@@ -4027,6 +4027,23 @@ function Test-SettingValueMatch {
     return $false
 }
 
+# CPU/RAM changes belong to the virtual machine, so a running instance keeps
+# the old values until it is restarted. MuMu still accepts the write and the
+# read-back matches, so the window has to say why nothing changed on screen
+# and offer the restart right there.
+function Test-SettingNeedsRestart {
+    param([string]$Key, [string]$Index)
+    $restartKeys = @('performance_mode', 'performance_cpu.custom', 'performance_mem.custom')
+    if ($restartKeys -notcontains $Key) { return $false }
+    if (-not $script:Mgr -or -not $Index) { return $false }
+    try {
+        $raw = (& $script:Mgr info -v $Index 2>$null | Out-String)
+        if ($raw -match '"is_process_started"\s*:\s*true') { return $true }
+        if ($raw -match '"player_state"\s*:\s*"(start_finished|starting)"') { return $true }
+    } catch { Write-UiError "restart check failed: $($_.Exception.Message)" }
+    return $false
+}
+
 function Save-SettingValue {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param([string]$Key, [string]$Value, [switch]$DryRun)
@@ -4061,7 +4078,12 @@ function Save-SettingValue {
     if ($notWritable) {
         Set-SettingsStatus ("Это свойство недоступно для записи в MuMu Manager (требуется другой режим/права). Значение оставлено как есть." ) '#FFB347'
     } elseif ($ok) {
-        Set-SettingsStatus ("Сохранено: {0} = {1}" -f $Key, $Value) '#5BE39B'
+        if (Test-SettingNeedsRestart -Key $Key -Index $script:SettingsIndex) {
+            Set-SettingsStatus ("Сохранено: {0} = {1} · перезапустите устройство, чтобы применить" -f $Key, $Value) '#E0B34C'
+            if ($script:SettingsRestartButton) { $script:SettingsRestartButton.Visibility = 'Visible' }
+        } else {
+            Set-SettingsStatus ("Сохранено: {0} = {1}" -f $Key, $Value) '#5BE39B'
+        }
     } else {
         $shown = if ("$now" -eq '') { 'пусто' } else { "'$now'" }
         Set-SettingsStatus ("Не применилось: {0} = '{1}', менеджер отдаёт {2}" -f $Key, $Value, $shown) '#FF8A8A'
@@ -4159,7 +4181,7 @@ function New-SettingChoice {
             $item = $c.SelectedItem
             if (-not $item) { return }
             $v = [string]$item.Value
-            if (-not $v -or $v -eq $Value) { return }
+            if (-not $v) { return }
             Save-SettingValue -Key $Key -Value $v
         }.GetNewClosure())
     return $c
@@ -4611,10 +4633,13 @@ function Show-SettingsWindow {
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <TextBlock x:Name="SetStatus" Grid.Column="0" VerticalAlignment="Center" Margin="4,0,8,0" FontSize="12" Foreground="#B8BCC8" TextWrapping="Wrap"
                 Text="Изменения сохраняются сразу и проверяются чтением обратно"/>
-      <Button x:Name="SetRestoreCfg" Grid.Column="1" VerticalAlignment="Center"
+      <Button x:Name="SetRestart" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0"
+            Content="Перезапустить устройство" Style="{StaticResource RowBtn}" Padding="12,4" Visibility="Collapsed"/>
+      <Button x:Name="SetRestoreCfg" Grid.Column="2" VerticalAlignment="Center"
             Content="Восстановить customer_config" Style="{StaticResource RowBtn}" Padding="12,4"/>
     </Grid>
   </Grid>
@@ -4643,6 +4668,52 @@ function Show-SettingsWindow {
 
     $script:SettingsIndex = $Index
     $script:SettingsStatusText = $win.FindName('SetStatus')
+    $script:SettingsRestartButton = $win.FindName('SetRestart')
+    if ($script:SettingsRestartButton) {
+        $script:SettingsRestartButton.Add_Click({
+                $i = $script:SettingsIndex
+                if (-not $script:Mgr -or -not $i) { return }
+                $btn = $script:SettingsRestartButton
+                if ($btn) { $btn.IsEnabled = $false }
+                Set-SettingsStatus 'Перезапускаю устройство...' '#E0B34C'
+                $body = {
+                    param($mgr, $argLine)
+                    $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
+                    $errLog = "$log.err"
+                    $proc = $null
+                    try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
+                    if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
+                    $null = $proc.Handle
+                    $deadline = (Get-Date).AddSeconds(300)
+                    while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+                    if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+                    $proc.WaitForExit()
+                    $text = ''
+                    if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
+                    if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
+                    Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue
+                    [pscustomobject]@{ Ok = ($proc.ExitCode -eq 0); Text = $text.Trim() }
+                }
+                $argLine = 'control -v ' + $i + ' restart'
+                $done = {
+                    param($r)
+                    Add-DeviceLog (("settings restart {0}: ok={1} {2}" -f $i, $r.Ok, $r.Text).Trim())
+                    if ($btn) { $btn.IsEnabled = $true }
+                    if ($r.Ok) {
+                        Set-SettingsStatus 'Устройство перезапущено — настройки применены' '#5BE39B'
+                        if ($btn) { $btn.Visibility = 'Collapsed' }
+                    } else {
+                        Set-SettingsStatus 'Перезапуск не удался — см. журнал' '#FF8A8A'
+                    }
+                }.GetNewClosure()
+                $fail = {
+                    param($m)
+                    if ($btn) { $btn.IsEnabled = $true; $btn.Visibility = 'Visible' }
+                    Set-SettingsStatus 'Перезапуск не удался — см. журнал' '#FF8A8A'
+                }.GetNewClosure()
+                Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
+            })
+    }
     $script:SettingsReady = $false
     $panel = $win.FindName('RowsPanel')
     $nav = $win.FindName('Nav')
@@ -4701,6 +4772,7 @@ function Show-SettingsWindow {
     try { $null = $win.ShowDialog() } catch { Add-DeviceLog ("ShowDialog error: " + $_.Exception.Message); return $null }
     $script:SettingsRefresh = $null
     $script:SettingsStatusText = $null
+    $script:SettingsRestartButton = $null
     return $null
 }
 
@@ -6229,6 +6301,58 @@ function Show-DiagnosticsWindow {
             if ($text -match ('"' + [regex]::Escape($key) + '"\s*:\s*"([^"]*)"')) { return $Matches[1] }
             return ''
         }
+        # Win32_OptionalFeature is the slowest probe (several seconds, longer on
+        # some systems), so it runs in a runspace on another thread while the
+        # other checks go on. A runspace starts in a fraction of a second, while
+        # a nested Start-Job would add its own PowerShell start-up time.
+        $hvPs = $null
+        $hvAsync = $null
+        try {
+            $hvPs = [powershell]::Create()
+            [void]$hvPs.AddScript({
+                    try {
+                        $o = Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='Microsoft-Hyper-V-All'" -ErrorAction Stop
+                        if ($o -and [int]$o.InstallState -eq 1) { 'on' } else { 'off' }
+                    } catch { 'unknown' }
+                })
+            $hvAsync = $hvPs.BeginInvoke()
+        } catch {
+            $hvAsync = $null
+            if ($hvPs) { try { $hvPs.Dispose() } catch { $null = $_ } }
+            $hvPs = $null
+        }
+        # MuMuManager calls (version, info, one setting read per device) take
+        # about two seconds in a row, so they run in a second runspace next to
+        # the system probes instead of after them.
+        $mgrData = $null
+        $mgrPs = $null
+        $mgrAsync = $null
+        $mgrExists = [bool]($mgr -and (Test-Path -LiteralPath $mgr -PathType Leaf))
+        if ($mgrExists) {
+            try {
+                $mgrPs = [powershell]::Create()
+                [void]$mgrPs.AddScript({
+                        param($mgrPath)
+                        $out = @{ Version = ''; Info = ''; Settings = @{} }
+                        try { $out.Version = (& $mgrPath version 2>$null | Out-String) } catch { $out.Version = '' }
+                        try { $out.Info = (& $mgrPath info -v all 2>$null | Out-String) } catch { $out.Info = '' }
+                        $keys = @()
+                        try {
+                            $parsed = $out.Info | ConvertFrom-Json
+                            foreach ($k in @($parsed.PSObject.Properties.Name)) { $keys += [string]$k }
+                        } catch { $keys = @() }
+                        foreach ($k in $keys) {
+                            try { $out.Settings[$k] = (& $mgrPath setting -v $k -a 2>$null | Out-String) } catch { $out.Settings[$k] = '' }
+                        }
+                        $out
+                    }).AddArgument($mgr)
+                $mgrAsync = $mgrPs.BeginInvoke()
+            } catch {
+                $mgrAsync = $null
+                if ($mgrPs) { try { $mgrPs.Dispose() } catch { $null = $_ } }
+                $mgrPs = $null
+            }
+        }
         # Free space, runtime virtualization and hosts are checked even when
         # MuMu is not installed.
         try {
@@ -6253,6 +6377,10 @@ function Show-DiagnosticsWindow {
                 }
             }
         } catch { $notes += ("hosts read failed: " + $_.Exception.Message) }
+        # Win32_Processor is queried once: both the VT fallback and the CPU
+        # name need it, and each CIM call costs about a second.
+        $cpuInfo = $null
+        try { $cpuInfo = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop) | Select-Object -First 1 } catch { $notes += ("cpu info failed: " + $_.Exception.Message) }
         try {
             $hyper = $null
             try { $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop; if ($cs) { $hyper = [bool]$cs.HypervisorPresent } } catch { $hyper = $null }
@@ -6260,21 +6388,24 @@ function Show-DiagnosticsWindow {
                 $res.Vt = 'on'
             } else {
                 $fw = $null
-                try { $cpu = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop) | Select-Object -First 1; if ($cpu -and $null -ne $cpu.VirtualizationFirmwareEnabled) { $fw = [bool]$cpu.VirtualizationFirmwareEnabled } } catch { $fw = $null }
+                if ($cpuInfo -and $null -ne $cpuInfo.VirtualizationFirmwareEnabled) { $fw = [bool]$cpuInfo.VirtualizationFirmwareEnabled }
                 if ($fw -eq $true) { $res.Vt = 'on' } elseif ($fw -eq $false) { $res.Vt = 'off' } else { $res.Vt = 'unknown' }
             }
         } catch { $notes += ("vt check failed: " + $_.Exception.Message) }
         # Network, computer configuration and runtime checks work even when
         # MuMu is not installed.
         try {
+            # netsh answers in about 0.2 s, the DnsClient cmdlet in about 0.8 s,
+            # so netsh goes first and the cmdlet stays as the fallback.
             $dns = @()
             try {
-                $dns = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { $_.ServerAddresses } | Where-Object { $_ } | Sort-Object -Unique)
-            } catch {
                 foreach ($line in @(& netsh interface ipv4 show dnsservers 2>$null)) {
                     if ([string]$line -match '^\s*(\d+\.\d+\.\d+\.\d+)\s*$') { $dns += $Matches[1] }
                 }
                 $dns = @($dns | Sort-Object -Unique)
+            } catch { $dns = @() }
+            if ($dns.Count -eq 0) {
+                $dns = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction Stop | ForEach-Object { $_.ServerAddresses } | Where-Object { $_ } | Sort-Object -Unique)
             }
             if ($dns.Count -gt 0) {
                 $res.NetDnsPc = ($dns -join ', ')
@@ -6306,7 +6437,6 @@ function Show-DiagnosticsWindow {
             }
         } catch { $notes += ("board info failed: " + $_.Exception.Message) }
         try {
-            $cpuInfo = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop) | Select-Object -First 1
             if ($cpuInfo -and $cpuInfo.Name) { $res.PcCpu = ([string]$cpuInfo.Name).Trim() }
         } catch { $notes += ("cpu info failed: " + $_.Exception.Message) }
         try {
@@ -6338,28 +6468,69 @@ function Show-DiagnosticsWindow {
             $res.DirectX11 = Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\d3d11.dll') -PathType Leaf
         } catch { $notes += ("directx check failed: " + $_.Exception.Message) }
         try {
-            $res.HyperVState = 'off'
-            $opt = Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='Microsoft-Hyper-V-All'" -ErrorAction Stop
-            if ($opt -and [int]$opt.InstallState -eq 1) { $res.HyperVState = 'on' }
+            $res.HyperVState = 'unknown'
+            if ($hvPs -and $hvAsync) {
+                if ($hvAsync.AsyncWaitHandle.WaitOne(8000)) {
+                    $hvOut = @($hvPs.EndInvoke($hvAsync))
+                    if ($hvOut.Count -gt 0 -and $hvOut[0]) { $res.HyperVState = [string]$hvOut[0] }
+                }
+                try { $hvPs.Dispose() } catch { $null = $_ }
+                $hvPs = $null; $hvAsync = $null
+            } else {
+                $res.HyperVState = 'off'
+                $opt = Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='Microsoft-Hyper-V-All'" -ErrorAction Stop
+                if ($opt -and [int]$opt.InstallState -eq 1) { $res.HyperVState = 'on' }
+            }
         } catch { $res.HyperVState = 'unknown'; $notes += ("hyperv check failed: " + $_.Exception.Message) }
         try {
-            $profiles = @(Get-NetFirewallProfile -ErrorAction Stop)
-            if (@($profiles | Where-Object { $_.Enabled }).Count -gt 0) { $res.FirewallState = 'on' } else { $res.FirewallState = 'off' }
+            # The firewall state lives in the registry; reading it there is
+            # instant, while Get-NetFirewallProfile takes over a second. Keep
+            # the cmdlet as the fallback for locks or a missing value.
+            $fwOn = $null
+            $fwRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy'
+            foreach ($fwKey in @('DomainProfile', 'StandardProfile', 'PublicProfile')) {
+                try {
+                    $v = (Get-ItemProperty -LiteralPath (Join-Path $fwRoot $fwKey) -Name 'EnableFirewall' -ErrorAction Stop).EnableFirewall
+                    if ($null -eq $fwOn) { $fwOn = $false }
+                    if ([int]$v -eq 1) { $fwOn = $true }
+                } catch { $null = $_ }
+            }
+            if ($null -eq $fwOn) {
+                $profiles = @(Get-NetFirewallProfile -ErrorAction Stop)
+                $fwOn = (@($profiles | Where-Object { $_.Enabled }).Count -gt 0)
+            }
+            $res.FirewallState = if ($fwOn) { 'on' } else { 'off' }
         } catch { $res.FirewallState = 'unknown'; $notes += ("firewall check failed: " + $_.Exception.Message) }
-        if (-not $mgr -or -not (Test-Path -LiteralPath $mgr -PathType Leaf)) { $res.Notes = ($notes -join '; '); return $res }
+        if ($hvPs) { try { $hvPs.Dispose() } catch { $null = $_ }; $hvPs = $null }
+        if (-not $mgrExists) {
+            if ($mgrPs) { try { $mgrPs.Dispose() } catch { $null = $_ }; $mgrPs = $null; $mgrAsync = $null }
+            $res.Notes = ($notes -join '; ')
+            return $res
+        }
         $res.Exists = $true
         $mgrDir = Split-Path -Parent $mgr
+        if ($mgrPs -and $mgrAsync) {
+            try {
+                if ($mgrAsync.AsyncWaitHandle.WaitOne(20000)) {
+                    $mgrData = @($mgrPs.EndInvoke($mgrAsync)) | Select-Object -First 1
+                } else { $notes += 'manager probe timeout' }
+            } catch { $notes += ("manager probe failed: " + $_.Exception.Message) }
+            try { $mgrPs.Dispose() } catch { $null = $_ }
+            $mgrPs = $null; $mgrAsync = $null
+        }
         try {
             $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($mgr)
             if ($vi -and $vi.FileVersion) { $res.ProgramVersion = [string]$vi.FileVersion }
         } catch { $notes += ("file version read failed: " + $_.Exception.Message) }
         try {
-            $verText = (& $mgr version 2>$null | Out-String)
+            $verText = if ($mgrData -and $mgrData.Version) { [string]$mgrData.Version } else { '' }
+            if (-not $verText) { $verText = (& $mgr version 2>$null | Out-String) }
             try { $verJson = $verText | ConvertFrom-Json; if ($verJson.version) { $res.Version = [string]$verJson.version } }
             catch { $notes += ("version parse failed: " + $_.Exception.Message) }
         } catch { $notes += ("version call failed: " + $_.Exception.Message) }
         try {
-            $infoText = (& $mgr info -v all 2>$null | Out-String)
+            $infoText = if ($mgrData -and $mgrData.Info) { [string]$mgrData.Info } else { '' }
+            if (-not $infoText) { $infoText = (& $mgr info -v all 2>$null | Out-String) }
             try {
                 $info = $infoText | ConvertFrom-Json
                 $androidVers = @()
@@ -6397,7 +6568,9 @@ function Show-DiagnosticsWindow {
                 # recommendation to switch to "Medium" (4 cores, 6 GB).
                 foreach ($ik in $instanceKeys) {
                     try {
-                        $setText = (& $mgr setting -v $ik -a 2>$null | Out-String)
+                        $setText = ''
+                        if ($mgrData -and $mgrData.Settings) { $setText = [string]$mgrData.Settings[[string]$ik] }
+                        if (-not $setText) { $setText = (& $mgr setting -v $ik -a 2>$null | Out-String) }
                         if (-not $setText) { continue }
                         $mode = ''
                         if ($setText -match '"performance_mode"\s*:\s*"([^"]+)"') { $mode = $Matches[1] }
@@ -7096,9 +7269,11 @@ $ui.LaunchButton.Add_Click({
             $proc = $null
             try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
             if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
+            $null = $proc.Handle
             $deadline = (Get-Date).AddSeconds(300)
             while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
             if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+            $proc.WaitForExit()
             $text = ''
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
@@ -7144,9 +7319,11 @@ $ui.StopButton.Add_Click({
             $proc = $null
             try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
             if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
+            $null = $proc.Handle
             $deadline = (Get-Date).AddSeconds(300)
             while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
             if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+            $proc.WaitForExit()
             $text = ''
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
@@ -7176,9 +7353,11 @@ $ui.RestartButton.Add_Click({
             $proc = $null
             try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
             if (-not $proc) { $t = if (Test-Path -LiteralPath $errLog) { [IO.File]::ReadAllText($errLog) } else { 'failed to start' }; Remove-Item -LiteralPath $log,$errLog -Force -ErrorAction SilentlyContinue; return [pscustomobject]@{ Ok = $false; Text = $t } }
+            $null = $proc.Handle
             $deadline = (Get-Date).AddSeconds(300)
             while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
             if (-not $proc.HasExited) { try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) } }
+            $proc.WaitForExit()
             $text = ''
             if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
             if (Test-Path -LiteralPath $errLog) { $e = [IO.File]::ReadAllText($errLog); if ($e) { $text = ($text + "`r`n" + $e).Trim() } }
