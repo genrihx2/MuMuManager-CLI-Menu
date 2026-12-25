@@ -2777,8 +2777,8 @@ function Invoke-Mgr {
         $deadline = (Get-Date).AddSeconds($timeout)
         while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
         if (-not $proc.HasExited) {
-            try { Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -Wait | Out-Null } catch { Write-UiError ("Invoke-Mgr taskkill failed: " + $_.Exception.Message) }
-            try { if (-not $proc.HasExited) { $proc.Kill() } } catch { Write-UiError ("Invoke-Mgr kill failed: " + $_.Exception.Message) }
+            try { Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -Wait | Out-Null } catch { Write-UiError ("taskkill failed: " + $_.Exception.Message) }
+            try { if (-not $proc.HasExited) { $proc.Kill() } } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
             $timedOut = $true
         }
         $text = ''
@@ -2787,7 +2787,7 @@ function Invoke-Mgr {
                 if (Test-Path -LiteralPath $log) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
                 break
             } catch {
-                if ($_ri -lt 19) { Start-Sleep -Milliseconds 50 } else { throw }
+                if ($_ri -lt 19) { Start-Sleep -Milliseconds 50 }
             }
         }
         try {
@@ -5789,8 +5789,8 @@ $ui.CreateButton.Add_Click({
                 $deadline = (Get-Date).AddSeconds(300)
                 while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
                 if (-not $proc.HasExited) {
-                    try { Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -Wait | Out-Null } catch { Write-UiError ("create taskkill failed: " + $_.Exception.Message) }
-                    try { if (-not $proc.HasExited) { $proc.Kill() } } catch { Write-UiError ("create kill failed: " + $_.Exception.Message) }
+                    try { Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -Wait | Out-Null } catch { Write-UiError ("taskkill failed: " + $_.Exception.Message) }
+                    try { if (-not $proc.HasExited) { $proc.Kill() } } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
                     $timedOut = $true
                 }
             }
@@ -7780,7 +7780,7 @@ $ui.RepairAllButton.Add_Click({
         # to start are marked broken.
         $broken = @($rows | Where-Object { $_.Broken -or $_.StateKey -eq 'stopped' })
         if (-not $broken) { Set-Status 'Сломанных устройств не найдено'; return }
-        $names = ($broken | ForEach-Object { "{0} ({1})" -f $_.Name, $_.BrokenReason }) -join ', '
+        $names = ($broken | ForEach-Object { $reason = if ($_.BrokenReason) { $_.BrokenReason } else { $_.StateKey }; "{0} ({1})" -f $_.Name, $reason }) -join ', '
         $answer = [System.Windows.MessageBox]::Show(
             ("Найдены сломанные устройства: {0}.`n`nОни будут удалены и созданы заново. Данные пропадут. Продолжить?" -f $names),
             'Починить сломанные', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
