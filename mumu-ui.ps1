@@ -915,6 +915,7 @@ $script:LangStrings = @{
     LogHintNewerAndroid = 'Приложение требует более новый Android, чем в этом инстансе.'
     LogHintBadApk = 'APK повреждён или это не установочный файл.'
     LogHintAdb = 'ADB не видит инстанс: запустите его и повторите.'
+    LogHintUnknown = 'Установка не удалась с неизвестной ошибкой adb. Проверьте лог и код ошибки; часто помогает перезапуск инстанса.'
     Diagnostics = 'Диагностика проблем'
     DiagInfo = 'Информация об эмуляторе'
     DiagChecking = 'Проверка...'
@@ -1161,6 +1162,7 @@ $script:LangStrings = @{
     LogHintNewerAndroid = 'The app requires a newer Android than this instance.'
     LogHintBadApk = 'APK is damaged or not an installer.'
     LogHintAdb = 'ADB does not see the instance: start it and retry.'
+    LogHintUnknown = 'Install failed with an unknown adb error. Check the log and error code; restarting the instance often helps.'
     Diagnostics = 'Diagnostics'
     DiagInfo = 'Emulator information'
     DiagChecking = 'Checking...'
@@ -3496,6 +3498,25 @@ function Get-ApkInstallHint {
     if ($Text -match 'INSTALL_FAILED_OLDER_SDK') { return 'LogHintNewerAndroid' }
     if ($Text -match 'INSTALL_FAILED_INVALID_APK|INSTALL_PARSE_FAILED') { return 'LogHintBadApk' }
     if ($Text -match 'device offline|no devices|device not found|not running') { return 'LogHintAdb' }
+    if ($Text -match 'unknown error') { return 'LogHintUnknown' }
+    if ($Text -match '(?i)\berror\b') { return 'LogHintUnknown' }
+    return ''
+}
+
+function Get-ApkInstallErrorCode {
+    # Extracts a short error code from adb/MuMu output so a generic
+    # 'unknown error' can still be reported precisely in the log/status.
+    param([string]$Text)
+    if (-not $Text) { return '' }
+    try {
+        $p = $Text | ConvertFrom-Json -ErrorAction Stop
+        foreach ($k in @('ret', 'code', 'errcode', 'errorCode', 'status')) {
+            if ($p.PSObject.Properties.Name -contains $k -and $p.$k) { return [string]$p.$k }
+        }
+    } catch { Write-UiError "apk reply is not JSON: $($_.Exception.Message)" }
+    if ($Text -match 'unknown error\s*[\(:]?\s*(-?\d+)') { return $Matches[1] }
+    if ($Text -match '(INSTALL_FAILED_[A-Z_]+)') { return $Matches[1] }
+    if ($Text -match 'error[:\s]+(-?\d+)') { return $Matches[1] }
     return ''
 }
 
@@ -3546,7 +3567,7 @@ function Install-ApkFile {
             Set-Status "$name установлен"
             return $true
         }
-        if ($result -match 'not handle cmd' -and $attempt -lt 3) {
+        if (($result -match 'not handle cmd' -or $result -match 'unknown error') -and $attempt -lt 3) {
             Set-Status "Сервис эмулятора не готов - повтор $attempt/3..."
             # 5 s of waiting in slices, so the window keeps painting.
             for ($t = 0; $t -lt 25; $t++) { Invoke-UiPump -Milliseconds 200 }
@@ -3559,7 +3580,12 @@ function Install-ApkFile {
     catch { Write-UiError "install reply is not JSON: $($_.Exception.Message)" }
     Add-DeviceLog "install $name -> FAILED: $msg"
     $hint = Get-ApkInstallHint -Text $result
-    if ($hint) { Add-DeviceLog -Key 'LogInstallReason' -Arguments @($name, (L $hint)); Set-Status (L $hint) }
+    if ($hint) {
+        $code = Get-ApkInstallErrorCode -Text $result
+        $status = (L $hint)
+        if ($code) { $status = "$status [$code]" }
+        Add-DeviceLog -Key 'LogInstallReason' -Arguments @($name, (L $hint)); Set-Status $status
+    }
     else { Set-Status "Установка $name не удалась - см. лог" }
     return $false
     } finally { $script:InstallBusy = $false }
@@ -3652,7 +3678,12 @@ function Install-ApkmFile {
         catch { Write-UiError "bundle install reply is not JSON: $($_.Exception.Message)" }
         Add-DeviceLog "install $name -> FAILED: $msg"
         $hint = Get-ApkInstallHint -Text $result
-        if ($hint) { Add-DeviceLog "install $name -> причина: $hint"; Set-Status $hint }
+        if ($hint) {
+            $code = Get-ApkInstallErrorCode -Text $result
+            $status = (L $hint)
+            if ($code) { $status = "$status [$code]" }
+            Add-DeviceLog "install $name -> причина: $hint"; Set-Status $status
+        }
         else { Set-Status "Установка $name не удалась - см. лог" }
         return $false
     } catch {

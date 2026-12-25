@@ -1167,7 +1167,12 @@ function Get-UpdateDestination {
 function Install-UpdateFile {
     param([string]$Source, [string]$Name, [string]$TargetDir)
     $dest = Get-UpdateDestination -Name $Name -TargetDir $TargetDir
-    Copy-Item -LiteralPath $Source -Destination $dest -Force
+    $dir = Split-Path -Parent $dest
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $tmp = Join-Path $dir ('.' + [System.IO.Path]::GetFileName($dest) + '.' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    Copy-Item -LiteralPath $Source -Destination $tmp -Force
+    if (Test-Path -LiteralPath $dest -PathType Leaf) { Remove-Item -LiteralPath $dest -Force -ErrorAction Stop }
+    Move-Item -LiteralPath $tmp -Destination $dest -Force -ErrorAction Stop
     return $dest
 }
 

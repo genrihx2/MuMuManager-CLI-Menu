@@ -70,7 +70,7 @@ $script:UpdateSourceParam = $Source
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.190'
+$scriptVer = '10.4.191'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -218,6 +218,24 @@ Write-MenuLog -Level 'INFO' -Message 'MuMu Manager menu started'
 $GitHubRepo = 'genrihx2/MuMuManager-CLI-Menu'
 $SkillPath = '.'
 $VersionFile = Join-Path $ScriptDir '.version'
+
+# Atomic file writers: write to a temp file on the same volume, then rename.
+# A crash or power loss during the write leaves the previous file intact
+# instead of a half-written one. Used by the update/repair paths.
+function Write-AtomicBytes {
+    param([Parameter(Mandatory = $true)] [string]$Path, [Parameter(Mandatory = $true)] [byte[]]$Bytes)
+    $dir = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $tmp = Join-Path $dir ('.' + [System.IO.Path]::GetFileName($Path) + '.' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    [System.IO.File]::WriteAllBytes($tmp, $Bytes)
+    if (Test-Path -LiteralPath $Path -PathType Leaf) { Remove-Item -LiteralPath $Path -Force -ErrorAction Stop }
+    Move-Item -LiteralPath $tmp -Destination $Path -Force -ErrorAction Stop
+}
+function Write-AtomicText {
+    param([Parameter(Mandatory = $true)] [string]$Path, [Parameter(Mandatory = $true)] [string]$Text, [System.Text.Encoding]$Encoding = (New-Object System.Text.UTF8Encoding($false)))
+    $bytes = $Encoding.GetBytes($Text)
+    Write-AtomicBytes -Path $Path -Bytes $bytes
+}
 # Persistent ETag cache (issue #28) - lives next to .version; suppressed
 # for -Force scenarios so a repair run always fetches over the wire.
 $script:EtagCacheFile = $null
@@ -3709,10 +3727,10 @@ function Repair-Installation {
                 # The running script cannot overwrite itself - stage .new,
                 # applied at the next menu start (same as [U]).
                 if ($f -eq 'mumu-menu.ps1') {
-                    [System.IO.File]::WriteAllBytes(($dest + '.new'), $bytes)
+                    Write-AtomicBytes -Path ($dest + '.new') -Bytes $bytes
                     Write-Host '    saved as mumu-menu.ps1.new (applied on next menu start)' -ForegroundColor Green
                 } else {
-                    [System.IO.File]::WriteAllBytes($dest, $bytes)
+                    Write-AtomicBytes -Path $dest -Bytes $bytes
                     Write-Host "    $f restored" -ForegroundColor Green
                 }
                 $ok++
@@ -4850,10 +4868,10 @@ function Update-FromGitHub {
                 # Write .new file, apply on next startup.
                 if ($f -eq 'mumu-menu.ps1') {
                     $newPath = $dest + '.new'
-                    [System.IO.File]::WriteAllBytes($newPath, $bytes)
+                    Write-AtomicBytes -Path $newPath -Bytes $bytes
                     Write-Host "    $f saved as .new ($dlSize) (will apply on restart)" -ForegroundColor Green
                 } else {
-                    [System.IO.File]::WriteAllBytes($dest, $bytes)
+                    Write-AtomicBytes -Path $dest -Bytes $bytes
                     Write-Host "    $f OK ($dlSize)" -ForegroundColor Green
                 }
                 $okFiles++

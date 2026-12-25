@@ -4700,9 +4700,9 @@ Describe 'Repair-Installation ([F] auto-repair, v10.2.0)' {
         ($t -match 'Get-ExpectedFileHashes -Tag \$Tag') | Should -Be $true
         # Backup must happen before any overwrite (IndexOf order).
         ($t.IndexOf('Copy-Item -LiteralPath $p')) | Should -BeGreaterThan 0
-        ($t.IndexOf('Copy-Item -LiteralPath $p')) | Should -BeLessThan ($t.IndexOf('WriteAllBytes'))
+        ($t.IndexOf('Copy-Item -LiteralPath $p')) | Should -BeLessThan ($t.IndexOf('Write-AtomicBytes'))
         # The running script is staged, never overwritten in place.
-        ($t.IndexOf('+ ''.new''), $bytes')) | Should -BeGreaterThan 0
+        ($t.IndexOf("+ '.new'")) | Should -BeGreaterThan 0
         ($t -match 'hash mismatch') | Should -Be $true
         ($t -match "'repair-ok'") | Should -Be $true
         ($t -match "'repair-fail'") | Should -Be $true
