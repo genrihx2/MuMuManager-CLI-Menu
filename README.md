@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.174 (25.12.2026)
+
+- UI: окно «Диагностика проблем» больше не падает с «Не удается найти ресурс с именем PrimaryButton» — стиль кнопки теперь объявлен в самом окне
+
+**EN summary (v10.4.174):** UI: the "Диагностика проблем" window no longer fails with "Cannot find resource named PrimaryButton" — the button style is now declared inside the dialog itself
+
 ### v10.4.173 (24.12.2026)
 
 - Add: diagnostics window in mumu-ui.ps1 showing emulator info and problem status (MuMu version below minimum)
@@ -1613,6 +1619,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.174 | 25.12.2026 | UI: окно «Диагностика проблем» больше не падает с «Не удается найти ресурс с именем PrimaryButton» |
 | v10.4.173 | 24.12.2026 | Add: diagnostics window in mumu-ui.ps1 showing emulator info and problem status (MuMu version below minimum) |
 | v10.4.172 | 24.12.2026 | UI: удаление устройства больше не падает с «Invoke-UiPump не распознается» |
 | v10.4.171 | 24.12.2026 | UI: default update source restored to layero after its deploy limit reset |

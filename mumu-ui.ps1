@@ -5508,6 +5508,32 @@ function Show-DiagnosticsWindow {
         ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
         SnapsToDevicePixels="True" WindowStartupLocation="CenterOwner"
         FontFamily="Segoe UI">
+  <Window.Resources>
+    <Style x:Key="PrimaryButton" TargetType="Button">
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="#2F7DF6"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="20,9"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="9"/>
+              <Border x:Name="Ov" Background="#FFFFFF" CornerRadius="9" Opacity="0" IsHitTestVisible="False"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ov" Property="Opacity" Value="0.1"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Ov" Property="Opacity" Value="0.22"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
   <Grid Margin="20">
     <StackPanel>
       <TextBlock Text="Диагностика проблем" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,12"/>
@@ -5536,7 +5562,7 @@ function Show-DiagnosticsWindow {
         $statusTb.Foreground = [System.Windows.Media.Brushes]::Green
     }
     $dlg.FindName('DiagClose').Add_Click({ $dlg.Close() })
-    $dlg.ShowDialog() | Out-Null
+    try { $null = $dlg.ShowDialog() } catch { Write-UiError ("diagnostics dialog failed: " + $_.Exception.Message) }
 }
 
 # Runs a script block in a background job and calls the handlers on the UI
