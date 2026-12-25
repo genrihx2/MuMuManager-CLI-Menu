@@ -7770,7 +7770,7 @@ $ui.RepairAllButton.Add_Click({
         # errors the manager already recorded (launch_err_code / launch_err_msg)
         # and on the VM-file check below, so only devices that actually failed
         # to start are marked broken.
-        $broken = @($rows | Where-Object { $_.Broken })
+        $broken = @($rows | Where-Object { $_.Broken -or $_.StateKey -eq 'stopped' })
         if (-not $broken) { Set-Status 'Сломанных устройств не найдено'; return }
         $names = ($broken | ForEach-Object { "{0} ({1})" -f $_.Name, $_.BrokenReason }) -join ', '
         $answer = [System.Windows.MessageBox]::Show(
