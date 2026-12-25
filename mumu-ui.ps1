@@ -7760,7 +7760,8 @@ $ui.RepairButton.Add_Click({
     })
 
 $ui.RepairAllButton.Add_Click({
-        $rows = @(Get-Instances)
+        $selIdx = Get-SelectedIndex; if (-not $selIdx) { return }
+        $rows = @(Get-Instances | Where-Object { [string]$_.Index -eq $selIdx })
         Add-DeviceLog ("RepairAll: всего инстансов {0}" -f $rows.Count)
         foreach ($rr in $rows) {
             Add-DeviceLog ("RepairAll: инстанс {0} состояние={1} Broken={2} причина={3} Android={4}" -f $rr.Index, $rr.StateKey, $rr.Broken, $rr.BrokenReason, $rr.AndroidLabel)
