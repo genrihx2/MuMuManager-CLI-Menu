@@ -2871,6 +2871,23 @@ function Apply-InstanceRows {
     }
     $ui.StatTotal.Text = [string]$allRows.Count
     $ui.StatRunning.Text = [string](@($allRows | Where-Object { $_.StateKey -eq 'running' }).Count)
+    # A device changes state on its own while it boots. The normal auto-follow
+    # window (20 s) ends before a slow Android start, so the card stayed on
+    # "starting" after Android was already up. Keep refreshing while any
+    # instance is starting, with a cap so a stuck start does not poll forever.
+    try {
+        $startingCount = @($allRows | Where-Object { $_.StateKey -eq 'starting' }).Count
+        if ($startingCount -gt 0) {
+            if (-not $script:StartingFollowSince) { $script:StartingFollowSince = Get-Date }
+            if (((Get-Date) - $script:StartingFollowSince).TotalSeconds -lt 300) {
+                if (Get-Command Start-AutoFollow -ErrorAction SilentlyContinue) { Start-AutoFollow }
+            }
+        } elseif ($script:StartingFollowSince) {
+            $script:StartingFollowSince = $null
+            if ($script:AutoFollowTimer) { $script:AutoFollowTimer.Stop() }
+            $script:AutoFollowDeadline = $null
+        }
+    } catch { Write-UiError ("starting follow failed: " + $_.Exception.Message) }
     if (-not $script:Mgr) {
         $ui.SubHeader.Text = L 'MgrNotFound'
     } else {
@@ -2955,6 +2972,7 @@ function Update-View {
 # a few seconds later and the card follows it.
 $script:AutoFollowTimer    = $null
 $script:AutoFollowDeadline = $null
+$script:StartingFollowSince = $null
 function Start-AutoFollow {
     if (-not $script:AutoFollowTimer) {
         $script:AutoFollowTimer = New-Object System.Windows.Threading.DispatcherTimer
