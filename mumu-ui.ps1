@@ -5461,44 +5461,11 @@ $ui.RestoreButton.Add_Click({
 
 function Show-DiagnosticsWindow {
     # Shows emulator information and a problem status.
+    # MuMuManager calls run in a background job so the window stays responsive;
+    # the dialog shows a checking state until the job returns.
     # Problem criteria: MuMu version below the minimum supported (4.0.0.3179).
     $minVersion = [version]'4.0.0.3179'
     $mgrPath = [string]$script:Mgr
-    $muMuVersion = ''
-    $instanceCount = 0
-    $runningCount = 0
-    try {
-        if ($mgrPath -and (Test-Path -LiteralPath $mgrPath -PathType Leaf)) {
-            $verText = (& $mgrPath version 2>$null | Out-String)
-            try { $verJson = $verText | ConvertFrom-Json; if ($verJson.version) { $muMuVersion = [string]$verJson.version } } catch { Write-UiError "diagnostics version parse failed: $($_.Exception.Message)" }
-            $infoText = (& $mgrPath info -v all 2>$null | Out-String)
-            try {
-                $info = $infoText | ConvertFrom-Json
-                foreach ($k in $info.PSObject.Properties.Name) {
-                    $instanceCount++
-                    $inst = $info.$k
-                    if ($inst -and $inst.PSObject.Properties['player_state']) {
-                        $st = [string]$inst.player_state
-                        if ($st -notmatch 'stopped|shutting') { $runningCount++ }
-                    }
-                }
-            } catch { Write-UiError "diagnostics info parse failed: $($_.Exception.Message)" }
-        }
-    } catch { Write-UiError "diagnostics failed: $($_.Exception.Message)" }
-
-    $problem = $false
-    $problemReason = ''
-    if (-not $mgrPath -or -not (Test-Path -LiteralPath $mgrPath -PathType Leaf)) {
-        $problem = $true; $problemReason = 'MuMuManager.exe не найден'
-    } elseif (-not $muMuVersion) {
-        $problem = $true; $problemReason = 'Версия MuMu не определена'
-    } else {
-        try {
-            if ([version]$muMuVersion -lt $minVersion) {
-                $problem = $true; $problemReason = ("Версия MuMu {0} ниже минимальной {1}" -f $muMuVersion, $minVersion)
-            }
-        } catch { $problem = $true; $problemReason = "Не удалось сравнить версии: $muMuVersion" }
-    }
 
     [xml]$dxaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
@@ -5539,9 +5506,9 @@ function Show-DiagnosticsWindow {
       <TextBlock Text="Диагностика проблем" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,12"/>
       <TextBlock Text="Информация об эмуляторе" FontSize="14" FontWeight="SemiBold" Foreground="#5AA9FF" Margin="0,0,0,6"/>
       <TextBlock x:Name="DiagMuMuPath" Text="" FontSize="12" Foreground="#B0B0B0" TextWrapping="Wrap" Margin="0,0,0,4"/>
-      <TextBlock x:Name="DiagMuMuVersion" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,4"/>
-      <TextBlock x:Name="DiagInstances" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,12"/>
-      <TextBlock x:Name="DiagStatus" Text="" FontSize="16" FontWeight="Bold" Margin="0,0,0,16"/>
+      <TextBlock x:Name="DiagMuMuVersion" Text="Версия MuMu: проверка..." FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,4"/>
+      <TextBlock x:Name="DiagInstances" Text="Инстансы: проверка..." FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,12"/>
+      <TextBlock x:Name="DiagStatus" Text="Проверка..." FontSize="16" FontWeight="Bold" Foreground="#B0B0B0" Margin="0,0,0,16"/>
       <Button x:Name="DiagClose" Content="Закрыть" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"/>
     </StackPanel>
   </Grid>
@@ -5551,18 +5518,90 @@ function Show-DiagnosticsWindow {
     if (-not $dlg) { Set-Status 'Диагностика: не удалось открыть окно'; return }
     $dlg.Owner = $window
     $dlg.FindName('DiagMuMuPath').Text = ("MuMu: {0}" -f $(if ($mgrPath) { $mgrPath } else { 'не найден' }))
-    $dlg.FindName('DiagMuMuVersion').Text = ("Версия MuMu: {0}" -f $(if ($muMuVersion) { $muMuVersion } else { 'не определена' }))
-    $dlg.FindName('DiagInstances').Text = ("Инстансы: {0} всего, {1} запущено" -f $instanceCount, $runningCount)
-    $statusTb = $dlg.FindName('DiagStatus')
-    if ($problem) {
-        $statusTb.Text = ("Проблема выявлена: {0}" -f $problemReason)
-        $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
-    } else {
-        $statusTb.Text = 'Проблема не выявлена'
-        $statusTb.Foreground = [System.Windows.Media.Brushes]::Green
+    $state = @{ Closed = $false }
+    $dlg.FindName('DiagClose').Add_Click({ $state.Closed = $true; $dlg.Close() }.GetNewClosure())
+
+    $body = {
+        param($mgr)
+        $res = [pscustomobject]@{ Exists = $false; Version = ''; InstanceCount = 0; RunningCount = 0; Notes = '' }
+        if (-not $mgr -or -not (Test-Path -LiteralPath $mgr -PathType Leaf)) { return $res }
+        $res.Exists = $true
+        $notes = @()
+        try {
+            $verText = (& $mgr version 2>$null | Out-String)
+            try { $verJson = $verText | ConvertFrom-Json; if ($verJson.version) { $res.Version = [string]$verJson.version } }
+            catch { $notes += ("version parse failed: " + $_.Exception.Message) }
+        } catch { $notes += ("version call failed: " + $_.Exception.Message) }
+        try {
+            $infoText = (& $mgr info -v all 2>$null | Out-String)
+            try {
+                $info = $infoText | ConvertFrom-Json
+                foreach ($k in @($info.PSObject.Properties.Name)) {
+                    $res.InstanceCount++
+                    $inst = $info.$k
+                    if ($inst -and $inst.PSObject.Properties['player_state']) {
+                        $st = [string]$inst.player_state
+                        if ($st -notmatch 'stopped|shutting') { $res.RunningCount++ }
+                    }
+                }
+            } catch { $notes += ("info parse failed: " + $_.Exception.Message) }
+        } catch { $notes += ("info call failed: " + $_.Exception.Message) }
+        $res.Notes = ($notes -join '; ')
+        $res
     }
-    $dlg.FindName('DiagClose').Add_Click({ $dlg.Close() })
+
+    $done = {
+        param($r)
+        if ($state.Closed) { return }
+        $res = @($r)[0]
+        $versionTb = $dlg.FindName('DiagMuMuVersion')
+        $instTb = $dlg.FindName('DiagInstances')
+        $statusTb = $dlg.FindName('DiagStatus')
+        if (-not $res) {
+            $versionTb.Text = 'Версия MuMu: не определена'
+            $instTb.Text = 'Инстансы: не определены'
+            $statusTb.Text = 'Проблема выявлена: проверка не вернула данные'
+            $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
+            return
+        }
+        if ($res.Notes) { Write-UiError ("diagnostics job notes: " + $res.Notes) }
+        $versionTb.Text = ("Версия MuMu: {0}" -f $(if ($res.Version) { $res.Version } else { 'не определена' }))
+        $instTb.Text = ("Инстансы: {0} всего, {1} запущено" -f $res.InstanceCount, $res.RunningCount)
+        $problem = $false
+        $problemReason = ''
+        if (-not $res.Exists) {
+            $problem = $true; $problemReason = 'MuMuManager.exe не найден'
+        } elseif (-not $res.Version) {
+            $problem = $true; $problemReason = 'Версия MuMu не определена'
+        } else {
+            try {
+                if ([version]$res.Version -lt $minVersion) {
+                    $problem = $true; $problemReason = ("Версия MuMu {0} ниже минимальной {1}" -f $res.Version, $minVersion)
+                }
+            } catch { $problem = $true; $problemReason = "Не удалось сравнить версии: $($res.Version)" }
+        }
+        if ($problem) {
+            $statusTb.Text = ("Проблема выявлена: {0}" -f $problemReason)
+            $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
+        } else {
+            $statusTb.Text = 'Проблема не выявлена'
+            $statusTb.Foreground = [System.Windows.Media.Brushes]::Green
+        }
+    }.GetNewClosure()
+
+    $fail = {
+        param($msg)
+        if ($state.Closed) { return }
+        $dlg.FindName('DiagMuMuVersion').Text = 'Версия MuMu: не определена'
+        $dlg.FindName('DiagInstances').Text = 'Инстансы: не определены'
+        $statusTb = $dlg.FindName('DiagStatus')
+        $statusTb.Text = ("Проблема выявлена: проверка не удалась — {0}" -f $msg)
+        $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
+    }.GetNewClosure()
+
+    Start-UiBackgroundJob -Body $body -Arguments @($mgrPath) -OnComplete $done -OnFail $fail
     try { $null = $dlg.ShowDialog() } catch { Write-UiError ("diagnostics dialog failed: " + $_.Exception.Message) }
+    $state.Closed = $true
 }
 
 # Runs a script block in a background job and calls the handlers on the UI
