@@ -1251,10 +1251,21 @@ function Invoke-GitLabApiGet {
     if ($ApiUrl -match '^https://') { $curlArgs += @('--proto', '=https', '--proto-redir', '=https') }
     if ($Token) { $curlArgs += @('--header', "PRIVATE-TOKEN: $Token") }
     if ($OutFile) { $curlArgs += @('-o', $OutFile) }
-    # Redirect stderr to $null so a failing HTTP status (--fail) does not
-    # surface as a NativeCommandError under $ErrorActionPreference = 'Stop'.
-    $out = & $script:CurlExe @curlArgs -- $ApiUrl 2>$null
-    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = (($out | Out-String).Trim()) }
+    # Invoke curl inside try/catch so a non-zero exit (e.g. HTTP 401 with
+    # --fail) under $ErrorActionPreference = 'Stop' cannot escape as a
+    # terminating NativeCommandError on pwsh. Stderr is left unredirected
+    # per the 5.1 guard; $LASTEXITCODE still reflects curl's result.
+    $code = 0
+    $out = $null
+    try {
+        $out = & $script:CurlExe @curlArgs -- $ApiUrl
+        $code = $LASTEXITCODE
+    } catch {
+        if ($LASTEXITCODE) { $code = $LASTEXITCODE } else { $code = 1 }
+        $out = $_.Exception.Message
+    }
+    if (-not $code -and $LASTEXITCODE) { $code = $LASTEXITCODE }
+    return [pscustomobject]@{ Code = $code; Out = (($out | Out-String).Trim()) }
 }
 
 function Get-GitLabTokenForUpdate {
