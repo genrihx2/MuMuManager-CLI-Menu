@@ -5,6 +5,9 @@ on:
     branches: [main]
     tags:
       - 'v*'
+  workflow_run:
+    workflows: ['Release']
+    types: [completed]
   workflow_dispatch:
 
 permissions:

@@ -761,3 +761,22 @@ jobs:
             exit 1
           fi
           echo "RELEASES.md synced and pushed"
+
+      - name: Sync main and tags to GitFlic
+        if: always() && !cancelled()
+        env:
+          GITFLIC_DEPLOY_TOKEN: ${{ secrets.GITFLIC_DEPLOY_TOKEN }}
+          GITFLIC_TOKEN_USER: ${{ secrets.GITFLIC_TOKEN_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITFLIC_DEPLOY_TOKEN:-}" ]; then
+            echo "GITFLIC_DEPLOY_TOKEN not set; skipping GitFlic sync"
+            exit 0
+          fi
+          GF_USER="${GITFLIC_TOKEN_USER:-kinfe331}"
+          git remote remove gitflic 2>/dev/null || true
+          git remote add gitflic "https://${GF_USER}:${GITFLIC_DEPLOY_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
+          git fetch origin --tags --force >/dev/null 2>&1 || true
+          git push gitflic "HEAD:master" || echo "main push failed or already up to date"
+          git push gitflic --tags
+          echo "GitFlic sync done"
