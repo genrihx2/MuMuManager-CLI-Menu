@@ -808,8 +808,6 @@ $script:LangStrings = @{
     Diagnostics = 'Диагностика проблем'
     DiagInfo = 'Информация об эмуляторе'
     DiagChecking = 'Проверка...'
-    DiagVersionChecking = 'Версия MuMu: проверка...'
-    DiagInstancesChecking = 'Инстансы: проверка...'
     DiagMuMuLine = 'MuMu: {0}'
     DiagNotFound = 'не найден'
     DiagVersionLine = 'Версия MuMu: {0}'
@@ -841,6 +839,35 @@ $script:LangStrings = @{
     DiagHostsOk = 'Файл hosts без записей api.github.com'
     DiagHostsFound = 'В файле hosts есть записи api.github.com: {0} — это мешает обновлениям'
     DiagMoreErrors = '(и ещё {0})'
+    DiagCopy = 'Копировать'
+    DiagExport = 'Экспорт журнала'
+    DiagHint = 'Если проблема сохраняется, скопируйте отчёт или экспортируйте журнал.'
+    DiagCopied = 'Отчёт скопирован'
+    DiagCopyFailed = 'Не удалось скопировать отчёт'
+    DiagExportDone = 'Журнал открыт'
+    DiagExportFailed = 'Не удалось открыть журнал'
+    DiagBasicTitle = 'Основная информация'
+    DiagRuntimeTitle = 'Среда выполнения'
+    DiagRowPath = 'Путь к MuMuManager'
+    DiagRowVersion = 'Версия эмулятора'
+    DiagRowProgram = 'Версия программы MuMuManager'
+    DiagRowAndroid = 'Версия Android-устройства'
+    DiagRowDisk = 'Место на диске (свободно/всего)'
+    DiagRowLogs = 'Путь к журналу MuMu'
+    DiagRowVt = 'VT'
+    DiagRowEngines = 'Движки Android'
+    DiagRowAdb = 'ADB'
+    DiagRowDevices = 'Устройства'
+    DiagRowHosts = 'Файл hosts (api.github.com)'
+    DiagVtOn = 'включён'
+    DiagVtOff = 'выключен'
+    DiagVtUnknown = 'не определён'
+    DiagDiskValue = '{0} / {1} ГБ'
+    DiagDevicesValue = '{0} всего, {1} запущено'
+    DiagAdbValueMissing = 'не найден'
+    DiagEnginesValueMissing = 'не найдены'
+    DiagHostsValueOk = 'без записей api.github.com'
+    DiagHostsValueFound = 'записи api.github.com: {0}'
     LogRaw = '{0}'
   }
   en = @{
@@ -981,8 +1008,6 @@ $script:LangStrings = @{
     Diagnostics = 'Diagnostics'
     DiagInfo = 'Emulator information'
     DiagChecking = 'Checking...'
-    DiagVersionChecking = 'MuMu version: checking...'
-    DiagInstancesChecking = 'Instances: checking...'
     DiagMuMuLine = 'MuMu: {0}'
     DiagNotFound = 'not found'
     DiagVersionLine = 'MuMu version: {0}'
@@ -1014,6 +1039,35 @@ $script:LangStrings = @{
     DiagHostsOk = 'hosts file has no api.github.com entries'
     DiagHostsFound = 'hosts file has api.github.com entries: {0} — this blocks updates'
     DiagMoreErrors = '(+ {0} more)'
+    DiagCopy = 'Copy'
+    DiagExport = 'Export journal'
+    DiagHint = 'If the problem persists, copy the report or export the journal.'
+    DiagCopied = 'Report copied'
+    DiagCopyFailed = 'Could not copy the report'
+    DiagExportDone = 'Journal opened'
+    DiagExportFailed = 'Could not open the journal'
+    DiagBasicTitle = 'Basic information'
+    DiagRuntimeTitle = 'Runtime environment'
+    DiagRowPath = 'MuMuManager path'
+    DiagRowVersion = 'Emulator version'
+    DiagRowProgram = 'MuMuManager program version'
+    DiagRowAndroid = 'Android device version'
+    DiagRowDisk = 'Disk space (free/total)'
+    DiagRowLogs = 'MuMu log path'
+    DiagRowVt = 'VT'
+    DiagRowEngines = 'Android engines'
+    DiagRowAdb = 'ADB'
+    DiagRowDevices = 'Devices'
+    DiagRowHosts = 'hosts file (api.github.com)'
+    DiagVtOn = 'enabled'
+    DiagVtOff = 'disabled'
+    DiagVtUnknown = 'not determined'
+    DiagDiskValue = '{0} / {1} GB'
+    DiagDevicesValue = '{0} total, {1} running'
+    DiagAdbValueMissing = 'not found'
+    DiagEnginesValueMissing = 'not found'
+    DiagHostsValueOk = 'no api.github.com entries'
+    DiagHostsValueFound = 'api.github.com entries: {0}'
     LogRaw = '{0}'
   }
 }
@@ -5533,8 +5587,9 @@ $ui.RestoreButton.Add_Click({
     })
 
 function Show-DiagnosticsWindow {
-    # Shows emulator information, a read-only checklist of health checks and
-    # a problem status.
+    # Shows a diagnostics page like MuMu's own one: a large status badge with
+    # buttons, a sidebar check list, and two collapsible info cards (basic
+    # information and runtime environment).
     # MuMuManager calls run in a background job so the window stays responsive;
     # the dialog shows a checking state until the job returns.
     # Checks: MuMuManager.exe, MuMu version (minimum 4.0.0.3179), device
@@ -5548,8 +5603,6 @@ function Show-DiagnosticsWindow {
         Title = L 'Diagnostics'
         Info = L 'DiagInfo'
         Checking = L 'DiagChecking'
-        VersionChecking = L 'DiagVersionChecking'
-        InstancesChecking = L 'DiagInstancesChecking'
         ChecksHeader = L 'DiagChecksHeader'
         MuMuLine = L 'DiagMuMuLine'
         NotFound = L 'DiagNotFound'
@@ -5582,19 +5635,52 @@ function Show-DiagnosticsWindow {
         MoreErrors = L 'DiagMoreErrors'
         CheckFailed = L 'DiagCheckFailed'
         OpenFailed = L 'DiagOpenFailed'
+        Copy = L 'DiagCopy'
+        Export = L 'DiagExport'
+        Hint = L 'DiagHint'
+        Copied = L 'DiagCopied'
+        CopyFailed = L 'DiagCopyFailed'
+        ExportDone = L 'DiagExportDone'
+        ExportFailed = L 'DiagExportFailed'
+        BasicTitle = L 'DiagBasicTitle'
+        RuntimeTitle = L 'DiagRuntimeTitle'
+        RowPath = L 'DiagRowPath'
+        RowVersion = L 'DiagRowVersion'
+        RowProgram = L 'DiagRowProgram'
+        RowAndroid = L 'DiagRowAndroid'
+        RowDisk = L 'DiagRowDisk'
+        RowLogs = L 'DiagRowLogs'
+        RowVt = L 'DiagRowVt'
+        RowEngines = L 'DiagRowEngines'
+        RowAdb = L 'DiagRowAdb'
+        RowDevices = L 'DiagRowDevices'
+        RowHosts = L 'DiagRowHosts'
+        VtOn = L 'DiagVtOn'
+        VtOff = L 'DiagVtOff'
+        VtUnknown = L 'DiagVtUnknown'
+        DiskValue = L 'DiagDiskValue'
+        DevicesValue = L 'DiagDevicesValue'
+        AdbValueMissing = L 'DiagAdbValueMissing'
+        EnginesValueMissing = L 'DiagEnginesValueMissing'
+        HostsValueOk = L 'DiagHostsValueOk'
+        HostsValueFound = L 'DiagHostsValueFound'
     }
     $diagBrushes = @{
         Ok = (Get-Brush '#5BE39B')
         Warn = (Get-Brush '#F0C64A')
         Error = (Get-Brush '#FF8A8A')
         Text = (Get-Brush '#C9CAD3')
+        Bright = (Get-Brush '#E6E8EF')
+        Dim = (Get-Brush '#B0B0B0')
     }
+    $journalText = ''
+    try { if ($ui -and $ui.LogBox) { $journalText = [string]$ui.LogBox.Text } } catch { $journalText = '' }
 
     [xml]$dxaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
-        Title="" Width="520" SizeToContent="Height"
-        WindowStyle="None" AllowsTransparency="False" Background="#202020"
+        Title="" Width="840" Height="660"
+        WindowStyle="None" AllowsTransparency="False" Background="#1B1C1F"
         ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
         SnapsToDevicePixels="True" WindowStartupLocation="CenterOwner"
         FontFamily="Segoe UI">
@@ -5606,13 +5692,13 @@ function Show-DiagnosticsWindow {
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Padding" Value="20,9"/>
+      <Setter Property="Padding" Value="18,8"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Grid>
-              <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="9"/>
-              <Border x:Name="Ov" Background="#FFFFFF" CornerRadius="9" Opacity="0" IsHitTestVisible="False"/>
+              <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8"/>
+              <Border x:Name="Ov" Background="#FFFFFF" CornerRadius="8" Opacity="0" IsHitTestVisible="False"/>
               <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
@@ -5623,19 +5709,128 @@ function Show-DiagnosticsWindow {
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="Ghost" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+      <Setter Property="Background" Value="#2A2C33"/>
+      <Setter Property="Foreground" Value="#E3E6EE"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+    </Style>
+    <Style x:Key="FlatClose" TargetType="Button">
+      <Setter Property="Foreground" Value="#B0B0B0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Cbg" Background="{TemplateBinding Background}" CornerRadius="8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Cbg" Property="Background" Value="#2E3038"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="CardToggle" TargetType="ToggleButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Tbg" Background="{TemplateBinding Background}" CornerRadius="10" Padding="14,12">
+              <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tbg" Property="Background" Value="#2E3038"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
-  <Grid Margin="20">
-    <StackPanel>
-      <TextBlock x:Name="DiagHeading" Text="" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,12"/>
-      <TextBlock x:Name="DiagInfo" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#5AA9FF" Margin="0,0,0,6"/>
-      <TextBlock x:Name="DiagMuMuPath" Text="" FontSize="12" Foreground="#B0B0B0" TextWrapping="Wrap" Margin="0,0,0,4"/>
-      <TextBlock x:Name="DiagMuMuVersion" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,4"/>
-      <TextBlock x:Name="DiagInstances" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,10"/>
-      <TextBlock x:Name="DiagChecksHeader" Text="" FontSize="12" FontWeight="SemiBold" Foreground="#B0B0B0" Margin="0,0,0,6"/>
-      <StackPanel x:Name="DiagChecks" Margin="0,0,0,12"/>
-      <TextBlock x:Name="DiagStatus" Text="" FontSize="16" FontWeight="Bold" Foreground="#B0B0B0" Margin="0,0,0,16"/>
-      <Button x:Name="DiagClose" Content="" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"/>
-    </StackPanel>
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="210"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <Border Grid.Column="0" Background="#16171A" BorderBrush="#2A2C38" BorderThickness="0,0,1,0" Padding="16,18,12,16">
+      <DockPanel>
+        <TextBlock x:Name="DiagHeading" DockPanel.Dock="Top" Text="" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,18"/>
+        <TextBlock x:Name="DiagChecksHeader" DockPanel.Dock="Top" Text="" FontSize="12" FontWeight="SemiBold" Foreground="#8E93A3" Margin="0,0,0,10"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="DiagChecks"/>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Column="1" Margin="26,20,26,20">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+      <Grid Grid.Row="0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Grid Grid.Column="0" Width="64" Height="64" Margin="0,0,16,0" VerticalAlignment="Center">
+          <Polygon x:Name="DiagBadgePolygon" Points="32,4 56,18 56,46 32,60 8,46 8,18" Stroke="#7A8095" StrokeThickness="3" StrokeLineJoin="Round" Fill="Transparent"/>
+          <TextBlock x:Name="DiagBadgeMark" Text="" FontSize="28" FontWeight="Bold" Foreground="#7A8095" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI Symbol"/>
+        </Grid>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock x:Name="DiagStatus" Text="" FontSize="20" FontWeight="Bold" Foreground="#E3E6EE" TextWrapping="Wrap"/>
+          <TextBlock x:Name="DiagHint" Text="" FontSize="12" Foreground="#B0B0B0" TextWrapping="Wrap" Margin="0,6,0,0"/>
+          <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+            <Button x:Name="DiagCopyBtn" Content="" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0"/>
+            <Button x:Name="DiagExportBtn" Content="" Style="{StaticResource Ghost}"/>
+            <TextBlock x:Name="DiagCopyInfo" Text="" FontSize="11" Foreground="#5BE39B" VerticalAlignment="Center" Margin="10,0,0,0"/>
+          </StackPanel>
+        </StackPanel>
+        <Button x:Name="DiagClose" Grid.Column="2" Content="✕" Style="{StaticResource FlatClose}" VerticalAlignment="Top" HorizontalAlignment="Right" Width="32" Height="32" FontFamily="Segoe UI Symbol" FontSize="12"/>
+      </Grid>
+      <TextBlock x:Name="DiagInfoSection" Grid.Row="1" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#5AA9FF" Margin="0,18,0,10"/>
+      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <Border Background="#25262B" CornerRadius="10" Margin="0,0,0,12">
+            <StackPanel>
+              <ToggleButton x:Name="DiagBasicToggle" Style="{StaticResource CardToggle}" IsChecked="True">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="▤" FontFamily="Segoe UI Symbol" FontSize="14" Foreground="#C9CAD3" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagBasicTitle" Grid.Column="1" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagBasicChevron" Grid.Column="2" Text="▲" FontFamily="Segoe UI Symbol" FontSize="9" Foreground="#B0B0B0" VerticalAlignment="Center"/>
+                </Grid>
+              </ToggleButton>
+              <StackPanel x:Name="DiagBasicRows" Margin="14,2,14,4"/>
+            </StackPanel>
+          </Border>
+          <Border Background="#25262B" CornerRadius="10">
+            <StackPanel>
+              <ToggleButton x:Name="DiagRuntimeToggle" Style="{StaticResource CardToggle}" IsChecked="True">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="◎" FontFamily="Segoe UI Symbol" FontSize="14" Foreground="#C9CAD3" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagRuntimeTitle" Grid.Column="1" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="DiagRuntimeChevron" Grid.Column="2" Text="▲" FontFamily="Segoe UI Symbol" FontSize="9" Foreground="#B0B0B0" VerticalAlignment="Center"/>
+                </Grid>
+              </ToggleButton>
+              <StackPanel x:Name="DiagRuntimeRows" Margin="14,2,14,4"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
   </Grid>
 </Window>
 '@
@@ -5644,30 +5839,116 @@ function Show-DiagnosticsWindow {
     $dlg.Owner = $window
     $dlg.Title = $diag.Title
     $dlg.FindName('DiagHeading').Text = $diag.Title
-    $dlg.FindName('DiagInfo').Text = $diag.Info
-    $dlg.FindName('DiagMuMuPath').Text = ($diag.MuMuLine -f $(if ($mgrPath) { $mgrPath } else { $diag.NotFound }))
-    $dlg.FindName('DiagMuMuVersion').Text = $diag.VersionChecking
-    $dlg.FindName('DiagInstances').Text = $diag.InstancesChecking
     $dlg.FindName('DiagChecksHeader').Text = $diag.ChecksHeader
     $dlg.FindName('DiagStatus').Text = $diag.Checking
-    $dlg.FindName('DiagClose').Content = $diag.Close
-    $state = @{ Closed = $false }
+    $dlg.FindName('DiagHint').Text = ''
+    $dlg.FindName('DiagInfoSection').Text = $diag.Info
+    $dlg.FindName('DiagCopyBtn').Content = $diag.Copy
+    $dlg.FindName('DiagExportBtn').Content = $diag.Export
+    $dlg.FindName('DiagBasicTitle').Text = $diag.BasicTitle
+    $dlg.FindName('DiagRuntimeTitle').Text = $diag.RuntimeTitle
+    $dlg.FindName('DiagBadgeMark').Text = '…'
+    $state = @{ Closed = $false; Report = '' }
     $dlg.FindName('DiagClose').Add_Click({ $state.Closed = $true; $dlg.Close() }.GetNewClosure())
+    $dlg.Add_KeyDown({ param($s, $e) if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $state.Closed = $true; $dlg.Close() } }.GetNewClosure())
+
+    $makeRow = {
+        param($panel, [string]$label, [string]$value)
+        $lbl = New-Object System.Windows.Controls.TextBlock
+        $lbl.Text = $label
+        $lbl.FontSize = 13
+        $lbl.FontWeight = 'SemiBold'
+        $lbl.Foreground = $diagBrushes.Bright
+        $lbl.Margin = '0,0,0,2'
+        $val = New-Object System.Windows.Controls.TextBlock
+        $val.Text = $value
+        $val.FontSize = 12
+        $val.Foreground = $diagBrushes.Dim
+        $val.TextWrapping = 'Wrap'
+        $val.Margin = '0,0,0,10'
+        [void]$panel.Children.Add($lbl)
+        [void]$panel.Children.Add($val)
+        return $val
+    }
+    $basicPanel = $dlg.FindName('DiagBasicRows')
+    $runtimePanel = $dlg.FindName('DiagRuntimeRows')
+    $diagValues = @{}
+    $diagValues.Path = & $makeRow $basicPanel $diag.RowPath $(if ($mgrPath) { $mgrPath } else { $diag.NotFound })
+    $diagValues.Version = & $makeRow $basicPanel $diag.RowVersion $diag.Checking
+    $diagValues.Program = & $makeRow $basicPanel $diag.RowProgram $diag.Checking
+    $diagValues.Android = & $makeRow $basicPanel $diag.RowAndroid $diag.Checking
+    $diagValues.Disk = & $makeRow $basicPanel $diag.RowDisk $diag.Checking
+    $diagValues.Logs = & $makeRow $basicPanel $diag.RowLogs $diag.Checking
+    $diagValues.Vt = & $makeRow $runtimePanel $diag.RowVt $diag.Checking
+    $diagValues.Engines = & $makeRow $runtimePanel $diag.RowEngines $diag.Checking
+    $diagValues.Adb = & $makeRow $runtimePanel $diag.RowAdb $diag.Checking
+    $diagValues.Devices = & $makeRow $runtimePanel $diag.RowDevices $diag.Checking
+    $diagValues.Hosts = & $makeRow $runtimePanel $diag.RowHosts $diag.Checking
+
+    foreach ($pair in @(@('DiagBasicToggle', 'DiagBasicRows', 'DiagBasicChevron'), @('DiagRuntimeToggle', 'DiagRuntimeRows', 'DiagRuntimeChevron'))) {
+        $toggle = $dlg.FindName($pair[0])
+        $panel = $dlg.FindName($pair[1])
+        $chevron = $dlg.FindName($pair[2])
+        $toggle.Add_Click({
+            $open = [bool]$toggle.IsChecked
+            $panel.Visibility = if ($open) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            $chevron.Text = if ($open) { '▲' } else { '▼' }
+        }.GetNewClosure())
+    }
+
+    $dlg.FindName('DiagCopyBtn').Add_Click({
+        $info = $dlg.FindName('DiagCopyInfo')
+        try {
+            if (-not $state.Report) { throw 'report not ready' }
+            # The clipboard can be busy for a moment: retry a few times.
+            $copied = $false
+            for ($try = 0; $try -lt 5 -and -not $copied; $try++) {
+                try { [System.Windows.Clipboard]::SetText($state.Report); $copied = $true }
+                catch { Start-Sleep -Milliseconds 60 }
+            }
+            if (-not $copied) { throw 'clipboard busy' }
+            $info.Text = $diag.Copied
+            $info.Foreground = $diagBrushes.Ok
+        } catch {
+            $info.Text = $diag.CopyFailed
+            $info.Foreground = $diagBrushes.Error
+        }
+    }.GetNewClosure())
+
+    $dlg.FindName('DiagExportBtn').Add_Click({
+        $info = $dlg.FindName('DiagCopyInfo')
+        try {
+            $logPath = Join-Path $env:TEMP 'mumu-ui-journal.txt'
+            [IO.File]::WriteAllText($logPath, $journalText, [Text.UTF8Encoding]::new($false))
+            Start-Process notepad.exe -ArgumentList ("`"{0}`"" -f $logPath)
+            $info.Text = $diag.ExportDone
+            $info.Foreground = $diagBrushes.Ok
+        } catch {
+            $info.Text = $diag.ExportFailed
+            $info.Foreground = $diagBrushes.Error
+        }
+    }.GetNewClosure())
 
     $body = {
         param($mgr)
         $res = [pscustomobject]@{
-            Exists = $false; Version = ''; InstanceCount = 0; RunningCount = 0
-            BrokenCount = 0; NeedsRelaunchCount = 0; Engines = ''; Adb = ''
-            FreeKnown = $false; FreeGb = 0; HostsEntries = 0; Notes = ''
+            Exists = $false; Version = ''; ProgramVersion = ''; AndroidVersions = ''
+            InstanceCount = 0; RunningCount = 0; BrokenCount = 0; NeedsRelaunchCount = 0
+            Engines = ''; Adb = ''; LogsPath = ''; Vt = ''
+            FreeKnown = $false; FreeGb = 0; DiskTotalGb = 0; HostsEntries = 0; Notes = ''
         }
         $notes = @()
-        # Free space and hosts are checked even when MuMu is not installed.
+        # Free space, runtime virtualization and hosts are checked even when
+        # MuMu is not installed.
         try {
             $rootPath = if ($mgr -and (Test-Path -LiteralPath $mgr -PathType Leaf)) { [System.IO.Path]::GetPathRoot($mgr) } else { [System.IO.Path]::GetPathRoot($env:SystemRoot) }
             if ($rootPath) {
                 $drive = New-Object System.IO.DriveInfo($rootPath)
-                if ($drive.IsReady) { $res.FreeKnown = $true; $res.FreeGb = [Math]::Round($drive.AvailableFreeSpace / 1GB, 1) }
+                if ($drive.IsReady) {
+                    $res.FreeKnown = $true
+                    $res.FreeGb = [Math]::Round($drive.AvailableFreeSpace / 1GB, 1)
+                    $res.DiskTotalGb = [Math]::Round($drive.TotalSize / 1GB, 1)
+                }
             }
         } catch { $notes += ("disk check failed: " + $_.Exception.Message) }
         try {
@@ -5681,9 +5962,24 @@ function Show-DiagnosticsWindow {
                 }
             }
         } catch { $notes += ("hosts read failed: " + $_.Exception.Message) }
+        try {
+            $hyper = $null
+            try { $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop; if ($cs) { $hyper = [bool]$cs.HypervisorPresent } } catch { $hyper = $null }
+            if ($hyper -eq $true) {
+                $res.Vt = 'on'
+            } else {
+                $fw = $null
+                try { $cpu = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop) | Select-Object -First 1; if ($cpu -and $null -ne $cpu.VirtualizationFirmwareEnabled) { $fw = [bool]$cpu.VirtualizationFirmwareEnabled } } catch { $fw = $null }
+                if ($fw -eq $true) { $res.Vt = 'on' } elseif ($fw -eq $false) { $res.Vt = 'off' } else { $res.Vt = 'unknown' }
+            }
+        } catch { $notes += ("vt check failed: " + $_.Exception.Message) }
         if (-not $mgr -or -not (Test-Path -LiteralPath $mgr -PathType Leaf)) { $res.Notes = ($notes -join '; '); return $res }
         $res.Exists = $true
         $mgrDir = Split-Path -Parent $mgr
+        try {
+            $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($mgr)
+            if ($vi -and $vi.FileVersion) { $res.ProgramVersion = [string]$vi.FileVersion }
+        } catch { $notes += ("file version read failed: " + $_.Exception.Message) }
         try {
             $verText = (& $mgr version 2>$null | Out-String)
             try { $verJson = $verText | ConvertFrom-Json; if ($verJson.version) { $res.Version = [string]$verJson.version } }
@@ -5693,11 +5989,13 @@ function Show-DiagnosticsWindow {
             $infoText = (& $mgr info -v all 2>$null | Out-String)
             try {
                 $info = $infoText | ConvertFrom-Json
+                $androidVers = @()
                 foreach ($k in @($info.PSObject.Properties.Name)) {
                     $res.InstanceCount++
                     $inst = $info.$k
                     if (-not $inst) { continue }
                     $props = @($inst.PSObject.Properties.Name)
+                    if ($props -contains 'android_version' -and $inst.android_version) { $androidVers += [string]$inst.android_version }
                     $st = ''
                     if ($props -contains 'player_state' -and $inst.player_state) { $st = [string]$inst.player_state }
                     elseif ($props -contains 'is_android_started' -and $inst.is_android_started -eq $true) { $st = 'running' }
@@ -5712,6 +6010,7 @@ function Show-DiagnosticsWindow {
                     if ($errCode -eq 900) { $res.NeedsRelaunchCount++ }
                     elseif ($errCode -ne 0 -or $launchCode -ne 0 -or $hasLaunchMsg -or ($st -match '(?i)error|crash|abnormal|fail')) { $res.BrokenCount++ }
                 }
+                $res.AndroidVersions = (@($androidVers | Sort-Object -Unique) -join ', ')
             } catch { $notes += ("info parse failed: " + $_.Exception.Message) }
         } catch { $notes += ("info call failed: " + $_.Exception.Message) }
         try {
@@ -5724,6 +6023,13 @@ function Show-DiagnosticsWindow {
                 $res.Engines = (@($vers | Sort-Object -Unique) -join ', ')
             }
         } catch { $notes += ("engine scan failed: " + $_.Exception.Message) }
+        try {
+            $vmsRoot = Join-Path (Split-Path -Parent $mgrDir) 'vms'
+            if (Test-Path -LiteralPath $vmsRoot -PathType Container) {
+                $playerDir = @(Get-ChildItem -LiteralPath $vmsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'MuMuPlayerGlobal-*' }) | Select-Object -First 1
+                if ($playerDir) { $res.LogsPath = (Join-Path $playerDir.FullName 'logs') + '\' }
+            }
+        } catch { $notes += ("log path scan failed: " + $_.Exception.Message) }
         foreach ($c in @((Join-Path $mgrDir 'adb.exe'), (Join-Path $mgrDir 'shell\adb.exe'))) {
             if (Test-Path -LiteralPath $c -PathType Leaf) { $res.Adb = $c; break }
         }
@@ -5738,21 +6044,42 @@ function Show-DiagnosticsWindow {
         param($r)
         if ($state.Closed) { return }
         $res = @($r)[0]
-        $versionTb = $dlg.FindName('DiagMuMuVersion')
-        $instTb = $dlg.FindName('DiagInstances')
         $statusTb = $dlg.FindName('DiagStatus')
+        $hintTb = $dlg.FindName('DiagHint')
+        $badgePoly = $dlg.FindName('DiagBadgePolygon')
+        $badgeMark = $dlg.FindName('DiagBadgeMark')
         $checksPanel = $dlg.FindName('DiagChecks')
         $checksPanel.Children.Clear()
         if (-not $res) {
-            $versionTb.Text = $diag.VersionNotDetected
-            $instTb.Text = $diag.InstancesNotDetected
+            foreach ($tb in @($diagValues.Values)) { $tb.Text = '—' }
             $statusTb.Text = ($diag.Problem -f $diag.NoData)
-            $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
+            $statusTb.Foreground = $diagBrushes.Error
+            $badgePoly.Stroke = $diagBrushes.Error
+            $badgeMark.Text = '✗'
+            $badgeMark.Foreground = $diagBrushes.Error
+            $hintTb.Text = $diag.Hint
+            $state.Report = ($diag.Title + [Environment]::NewLine + [string]$statusTb.Text)
             return
         }
         if ($res.Notes) { Write-UiError ("diagnostics job notes: " + $res.Notes) }
-        $versionTb.Text = ($diag.VersionLine -f $(if ($res.Version) { $res.Version } else { $diag.VersionUnknown }))
-        $instTb.Text = ($diag.InstancesLine -f $res.InstanceCount, $res.RunningCount)
+        $diagValues.Path.Text = $(if ($res.Exists) { [string]$mgrPath } else { $diag.NotFound })
+        $diagValues.Version.Text = $(if ($res.Version) { [string]$res.Version } else { $diag.VersionUnknown })
+        $diagValues.Program.Text = $(if ($res.ProgramVersion) { [string]$res.ProgramVersion } else { $diag.VersionUnknown })
+        $diagValues.Android.Text = $(if ($res.AndroidVersions) { [string]$res.AndroidVersions } else { $diag.VersionUnknown })
+        $diagValues.Disk.Text = $(if ($res.FreeKnown) { [string]($diag.DiskValue -f $res.FreeGb, $res.DiskTotalGb) } else { '—' })
+        $diagValues.Logs.Text = $(if ($res.LogsPath) { [string]$res.LogsPath } else { $diag.NotFound })
+        $vtText = switch ([string]$res.Vt) { 'on' { $diag.VtOn } 'off' { $diag.VtOff } default { $diag.VtUnknown } }
+        $diagValues.Vt.Text = [string]$vtText
+        if ($res.Exists) {
+            $diagValues.Engines.Text = $(if ($res.Engines) { [string]$res.Engines } else { $diag.EnginesValueMissing })
+            $diagValues.Adb.Text = $(if ($res.Adb) { [string]$res.Adb } else { $diag.AdbValueMissing })
+            $diagValues.Devices.Text = ($diag.DevicesValue -f $res.InstanceCount, $res.RunningCount)
+        } else {
+            $diagValues.Engines.Text = '—'
+            $diagValues.Adb.Text = '—'
+            $diagValues.Devices.Text = '—'
+        }
+        $diagValues.Hosts.Text = $(if ([int]$res.HostsEntries -gt 0) { [string]($diag.HostsValueFound -f $res.HostsEntries) } else { $diag.HostsValueOk })
         $checks = @()
         if (-not $res.Exists) {
             $checks += [pscustomobject]@{ Severity = 'error'; Text = $diag.MgrMissing }
@@ -5821,22 +6148,60 @@ function Show-DiagnosticsWindow {
             $reason = [string]$errors[0].Text
             if ($errors.Count -gt 1) { $reason += ' ' + ($diag.MoreErrors -f ($errors.Count - 1)) }
             $statusTb.Text = ($diag.Problem -f $reason)
-            $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
+            $statusTb.Foreground = $diagBrushes.Error
+            $badgePoly.Stroke = $diagBrushes.Error
+            $badgeMark.Text = '✗'
+            $badgeMark.Foreground = $diagBrushes.Error
         } else {
             $statusTb.Text = $diag.NoProblem
-            $statusTb.Foreground = [System.Windows.Media.Brushes]::Green
+            $statusTb.Foreground = $diagBrushes.Ok
+            $badgePoly.Stroke = $diagBrushes.Ok
+            $badgeMark.Text = '✓'
+            $badgeMark.Foreground = $diagBrushes.Ok
         }
+        $hintTb.Text = $diag.Hint
+        $report = @()
+        $report += $diag.Title
+        $report += [string]$statusTb.Text
+        $report += ''
+        $report += $diag.Info
+        $report += ($diag.RowPath + ': ' + [string]$diagValues.Path.Text)
+        $report += ($diag.RowVersion + ': ' + [string]$diagValues.Version.Text)
+        $report += ($diag.RowProgram + ': ' + [string]$diagValues.Program.Text)
+        $report += ($diag.RowAndroid + ': ' + [string]$diagValues.Android.Text)
+        $report += ($diag.RowDisk + ': ' + [string]$diagValues.Disk.Text)
+        $report += ($diag.RowLogs + ': ' + [string]$diagValues.Logs.Text)
+        $report += ($diag.RowVt + ': ' + [string]$diagValues.Vt.Text)
+        $report += ($diag.RowEngines + ': ' + [string]$diagValues.Engines.Text)
+        $report += ($diag.RowAdb + ': ' + [string]$diagValues.Adb.Text)
+        $report += ($diag.RowDevices + ': ' + [string]$diagValues.Devices.Text)
+        $report += ($diag.RowHosts + ': ' + [string]$diagValues.Hosts.Text)
+        $report += ''
+        $report += $diag.ChecksHeader
+        foreach ($c in $checks) {
+            $markCh = '✓'
+            if ($c.Severity -eq 'warn') { $markCh = '!' } elseif ($c.Severity -eq 'error') { $markCh = '✗' }
+            $report += ($markCh + ' ' + [string]$c.Text)
+        }
+        $state.Report = ($report -join [Environment]::NewLine)
+        $dlg.Tag = $state.Report
     }.GetNewClosure()
 
     $fail = {
         param($msg)
         if ($state.Closed) { return }
-        $dlg.FindName('DiagMuMuVersion').Text = $diag.VersionNotDetected
-        $dlg.FindName('DiagInstances').Text = $diag.InstancesNotDetected
+        foreach ($tb in @($diagValues.Values)) { $tb.Text = '—' }
+        $diagValues.Path.Text = $(if ($mgrPath) { $mgrPath } else { $diag.NotFound })
         $dlg.FindName('DiagChecks').Children.Clear()
         $statusTb = $dlg.FindName('DiagStatus')
         $statusTb.Text = ($diag.CheckFailed -f $msg)
-        $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
+        $statusTb.Foreground = $diagBrushes.Error
+        $dlg.FindName('DiagBadgePolygon').Stroke = $diagBrushes.Error
+        $badgeMark = $dlg.FindName('DiagBadgeMark')
+        $badgeMark.Text = '✗'
+        $badgeMark.Foreground = $diagBrushes.Error
+        $dlg.FindName('DiagHint').Text = $diag.Hint
+        $state.Report = ($diag.Title + [Environment]::NewLine + [string]$statusTb.Text)
     }.GetNewClosure()
 
     Start-UiBackgroundJob -Body $body -Arguments @($mgrPath) -OnComplete $done -OnFail $fail
