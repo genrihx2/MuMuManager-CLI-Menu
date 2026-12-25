@@ -6373,14 +6373,10 @@ function Show-DiagnosticsWindow {
                     $t = $line.Trim()
                     if (-not $t -or $t.StartsWith('#')) { continue }
                     $entryText = ($t -split '#', 2)[0]
-                    if ($entryText -match '(?i)api\.github\.com') {
-                        # The correct, pinned address (140.82.121.6) that
-                        # fix-github-hosts.ps1 writes is not a problem: it
-                        # overrides any tunnel DNS hijack. Only foreign
-                        # addresses (tunnel rewrites) block updates.
-                        $parts = @($entryText -split '\s+' | Where-Object { $_ })
-                        $addr = if ($parts.Count -gt 0) { $parts[0] } else { '' }
-                        if ($addr -ne '140.82.121.6') { $res.HostsEntries++ }
+                    # Only foreign addresses (tunnel rewrites) block updates;
+                    # the pinned 140.82.121.6 that fix-github-hosts.ps1 writes is fine.
+                    if ($entryText -match '(?i)api\.github\.com' -and $entryText -notmatch '^\s*140\.82\.121\.6\s') {
+                        $res.HostsEntries++
                     }
                 }
             }

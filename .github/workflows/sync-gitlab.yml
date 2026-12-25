@@ -6,8 +6,6 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
-  schedule:
-    - cron: '17 */6 * * *'
   # Release creates the v* tag after the main-push sync has already run,
   # so the latest tag is always one behind on GitLab. Re-sync when a
   # Release completes so newly created tags reach GitLab.
@@ -57,9 +55,8 @@ jobs:
             exit 0
           fi
 
-          # Make sure every tag (including ones created by the Release
-          # workflow after the last main push) is present locally.
-          git fetch origin --tags --force --prune --prune-tags >/dev/null 2>&1 || true
+          # Fetch tags created by the Release workflow after the last main push.
+          git fetch origin --tags --force >/dev/null 2>&1 || true
 
           TMP="$(mktemp -d)"
           git init --bare --object-format=sha256 "$TMP/repo.git" >/dev/null 2>&1
@@ -69,15 +66,8 @@ jobs:
           GIT="git --git-dir=$TMP/repo.git"
           $GIT remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git"
 
-          LOCAL_MAIN="$($GIT rev-parse refs/heads/main)"
-          REMOTE_MAIN="$(git ls-remote "https://oauth2:${GITLAB_TOKEN}@gitlab.com/mumumanager-cli/mumu-manager-cli-menu.git" refs/heads/main 2>/dev/null | awk 'NR==1{print $1}')"
-
-          if [ "$REMOTE_MAIN" != "$LOCAL_MAIN" ]; then
-            echo "Pushing main ($LOCAL_MAIN) to GitLab..."
-            $GIT push gitlab main:main --force
-          else
-            echo "GitLab already has main at $LOCAL_MAIN"
-          fi
+          echo "Pushing main to GitLab..."
+          $GIT push gitlab main:main --force
 
           echo "Pushing tags to GitLab..."
           $GIT push gitlab 'refs/tags/*:refs/tags/*' --force
