@@ -6,6 +6,16 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+  # Release creates the v* tag after the main-push sync has already run,
+  # so the latest tag is always one behind on GitLab. Re-sync when a
+  # Release completes so newly created tags reach GitLab.
+  workflow_run:
+    workflows:
+      - 'Release'
+    types:
+      - completed
 
 permissions:
   contents: read
@@ -17,6 +27,7 @@ concurrency:
 
 jobs:
   sync:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,6 +56,10 @@ jobs:
             echo "GitLab token is invalid or revoked (HTTP $auth_status); skipping sync. Re-authorize the token."
             exit 0
           fi
+
+          # Make sure every tag (including ones created by the Release
+          # workflow after the last main push) is present locally.
+          git fetch origin --tags --force --prune --prune-tags >/dev/null 2>&1 || true
 
           TMP="$(mktemp -d)"
           git init --bare --object-format=sha256 "$TMP/repo.git" >/dev/null 2>&1
