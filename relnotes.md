@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.193 | 2026-12-25 | Latest |
+| v10.4.194 | 2026-12-25 | Latest |
+| v10.4.193 | 2026-12-25 | - |
 | v10.4.192 | 2026-12-25 | - |
 | v10.4.191 | 2026-12-25 | - |
 | v10.4.190 | 2026-12-25 | - |
@@ -197,6 +198,10 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.194 (2026-12-25)
+
+- Fix: Invoke-Mgr now treats a null exit code (MuMuManager.exe with redirected stdout) as success when errcode is 0, so the post-repair "restart Android devices" flow reports and completes correctly (2 of 2 devices).
 
 ## v10.4.193 (2026-12-25)
 

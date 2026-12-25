@@ -2796,7 +2796,9 @@ function Invoke-Mgr {
             Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
         }
         $text = $text.Trim()
-        [pscustomobject]@{ Ok = (-not $timedOut) -and ($proc.ExitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text; TimedOut = $timedOut }
+        # MuMuManager.exe exits with a null ExitCode when stdout is redirected,
+        # so errcode in the JSON output (0 = success) is the authoritative signal.
+        [pscustomobject]@{ Ok = (-not $timedOut) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text; TimedOut = $timedOut }
     }
 
     $job = Start-Job -ScriptBlock $body -ArgumentList @($mgrPath, $argLine, $TimeoutSec)
@@ -5789,8 +5791,9 @@ $ui.CreateButton.Add_Click({
             try { if (Test-Path -LiteralPath $errLog) { $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8); if ($e) { $text = ($text + "`r`n" + $e).Trim() } } } catch { Write-UiError ("create err read failed: " + $_.Exception.Message) }
             Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
             $text = $text.Trim()
-            $exitCode = if ($proc) { $proc.ExitCode } else { 1 }
-            [pscustomobject]@{ Ok = (-not $timedOut) -and ($exitCode -eq 0) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text; TimedOut = $timedOut }
+            # See Invoke-Mgr: MuMuManager.exe exits with a null ExitCode when
+            # stdout is redirected, so errcode in the JSON is authoritative.
+            [pscustomobject]@{ Ok = ($proc -ne $null) -and (-not $timedOut) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text; TimedOut = $timedOut }
         }
         $done = {
             param($r)
