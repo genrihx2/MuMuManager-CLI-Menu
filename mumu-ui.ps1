@@ -5777,7 +5777,6 @@ $ui.CreateButton.Add_Click({
         if ($choice.Mini) {$createArgs += '-m' }
         $argLine = $createArgs -join ' '
         $script:CreateInProgress = $true
-        $script:CreateAborted = $false
         Set-Status ("Создаю устройство: Android {0}, количество {1}..." -f $choice.Version, $choice.Count)
         $ui.CreateButton.IsEnabled = $false
         $script:CreateStartedAt = Get-Date
@@ -5788,10 +5787,6 @@ $ui.CreateButton.Add_Click({
                 if (-not $script:CreateStartedAt) { return }
                 $waited = [int]((Get-Date) - $script:CreateStartedAt).TotalSeconds
                 if ($waited -gt 330) {
-                    if ($script:CreateInProgress) {
-                        $script:CreateAborted = $true
-                        $script:CreateInProgress = $false
-                    }
                     if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
                     $script:CreateStartedAt = $null
                     $ui.CreateButton.IsEnabled = $true
@@ -5840,13 +5835,6 @@ $ui.CreateButton.Add_Click({
         }
         $done = {
             param($r)
-            if ($script:CreateAborted) {
-                if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
-                $script:CreateStartedAt = $null
-                $script:CreateInProgress = $false
-                $ui.CreateButton.IsEnabled = $true
-                return
-            }
             $res = @($r)[0]
             if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
             $script:CreateStartedAt = $null
@@ -5867,13 +5855,6 @@ $ui.CreateButton.Add_Click({
         } else { Set-Status 'Создание не удалось — подробности в логе' }
     }.GetNewClosure()
     $fail = { param($m)
-        if ($script:CreateAborted) {
-            if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
-            $script:CreateStartedAt = $null
-            $script:CreateInProgress = $false
-            $ui.CreateButton.IsEnabled = $true
-            return
-        }
         if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
         $script:CreateStartedAt = $null
         $script:CreateInProgress = $false
