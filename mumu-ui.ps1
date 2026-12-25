@@ -5769,12 +5769,15 @@ $ui.RefreshButton.Add_Click({ Update-View })
 $ui.DiagnosticsButton.Add_Click({ Show-DiagnosticsWindow })
 
 $ui.CreateButton.Add_Click({
+        if ($script:CreateInProgress) { Set-Status 'Создание уже выполняется'; return }
         $choice = Show-CreateDialog
         if (-not $choice) { Set-Status 'Создание отменено'; return }
         $createArgs = @('create', '-ver', $choice.Version)
         if ($choice.Count -gt 1) {$createArgs += @('-n', [string]$choice.Count) }
         if ($choice.Mini) {$createArgs += '-m' }
         $argLine = $createArgs -join ' '
+        $script:CreateInProgress = $true
+        $script:CreateAborted = $false
         Set-Status ("Создаю устройство: Android {0}, количество {1}..." -f $choice.Version, $choice.Count)
         $ui.CreateButton.IsEnabled = $false
         $script:CreateStartedAt = Get-Date
@@ -5785,6 +5788,10 @@ $ui.CreateButton.Add_Click({
                 if (-not $script:CreateStartedAt) { return }
                 $waited = [int]((Get-Date) - $script:CreateStartedAt).TotalSeconds
                 if ($waited -gt 330) {
+                    if ($script:CreateInProgress) {
+                        $script:CreateAborted = $true
+                        $script:CreateInProgress = $false
+                    }
                     if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
                     $script:CreateStartedAt = $null
                     $ui.CreateButton.IsEnabled = $true
@@ -5833,6 +5840,13 @@ $ui.CreateButton.Add_Click({
         }
         $done = {
             param($r)
+            if ($script:CreateAborted) {
+                if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
+                $script:CreateStartedAt = $null
+                $script:CreateInProgress = $false
+                $ui.CreateButton.IsEnabled = $true
+                return
+            }
             $res = @($r)[0]
             if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
             $script:CreateStartedAt = $null
@@ -5840,6 +5854,7 @@ $ui.CreateButton.Add_Click({
             $after = @(Get-Instances).Count
             Update-View
             $ui.CreateButton.IsEnabled = $true
+            $script:CreateInProgress = $false
             if ($res.Ok -or $after -gt $before) {
                 # A manager error can still come back after the device folder was
                 # made; the count from info is what the window shows, so trust it.
@@ -5851,8 +5866,21 @@ $ui.CreateButton.Add_Click({
             Set-Status ("Android {0}: движок не установлен - создание невозможно" -f $choice.Version)
         } else { Set-Status 'Создание не удалось — подробности в логе' }
     }.GetNewClosure()
-    $fail = { param($m) if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }; $script:CreateStartedAt = $null; $ui.CreateButton.IsEnabled = $true; Set-Status 'Создание не удалось — подробности в логе' }.GetNewClosure()
-    Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail -OnFinally { $ui.CreateButton.IsEnabled = $true }
+    $fail = { param($m)
+        if ($script:CreateAborted) {
+            if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
+            $script:CreateStartedAt = $null
+            $script:CreateInProgress = $false
+            $ui.CreateButton.IsEnabled = $true
+            return
+        }
+        if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
+        $script:CreateStartedAt = $null
+        $script:CreateInProgress = $false
+        $ui.CreateButton.IsEnabled = $true
+        Set-Status 'Создание не удалось — подробности в логе'
+    }.GetNewClosure()
+    Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail -OnFinally { $script:CreateInProgress = $false; $ui.CreateButton.IsEnabled = $true }
 })
 
 $ui.SettingsButton.Add_Click({
