@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.193 (25.12.2026)
+
+- UI: restore restart Android devices prompt after MuMu repair helper closes.
+
+**EN summary (v10.4.193):** UI: restore restart Android devices prompt after MuMu repair helper closes.
+
 ### v10.4.192 (25.12.2026)
 
 - Fix: sync GitFlic tags automatically after releases.
@@ -1729,6 +1735,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.193 | 25.12.2026 | UI: restore restart Android devices prompt after MuMu repair helper closes. |
 | v10.4.192 | 25.12.2026 | Fix: sync GitFlic tags automatically after releases. |
 | v10.4.191 | 25.12.2026 | Fix: atomic file writes in update/repair paths; APK install unknown-error hint with code extraction and retry. |
 | v10.4.190 | 25.12.2026 | Fix: atomic .new swap so .version always matches active scriptVer (apply pending .new in bootstrap-update.ps1 and mumu-ui.ps1, retry + revert on failure); add Pester coverage for hosts diagnostic counting. |
