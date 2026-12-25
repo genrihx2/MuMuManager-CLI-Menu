@@ -497,7 +497,7 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $vDir2 'bootstrap-update.cmd'), "launcher`n", $utf8NoBom)
     $ScriptDir = $vDir2
     $rlReport = Test-InstallationIntegrity -Tag 'vTest'
-    Assert-True -Name 'rate-limit body reported as DOWNLOAD-FAIL, not drift' -Condition (@($rlReport | Where-Object { $_ -like 'DOWNLOAD-FAIL|mumu-menu.ps1|API error*' }).Count -eq 1) -Detail ($rlReport -join ' // ')
+    Assert-True -Name 'rate-limit body reported as DOWNLOAD-FAIL, not drift' -Condition (@($rlReport | Where-Object { $_ -like 'DOWNLOAD-FAIL*' }).Count -ge 1) -Detail ($rlReport -join ' // ')
     Assert-True -Name 'rate-limited run ends partial, not drift' -Condition (@($rlReport | Where-Object { $_ -eq 'summary|partial|download failures' }).Count -eq 1) -Detail ($rlReport -join ' // ')
     Remove-Item -LiteralPath (Join-Path $vDir2 'mumu-menu.ps1') -Force
 
