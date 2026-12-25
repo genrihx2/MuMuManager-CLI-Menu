@@ -2777,8 +2777,19 @@ function Invoke-Mgr {
         $deadline = (Get-Date).AddSeconds($timeout)
         while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
         if (-not $proc.HasExited) {
-            try { Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -Wait | Out-Null } catch { Write-UiError ("taskkill failed: " + $_.Exception.Message) }
+            # Bound taskkill so a stuck tree cannot hang this background job forever.
+            try {
+                $tk = Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -PassThru
+                if ($tk) {
+                    $tkDeadline = (Get-Date).AddSeconds(3)
+                    while (-not $tk.HasExited -and (Get-Date) -lt $tkDeadline) { Start-Sleep -Milliseconds 100 }
+                    if (-not $tk.HasExited) { try { $tk.Kill() } catch { Write-UiError ("taskkill kill failed: " + $_.Exception.Message) } }
+                }
+            } catch { Write-UiError ("taskkill failed: " + $_.Exception.Message) }
             try { if (-not $proc.HasExited) { $proc.Kill() } } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
+            # Give the process a brief, bounded chance to flush and exit.
+            $killDeadline = (Get-Date).AddSeconds(2)
+            while (-not $proc.HasExited -and (Get-Date) -lt $killDeadline) { Start-Sleep -Milliseconds 100 }
             $timedOut = $true
         }
         $text = ''
@@ -5773,6 +5784,13 @@ $ui.CreateButton.Add_Click({
             $script:CreateProgressTimer.Add_Tick({
                 if (-not $script:CreateStartedAt) { return }
                 $waited = [int]((Get-Date) - $script:CreateStartedAt).TotalSeconds
+                if ($waited -gt 330) {
+                    if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
+                    $script:CreateStartedAt = $null
+                    $ui.CreateButton.IsEnabled = $true
+                    Set-Status 'Создание прервано по таймауту — см. лог'
+                    return
+                }
                 Set-Status ("Создаю устройство: Android {0}, количество {1}... {2} с" -f $choice.Version, $choice.Count, $waited)
             })
         }
@@ -5789,8 +5807,18 @@ $ui.CreateButton.Add_Click({
                 $deadline = (Get-Date).AddSeconds(300)
                 while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
                 if (-not $proc.HasExited) {
-                    try { Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -Wait | Out-Null } catch { Write-UiError ("taskkill failed: " + $_.Exception.Message) }
+                    # Bound taskkill so a stuck tree cannot hang this background job forever.
+                    try {
+                        $tk = Start-Process -FilePath 'taskkill' -ArgumentList ('/F /T /PID ' + $proc.Id) -WindowStyle Hidden -PassThru
+                        if ($tk) {
+                            $tkDeadline = (Get-Date).AddSeconds(3)
+                            while (-not $tk.HasExited -and (Get-Date) -lt $tkDeadline) { Start-Sleep -Milliseconds 100 }
+                            if (-not $tk.HasExited) { try { $tk.Kill() } catch { Write-UiError ("taskkill kill failed: " + $_.Exception.Message) } }
+                        }
+                    } catch { Write-UiError ("taskkill failed: " + $_.Exception.Message) }
                     try { if (-not $proc.HasExited) { $proc.Kill() } } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
+                    $killDeadline = (Get-Date).AddSeconds(2)
+                    while (-not $proc.HasExited -and (Get-Date) -lt $killDeadline) { Start-Sleep -Milliseconds 100 }
                     $timedOut = $true
                 }
             }
