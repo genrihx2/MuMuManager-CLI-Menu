@@ -912,6 +912,7 @@ $script:LangStrings = @{
     DiagNo = 'Нет'
     DiagFirewallOn = 'Включено (рекомендуется отключить)'
     DiagFirewallOff = 'Отключено'
+    DiagJournalHeader = 'Журнал приложения'
     LogRaw = '{0}'
   }
   en = @{
@@ -1156,6 +1157,7 @@ $script:LangStrings = @{
     DiagNo = 'No'
     DiagFirewallOn = 'Enabled (recommended to disable)'
     DiagFirewallOff = 'Disabled'
+    DiagJournalHeader = 'Application journal'
     LogRaw = '{0}'
   }
 }
@@ -5816,6 +5818,7 @@ function Show-DiagnosticsWindow {
         No = L 'DiagNo'
         FirewallOn = L 'DiagFirewallOn'
         FirewallOff = L 'DiagFirewallOff'
+        JournalHeader = L 'DiagJournalHeader'
     }
     $diagBrushes = @{
         Ok = (Get-Brush '#5BE39B')
@@ -5827,6 +5830,8 @@ function Show-DiagnosticsWindow {
     }
     $journalText = ''
     try { if ($ui -and $ui.LogBox) { $journalText = [string]$ui.LogBox.Text } } catch { $journalText = '' }
+    $journalPath = ''
+    try { if ($script:UiLogFile) { $journalPath = [string]$script:UiLogFile } } catch { $journalPath = '' }
 
     [xml]$dxaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
@@ -6172,8 +6177,26 @@ function Show-DiagnosticsWindow {
     $dlg.FindName('DiagExportBtn').Add_Click({
         $info = $dlg.FindName('DiagCopyInfo')
         try {
+            # The exported journal holds the diagnostics report and the full
+            # application log file: the on-screen log box only has the startup
+            # lines, so a journal from it was almost empty.
+            $parts = @()
+            if ($state.Report) { $parts += $state.Report; $parts += '' }
+            $fileLog = ''
+            try {
+                if ($journalPath -and (Test-Path -LiteralPath $journalPath -PathType Leaf)) {
+                    $fileLog = [System.IO.File]::ReadAllText($journalPath)
+                }
+            } catch { $fileLog = '' }
+            if ($fileLog) {
+                $parts += ($diag.JournalHeader + ':')
+                $parts += $fileLog
+            } elseif ($journalText) {
+                $parts += $journalText
+            }
+            if (-not $state.Report -and -not $fileLog -and -not $journalText) { $parts += $diag.Hint }
             $logPath = Join-Path $env:TEMP 'mumu-ui-journal.txt'
-            [IO.File]::WriteAllText($logPath, $journalText, [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllText($logPath, ($parts -join [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
             Start-Process notepad.exe -ArgumentList ("`"{0}`"" -f $logPath)
             $info.Text = $diag.ExportDone
             $info.Foreground = $diagBrushes.Ok
@@ -6606,8 +6629,10 @@ function Show-DiagnosticsWindow {
                 $recMemNum = if ([double]$res.RecMem -gt 0) { [double]$res.RecMem } else { 6 }
                 $recCpuText = [string]::Format([System.Globalization.CultureInfo]::CurrentCulture, '{0:0.#}', $recCpuNum)
                 $recMemText = [string]::Format([System.Globalization.CultureInfo]::CurrentCulture, '{0:0.#}', $recMemNum)
-                if ([int]$res.LowPerfCount -eq 1) { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.LowPerfOne -f $recCpuText, $recMemText) } }
-                else { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.LowPerfMany -f $res.LowPerfCount, $recCpuText, $recMemText) } }
+                # Low performance is a recommendation (yellow), not a hard error:
+                # MuMu shows it with a yellow warning icon too.
+                if ([int]$res.LowPerfCount -eq 1) { $checks += [pscustomobject]@{ Severity = 'error'; Kind = 'recommend'; Text = ($diag.LowPerfOne -f $recCpuText, $recMemText) } }
+                else { $checks += [pscustomobject]@{ Severity = 'error'; Kind = 'recommend'; Text = ($diag.LowPerfMany -f $res.LowPerfCount, $recCpuText, $recMemText) } }
             }
             if ($res.Engines) { $checks += [pscustomobject]@{ Severity = 'ok'; Text = ($diag.EnginesOk -f $res.Engines) } }
             else { $checks += [pscustomobject]@{ Severity = 'warn'; Text = $diag.EnginesMissing } }
@@ -6637,7 +6662,10 @@ function Show-DiagnosticsWindow {
             $mark.Text = '✓'
             $mark.Foreground = $diagBrushes.Ok
             if ($c.Severity -eq 'warn') { $mark.Text = '!'; $mark.Foreground = $diagBrushes.Warn }
-            elseif ($c.Severity -eq 'error') { $mark.Text = '✗'; $mark.Foreground = $diagBrushes.Error }
+            elseif ($c.Severity -eq 'error') {
+                if ($c.Kind -eq 'recommend') { $mark.Text = '!'; $mark.Foreground = $diagBrushes.Warn }
+                else { $mark.Text = '✗'; $mark.Foreground = $diagBrushes.Error }
+            }
             [System.Windows.Controls.Grid]::SetColumn($mark, 0)
             [void]$checkRow.Children.Add($mark)
             $checkText = New-Object System.Windows.Controls.TextBlock
@@ -6653,13 +6681,26 @@ function Show-DiagnosticsWindow {
         }
         $errors = @($checks | Where-Object { $_.Severity -eq 'error' })
         if ($errors.Count -gt 0) {
-            $reason = [string]$errors[0].Text
-            if ($errors.Count -gt 1) { $reason += ' ' + ($diag.MoreErrors -f ($errors.Count - 1)) }
+            # A recommendation-only state is yellow like MuMu's warning; a real
+            # error makes the badge and the status red.
+            $hardErrors = @($errors | Where-Object { $_.Kind -ne 'recommend' })
+            $recErrors = @($errors | Where-Object { $_.Kind -eq 'recommend' })
+            $primary = if ($hardErrors.Count -gt 0) { $hardErrors[0] } else { $errors[0] }
+            $shownCount = if ($hardErrors.Count -gt 0) { $hardErrors.Count + $recErrors.Count } else { $errors.Count }
+            $reason = [string]$primary.Text
+            if ($shownCount -gt 1) { $reason += ' ' + ($diag.MoreErrors -f ($shownCount - 1)) }
             $statusTb.Text = ($diag.Problem -f $reason)
-            $statusTb.Foreground = $diagBrushes.Error
-            $badgePoly.Stroke = $diagBrushes.Error
-            $badgeMark.Text = '✗'
-            $badgeMark.Foreground = $diagBrushes.Error
+            if ($hardErrors.Count -gt 0) {
+                $statusTb.Foreground = $diagBrushes.Error
+                $badgePoly.Stroke = $diagBrushes.Error
+                $badgeMark.Text = '✗'
+                $badgeMark.Foreground = $diagBrushes.Error
+            } else {
+                $statusTb.Foreground = $diagBrushes.Warn
+                $badgePoly.Stroke = $diagBrushes.Warn
+                $badgeMark.Text = '!'
+                $badgeMark.Foreground = $diagBrushes.Warn
+            }
         } else {
             $statusTb.Text = $diag.NoProblem
             $statusTb.Foreground = $diagBrushes.Ok
@@ -6724,7 +6765,10 @@ function Show-DiagnosticsWindow {
         $report += $diag.ChecksHeader
         foreach ($c in $checks) {
             $markCh = '✓'
-            if ($c.Severity -eq 'warn') { $markCh = '!' } elseif ($c.Severity -eq 'error') { $markCh = '✗' }
+            if ($c.Severity -eq 'warn') { $markCh = '!' }
+            elseif ($c.Severity -eq 'error') {
+                if ($c.Kind -eq 'recommend') { $markCh = '!' } else { $markCh = '✗' }
+            }
             $report += ($markCh + ' ' + [string]$c.Text)
         }
         $state.Report = ($report -join [Environment]::NewLine)
