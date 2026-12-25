@@ -826,6 +826,21 @@ $script:LangStrings = @{
     DiagNoProblem = 'Проблема не выявлена'
     DiagCheckFailed = 'Проблема выявлена: проверка не удалась — {0}'
     DiagOpenFailed = 'Диагностика: не удалось открыть окно'
+    DiagChecksHeader = 'Проверки:'
+    DiagMgrOk = 'MuMuManager.exe найден'
+    DiagVersionOk = 'Версия MuMu {0} поддерживается'
+    DiagInstancesOk = 'Устройства без ошибок'
+    DiagInstancesBroken = 'Устройства с ошибкой: {0}'
+    DiagInstancesRelaunch = 'Устройства, требующие перезапуска: {0}'
+    DiagEnginesOk = 'Движки Android: {0}'
+    DiagEnginesMissing = 'Движки Android не найдены рядом с MuMu'
+    DiagAdbOk = 'ADB: {0}'
+    DiagAdbMissing = 'ADB не найден рядом с MuMu'
+    DiagDiskOk = 'Свободное место: {0} ГБ'
+    DiagDiskLow = 'Мало свободного места: {0} ГБ, нужно не меньше 2 ГБ'
+    DiagHostsOk = 'Файл hosts без записей api.github.com'
+    DiagHostsFound = 'В файле hosts есть записи api.github.com: {0} — это мешает обновлениям'
+    DiagMoreErrors = '(и ещё {0})'
     LogRaw = '{0}'
   }
   en = @{
@@ -984,6 +999,21 @@ $script:LangStrings = @{
     DiagNoProblem = 'No problem found'
     DiagCheckFailed = 'Problem found: the check failed — {0}'
     DiagOpenFailed = 'Diagnostics: could not open the window'
+    DiagChecksHeader = 'Checks:'
+    DiagMgrOk = 'MuMuManager.exe found'
+    DiagVersionOk = 'MuMu version {0} is supported'
+    DiagInstancesOk = 'No device errors'
+    DiagInstancesBroken = 'Devices with errors: {0}'
+    DiagInstancesRelaunch = 'Devices that need a restart: {0}'
+    DiagEnginesOk = 'Android engines: {0}'
+    DiagEnginesMissing = 'Android engines not found next to MuMu'
+    DiagAdbOk = 'ADB: {0}'
+    DiagAdbMissing = 'ADB not found next to MuMu'
+    DiagDiskOk = 'Free space: {0} GB'
+    DiagDiskLow = 'Low free space: {0} GB, at least 2 GB needed'
+    DiagHostsOk = 'hosts file has no api.github.com entries'
+    DiagHostsFound = 'hosts file has api.github.com entries: {0} — this blocks updates'
+    DiagMoreErrors = '(+ {0} more)'
     LogRaw = '{0}'
   }
 }
@@ -5503,13 +5533,16 @@ $ui.RestoreButton.Add_Click({
     })
 
 function Show-DiagnosticsWindow {
-    # Shows emulator information and a problem status.
+    # Shows emulator information, a read-only checklist of health checks and
+    # a problem status.
     # MuMuManager calls run in a background job so the window stays responsive;
     # the dialog shows a checking state until the job returns.
-    # Problem criteria: MuMu version below the minimum supported (4.0.0.3179).
+    # Checks: MuMuManager.exe, MuMu version (minimum 4.0.0.3179), device
+    # errors, Android engines, ADB, free disk space and api.github.com entries
+    # in the hosts file.
     $minVersion = [version]'4.0.0.3179'
     $mgrPath = [string]$script:Mgr
-    # Localized strings are captured before the closures: inside a
+    # Localized strings and brushes are captured before the closures: inside a
     # GetNewClosure() block $script: does not point at the script scope.
     $diag = @{
         Title = L 'Diagnostics'
@@ -5517,6 +5550,7 @@ function Show-DiagnosticsWindow {
         Checking = L 'DiagChecking'
         VersionChecking = L 'DiagVersionChecking'
         InstancesChecking = L 'DiagInstancesChecking'
+        ChecksHeader = L 'DiagChecksHeader'
         MuMuLine = L 'DiagMuMuLine'
         NotFound = L 'DiagNotFound'
         Close = L 'Close'
@@ -5527,19 +5561,39 @@ function Show-DiagnosticsWindow {
         InstancesLine = L 'DiagInstancesLine'
         InstancesNotDetected = L 'DiagInstancesNotDetected'
         MgrMissing = L 'DiagMgrMissing'
+        MgrOk = L 'DiagMgrOk'
         VersionLow = L 'DiagVersionLow'
         VersionCompare = L 'DiagVersionCompare'
+        VersionOk = L 'DiagVersionOk'
+        InstancesOk = L 'DiagInstancesOk'
+        InstancesBroken = L 'DiagInstancesBroken'
+        InstancesRelaunch = L 'DiagInstancesRelaunch'
+        EnginesOk = L 'DiagEnginesOk'
+        EnginesMissing = L 'DiagEnginesMissing'
+        AdbOk = L 'DiagAdbOk'
+        AdbMissing = L 'DiagAdbMissing'
+        DiskOk = L 'DiagDiskOk'
+        DiskLow = L 'DiagDiskLow'
+        HostsOk = L 'DiagHostsOk'
+        HostsFound = L 'DiagHostsFound'
         NoData = L 'DiagNoData'
         Problem = L 'DiagProblem'
         NoProblem = L 'DiagNoProblem'
+        MoreErrors = L 'DiagMoreErrors'
         CheckFailed = L 'DiagCheckFailed'
         OpenFailed = L 'DiagOpenFailed'
+    }
+    $diagBrushes = @{
+        Ok = (Get-Brush '#5BE39B')
+        Warn = (Get-Brush '#F0C64A')
+        Error = (Get-Brush '#FF8A8A')
+        Text = (Get-Brush '#C9CAD3')
     }
 
     [xml]$dxaml = Expand-XamlNamespace -Text @'
 <Window xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
-        Title="" Width="460" Height="360"
+        Title="" Width="520" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="False" Background="#202020"
         ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
         SnapsToDevicePixels="True" WindowStartupLocation="CenterOwner"
@@ -5576,7 +5630,9 @@ function Show-DiagnosticsWindow {
       <TextBlock x:Name="DiagInfo" Text="" FontSize="14" FontWeight="SemiBold" Foreground="#5AA9FF" Margin="0,0,0,6"/>
       <TextBlock x:Name="DiagMuMuPath" Text="" FontSize="12" Foreground="#B0B0B0" TextWrapping="Wrap" Margin="0,0,0,4"/>
       <TextBlock x:Name="DiagMuMuVersion" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,4"/>
-      <TextBlock x:Name="DiagInstances" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,12"/>
+      <TextBlock x:Name="DiagInstances" Text="" FontSize="12" Foreground="#B0B0B0" Margin="0,0,0,10"/>
+      <TextBlock x:Name="DiagChecksHeader" Text="" FontSize="12" FontWeight="SemiBold" Foreground="#B0B0B0" Margin="0,0,0,6"/>
+      <StackPanel x:Name="DiagChecks" Margin="0,0,0,12"/>
       <TextBlock x:Name="DiagStatus" Text="" FontSize="16" FontWeight="Bold" Foreground="#B0B0B0" Margin="0,0,0,16"/>
       <Button x:Name="DiagClose" Content="" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"/>
     </StackPanel>
@@ -5592,6 +5648,7 @@ function Show-DiagnosticsWindow {
     $dlg.FindName('DiagMuMuPath').Text = ($diag.MuMuLine -f $(if ($mgrPath) { $mgrPath } else { $diag.NotFound }))
     $dlg.FindName('DiagMuMuVersion').Text = $diag.VersionChecking
     $dlg.FindName('DiagInstances').Text = $diag.InstancesChecking
+    $dlg.FindName('DiagChecksHeader').Text = $diag.ChecksHeader
     $dlg.FindName('DiagStatus').Text = $diag.Checking
     $dlg.FindName('DiagClose').Content = $diag.Close
     $state = @{ Closed = $false }
@@ -5599,10 +5656,34 @@ function Show-DiagnosticsWindow {
 
     $body = {
         param($mgr)
-        $res = [pscustomobject]@{ Exists = $false; Version = ''; InstanceCount = 0; RunningCount = 0; Notes = '' }
-        if (-not $mgr -or -not (Test-Path -LiteralPath $mgr -PathType Leaf)) { return $res }
-        $res.Exists = $true
+        $res = [pscustomobject]@{
+            Exists = $false; Version = ''; InstanceCount = 0; RunningCount = 0
+            BrokenCount = 0; NeedsRelaunchCount = 0; Engines = ''; Adb = ''
+            FreeKnown = $false; FreeGb = 0; HostsEntries = 0; Notes = ''
+        }
         $notes = @()
+        # Free space and hosts are checked even when MuMu is not installed.
+        try {
+            $rootPath = if ($mgr -and (Test-Path -LiteralPath $mgr -PathType Leaf)) { [System.IO.Path]::GetPathRoot($mgr) } else { [System.IO.Path]::GetPathRoot($env:SystemRoot) }
+            if ($rootPath) {
+                $drive = New-Object System.IO.DriveInfo($rootPath)
+                if ($drive.IsReady) { $res.FreeKnown = $true; $res.FreeGb = [Math]::Round($drive.AvailableFreeSpace / 1GB, 1) }
+            }
+        } catch { $notes += ("disk check failed: " + $_.Exception.Message) }
+        try {
+            $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+            if (Test-Path -LiteralPath $hostsPath -PathType Leaf) {
+                foreach ($line in [System.IO.File]::ReadAllLines($hostsPath)) {
+                    $t = $line.Trim()
+                    if (-not $t -or $t.StartsWith('#')) { continue }
+                    $entryText = ($t -split '#', 2)[0]
+                    if ($entryText -match '(?i)api\.github\.com') { $res.HostsEntries++ }
+                }
+            }
+        } catch { $notes += ("hosts read failed: " + $_.Exception.Message) }
+        if (-not $mgr -or -not (Test-Path -LiteralPath $mgr -PathType Leaf)) { $res.Notes = ($notes -join '; '); return $res }
+        $res.Exists = $true
+        $mgrDir = Split-Path -Parent $mgr
         try {
             $verText = (& $mgr version 2>$null | Out-String)
             try { $verJson = $verText | ConvertFrom-Json; if ($verJson.version) { $res.Version = [string]$verJson.version } }
@@ -5615,13 +5696,40 @@ function Show-DiagnosticsWindow {
                 foreach ($k in @($info.PSObject.Properties.Name)) {
                     $res.InstanceCount++
                     $inst = $info.$k
-                    if ($inst -and $inst.PSObject.Properties['player_state']) {
-                        $st = [string]$inst.player_state
-                        if ($st -notmatch 'stopped|shutting') { $res.RunningCount++ }
-                    }
+                    if (-not $inst) { continue }
+                    $props = @($inst.PSObject.Properties.Name)
+                    $st = ''
+                    if ($props -contains 'player_state' -and $inst.player_state) { $st = [string]$inst.player_state }
+                    elseif ($props -contains 'is_android_started' -and $inst.is_android_started -eq $true) { $st = 'running' }
+                    elseif ($props -contains 'is_process_started' -and $inst.is_process_started -eq $true) { $st = 'starting' }
+                    else { $st = 'stopped' }
+                    if ($st -notmatch 'stopped|shutting') { $res.RunningCount++ }
+                    $errCode = 0
+                    if ($props -contains 'error_code' -and $null -ne $inst.error_code -and [string]$inst.error_code -ne '') { try { $errCode = [int]$inst.error_code } catch { $errCode = 0 } }
+                    $launchCode = 0
+                    if ($props -contains 'launch_err_code' -and $null -ne $inst.launch_err_code -and [string]$inst.launch_err_code -ne '') { try { $launchCode = [int]$inst.launch_err_code } catch { $launchCode = 0 } }
+                    $hasLaunchMsg = ($props -contains 'launch_err_msg') -and (-not [string]::IsNullOrWhiteSpace([string]$inst.launch_err_msg))
+                    if ($errCode -eq 900) { $res.NeedsRelaunchCount++ }
+                    elseif ($errCode -ne 0 -or $launchCode -ne 0 -or $hasLaunchMsg -or ($st -match '(?i)error|crash|abnormal|fail')) { $res.BrokenCount++ }
                 }
             } catch { $notes += ("info parse failed: " + $_.Exception.Message) }
         } catch { $notes += ("info call failed: " + $_.Exception.Message) }
+        try {
+            $engRoot = Join-Path (Split-Path -Parent $mgrDir) 'nx_device'
+            if (Test-Path -LiteralPath $engRoot -PathType Container) {
+                $vers = @()
+                foreach ($d in @(Get-ChildItem -LiteralPath $engRoot -Directory -ErrorAction SilentlyContinue)) {
+                    if ($d.Name -match '^(\d+)(\.\d+)?$') { $vers += $Matches[1] }
+                }
+                $res.Engines = (@($vers | Sort-Object -Unique) -join ', ')
+            }
+        } catch { $notes += ("engine scan failed: " + $_.Exception.Message) }
+        foreach ($c in @((Join-Path $mgrDir 'adb.exe'), (Join-Path $mgrDir 'shell\adb.exe'))) {
+            if (Test-Path -LiteralPath $c -PathType Leaf) { $res.Adb = $c; break }
+        }
+        if (-not $res.Adb) {
+            try { $g = Get-Command adb.exe -ErrorAction SilentlyContinue; if ($g) { $res.Adb = [string]$g.Source } } catch { $notes += ("adb lookup failed: " + $_.Exception.Message) }
+        }
         $res.Notes = ($notes -join '; ')
         $res
     }
@@ -5633,6 +5741,8 @@ function Show-DiagnosticsWindow {
         $versionTb = $dlg.FindName('DiagMuMuVersion')
         $instTb = $dlg.FindName('DiagInstances')
         $statusTb = $dlg.FindName('DiagStatus')
+        $checksPanel = $dlg.FindName('DiagChecks')
+        $checksPanel.Children.Clear()
         if (-not $res) {
             $versionTb.Text = $diag.VersionNotDetected
             $instTb.Text = $diag.InstancesNotDetected
@@ -5643,21 +5753,74 @@ function Show-DiagnosticsWindow {
         if ($res.Notes) { Write-UiError ("diagnostics job notes: " + $res.Notes) }
         $versionTb.Text = ($diag.VersionLine -f $(if ($res.Version) { $res.Version } else { $diag.VersionUnknown }))
         $instTb.Text = ($diag.InstancesLine -f $res.InstanceCount, $res.RunningCount)
-        $problem = $false
-        $problemReason = ''
+        $checks = @()
         if (-not $res.Exists) {
-            $problem = $true; $problemReason = $diag.MgrMissing
-        } elseif (-not $res.Version) {
-            $problem = $true; $problemReason = $diag.VersionMissing
+            $checks += [pscustomobject]@{ Severity = 'error'; Text = $diag.MgrMissing }
+            $checks += [pscustomobject]@{ Severity = 'error'; Text = $diag.VersionMissing }
         } else {
-            try {
-                if ([version]$res.Version -lt $minVersion) {
-                    $problem = $true; $problemReason = ($diag.VersionLow -f $res.Version, $minVersion)
-                }
-            } catch { $problem = $true; $problemReason = ($diag.VersionCompare -f $res.Version) }
+            $checks += [pscustomobject]@{ Severity = 'ok'; Text = $diag.MgrOk }
+            if (-not $res.Version) {
+                $checks += [pscustomobject]@{ Severity = 'error'; Text = $diag.VersionMissing }
+            } else {
+                $verOk = $false
+                $verCompareErr = ''
+                try {
+                    if ([version]$res.Version -ge $minVersion) { $verOk = $true }
+                } catch { $verCompareErr = ($diag.VersionCompare -f $res.Version) }
+                if ($verOk) { $checks += [pscustomobject]@{ Severity = 'ok'; Text = ($diag.VersionOk -f $res.Version) } }
+                elseif ($verCompareErr) { $checks += [pscustomobject]@{ Severity = 'error'; Text = $verCompareErr } }
+                else { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.VersionLow -f $res.Version, $minVersion) } }
+            }
+            if ([int]$res.BrokenCount -gt 0) { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.InstancesBroken -f $res.BrokenCount) } }
+            elseif ([int]$res.NeedsRelaunchCount -gt 0) { $checks += [pscustomobject]@{ Severity = 'warn'; Text = ($diag.InstancesRelaunch -f $res.NeedsRelaunchCount) } }
+            else { $checks += [pscustomobject]@{ Severity = 'ok'; Text = $diag.InstancesOk } }
+            if ($res.Engines) { $checks += [pscustomobject]@{ Severity = 'ok'; Text = ($diag.EnginesOk -f $res.Engines) } }
+            else { $checks += [pscustomobject]@{ Severity = 'warn'; Text = $diag.EnginesMissing } }
+            if ($res.Adb) { $checks += [pscustomobject]@{ Severity = 'ok'; Text = ($diag.AdbOk -f $res.Adb) } }
+            else { $checks += [pscustomobject]@{ Severity = 'warn'; Text = $diag.AdbMissing } }
         }
-        if ($problem) {
-            $statusTb.Text = ($diag.Problem -f $problemReason)
+        if ($res.FreeKnown) {
+            if ([double]$res.FreeGb -lt 2) { $checks += [pscustomobject]@{ Severity = 'warn'; Text = ($diag.DiskLow -f $res.FreeGb) } }
+            else { $checks += [pscustomobject]@{ Severity = 'ok'; Text = ($diag.DiskOk -f $res.FreeGb) } }
+        }
+        if ([int]$res.HostsEntries -gt 0) { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.HostsFound -f $res.HostsEntries) } }
+        else { $checks += [pscustomobject]@{ Severity = 'ok'; Text = $diag.HostsOk } }
+        foreach ($c in $checks) {
+            $checkRow = New-Object System.Windows.Controls.Grid
+            $colMark = New-Object System.Windows.Controls.ColumnDefinition
+            $colMark.Width = [System.Windows.GridLength]::Auto
+            $colText = New-Object System.Windows.Controls.ColumnDefinition
+            $colText.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+            [void]$checkRow.ColumnDefinitions.Add($colMark)
+            [void]$checkRow.ColumnDefinitions.Add($colText)
+            $mark = New-Object System.Windows.Controls.TextBlock
+            $mark.FontFamily = New-Object System.Windows.Media.FontFamily('Segoe UI Symbol')
+            $mark.FontSize = 12
+            $mark.FontWeight = 'Bold'
+            $mark.Margin = '0,0,8,4'
+            $mark.VerticalAlignment = 'Center'
+            $mark.Text = '✓'
+            $mark.Foreground = $diagBrushes.Ok
+            if ($c.Severity -eq 'warn') { $mark.Text = '!'; $mark.Foreground = $diagBrushes.Warn }
+            elseif ($c.Severity -eq 'error') { $mark.Text = '✗'; $mark.Foreground = $diagBrushes.Error }
+            [System.Windows.Controls.Grid]::SetColumn($mark, 0)
+            [void]$checkRow.Children.Add($mark)
+            $checkText = New-Object System.Windows.Controls.TextBlock
+            $checkText.Text = [string]$c.Text
+            $checkText.FontSize = 12
+            $checkText.Foreground = $diagBrushes.Text
+            $checkText.TextWrapping = 'Wrap'
+            $checkText.Margin = '0,0,0,4'
+            $checkText.VerticalAlignment = 'Center'
+            [System.Windows.Controls.Grid]::SetColumn($checkText, 1)
+            [void]$checkRow.Children.Add($checkText)
+            [void]$checksPanel.Children.Add($checkRow)
+        }
+        $errors = @($checks | Where-Object { $_.Severity -eq 'error' })
+        if ($errors.Count -gt 0) {
+            $reason = [string]$errors[0].Text
+            if ($errors.Count -gt 1) { $reason += ' ' + ($diag.MoreErrors -f ($errors.Count - 1)) }
+            $statusTb.Text = ($diag.Problem -f $reason)
             $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
         } else {
             $statusTb.Text = $diag.NoProblem
@@ -5670,6 +5833,7 @@ function Show-DiagnosticsWindow {
         if ($state.Closed) { return }
         $dlg.FindName('DiagMuMuVersion').Text = $diag.VersionNotDetected
         $dlg.FindName('DiagInstances').Text = $diag.InstancesNotDetected
+        $dlg.FindName('DiagChecks').Children.Clear()
         $statusTb = $dlg.FindName('DiagStatus')
         $statusTb.Text = ($diag.CheckFailed -f $msg)
         $statusTb.Foreground = [System.Windows.Media.Brushes]::Red
