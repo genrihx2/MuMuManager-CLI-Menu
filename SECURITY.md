@@ -6,7 +6,7 @@
 
 ## Русский
 
-> Политика относится к текущему релизу (см. таблицу ниже); текст сверен 2026-12-18.
+> Политика относится к текущему релизу (см. таблицу ниже); текст сверен 2026-12-25.
 
 ### Поддерживаемые версии
 
@@ -18,10 +18,16 @@
 | предыдущие версии | ❌ |
 
 
-### Состояние тулинга на main (2026-12-18)
+### Состояние тулинга на main (2026-12-25)
 
-- npm-дерево репозитория служит только тулингу: `disk` 1.12.1 тянет `@archildata/api-types` и `undici` — три пакета всего. С линии 1.12.x `fast-xml-parser` в дереве отсутствует, поэтому его override удалён; из `overrides` остался один пол — `undici` → 8.12.3. Гейт `tests/test-dependency-overrides.ps1` по-прежнему сверяет этот override с `package-lock.json` и прогоняет `npm audit` по резолвнутому дереву, так что возврат уязвимой версии покраснеет и без явного override.
-- Тесты: Pester — **620** тестов; второй набор — npm-скрипт `tests/archil-storage.test.mjs` (**6** тестов) в отдельном job `node-test (archil-storage)`. Он поднимает локальный HTTP-стаб и работает без сети и без ключей, поэтому гоняется на каждый push и PR.
+- npm-дерево репозитория служит только тулингу: `disk` 1.21.1 тянет `@archildata/api-types`, `@archildata/core`, `@archildata/git`, `@bufbuild/protobuf` и `undici` — шесть пакетов всего. `fast-xml-parser` в дереве отсутствует, поэтому его override удалён; из `overrides` остался один пол — `undici` → 8.12.3. Гейт `tests/test-dependency-overrides.ps1` по-прежнему сверяет этот override с `package-lock.json` и прогоняет `npm audit` по резолвнутому дереву, так что возврат уязвимой версии покраснеет и без явного override.
+- Тесты: Pester — **654** теста (CI на 2026-12-25); второй набор — npm-скрипт `tests/archil-storage.test.mjs` (**6** тестов) в отдельном job `node-test (archil-storage)`. Он поднимает локальный HTTP-стаб и работает без сети и без ключей, поэтому гоняется на каждый push и PR.
+
+### v10.4.183 (2026-12-25)
+
+- Окно настроек устройства при изменении производительности (пресет, ядра CPU, ОЗУ) запущенного инстанса показывает жёлтую подсказку о перезапуске и кнопку «Перезапустить устройство». Кнопка выполняет только `MuMuManager.exe control -v <индекс> restart` в фоне (скрытый процесс, без shell-строки), пишет результат в журнал приложения и теперь надёжно читает код возврата MuMuManager. Новых прав, привилегий и сетевых путей нет. Это же исправление кода возврата относится к фоновым командам перезапуска и удаления инстанса в главном окне.
+- «Диагностика проблем» быстрее: проверка Hyper-V и вызовы `MuMuManager.exe` (version, info, `setting -a` по каждому инстансу) идут в параллельных runspace, состояние брандмауэра читается из реестра (`EnableFirewall` трёх профилей), DNS — из `netsh interface ipv4 show dnsservers`, `Win32_Processor` запрашивается один раз. Всё это локальные чтения; список сетевых эндпоинтов не менялся.
+- «Экспорт журнала» сохраняет отчёт диагностики и журнал приложения (`mumu-ui.log`); токены и ключи в журнал не пишутся.
 
 ### v10.4.119 (2026-12-17)
 
@@ -171,7 +177,7 @@
 
 ### Сетевые эндпоинты
 
-Скрипт обращается к следующим доменам (сверено с полным списком URL-литералов кода, v10.4.121, 2026-12-18):
+Скрипт обращается к следующим доменам (сверено с полным списком URL-литералов кода, v10.4.183, 2026-12-25):
 
 | Домен | Протокол | Использование | Аутентификация |
 |-------|----------|---------------|----------------|
@@ -277,7 +283,7 @@
 - **VirusTotal**: каждый релиз сканируется в CI (3 файла), вердикты публикуются в теле релиза
 - **Release guard**: еженедельный CI-аудит — каждый релиз новее baseline v10.0.0 обязан иметь ZIP + SHA256 + VT-вердикты, latest release сверяется с `.version`; расхождения открывают идемпотентный issue
 - **Зависимости экшенов**: еженедельные групповые Dependabot-обновления
-- **CI-гейты**: PSScriptAnalyzer, Pester (326 тестов), npm-набор archil-storage (6 тестов), bootstrap-регрессия, changelog-sync, dependency gate (полы override-ов в lockfile + `npm audit` по дереву, без хардкода списка пакетов)
+- **CI-гейты**: PSScriptAnalyzer, Pester (654 теста), npm-набор archil-storage (6 тестов), bootstrap-регрессия, changelog-sync, dependency gate (полы override-ов в lockfile + `npm audit` по дереву, без хардкода списка пакетов)
 
 ### Управление ADB
 
@@ -446,7 +452,7 @@ The script uses Invoke-WebRequest/curl only to access GitHub API for auto-update
 
 ## English
 
-> This policy applies to the current release (see the table below); text reviewed 2026-12-18.
+> This policy applies to the current release (see the table below); text reviewed 2026-12-25.
 
 ### Supported Versions
 
@@ -457,10 +463,16 @@ Security fixes are released only for the latest release.
 | latest release ([Releases/latest](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest)) | ✅ |
 | older | ❌ |
 
-### Repo tooling on main (2026-12-18)
+### Repo tooling on main (2026-12-25)
 
-- The npm tree exists for repo tooling only: `disk` 1.12.1 pulls `@archildata/api-types` and `undici` - three packages in total. In the 1.12.x line `fast-xml-parser` is no longer in the tree, so its override was removed; the only remaining floor is `undici` -> 8.12.3. `tests/test-dependency-overrides.ps1` still checks that override against `package-lock.json` and runs `npm audit` over the resolved tree, so a vulnerable version coming back fails CI even without an explicit override.
-- Tests: Pester - **616** tests; the second suite is the npm script `tests/archil-storage.test.mjs` (**6** tests) in its own `node-test (archil-storage)` job. It runs against a loopback HTTP stub, needing neither network nor credentials, so it runs on every push and PR.
+- The npm tree exists for repo tooling only: `disk` 1.21.1 pulls `@archildata/api-types`, `@archildata/core`, `@archildata/git`, `@bufbuild/protobuf` and `undici` - six packages in total. `fast-xml-parser` is not in the tree, so its override was removed; the only remaining floor is `undici` -> 8.12.3. `tests/test-dependency-overrides.ps1` still checks that override against `package-lock.json` and runs `npm audit` over the resolved tree, so a vulnerable version coming back fails CI even without an explicit override.
+- Tests: Pester - **654** tests (CI on 2026-12-25); the second suite is the npm script `tests/archil-storage.test.mjs` (**6** tests) in its own `node-test (archil-storage)` job. It runs against a loopback HTTP stub, needing neither network nor credentials, so it runs on every push and PR.
+
+### v10.4.183 (2026-12-25)
+
+- When performance settings (preset, CPU cores, RAM) change on a running instance, the device settings window shows a yellow restart hint and a "Restart device" button. The button runs only `MuMuManager.exe control -v <index> restart` in the background (hidden process, no shell string), logs the result to the application journal, and now reads the MuMuManager exit code reliably. No new rights, privileges or network paths. The same exit-code fix applies to the background restart and delete commands of the main window.
+- The diagnostics window is faster: the Hyper-V probe and the `MuMuManager.exe` calls (version, info, `setting -a` per instance) run in parallel runspaces, the firewall state is read from the registry (`EnableFirewall` of the three profiles), DNS from `netsh interface ipv4 show dnsservers`, and `Win32_Processor` is queried once. All of these are local reads; the endpoint list did not change.
+- "Export journal" saves the diagnostics report and the application journal (`mumu-ui.log`); tokens and keys are never written to the journal.
 
 ### v10.4.119 (2026-12-17)
 
@@ -564,7 +576,7 @@ Please include: description and impact, reproduction steps (PoC welcome), affect
 
 **ADB management:** File transfer (`push/pull`), screen capture, interactive shell — all require explicit user consent. Commands are parameterized with argument escaping. Executes only inside the emulator VM.
 
-**Release pipeline security:** tag-driven Release workflow (ZIP + `.sha256` sidecar), CI VirusTotal scan with verdicts in the release body, weekly **Release guard** audit (every release newer than the v10.0.0 baseline must ship ZIP + SHA256 + VT verdicts; latest release must match `.version`; the latest release ZIP is compared byte-for-byte against its tag content; discrepancies open an idempotent issue), grouped weekly Dependabot action updates, CI gates: PSScriptAnalyzer + Pester (616 tests) + the archil-storage npm suite (6 tests) + bootstrap regression + changelog-sync + the dependency gate (override floors against the lockfile plus `npm audit` on the tree, with no hard-coded package list).
+**Release pipeline security:** tag-driven Release workflow (ZIP + `.sha256` sidecar), CI VirusTotal scan with verdicts in the release body, weekly **Release guard** audit (every release newer than the v10.0.0 baseline must ship ZIP + SHA256 + VT verdicts; latest release must match `.version`; the latest release ZIP is compared byte-for-byte against its tag content; discrepancies open an idempotent issue), grouped weekly Dependabot action updates, CI gates: PSScriptAnalyzer + Pester (654 tests) + the archil-storage npm suite (6 tests) + bootstrap regression + changelog-sync + the dependency gate (override floors against the lockfile plus `npm audit` on the tree, with no hard-coded package list).
 
 ### Network Endpoints
 
