@@ -235,6 +235,19 @@ Describe 'mumu-ui.ps1 repair handlers' {
             $script:handlers['RepairAllButton'] | Should -Not -Match "Invoke-Mgr.*'delete'"
         }
 
+        It 'RepairAllButton handler restricts work to the selected device' {
+            $script:handlers['RepairAllButton'] | Should -Match 'Get-SelectedIndex'
+            $script:handlers['RepairAllButton'] | Should -Match 'Where-Object\s*\{\s*\[string\]\$_\.Index\s*-eq\s*\$selIdx\s*\}'
+        }
+
+        It 'RepairAllButton handler includes stopped devices in the broken filter' {
+            $script:handlers['RepairAllButton'] | Should -Match '\$_\.Broken\s+-or\s+\$_\.StateKey\s+-eq\s+''stopped'''
+        }
+
+        It 'RepairAllButton handler falls back to StateKey when BrokenReason is empty' {
+            $script:handlers['RepairAllButton'] | Should -Match '\$reason\s*=\s*if\s*\(\$_\.BrokenReason\)'
+        }
+
         It 'Invoke-RepairInstance sends shutdown before delete and delete before create' {
             $body = $script:source['Invoke-RepairInstance']
             $iShutdown = $body.IndexOf("'shutdown'")
