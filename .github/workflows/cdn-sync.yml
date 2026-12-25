@@ -83,18 +83,29 @@ jobs:
           bad=0
           for f in "${FILES[@]}"; do
             tmp="$(mktemp)"
-            if ! curl -fsSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@${REF}/${f}" -o "$tmp"; then
-              echo "  MISSING: could not fetch ${f} at the main commit"
-              bad=1
-              rm -f "$tmp"
-              continue
-            fi
-            local_sha="$(sha256sum "$f" | awk '{print $1}')"
-            cdn_sha="$(sha256sum "$tmp" | awk '{print $1}')"
-            if [ "$local_sha" = "$cdn_sha" ]; then
+            ok=0
+            for attempt in 1 2 3; do
+              if curl -fsSL --max-time 30 "https://cdn.jsdelivr.net/gh/${REPO}@${REF}/${f}" -o "$tmp" 2>/dev/null; then
+                local_sha="$(sha256sum "$f" | awk '{print $1}')"
+                cdn_sha="$(sha256sum "$tmp" | awk '{print $1}')"
+                if [ "$local_sha" = "$cdn_sha" ]; then
+                  ok=1
+                  break
+                fi
+              fi
+              echo "  retry ${attempt}/3 for ${f}..."
+              sleep 10
+            done
+            if [ "$ok" -eq 1 ]; then
               echo "  OK: ${f}"
             else
-              echo "  MISMATCH: ${f} (cdn ${cdn_sha}, local ${local_sha})"
+              if [ ! -s "$tmp" ]; then
+                echo "  MISSING: could not fetch ${f} at the main commit"
+              else
+                local_sha="$(sha256sum "$f" | awk '{print $1}')"
+                cdn_sha="$(sha256sum "$tmp" | awk '{print $1}')"
+                echo "  MISMATCH: ${f} (cdn ${cdn_sha}, local ${local_sha})"
+              fi
               bad=1
             fi
             rm -f "$tmp"
