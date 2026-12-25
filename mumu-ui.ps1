@@ -6207,7 +6207,7 @@ function Show-DiagnosticsWindow {
     $dlg.FindName('DiagExportBtn').Content = $diag.Export
     $fixHostsBtn = $dlg.FindName('DiagFixHostsBtn')
     $fixHostsBtn.Content = $diag.FixHosts
-    $fixHostsBtn.IsEnabled = $false
+    $fixHostsBtn.IsEnabled = $true
     $dlg.FindName('DiagBasicTitle').Text = $diag.BasicTitle
     $dlg.FindName('DiagNetworkTitle').Text = $diag.NetworkTitle
     $dlg.FindName('DiagSettingsTitle').Text = $diag.SettingsTitle
@@ -6217,12 +6217,13 @@ function Show-DiagnosticsWindow {
     $dlg.FindName('DiagBadgeMark').Text = '…'
     $state = @{ Closed = $false; Report = '' }
     $dlg.FindName('DiagClose').Add_Click({ $state.Closed = $true; $dlg.Close() }.GetNewClosure())
+    $fixHostsScriptPath = $PSCommandPath
     $fixHostsBtn.Add_Click({
         $answer = [System.Windows.MessageBox]::Show('Pin api.github.com to 140.82.121.6 in the hosts file (overrides a tunnel DNS hijack that blocks updates)? Administrator rights required.', 'Fix hosts', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { return }
         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
         try {
-            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixGithubHosts' -f $PSCommandPath
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixGithubHosts' -f $fixHostsScriptPath
             Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
             Set-Status 'Hosts fix started — approve the UAC prompt'
         } catch {
@@ -6854,7 +6855,7 @@ function Show-DiagnosticsWindow {
             $diagValues.Devices.Text = '—'
         }
         $diagValues.Hosts.Text = $(if ([int]$res.HostsEntries -gt 0) { [string]($diag.HostsValueFound -f $res.HostsEntries) } else { $diag.HostsValueOk })
-        try { $fixHostsBtn.IsEnabled = ([int]$res.HostsEntries -gt 0) } catch { $null = $_ }
+        try { $fixHostsBtn.IsEnabled = $true } catch { $null = $_ }
         $diagValues.HyperV.Text = switch ([string]$res.HyperVState) { 'on' { [string]$diag.On } 'off' { [string]$diag.Off } default { [string]$diag.VtUnknown } }
         $diagValues.Admin.Text = $(if ($res.IsAdmin) { [string]$diag.Yes } else { [string]$diag.No })
         $diagValues.DirectX.Text = $(if ($res.DirectX11) { [string]$diag.Yes } else { [string]$diag.No })

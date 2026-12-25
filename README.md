@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.189 (25.12.2026)
+
+- UI: make diagnostics 'Fix hosts' button always enabled (not only when foreign entries found) and capture PSCommandPath safely in its closure
+
+**EN summary (v10.4.189):** UI: make diagnostics 'Fix hosts' button always enabled (not only when foreign entries found) and capture PSCommandPath safely in its closure
+
 ### v10.4.188 (25.12.2026)
 
 - UI: Register VMM button now waits for the elevated process, refreshes the instance list and explains the post-stop error 900 / Start again flow
@@ -1705,6 +1711,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.189 | 25.12.2026 | UI: make diagnostics 'Fix hosts' button always enabled (not only when foreign entries found) and capture PSCommandPath safely in its closure |
 | v10.4.188 | 25.12.2026 | UI: Register VMM button now waits for the elevated process, refreshes the instance list and explains the post-stop error 900 / Start again flow |
 | v10.4.187 | 25.12.2026 | UI: make diagnostics 'Fix hosts' button self-contained (mumu-ui.ps1 -FixGithubHosts, no external script) |
 | v10.4.186 | 25.12.2026 | UI: 'Fix hosts' button in the diagnostics window runs fix-github-hosts.ps1 -Apply elevated; ship fix-github-hosts.ps1 in the release |
