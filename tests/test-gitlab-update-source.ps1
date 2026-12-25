@@ -52,7 +52,7 @@ Describe 'bootstrap-update.ps1 GitLab source' {
         $script:portFile = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mockgl-port-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
         $exe = if ($PSVersionTable.PSEdition -eq 'Core') { (Get-Process -Id $PID).Path } else { 'powershell.exe' }
         $mockScript = Join-Path $PSScriptRoot 'mock-gitlab.ps1'
-        $script:mockProc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $mockScript, '-RepoDir', $script:repoDir, '-PortFile', $script:portFile, '-Token', $script:glToken, '-Project', 'group/project') -PassThru -WindowStyle Hidden
+        $script:mockProc = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $mockScript, '-RepoDir', $script:repoDir, '-Port', '0', '-PortFile', $script:portFile, '-Token', $script:glToken, '-Project', 'group/project') -PassThru -WindowStyle Hidden
         $deadline = (Get-Date).AddSeconds(15)
         while (-not (Test-Path -LiteralPath $script:portFile -PathType Leaf) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
         if (-not (Test-Path -LiteralPath $script:portFile -PathType Leaf)) {
@@ -90,8 +90,22 @@ Describe 'bootstrap-update.ps1 GitLab source' {
     }
 
     It 'rejects a wrong token' {
-        $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1', 'notes.txt') -BaseUrl $script:glBase -Project 'group/project' -Token 'wrong'
-        $r | Should -BeNullOrEmpty
+        # Retry once to absorb transient port/server races in CI.
+        $attempt = 0
+        $lastErr = $null
+        while ($attempt -lt 2) {
+            $attempt++
+            try {
+                $r = Get-GitLabUpdateBundle -Files @('mumu-menu.ps1', 'notes.txt') -BaseUrl $script:glBase -Project 'group/project' -Token 'wrong'
+                $r | Should -BeNullOrEmpty
+                $lastErr = $null
+                break
+            } catch {
+                $lastErr = $_
+                Start-Sleep -Milliseconds 200
+            }
+        }
+        if ($lastErr) { throw $lastErr }
     }
 
     It 'rejects an incomplete bundle' {

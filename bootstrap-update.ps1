@@ -1251,7 +1251,9 @@ function Invoke-GitLabApiGet {
     if ($ApiUrl -match '^https://') { $curlArgs += @('--proto', '=https', '--proto-redir', '=https') }
     if ($Token) { $curlArgs += @('--header', "PRIVATE-TOKEN: $Token") }
     if ($OutFile) { $curlArgs += @('-o', $OutFile) }
-    $out = & $script:CurlExe @curlArgs -- $ApiUrl
+    # Redirect stderr to $null so a failing HTTP status (--fail) does not
+    # surface as a NativeCommandError under $ErrorActionPreference = 'Stop'.
+    $out = & $script:CurlExe @curlArgs -- $ApiUrl 2>$null
     return [pscustomobject]@{ Code = $LASTEXITCODE; Out = (($out | Out-String).Trim()) }
 }
 
