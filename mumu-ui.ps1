@@ -868,6 +868,8 @@ $script:LangStrings = @{
     DiagEnginesValueMissing = 'не найдены'
     DiagHostsValueOk = 'без записей api.github.com'
     DiagHostsValueFound = 'записи api.github.com: {0}'
+    DiagLowPerfOne = 'Низкие настройки производительности: рекомендуется «Средняя» ({0} ядра, {1} ГБ)'
+    DiagLowPerfMany = 'Низкие настройки производительности: устройств {0} — рекомендуется «Средняя» ({1} ядра, {2} ГБ)'
     LogRaw = '{0}'
   }
   en = @{
@@ -1068,6 +1070,8 @@ $script:LangStrings = @{
     DiagEnginesValueMissing = 'not found'
     DiagHostsValueOk = 'no api.github.com entries'
     DiagHostsValueFound = 'api.github.com entries: {0}'
+    DiagLowPerfOne = 'Low performance settings: "Medium" recommended ({0} cores, {1} GB)'
+    DiagLowPerfMany = 'Low performance settings: {0} devices — "Medium" recommended ({1} cores, {2} GB)'
     LogRaw = '{0}'
   }
 }
@@ -5664,6 +5668,8 @@ function Show-DiagnosticsWindow {
         EnginesValueMissing = L 'DiagEnginesValueMissing'
         HostsValueOk = L 'DiagHostsValueOk'
         HostsValueFound = L 'DiagHostsValueFound'
+        LowPerfOne = L 'DiagLowPerfOne'
+        LowPerfMany = L 'DiagLowPerfMany'
     }
     $diagBrushes = @{
         Ok = (Get-Brush '#5BE39B')
@@ -5935,6 +5941,7 @@ function Show-DiagnosticsWindow {
             Exists = $false; Version = ''; ProgramVersion = ''; AndroidVersions = ''
             InstanceCount = 0; RunningCount = 0; BrokenCount = 0; NeedsRelaunchCount = 0
             Engines = ''; Adb = ''; LogsPath = ''; Vt = ''
+            LowPerfCount = 0; RecCpu = 0; RecMem = 0
             FreeKnown = $false; FreeGb = 0; DiskTotalGb = 0; HostsEntries = 0; Notes = ''
         }
         $notes = @()
@@ -5990,8 +5997,10 @@ function Show-DiagnosticsWindow {
             try {
                 $info = $infoText | ConvertFrom-Json
                 $androidVers = @()
+                $instanceKeys = @()
                 foreach ($k in @($info.PSObject.Properties.Name)) {
                     $res.InstanceCount++
+                    $instanceKeys += [string]$k
                     $inst = $info.$k
                     if (-not $inst) { continue }
                     $props = @($inst.PSObject.Properties.Name)
@@ -6011,6 +6020,33 @@ function Show-DiagnosticsWindow {
                     elseif ($errCode -ne 0 -or $launchCode -ne 0 -or $hasLaunchMsg -or ($st -match '(?i)error|crash|abnormal|fail')) { $res.BrokenCount++ }
                 }
                 $res.AndroidVersions = (@($androidVers | Sort-Object -Unique) -join ', ')
+                # Performance optimisation check, like MuMu's own diagnostics page:
+                # an instance below the recommended CPU/RAM (best preset) gets a
+                # recommendation to switch to "Medium" (4 cores, 6 GB).
+                foreach ($ik in $instanceKeys) {
+                    try {
+                        $setText = (& $mgr setting -v $ik -a 2>$null | Out-String)
+                        if (-not $setText) { continue }
+                        $mode = ''
+                        if ($setText -match '"performance_mode"\s*:\s*"([^"]+)"') { $mode = $Matches[1] }
+                        if (-not $mode) { continue }
+                        $cpu = 0.0; $mem = 0.0; $recCpu = 0.0; $recMem = 0.0
+                        if ($setText -match '"vm_cpu"\s*:\s*"?([0-9.]+)"?') { try { $cpu = [double]$Matches[1] } catch { $cpu = 0.0 } }
+                        if ($setText -match '"vm_mem"\s*:\s*"?([0-9.]+)"?') { try { $mem = [double]$Matches[1] } catch { $mem = 0.0 } }
+                        if ($setText -match 'performance_cpu\.list"\s*:\s*"[^"]*\(best=([0-9.]+)\)') { try { $recCpu = [double]$Matches[1] } catch { $recCpu = 0.0 } }
+                        if ($setText -match 'performance_mem\.list"\s*:\s*"[^"]*\(best=([0-9.]+)\)') { try { $recMem = [double]$Matches[1] } catch { $recMem = 0.0 } }
+                        if ($recCpu -le 0 -and $setText -match 'performance_cpu\.middle"\s*:\s*"?([0-9.]+)"?') { try { $recCpu = [double]$Matches[1] } catch { $recCpu = 0.0 } }
+                        if ($recMem -le 0 -and $setText -match 'performance_mem\.middle"\s*:\s*"?([0-9.]+)"?') { try { $recMem = [double]$Matches[1] } catch { $recMem = 0.0 } }
+                        if ($recCpu -le 0) { $recCpu = 4 }
+                        if ($recMem -le 0) { $recMem = 6 }
+                        $low = ($mode -eq 'low') -or (($cpu -gt 0) -and ($cpu -lt $recCpu)) -or (($mem -gt 0) -and ($mem -lt $recMem))
+                        if ($low) {
+                            $res.LowPerfCount++
+                            if ($res.RecCpu -le 0 -or $recCpu -gt $res.RecCpu) { $res.RecCpu = $recCpu }
+                            if ($res.RecMem -le 0 -or $recMem -gt $res.RecMem) { $res.RecMem = $recMem }
+                        }
+                    } catch { $notes += ("performance read failed: " + $_.Exception.Message) }
+                }
             } catch { $notes += ("info parse failed: " + $_.Exception.Message) }
         } catch { $notes += ("info call failed: " + $_.Exception.Message) }
         try {
@@ -6101,6 +6137,14 @@ function Show-DiagnosticsWindow {
             if ([int]$res.BrokenCount -gt 0) { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.InstancesBroken -f $res.BrokenCount) } }
             elseif ([int]$res.NeedsRelaunchCount -gt 0) { $checks += [pscustomobject]@{ Severity = 'warn'; Text = ($diag.InstancesRelaunch -f $res.NeedsRelaunchCount) } }
             else { $checks += [pscustomobject]@{ Severity = 'ok'; Text = $diag.InstancesOk } }
+            if ([int]$res.LowPerfCount -gt 0) {
+                $recCpuNum = if ([double]$res.RecCpu -gt 0) { [double]$res.RecCpu } else { 4 }
+                $recMemNum = if ([double]$res.RecMem -gt 0) { [double]$res.RecMem } else { 6 }
+                $recCpuText = [string]::Format([System.Globalization.CultureInfo]::CurrentCulture, '{0:0.#}', $recCpuNum)
+                $recMemText = [string]::Format([System.Globalization.CultureInfo]::CurrentCulture, '{0:0.#}', $recMemNum)
+                if ([int]$res.LowPerfCount -eq 1) { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.LowPerfOne -f $recCpuText, $recMemText) } }
+                else { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.LowPerfMany -f $res.LowPerfCount, $recCpuText, $recMemText) } }
+            }
             if ($res.Engines) { $checks += [pscustomobject]@{ Severity = 'ok'; Text = ($diag.EnginesOk -f $res.Engines) } }
             else { $checks += [pscustomobject]@{ Severity = 'warn'; Text = $diag.EnginesMissing } }
             if ($res.Adb) { $checks += [pscustomobject]@{ Severity = 'ok'; Text = ($diag.AdbOk -f $res.Adb) } }
