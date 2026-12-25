@@ -70,7 +70,7 @@ $script:UpdateSourceParam = $Source
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.189'
+$scriptVer = '10.4.190'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -5030,16 +5030,65 @@ try {
     if (Test-Path -LiteralPath $selfNew -PathType Leaf) {
         $selfDest = Join-Path $ScriptDir 'mumu-menu.ps1'
         $selfOld = $selfDest + '.old'
-        if (Swap-PendingFile -Dest $selfDest -New $selfNew -Old $selfOld) {
+        $applied = $false
+        $lastErr = ''
+        # Retry a few times: a transient lock (antivirus/backup scanner) must
+        # not leave .version advanced while the script stays old. The .new is
+        # kept on failure and retried on the next launch.
+        for ($sa = 0; $sa -lt 3 -and -not $applied; $sa++) {
+            try {
+                if (Swap-PendingFile -Dest $selfDest -New $selfNew -Old $selfOld) { $applied = $true }
+            } catch {
+                $lastErr = $_.Exception.Message
+                Start-Sleep -Milliseconds 250
+            }
+        }
+        if ($applied) {
+            # Keep .version in sync with the now-active script (atomic
+            # invariant: marker == active $scriptVer at all times).
+            $newVer = ''
+            try {
+                $txt = [System.IO.File]::ReadAllText($selfDest)
+                foreach ($ln in ($txt -split "`n" | Select-Object -First 320)) {
+                    if ($ln -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $newVer = $Matches[1]; break }
+                }
+            } catch { Write-Debug "self-apply version read failed: $($_.Exception.Message)" }
+            if ($newVer) {
+                try { [System.IO.File]::WriteAllText($VersionFile, ("v" + $newVer), (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "self-apply marker write failed: $($_.Exception.Message)" }
+            }
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'self-apply' -To 'mumu-menu.ps1' -Detail 'applied pending .new file from previous update (atomic swap)' }
             Write-Host '  Applied pending update from .new file' -ForegroundColor Green
+        } else {
+            # Apply failed: revert .version to the active script's version so
+            # the two sources agree until the .new can be applied.
+            $oldVer = ''
+            try {
+                $txt = [System.IO.File]::ReadAllText($selfDest)
+                foreach ($ln in ($txt -split "`n" | Select-Object -First 320)) {
+                    if ($ln -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $oldVer = $Matches[1]; break }
+                }
+            } catch { Write-Debug "self-apply version read failed: $($_.Exception.Message)" }
+            if ($oldVer) {
+                try { [System.IO.File]::WriteAllText($VersionFile, ("v" + $oldVer), (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "self-apply marker revert failed: $($_.Exception.Message)" }
+            }
+            $failDetail = if ($lastErr) { $lastErr } else { 'swap did not complete' }
+            if ($script:JournalFile) { Write-UpdateJournal -EventType 'self-apply-fail' -Detail $failDetail }
+            Write-Debug "Update apply failed: $($_.Exception.Message)"
         }
     }
     $updNew = Join-Path $ScriptDir 'bootstrap-update.ps1.new'
     if (Test-Path -LiteralPath $updNew -PathType Leaf) {
         $updDest = Join-Path $ScriptDir 'bootstrap-update.ps1'
         $updOld = $updDest + '.old'
-        if (Swap-PendingFile -Dest $updDest -New $updNew -Old $updOld -Label 'bootstrap-update.ps1') {
+        $upApplied = $false
+        for ($ua = 0; $ua -lt 3 -and -not $upApplied; $ua++) {
+            try {
+                if (Swap-PendingFile -Dest $updDest -New $updNew -Old $updOld -Label 'bootstrap-update.ps1') { $upApplied = $true }
+            } catch {
+                Start-Sleep -Milliseconds 250
+            }
+        }
+        if ($upApplied) {
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'updater-refresh' -To 'bootstrap-update.ps1' -Detail 'applied pending .new file from previous update (atomic swap)' }
             Write-Host '  Applied pending updater update from .new file' -ForegroundColor Green
         }

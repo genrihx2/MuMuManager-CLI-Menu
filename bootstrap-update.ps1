@@ -1927,6 +1927,35 @@ if ($WhatIf) {
 # files via [U], so both paths honor the same lock.
 if (-not (New-UpdateLock -Dir $TargetDir)) { exit 1 }
 try {
+# ── Apply a pending mumu-menu.ps1.new from a previous menu [U]/repair run ──
+# bootstrap-update.ps1 is the entry point for WPF/command-line updates, so
+# a .new staged by mumu-menu.ps1 would otherwise never be applied and .version
+# would stay ahead of the active script. Apply it first, syncing .version to
+# the now-active scriptVer (atomic invariant: marker == active scriptVer).
+$mmNew = Join-Path $TargetDir 'mumu-menu.ps1.new'
+$mmCur = Join-Path $TargetDir 'mumu-menu.ps1'
+if (Test-Path -LiteralPath $mmNew -PathType Leaf) {
+    try {
+        $mmOld = $mmCur + '.old'
+        if (Test-Path -LiteralPath $mmOld -PathType Leaf) { Remove-Item -LiteralPath $mmOld -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $mmCur -PathType Leaf) { Move-Item -LiteralPath $mmCur -Destination $mmOld -Force -ErrorAction Stop }
+        Move-Item -LiteralPath $mmNew -Destination $mmCur -Force -ErrorAction Stop
+        if (Test-Path -LiteralPath $mmOld -PathType Leaf) { Remove-Item -LiteralPath $mmOld -Force -ErrorAction SilentlyContinue }
+        $nv = ''
+        try {
+            $txt = [System.IO.File]::ReadAllText($mmCur)
+            foreach ($ln in ($txt -split "`n" | Select-Object -First 320)) {
+                if ($ln -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $nv = $Matches[1]; break }
+            }
+        } catch { Write-Debug "bootstrap self-apply version read failed: $($_.Exception.Message)" }
+        if ($nv) {
+            [System.IO.File]::WriteAllText((Join-Path $TargetDir '.version'), ("v" + $nv), (New-Object System.Text.UTF8Encoding($false)))
+        }
+        Write-Host '  Applied pending mumu-menu.ps1.new' -ForegroundColor Green
+    } catch {
+        Write-Debug "bootstrap self-apply mumu-menu.ps1.new failed: $($_.Exception.Message)"
+    }
+}
 # ── Offline cache fallback (GitHub unreachable) ──────────────────────
 # Runs only in a real (non-WhatIf) invocation when GitHub is unreachable.
 if (-not $remoteTag -and -not $WhatIf) {

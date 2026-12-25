@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.189 | 2026-12-25 | Latest |
+| v10.4.190 | 2026-12-25 | Latest |
+| v10.4.189 | 2026-12-25 | - |
 | v10.4.188 | 2026-12-25 | - |
 | v10.4.187 | 2026-12-25 | - |
 | v10.4.186 | 2026-12-25 | - |
@@ -193,6 +194,10 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.190 (2026-12-25)
+
+- Fix: atomic .new swap so .version always matches active scriptVer (apply pending .new in bootstrap-update.ps1 and mumu-ui.ps1, retry + revert on failure); add Pester coverage for hosts diagnostic counting.
 
 ## v10.4.189 (2026-12-25)
 

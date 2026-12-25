@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.190 (25.12.2026)
+
+- Fix: atomic .new swap so .version always matches active scriptVer (apply pending .new in bootstrap-update.ps1 and mumu-ui.ps1, retry + revert on failure); add Pester coverage for hosts diagnostic counting.
+
+**EN summary (v10.4.190):** Fix: atomic .new swap so .version always matches active scriptVer (apply pending .new in bootstrap-update.ps1 and mumu-ui.ps1, retry + revert on failure); add Pester coverage for hosts diagnostic counting.
+
 ### v10.4.189 (25.12.2026)
 
 - UI: make diagnostics 'Fix hosts' button always enabled (not only when foreign entries found) and capture PSCommandPath safely in its closure
@@ -1711,6 +1717,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.190 | 25.12.2026 | Fix: atomic .new swap so .version always matches active scriptVer (apply pending .new in bootstrap-update.ps1 and mumu-ui.ps1, retry + revert on failure); add Pester coverage for hosts diagnostic counting. |
 | v10.4.189 | 25.12.2026 | UI: make diagnostics 'Fix hosts' button always enabled (not only when foreign entries found) and capture PSCommandPath safely in its closure |
 | v10.4.188 | 25.12.2026 | UI: Register VMM button now waits for the elevated process, refreshes the instance list and explains the post-stop error 900 / Start again flow |
 | v10.4.187 | 25.12.2026 | UI: make diagnostics 'Fix hosts' button self-contained (mumu-ui.ps1 -FixGithubHosts, no external script) |

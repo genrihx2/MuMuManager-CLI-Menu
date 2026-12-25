@@ -64,6 +64,57 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Apply any pending .new files staged by a previous update, so version
+# sources (.version vs. the active script's $scriptVer) agree even when the
+# user only ever runs the WPF window. Mirrors mumu-menu.ps1 startup.
+try {
+    foreach ($pair in @(
+        @{ Name = 'mumu-menu.ps1'; Dest = (Join-Path $PSScriptRoot 'mumu-menu.ps1') },
+        @{ Name = 'bootstrap-update.ps1'; Dest = (Join-Path $PSScriptRoot 'bootstrap-update.ps1') }
+    )) {
+        $newPath = $pair.Dest + '.new'
+        if (Test-Path -LiteralPath $newPath -PathType Leaf) {
+            $oldPath = $pair.Dest + '.old'
+            if (Test-Path -LiteralPath $oldPath -PathType Leaf) { Remove-Item -LiteralPath $oldPath -Force -ErrorAction SilentlyContinue }
+            if (Test-Path -LiteralPath $pair.Dest -PathType Leaf) { Move-Item -LiteralPath $pair.Dest -Destination $oldPath -Force -ErrorAction Stop }
+            Move-Item -LiteralPath $newPath -Destination $pair.Dest -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $oldPath -PathType Leaf) { Remove-Item -LiteralPath $oldPath -Force -ErrorAction SilentlyContinue }
+            if ($pair.Name -eq 'mumu-menu.ps1') {
+                $nv = ''
+                try {
+                    $txt = [System.IO.File]::ReadAllText($pair.Dest)
+                    foreach ($ln in ($txt -split "`n" | Select-Object -First 320)) {
+                        if ($ln -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $nv = $Matches[1]; break }
+                    }
+                } catch { Write-Debug ("version read failed: " + $_.Exception.Message) }
+                if ($nv) {
+                    [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot '.version'), ("v" + $nv), (New-Object System.Text.UTF8Encoding($false)))
+                }
+            }
+        }
+    }
+} catch {
+    Write-Debug ("pending .new apply failed: " + $_.Exception.Message)
+}
+
+function Get-ForeignGithubHostsCount {
+    # Counts api.github.com entries in a hosts file whose address is NOT the
+    # pinned 140.82.121.6 (i.e. foreign/tunnel-rewritten addresses that block
+    # updates). The pinned entry that fix-github-hosts.ps1 writes is ignored.
+    param([string]$HostsPath)
+    $count = 0
+    if (-not $HostsPath -or -not (Test-Path -LiteralPath $HostsPath -PathType Leaf)) { return 0 }
+    foreach ($line in [System.IO.File]::ReadAllLines($HostsPath)) {
+        $t = $line.Trim()
+        if (-not $t -or $t.StartsWith('#')) { continue }
+        $entryText = ($t -split '#', 2)[0]
+        if ($entryText -match '(?i)api\.github\.com' -and $entryText -notmatch '^\s*140\.82\.121\.6\s') {
+            $count++
+        }
+    }
+    return $count
+}
+
 function Invoke-FixGithubHostsElevated {
     $ErrorActionPreference = 'Continue'
     Write-Host ''
