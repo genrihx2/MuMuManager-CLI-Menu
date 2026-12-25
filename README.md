@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.186 (25.12.2026)
+
+- UI: 'Fix hosts' button in the diagnostics window runs fix-github-hosts.ps1 -Apply elevated; ship fix-github-hosts.ps1 in the release
+
+**EN summary (v10.4.186):** UI: 'Fix hosts' button in the diagnostics window runs fix-github-hosts.ps1 -Apply elevated; ship fix-github-hosts.ps1 in the release
+
 ### v10.4.185 (25.12.2026)
 
 - Fix: diagnostics no longer flag the pinned 140.82.121.6 api.github.com hosts entry as a problem; fix-github-hosts pins the real address so updates work
@@ -1687,6 +1693,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.186 | 25.12.2026 | UI: 'Fix hosts' button in the diagnostics window runs fix-github-hosts.ps1 -Apply elevated; ship fix-github-hosts.ps1 in the release |
 | v10.4.185 | 25.12.2026 | Fix: diagnostics no longer flag the pinned 140.82.121.6 api.github.com hosts entry as a problem; fix-github-hosts pins the real address so updates work |
 | v10.4.184 | 25.12.2026 | Docs: SECURITY.md («Политика безопасности») сверен с состоянием на 25.12.2026: запись v10.4.183 (RU/EN), тулинг (`disk` 1.21.1, шесть пакетов npm, Pester 654 теста), версия проверки эндпоинтов v10.4.183; README, relnotes.md и RELEASES.md синхронизированы с v10.4.183 |
 | v10.4.183 | 25.12.2026 | UI: «Диагностика проблем» открывается в 2–3 раза быстрее — медленные проверки идут параллельно, брандмауэр читается из реестра, DNS из netsh, Win32_Processor запрашивается один раз; окно настроек подсказывает, что настройки производительности применяются после перезапуска устройства, и даёт кнопку «Перезапустить устройство» для запущенного инстанса |

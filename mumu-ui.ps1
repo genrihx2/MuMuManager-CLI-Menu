@@ -838,6 +838,7 @@ $script:LangStrings = @{
     DiagDiskLow = 'Мало свободного места: {0} ГБ, нужно не меньше 2 ГБ'
     DiagHostsOk = 'Файл hosts без записей api.github.com'
     DiagHostsFound = 'В файле hosts есть записи api.github.com: {0} — это мешает обновлениям'
+    DiagFixHosts = 'Исправить hosts'
     DiagMoreErrors = '(и ещё {0})'
     DiagCopy = 'Копировать'
     DiagExport = 'Экспорт журнала'
@@ -1083,6 +1084,7 @@ $script:LangStrings = @{
     DiagDiskLow = 'Low free space: {0} GB, at least 2 GB needed'
     DiagHostsOk = 'hosts file has no api.github.com entries'
     DiagHostsFound = 'hosts file has api.github.com entries: {0} — this blocks updates'
+    DiagFixHosts = 'Fix hosts'
     DiagMoreErrors = '(+ {0} more)'
     DiagCopy = 'Copy'
     DiagExport = 'Export journal'
@@ -5811,6 +5813,7 @@ function Show-DiagnosticsWindow {
         DiskLow = L 'DiagDiskLow'
         HostsOk = L 'DiagHostsOk'
         HostsFound = L 'DiagHostsFound'
+        FixHosts = L 'DiagFixHosts'
         NoData = L 'DiagNoData'
         Problem = L 'DiagProblem'
         NoProblem = L 'DiagNoProblem'
@@ -6014,7 +6017,8 @@ function Show-DiagnosticsWindow {
           <TextBlock x:Name="DiagHint" Text="" FontSize="12" Foreground="#B0B0B0" TextWrapping="Wrap" Margin="0,6,0,0"/>
           <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
             <Button x:Name="DiagCopyBtn" Content="" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0"/>
-            <Button x:Name="DiagExportBtn" Content="" Style="{StaticResource Ghost}"/>
+            <Button x:Name="DiagExportBtn" Content="" Style="{StaticResource Ghost}" Margin="0,0,10,0"/>
+            <Button x:Name="DiagFixHostsBtn" Content="" Style="{StaticResource Ghost}"/>
             <TextBlock x:Name="DiagCopyInfo" Text="" FontSize="11" Foreground="#5BE39B" VerticalAlignment="Center" Margin="10,0,0,0"/>
           </StackPanel>
         </StackPanel>
@@ -6142,6 +6146,9 @@ function Show-DiagnosticsWindow {
     $dlg.FindName('DiagInfoSection').Text = $diag.Info
     $dlg.FindName('DiagCopyBtn').Content = $diag.Copy
     $dlg.FindName('DiagExportBtn').Content = $diag.Export
+    $fixHostsBtn = $dlg.FindName('DiagFixHostsBtn')
+    $fixHostsBtn.Content = $diag.FixHosts
+    $fixHostsBtn.IsEnabled = $false
     $dlg.FindName('DiagBasicTitle').Text = $diag.BasicTitle
     $dlg.FindName('DiagNetworkTitle').Text = $diag.NetworkTitle
     $dlg.FindName('DiagSettingsTitle').Text = $diag.SettingsTitle
@@ -6151,6 +6158,22 @@ function Show-DiagnosticsWindow {
     $dlg.FindName('DiagBadgeMark').Text = '…'
     $state = @{ Closed = $false; Report = '' }
     $dlg.FindName('DiagClose').Add_Click({ $state.Closed = $true; $dlg.Close() }.GetNewClosure())
+    $fixHostsBtn.Add_Click({
+        $scriptPath = Join-Path $PSScriptRoot 'scripts\fix-github-hosts.ps1'
+        if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
+            [System.Windows.MessageBox]::Show('fix-github-hosts.ps1 not found.', 'MuMu Manager', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
+            return
+        }
+        $answer = [System.Windows.MessageBox]::Show('Fix the GitHub hosts entries (api.github.com -> 140.82.121.6 and Copilot fake-IPs) with administrator rights?', 'Fix hosts', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
+        if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+        try {
+            Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scriptPath, '-Apply') -Verb RunAs | Out-Null
+            Set-Status 'Hosts fix started — approve the UAC prompt'
+        } catch {
+            [System.Windows.MessageBox]::Show($_.Exception.Message, 'Fix hosts', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
+        }
+    }.GetNewClosure())
     $dlg.Add_KeyDown({ param($s, $e) if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $state.Closed = $true; $dlg.Close() } }.GetNewClosure())
 
     $makeRow = {
@@ -6776,6 +6799,7 @@ function Show-DiagnosticsWindow {
             $diagValues.Devices.Text = '—'
         }
         $diagValues.Hosts.Text = $(if ([int]$res.HostsEntries -gt 0) { [string]($diag.HostsValueFound -f $res.HostsEntries) } else { $diag.HostsValueOk })
+        try { $fixHostsBtn.IsEnabled = ([int]$res.HostsEntries -gt 0) } catch { $null = $_ }
         $diagValues.HyperV.Text = switch ([string]$res.HyperVState) { 'on' { [string]$diag.On } 'off' { [string]$diag.Off } default { [string]$diag.VtUnknown } }
         $diagValues.Admin.Text = $(if ($res.IsAdmin) { [string]$diag.Yes } else { [string]$diag.No })
         $diagValues.DirectX.Text = $(if ($res.DirectX11) { [string]$diag.Yes } else { [string]$diag.No })
