@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.195 (25.12.2026)
+
+- Fix create hangs, repair only selected device, track CreateInProgress flag, add Pester coverage
+
+**EN summary (v10.4.195):** Fix create hangs, repair only selected device, track CreateInProgress flag, add Pester coverage
+
 ### v10.4.194 (25.12.2026)
 
 - Fix: Invoke-Mgr treats a null exit code (MuMuManager.exe with redirected stdout) as success when errcode is 0, so the post-repair "restart Android devices" flow reports and completes correctly (2 of 2 devices).
@@ -1741,6 +1747,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.195 | 25.12.2026 | Fix create hangs, repair only selected device, track CreateInProgress flag, add Pester coverage |
 | v10.4.194 | 25.12.2026 | Fix: Invoke-Mgr null exit-code handling so post-repair Android device restart reports and completes (2 of 2 devices). |
 | v10.4.193 | 25.12.2026 | UI: restore restart Android devices prompt after MuMu repair helper closes. |
 | v10.4.192 | 25.12.2026 | Fix: sync GitFlic tags automatically after releases. |
