@@ -5805,6 +5805,28 @@ $ui.RefreshButton.Add_Click({ Update-View })
 
 $ui.DiagnosticsButton.Add_Click({ Show-DiagnosticsWindow })
 
+# GetNewClosure() gives a callback its own module scope, so `$script:` inside
+# the create callbacks pointed at that module instead of this file: the
+# progress timer never stopped, CreateInProgress stayed true and the spinner
+# kept running after the device was already created. These helpers run in a
+# normal scope and own the shared create state for those callbacks.
+function Stop-CreateProgress {
+    if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
+    $script:CreateStartedAt = $null
+}
+function Complete-CreateUi {
+    param([string]$CancelFile = '')
+    $script:CreateInProgress = $false
+    $script:CancelRequested = $false
+    Stop-CreateProgress
+    if ($CancelFile) { Remove-Item -LiteralPath $CancelFile -Force -ErrorAction SilentlyContinue }
+    $script:CancelFlagFile = ''
+    if ($ui) {
+        try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }
+        try { $ui.CreateButton.IsEnabled = $true } catch { Write-UiError ("create enable failed: " + $_.Exception.Message) }
+    }
+}
+
 $ui.CreateButton.Add_Click({
         if ($script:CreateInProgress) { Set-Status 'Создание уже выполняется'; return }
         if ($script:RepairInProgress) { Set-Status 'Починка уже выполняется'; return }
@@ -5816,7 +5838,10 @@ $ui.CreateButton.Add_Click({
         $argLine = $createArgs -join ' '
         $script:CreateInProgress = $true
         $script:CancelRequested = $false
-        $script:CancelFlagFile = Join-Path ([IO.Path]::GetTempPath()) ("mumu-create-cancel-" + [Guid]::NewGuid().ToString('N'))
+        $cancelFile = Join-Path ([IO.Path]::GetTempPath()) ("mumu-create-cancel-" + [Guid]::NewGuid().ToString('N'))
+        $script:CancelFlagFile = $cancelFile
+        $script:CreateVersion = [string]$choice.Version
+        $script:CreateCount = [int]$choice.Count
         try { $ui.CancelButton.IsEnabled = $true } catch { Write-UiError ("cancel enable failed: " + $_.Exception.Message) }
         Set-Status ("Создаю устройство: Android {0}, количество {1}..." -f $choice.Version, $choice.Count)
         $ui.CreateButton.IsEnabled = $false
@@ -5824,17 +5849,18 @@ $ui.CreateButton.Add_Click({
         if (-not $script:CreateProgressTimer) {
             $script:CreateProgressTimer = New-Object System.Windows.Threading.DispatcherTimer
             $script:CreateProgressTimer.Interval = [TimeSpan]::FromSeconds(1)
+            # No GetNewClosure() here: a closure cannot read $choice, and the text
+            # showed "Android , количество 0" while the device was being created.
             $script:CreateProgressTimer.Add_Tick({
                 if (-not $script:CreateStartedAt) { return }
                 $waited = [int]((Get-Date) - $script:CreateStartedAt).TotalSeconds
                 if ($waited -gt 330) {
-                    if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
-                    $script:CreateStartedAt = $null
+                    Stop-CreateProgress
                     $ui.CreateButton.IsEnabled = $true
                     Set-Status 'Создание прервано по таймауту — см. лог'
                     return
                 }
-                Set-Status ("Создаю устройство: Android {0}, количество {1}... {2} с" -f $choice.Version, $choice.Count, $waited)
+                Set-Status ("Создаю устройство: Android {0}, количество {1}... {2} с" -f $script:CreateVersion, $script:CreateCount, $waited)
             })
         }
         $script:CreateProgressTimer.Start()
@@ -5881,16 +5907,11 @@ $ui.CreateButton.Add_Click({
         $done = {
             param($r)
             $res = @($r)[0]
-            if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
-            $script:CreateStartedAt = $null
+            Stop-CreateProgress
             Add-DeviceLog ("create -> " + $res.Text)
             $after = @(Get-Instances).Count
             Update-View
-            $ui.CreateButton.IsEnabled = $true
-            $script:CreateInProgress = $false
-            try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }
-            if ($script:CancelFlagFile) { Remove-Item -LiteralPath $script:CancelFlagFile -Force -ErrorAction SilentlyContinue }
-            $script:CancelRequested = $false
+            Complete-CreateUi -CancelFile $cancelFile
             if ($res.Cancelled) {
                 Set-Status 'Создание отменено'
             } elseif ($res.Ok -or $after -gt $before) {
@@ -5905,17 +5926,12 @@ $ui.CreateButton.Add_Click({
         } else { Set-Status 'Создание не удалось — подробности в логе' }
     }.GetNewClosure()
     $fail = { param($m)
-        if ($script:CreateProgressTimer) { $script:CreateProgressTimer.Stop() }
-        $script:CreateStartedAt = $null
-        $script:CreateInProgress = $false
-        $ui.CreateButton.IsEnabled = $true
-        try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }
-        if ($script:CancelFlagFile) { Remove-Item -LiteralPath $script:CancelFlagFile -Force -ErrorAction SilentlyContinue }
-        $script:CancelRequested = $false
+        Stop-CreateProgress
+        Complete-CreateUi -CancelFile $cancelFile
         Set-Status 'Создание не удалось — подробности в логе'
     }.GetNewClosure()
-    $finishCreate = { $script:CreateInProgress = $false; $ui.CreateButton.IsEnabled = $true; try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }; if ($script:CancelFlagFile) { Remove-Item -LiteralPath $script:CancelFlagFile -Force -ErrorAction SilentlyContinue }; $script:CancelRequested = $false }.GetNewClosure()
-    Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $script:CancelFlagFile) -OnComplete $done -OnFail $fail -OnFinally $finishCreate
+    $finishCreate = { Complete-CreateUi -CancelFile $cancelFile }.GetNewClosure()
+    Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $cancelFile) -OnComplete $done -OnFail $fail -OnFinally $finishCreate
 })
 
 $ui.SettingsButton.Add_Click({

@@ -5471,6 +5471,21 @@ $script:QuickStatusCache = $null
 $script:QuickStatusTs = [datetime]::MinValue
 $script:QuickStatusPipe = $null
 
+function Get-PlayerStateLabel {
+    # MuMu reports raw player_state values such as start_finished; the status
+    # header and instance lists printed them verbatim. Map them to the words
+    # the rest of the menu uses; unknown values pass through unchanged.
+    param([string]$State)
+    $s = ([string]$State).Trim()
+    if (-not $s) { return 'stopped' }
+    if ($s -match '^(?i:start_finished|running|started|booted)$') { return 'running' }
+    if ($s -match '^(?i:starting|start|booting)') { return 'starting' }
+    if ($s -match '^(?i:stop)') { return 'stopped' }
+    if ($s -match '^(?i:shut|clos)') { return 'stopping' }
+    if ($s -match '(?i:error|fail|crash|abnormal)') { return 'error' }
+    return $s
+}
+
 function Get-QuickStatusCounts {
     # One MuMuManager `info -v all` round-trip -> @{ total; running }, or
     # $null when the manager is missing/answers garbage. Never throws -
@@ -5580,11 +5595,11 @@ function Show-QuickStatus {
         $insts = @($script:QuickStatusCache.instances)
         if ($insts.Count -gt 0) {
             foreach ($inst in $insts) {
-                $state = if ($inst.State) { [string]$inst.State } else { 'stopped' }
+                $state = Get-PlayerStateLabel ([string]$inst.State)
                 $color = 'DarkGray'
-                if ($state -match 'running|started') { $color = 'Green' }
-                elseif ($state -match 'stopped') { $color = 'Red' }
-                elseif ($state -match 'error|fail') { $color = 'Yellow' }
+                if ($state -eq 'running') { $color = 'Green' }
+                elseif ($state -eq 'stopped') { $color = 'Red' }
+                elseif ($state -eq 'starting' -or $state -eq 'error') { $color = 'Yellow' }
                 $name = if ($inst.Name) { [string]$inst.Name } else { "instance $($inst.Index)" }
                 Write-Host ("    [{0}] {1} - {2}" -f $inst.Index, $name, $state) -ForegroundColor $color
             }
@@ -7559,7 +7574,7 @@ function Get-InstanceIndex {
     Write-Host ''
     Write-Host 'Available instances:' -ForegroundColor Green
     foreach ($inst in $instances) {
-        $state = if ($inst.State) { $inst.State } else { 'stopped' }
+        $state = Get-PlayerStateLabel ([string]$inst.State)
         Write-Host "  [$($inst.Index)] $($inst.Name) - $state" -ForegroundColor White
     }
     Write-Host ''
@@ -8431,7 +8446,7 @@ function New-Emulator {
     Write-Host '    Current instances:' -ForegroundColor Yellow
     foreach ($key in $allInfo.PSObject.Properties.Name) {
         $inst = $allInfo.$key
-        $state = if ($inst.player_state) { $inst.player_state } else { 'stopped' }
+        $state = Get-PlayerStateLabel ([string]$inst.player_state)
         $marker = if ($newIndexes -contains $key) { ' <-- new' } else { '' }
         Write-Host "      [$key] $($inst.name) - $state$marker" -ForegroundColor White
     }
@@ -8459,7 +8474,7 @@ function Copy-Emulator {
         $allInfo = & $MumuPath info -v all 2>$null | ConvertFrom-Json
         foreach ($key in $allInfo.PSObject.Properties.Name) {
             $inst = $allInfo.$key
-            $state = if ($inst.player_state) { $inst.player_state } else { 'stopped' }
+            $state = Get-PlayerStateLabel ([string]$inst.player_state)
             $marker = if ($key -eq $index) { ' <-- source' } else { '' }
             Write-Host "  [$key] $($inst.name) - $state$marker" -ForegroundColor White
         }
@@ -13256,8 +13271,8 @@ function Set-FrameRate {
                         } catch { Write-Debug "fps read failed: $_" }
                     }
                 }
-                $state = if ($inst.player_state) { $inst.player_state } else { 'stopped' }
-                $color = if ($state -eq 'start_finished') { 'Green' } else { 'DarkGray' }
+                $state = Get-PlayerStateLabel ([string]$inst.player_state)
+                $color = if ($state -eq 'running') { 'Green' } else { 'DarkGray' }
                 Write-Host ("    [{0}] {1,-26} FPS={2,-6} {3}" -f $instIndex, $folderName, $fps, $state) -ForegroundColor $color
             }
         }

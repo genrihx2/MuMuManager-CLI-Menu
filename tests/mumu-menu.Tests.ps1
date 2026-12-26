@@ -51,7 +51,7 @@ BeforeAll {
                         'Test-MumuGuestAnrText', 'Get-MumuGuestAnrHint', 'Get-MumuGuestAnrFromLogcat',
                         'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb',
                         'New-RandomMac', 'New-RandomAndroidId', 'New-RandomImei',
-                        'Get-UpdateSourceSetting', 'Get-UpdateChannelSetting', 'Set-UpdateChannelSetting', 'Test-MirrorFirst')) {
+                        'Get-UpdateSourceSetting', 'Get-UpdateChannelSetting', 'Set-UpdateChannelSetting', 'Test-MirrorFirst', 'Get-PlayerStateLabel')) {
         $f = $script:ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -7168,6 +7168,33 @@ Describe 'Get-ReleaseInfo beta channel selection' {
         $fail = $null
         Get-ReleaseInfo -Repo 'genrihx2/MuMuManager-CLI-Menu' -Channel beta -Failure ([ref]$fail) | Should -BeNullOrEmpty
         $fail.Kind | Should -Be 'no-release'
+    }
+}
+
+Describe 'Player state labels in the status header and lists' {
+    It 'maps raw MuMu player_state values to readable words' {
+        Get-PlayerStateLabel 'start_finished' | Should -Be 'running'
+        Get-PlayerStateLabel 'running' | Should -Be 'running'
+        Get-PlayerStateLabel 'stopped' | Should -Be 'stopped'
+        Get-PlayerStateLabel 'starting_rom' | Should -Be 'starting'
+        Get-PlayerStateLabel 'starting' | Should -Be 'starting'
+        Get-PlayerStateLabel 'shutting_down' | Should -Be 'stopping'
+        Get-PlayerStateLabel 'launch_failed' | Should -Be 'error'
+    }
+
+    It 'treats an empty state as stopped and passes unknown values through' {
+        Get-PlayerStateLabel '' | Should -Be 'stopped'
+        Get-PlayerStateLabel 'weird_state' | Should -Be 'weird_state'
+    }
+
+    It 'the quick status header and instance lists use the label helper' {
+        $f = $script:ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Show-QuickStatus'
+            }, $true) | Select-Object -First 1
+        $f | Should -Not -BeNullOrEmpty
+        ($f.Extent.Text -match 'Get-PlayerStateLabel') | Should -Be $true
+        ($f.Extent.Text -match '\[string\]\$inst\.State') | Should -Be $true
     }
 }
 
