@@ -28,6 +28,12 @@ if not exist "%UI_SCRIPT%" (
     endlocal & exit /b 2
 )
 
+if exist "%SCRIPT_DIR%.update-pending" (
+    echo [INFO] Previous update did not start - rolling back from backup...
+    if exist "%SCRIPT_DIR%mumu-menu.ps1" "%PS_EXE%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%mumu-menu.ps1" -Rollback >nul 2>&1
+    del /f /q "%SCRIPT_DIR%.update-pending" >nul 2>&1
+)
+
 "%PS_EXE%" -NoProfile -STA -ExecutionPolicy Bypass -File "%UI_SCRIPT%"
 set "RC=!ERRORLEVEL!"
 endlocal & exit /b %RC%

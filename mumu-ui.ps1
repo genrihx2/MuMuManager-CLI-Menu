@@ -783,6 +783,8 @@ $script:LangStrings = @{
   ru = @{
     Title = 'MuMu Manager'
     Close = 'Закрыть'
+    CancelHint = 'Отменить текущее создание или починку устройства'
+    CancelRequested = 'Отмена запрошена...'
     Devices = 'Устройства'
     Apps = 'Приложения'
     StatDevices = 'УСТРОЙСТВ'
@@ -1037,6 +1039,8 @@ $script:LangStrings = @{
   en = @{
     Title = 'MuMu Manager'
     Close = 'Close'
+    CancelHint = 'Cancel the current create or repair operation'
+    CancelRequested = 'Cancel requested...'
     Devices = 'Devices'
     Apps = 'Apps'
     StatDevices = 'DEVICES'
@@ -2551,6 +2555,7 @@ function Set-DarkWindowFrame {
         <Button x:Name="FixEnvironmentButton" Content="Исправить среду" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="RepairHelperButton" Content="Восстановление MuMu" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
         <Button x:Name="ComRegisterButton" Content="Регистрация VMM" Style="{StaticResource Ghost}" Margin="0,0,6,3"/>
+        <Button x:Name="CancelButton" Content="Отмена" Style="{StaticResource Danger}" Margin="0,0,6,3" IsEnabled="False"/>
         <Button x:Name="ExitButton" Content="Закрыть" Style="{StaticResource Ghost}" Margin="0,0,0,3"/>
       </WrapPanel>
     </Border>
@@ -2592,7 +2597,7 @@ $window = [Windows.Markup.XamlReader]::Parse($xaml.OuterXml)
 $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'DiagnosticsButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
         'LaunchButton', 'RelaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton', 'RepairHelperButton', 'ComRegisterButton',
-        'CliButton', 'JournalButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
+        'CliButton', 'JournalButton', 'CancelButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
         'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
     $ui[$name] = $window.FindName($name)
@@ -2709,6 +2714,8 @@ function Apply-Language {
     Set-UiValue $ui.JournalButton (L 'Journal')
     Set-UiValue $ui.AppSettingsButton (L 'Settings')
     Set-UiValue $ui.ExitButton (L 'Close')
+    Set-UiValue $ui.CancelButton (L 'Cancel')
+    Set-UiValue $ui.CancelButton (L 'CancelHint') 'ToolTip'
     Set-UiValue $ui.StatusText (L 'Ready') 'Text'
     $rows = $ui.InstanceList.ItemsSource
     if ($rows) {
@@ -3231,6 +3238,36 @@ function Get-SelectedIndex {
         return ''
     }
     return [string]$sel.Index
+}
+
+function Test-StartupEnvironment {
+    # Startup check: manager binary, adb and a writable install folder.
+    # Logs the result and returns the list of problems.
+    $issues = @()
+    $mgr = [string]$script:Mgr
+    if (-not $mgr -or -not (Test-Path -LiteralPath $mgr -PathType Leaf)) { $issues += 'MuMuManager.exe не найден' }
+    $adb = ''
+    if ($mgr) {
+        $dir = Split-Path -Parent $mgr
+        foreach ($cand in @((Join-Path $dir 'adb.exe'), (Join-Path (Split-Path -Parent $dir) 'adb.exe'))) {
+            if (Test-Path -LiteralPath $cand -PathType Leaf) { $adb = $cand; break }
+        }
+    }
+    if (-not $adb) {
+        try { $cmd = Get-Command adb.exe -ErrorAction SilentlyContinue; if ($cmd) { $adb = $cmd.Source } } catch { $adb = '' }
+    }
+    if (-not $adb) { $issues += 'adb.exe не найден' }
+    $writable = $false
+    try {
+        $probe = Join-Path $PSScriptRoot '.write-probe'
+        [System.IO.File]::WriteAllText($probe, 'x')
+        Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+        $writable = $true
+    } catch { $writable = $false }
+    if (-not $writable) { $issues += 'папка программы недоступна для записи' }
+    $summary = if ($issues.Count -gt 0) { 'Проверка запуска: ' + ($issues -join '; ') } else { 'Проверка запуска: MuMuManager, adb и папка программы в порядке' }
+    try { Add-DeviceLog $summary } catch { Write-UiError ("startup env log failed: " + $_.Exception.Message) }
+    return [pscustomobject]@{ Ok = ($issues.Count -eq 0); Adb = $adb; Issues = $issues; Summary = $summary }
 }
 
 function Get-SelectedIndices {
@@ -5636,6 +5673,9 @@ function Show-AboutWindow {
                             try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-UiError ("ui pump failed: " + $_.Exception.Message) }
                         }
                         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+                        # Pending-launch marker: if the new version never reaches
+                        # its Loaded event, mumu-ui.cmd rolls the backup back.
+                        try { [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot '.update-pending'), 'pending', (New-Object System.Text.UTF8Encoding($false))) } catch { Write-UiError ("pending marker write failed: " + $_.Exception.Message) }
                         Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
                         $dlg.Close()
                         $window.Close()
@@ -5770,6 +5810,7 @@ $ui.DiagnosticsButton.Add_Click({ Show-DiagnosticsWindow })
 
 $ui.CreateButton.Add_Click({
         if ($script:CreateInProgress) { Set-Status 'Создание уже выполняется'; return }
+        if ($script:RepairInProgress) { Set-Status 'Починка уже выполняется'; return }
         $choice = Show-CreateDialog
         if (-not $choice) { Set-Status 'Создание отменено'; return }
         $createArgs = @('create', '-ver', $choice.Version)
@@ -5777,6 +5818,9 @@ $ui.CreateButton.Add_Click({
         if ($choice.Mini) {$createArgs += '-m' }
         $argLine = $createArgs -join ' '
         $script:CreateInProgress = $true
+        $script:CancelRequested = $false
+        $script:CancelFlagFile = Join-Path ([IO.Path]::GetTempPath()) ("mumu-create-cancel-" + [Guid]::NewGuid().ToString('N'))
+        try { $ui.CancelButton.IsEnabled = $true } catch { Write-UiError ("cancel enable failed: " + $_.Exception.Message) }
         Set-Status ("Создаю устройство: Android {0}, количество {1}..." -f $choice.Version, $choice.Count)
         $ui.CreateButton.IsEnabled = $false
         $script:CreateStartedAt = Get-Date
@@ -5799,15 +5843,19 @@ $ui.CreateButton.Add_Click({
         $script:CreateProgressTimer.Start()
         $before = @(Get-Instances).Count
         $body = {
-            param($mgr, $argLine)
+            param($mgr, $argLine, $cancelFile)
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-create-" + [Guid]::NewGuid().ToString('N') + ".log")
             $errLog = "$log.err"
             $proc = $null
             $timedOut = $false
+            $cancelled = $false
             try { $proc = Start-Process -FilePath $mgr -ArgumentList $argLine -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog } catch { Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8 }
             if ($proc) {
                 $deadline = (Get-Date).AddSeconds(300)
-                while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+                while (-not $proc.HasExited -and (Get-Date) -lt $deadline) {
+                    if ($cancelFile -and (Test-Path -LiteralPath $cancelFile)) { $cancelled = $true; break }
+                    Start-Sleep -Milliseconds 200
+                }
                 if (-not $proc.HasExited) {
                     # Bound taskkill so a stuck tree cannot hang this background job forever.
                     try {
@@ -5831,7 +5879,7 @@ $ui.CreateButton.Add_Click({
             $text = $text.Trim()
             # See Invoke-Mgr: MuMuManager.exe exits with a null ExitCode when
             # stdout is redirected, so errcode in the JSON is authoritative.
-            [pscustomobject]@{ Ok = ($proc -ne $null) -and (-not $timedOut) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text; TimedOut = $timedOut }
+            [pscustomobject]@{ Ok = ($proc -ne $null) -and (-not $timedOut) -and -not ($text -match '(?i)"errcode"\s*:\s*[1-9]'); Text = $text; TimedOut = $timedOut; Cancelled = $cancelled }
         }
         $done = {
             param($r)
@@ -5843,7 +5891,12 @@ $ui.CreateButton.Add_Click({
             Update-View
             $ui.CreateButton.IsEnabled = $true
             $script:CreateInProgress = $false
-            if ($res.Ok -or $after -gt $before) {
+            try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }
+            if ($script:CancelFlagFile) { Remove-Item -LiteralPath $script:CancelFlagFile -Force -ErrorAction SilentlyContinue }
+            $script:CancelRequested = $false
+            if ($res.Cancelled) {
+                Set-Status 'Создание отменено'
+            } elseif ($res.Ok -or $after -gt $before) {
                 # A manager error can still come back after the device folder was
                 # made; the count from info is what the window shows, so trust it.
                 Set-Status ("Устройств создано: {0} (было {1}, стало {2})" -f [Math]::Max(0, $after - $before), $before, $after)
@@ -5859,9 +5912,13 @@ $ui.CreateButton.Add_Click({
         $script:CreateStartedAt = $null
         $script:CreateInProgress = $false
         $ui.CreateButton.IsEnabled = $true
+        try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }
+        if ($script:CancelFlagFile) { Remove-Item -LiteralPath $script:CancelFlagFile -Force -ErrorAction SilentlyContinue }
+        $script:CancelRequested = $false
         Set-Status 'Создание не удалось — подробности в логе'
     }.GetNewClosure()
-    Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail -OnFinally { $script:CreateInProgress = $false; $ui.CreateButton.IsEnabled = $true }
+    $finishCreate = { $script:CreateInProgress = $false; $ui.CreateButton.IsEnabled = $true; try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }; if ($script:CancelFlagFile) { Remove-Item -LiteralPath $script:CancelFlagFile -Force -ErrorAction SilentlyContinue }; $script:CancelRequested = $false }.GetNewClosure()
+    Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine, $script:CancelFlagFile) -OnComplete $done -OnFail $fail -OnFinally $finishCreate
 })
 
 $ui.SettingsButton.Add_Click({
@@ -7645,10 +7702,12 @@ function Invoke-RepairInstance {
         }
         Invoke-UiPump -Milliseconds 1000
         for ($wait = 0; $wait -lt 15; $wait++) {
+            if ($script:CancelRequested) { break }
             if (-not (Test-RepairStateRunning -State (Get-RepairInstanceState -Id $Index))) { $down = $true; break }
             Invoke-UiPump -Milliseconds 1000
         }
     }
+    if ($script:CancelRequested) { return [pscustomobject]@{ Deleted = $false; Created = $false; Result = 'отменено' } }
     if (-not $down) {
         Add-DeviceLog -Key 'LogDeviceStillRunning' -Arguments @($Index)
         return [pscustomobject]@{ Deleted = $false; Created = $false; Result = 'не удалось остановить' }
@@ -7656,6 +7715,7 @@ function Invoke-RepairInstance {
     Set-Status ("Починка {0}: удаление..." -f $Index)
     $deleted = $false
     for ($attempt = 1; $attempt -le 3; $attempt++) {
+        if ($script:CancelRequested) { break }
         $null = Invoke-Mgr -Arguments @('delete', '-v', $Index) -Label ("delete {0} (попытка {1})" -f $Index, $attempt)
         Invoke-UiPump -Milliseconds 2000
         $still = @(Get-Instances) | Where-Object { $_.Index -eq $Index }
@@ -7663,6 +7723,7 @@ function Invoke-RepairInstance {
         Add-DeviceLog -Key 'LogDeviceStillInList' -Arguments @($Index)
         Invoke-UiPump -Milliseconds 2000
     }
+    if ($script:CancelRequested) { return [pscustomobject]@{ Deleted = $deleted; Created = $false; Result = 'отменено' } }
     if (-not $deleted) {
         return [pscustomobject]@{ Deleted = $false; Created = $false; Result = 'не удалось удалить' }
     }
@@ -7670,6 +7731,7 @@ function Invoke-RepairInstance {
     Set-Status ("Починка {0}: создание..." -f $Index)
     $created = $false
     for ($attempt = 1; $attempt -le 3; $attempt++) {
+        if ($script:CancelRequested) { break }
         $c = Invoke-Mgr -Arguments @('create', '-ver', $Version) -Label ("create -ver {0} (попытка {1})" -f $Version, $attempt)
         if ($c.Ok) { $created = $true; break }
         Invoke-UiPump -Milliseconds 2000
@@ -7682,6 +7744,7 @@ function Invoke-RepairInstance {
         $booted = $false
         if ($launch.Ok) {
             for ($wait = 0; $wait -lt 60; $wait++) {
+                if ($script:CancelRequested) { break }
                 Invoke-UiPump -Milliseconds 1000
                 $state = Get-RepairInstanceState -Id $Index
                 if ($state) {
@@ -7693,6 +7756,7 @@ function Invoke-RepairInstance {
             }
             $null = Invoke-Mgr -Arguments @('control', '-v', $Index, 'shutdown') -Label ("shutdown {0} (после первого запуска)" -f $Index)
             for ($wait = 0; $wait -lt 15; $wait++) {
+                if ($script:CancelRequested) { break }
                 Invoke-UiPump -Milliseconds 1000
                 if (-not (Test-RepairStateRunning -State (Get-RepairInstanceState -Id $Index))) { break }
             }
@@ -7765,6 +7829,7 @@ function Invoke-RepairBrokenInstances {
     $done = 0
     $report = @()
     foreach ($b in $items) {
+        if ($script:CancelRequested) { break }
         $done++
         $i = [string]$b.Index
         $ver = 'auto'
@@ -7779,6 +7844,8 @@ function Invoke-RepairBrokenInstances {
 }
 
 $ui.RepairButton.Add_Click({
+        if ($script:RepairInProgress) { Set-Status 'Починка уже выполняется'; return }
+        if ($script:CreateInProgress) { Set-Status 'Создание уже выполняется'; return }
         $i = Get-SelectedIndex; if (-not $i) { return }
         $sel = $ui.InstanceList.SelectedItem
         $rows = @(Get-Instances)
@@ -7793,18 +7860,31 @@ $ui.RepairButton.Add_Click({
             'Починить устройство', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
 
+        $script:RepairInProgress = $true
+        $script:CancelRequested = $false
         $ui.RepairButton.IsEnabled = $false
-        Set-Status "Починка устройства ${i}: остановка..."
-        $r = Invoke-RepairInstance -Index $i -Version $ver
-        Update-View
-        $ui.RepairButton.IsEnabled = $true
-        if ($r.Result -eq 'починено') { Set-Status "Устройство пересоздано (Android ${ver})" }
-        elseif ($r.Result -eq 'не удалось остановить') { Set-Status "Остановка не удалась — устройство${i} на месте, см. лог" }
-        elseif (-not $r.Deleted) { Set-Status "Удаление не удалось — устройство${i} на месте, см. лог" }
-        else { Set-Status 'Создание не удалось — подробности в логе' }
+        try { $ui.CancelButton.IsEnabled = $true } catch { Write-UiError ("cancel enable failed: " + $_.Exception.Message) }
+        try {
+            Set-Status "Починка устройства ${i}: остановка..."
+            $r = Invoke-RepairInstance -Index $i -Version $ver
+            Update-View
+            $ui.RepairButton.IsEnabled = $true
+            if ($r.Result -eq 'отменено') { Set-Status 'Починка отменена' }
+            elseif ($r.Result -eq 'починено') { Set-Status "Устройство пересоздано (Android ${ver})" }
+            elseif ($r.Result -eq 'не удалось остановить') { Set-Status "Остановка не удалась — устройство${i} на месте, см. лог" }
+            elseif (-not $r.Deleted) { Set-Status "Удаление не удалось — устройство${i} на месте, см. лог" }
+            else { Set-Status 'Создание не удалось — подробности в логе' }
+        } finally {
+            $script:RepairInProgress = $false
+            $script:CancelRequested = $false
+            $ui.RepairButton.IsEnabled = $true
+            try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }
+        }
     })
 
 $ui.RepairAllButton.Add_Click({
+        if ($script:RepairInProgress) { Set-Status 'Починка уже выполняется'; return }
+        if ($script:CreateInProgress) { Set-Status 'Создание уже выполняется'; return }
         $selIdx = Get-SelectedIndex; if (-not $selIdx) { return }
         $rows = @(Get-Instances | Where-Object { [string]$_.Index -eq $selIdx })
         Add-DeviceLog ("RepairAll: всего инстансов {0}" -f $rows.Count)
@@ -7822,13 +7902,24 @@ $ui.RepairAllButton.Add_Click({
             ("Найдены сломанные устройства: {0}.`n`nОни будут удалены и созданы заново. Данные пропадут. Продолжить?" -f $names),
             'Починить сломанные', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
-        $report = @(Invoke-RepairBrokenInstances -Broken $broken)
-        $summary = ($report -join "`n")
-        Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
-        [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
+        $script:RepairInProgress = $true
+        $script:CancelRequested = $false
+        try { $ui.CancelButton.IsEnabled = $true } catch { Write-UiError ("cancel enable failed: " + $_.Exception.Message) }
+        try {
+            $report = @(Invoke-RepairBrokenInstances -Broken $broken)
+            $summary = ($report -join "`n")
+            Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
+            [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
+        } finally {
+            $script:RepairInProgress = $false
+            $script:CancelRequested = $false
+            try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }
+        }
     })
 
 $ui.RepairAllDevicesButton.Add_Click({
+        if ($script:RepairInProgress) { Set-Status 'Починка уже выполняется'; return }
+        if ($script:CreateInProgress) { Set-Status 'Создание уже выполняется'; return }
         $rows = @(Get-Instances)
         if (-not $rows) { Set-Status 'Устройств не найдено'; return }
         $names = ($rows | ForEach-Object { "{0} (Android {1})" -f $_.Name, $_.AndroidLabel }) -join ', '
@@ -7836,10 +7927,19 @@ $ui.RepairAllDevicesButton.Add_Click({
             ("Все устройства будут удалены и созданы заново: {0}.`n`nДанные пропадут. Продолжить?" -f $names),
             'Починить все', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
         if ($answer -ne [System.Windows.MessageBoxResult]::Yes) { Set-Status 'Починка отменена'; return }
-        $report = @(Invoke-RepairBrokenInstances -Broken $rows)
-        $summary = ($report -join "`n")
-        Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
-        [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
+        $script:RepairInProgress = $true
+        $script:CancelRequested = $false
+        try { $ui.CancelButton.IsEnabled = $true } catch { Write-UiError ("cancel enable failed: " + $_.Exception.Message) }
+        try {
+            $report = @(Invoke-RepairBrokenInstances -Broken $rows)
+            $summary = ($report -join "`n")
+            Set-Status ("Починка завершена: {0}" -f ($report -join '; '))
+            [System.Windows.MessageBox]::Show($summary, 'Отчёт о починке', [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information) | Out-Null
+        } finally {
+            $script:RepairInProgress = $false
+            $script:CancelRequested = $false
+            try { $ui.CancelButton.IsEnabled = $false } catch { Write-UiError ("cancel disable failed: " + $_.Exception.Message) }
+        }
     })
 
 $ui.ProdeystvitButton.Add_Click({
@@ -8203,11 +8303,19 @@ $ui.JournalButton.Add_Click({
     Add-DeviceLog ("Journal opened: " + $logPath)
     } catch { Add-DeviceLog ("Journal open failed: " + $_.Exception.Message) }
 })
+$ui.CancelButton.Add_Click({
+        $script:CancelRequested = $true
+        try { Set-Status (L 'CancelRequested') } catch { Set-Status 'Отмена запрошена...' }
+    })
 $ui.ExitButton.Add_Click({$window.Close() })
 
 $window.Add_Loaded({
         Add-DeviceLog -Key 'UiStarted'
         if ($script:Mgr) { Add-DeviceLog "MuMuManager: $script:Mgr" } else { Add-DeviceLog -Key 'MgrNotFoundShort' }
+        try { Remove-Item -LiteralPath (Join-Path $PSScriptRoot '.update-pending') -Force -ErrorAction SilentlyContinue } catch { Write-UiError ("pending update marker clear failed: " + $_.Exception.Message) }
+        $startupEnv = $null
+        try { $startupEnv = Test-StartupEnvironment } catch { Write-UiError ("startup env check failed: " + $_.Exception.Message) }
+        if ($startupEnv -and -not $startupEnv.Ok) { try { Set-Status $startupEnv.Summary } catch { Write-UiError ("startup env status failed: " + $_.Exception.Message) } }
         # Defer the first refresh and the silent update check so the window
         # paints and becomes responsive before any work starts.
         $script:StartupTimer = New-Object System.Windows.Threading.DispatcherTimer
