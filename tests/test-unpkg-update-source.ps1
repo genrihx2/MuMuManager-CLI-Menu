@@ -32,7 +32,7 @@ Describe 'bootstrap-update.ps1 unpkg source' {
         $script:CurlExe = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' } elseif (Get-Command curl -CommandType Application -ErrorAction SilentlyContinue) { 'curl' } else { throw 'curl not found' }
         $script:CurlRetryArgs = @('--retry', '1', '--retry-delay', '1')
         $script:UnpkgBaseUrl = 'https://unpkg.com'
-        $script:UnpkgPackage = 'mumu-manager-cli-menu'
+        $script:UnpkgPackage = '@mumu-manager/cli-menu'
 
         $script:siteDir = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mockunpkg-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
         New-Item -ItemType Directory -Path $script:siteDir -Force | Out-Null
@@ -71,7 +71,7 @@ Describe 'bootstrap-update.ps1 unpkg source' {
                             $path = [Uri]::UnescapeDataString($path)
                             $dir = $goodDir
                             if ($path.StartsWith('bad/')) { $dir = $badDir; $path = $path.Substring(4) }
-                            $path = $path -replace '^mumu-manager-cli-menu@latest/', ''
+                            $path = $path -replace '^@mumu-manager/cli-menu@latest/', ''
                             $file = Join-Path $dir $path
                             if ($path -and (Test-Path -LiteralPath $file -PathType Leaf)) {
                                 $bytes = [System.IO.File]::ReadAllBytes($file)
@@ -203,6 +203,6 @@ Describe 'mumu-ui.ps1 unpkg source settings' {
         $raw = [System.IO.File]::ReadAllText($script:uiPath)
         $raw | Should -Match "cbSrc\.Items\.Add\('unpkg'\)"
         $raw | Should -Match "\`$script:UpdateSource -eq 'unpkg'"
-        (Get-UpdateStage -Lines @('  Downloading from unpkg (https://unpkg.com/mumu-manager-cli-menu@latest) ...')).Stage | Should -Be 'Загрузка с unpkg'
+        (Get-UpdateStage -Lines @('  Downloading from unpkg (https://unpkg.com/@mumu-manager/cli-menu@latest) ...')).Stage | Should -Be 'Загрузка с unpkg'
     }
 }

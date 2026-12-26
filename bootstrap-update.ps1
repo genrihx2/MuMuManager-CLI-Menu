@@ -100,7 +100,7 @@ if (-not $script:GitLabProjectId) { $script:GitLabProjectId = 'mumumanager-cli/m
 if (-not (Test-Path variable:script:LayeroBaseUrl)) { $script:LayeroBaseUrl = 'https://mumumanager-cli-menu.layero.app' }
 # unpkg npm CDN: serves the published mumu-manager-cli-menu package files.
 if (-not (Test-Path variable:script:UnpkgBaseUrl)) { $script:UnpkgBaseUrl = 'https://unpkg.com' }
-if (-not (Test-Path variable:script:UnpkgPackage)) { $script:UnpkgPackage = 'mumu-manager-cli-menu' }
+if (-not (Test-Path variable:script:UnpkgPackage)) { $script:UnpkgPackage = '@mumu-manager/cli-menu' }
 $script:PreferredSource = $Source
 # Resolve the curl executable once: Windows ships curl.exe (Schannel), Linux
 # runners (Linux CI) only have `curl`. Production stays on curl.exe because
@@ -1593,7 +1593,7 @@ function Get-LayeroUpdateBundle {
 # ── unpkg source ────────────────────────────────────────────────────
 # The "unpkg" option installs the release file set from the npm package
 # mumu-manager-cli-menu (published from this repository) through the
-# unpkg.com CDN: https://unpkg.com/mumu-manager-cli-menu@latest/<file>.
+# unpkg.com CDN: https://unpkg.com/@mumu-manager/cli-menu@latest/<file>.
 # Same gates as the Layero bundle: every file present, .version must match
 # mumu-menu.ps1's $scriptVer, and update-bundle.sha256 when served.
 function Get-UnpkgBaseUrl {
