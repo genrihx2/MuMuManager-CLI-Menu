@@ -1,6 +1,6 @@
 {
   "name": "@mumu-manager/cli-menu",
-  "version": "10.4.201",
+  "version": "10.4.202",
   "type": "module",
   "description": "Archil disk storage integration for the MuMuManager CLI Menu repo",
   "repository": {
@@ -30,7 +30,9 @@
     "menu": "node mumu-menu.cjs",
     "check:archil": "node check-archil-persistence.mjs",
     "sync:archil": "node scripts/sync-archil.mjs",
-    "test": "node --test tests/archil-storage.test.mjs tests/sync-archil.test.mjs"
+    "test": "node --test tests/archil-storage.test.mjs tests/sync-archil.test.mjs",
+    "prepack": "node scripts/gen-update-bundle.mjs",
+    "prepublishOnly": "node scripts/gen-update-bundle.mjs"
   },
   "dependencies": {
     "disk": "1.22.0"

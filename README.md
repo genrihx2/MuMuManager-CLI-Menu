@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.202 (26.12.2026)
+
+- Add prepack/prepublishOnly script that regenerates update-bundle.sha256 from package.json files, so published npm bundles carry a correct manifest.
+
+**EN summary (v10.4.202):** Add prepack/prepublishOnly script that regenerates update-bundle.sha256 from package.json files, so published npm bundles carry a correct manifest.
+
 ### v10.4.201 (26.12.2026)
 
 - Switch publish workflow to NPM_TOKEN
@@ -1783,6 +1789,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.202 | 26.12.2026 | Add prepack/prepublishOnly script that regenerates update-bundle.sha256 from package.json files, so published npm bundles carry a correct manifest. |
 | v10.4.201 | 26.12.2026 | Switch publish workflow to NPM_TOKEN |
 | v10.4.200 | 26.12.2026 | Валидация trusted publishing через OIDC |
 | v10.4.199 | 26.12.2026 | Валидация конфигурации trusted publishing в npm |
