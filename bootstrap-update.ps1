@@ -78,6 +78,7 @@ if (-not $Source) {
             elseif ($sj.UpdateSource -eq 'gitflic') { $Source = 'gitflic' }
             elseif ($sj.UpdateSource -eq 'gitlab') { $Source = 'gitlab' }
             elseif ($sj.UpdateSource -eq 'layero') { $Source = 'layero' }
+            elseif ($sj.UpdateSource -eq 'unpkg') { $Source = 'unpkg' }
             elseif ($sj.UpdateSource -eq 'github') { $Source = 'github' }
             else { $Source = 'layero' }
             if ($sj.GitLabUrl) { $script:GitLabBaseUrl = ([string]$sj.GitLabUrl).Trim() }
@@ -97,6 +98,9 @@ if (-not $script:GitLabBaseUrl) { $script:GitLabBaseUrl = 'https://gitlab.com' }
 if (-not $script:GitLabProjectId) { $script:GitLabProjectId = 'mumumanager-cli/mumu-manager-cli-menu' }
 # Layero static host that serves the built release file set (dist/).
 if (-not (Test-Path variable:script:LayeroBaseUrl)) { $script:LayeroBaseUrl = 'https://mumumanager-cli-menu.layero.app' }
+# unpkg npm CDN: serves the published mumu-manager-cli-menu package files.
+if (-not (Test-Path variable:script:UnpkgBaseUrl)) { $script:UnpkgBaseUrl = 'https://unpkg.com' }
+if (-not (Test-Path variable:script:UnpkgPackage)) { $script:UnpkgPackage = 'mumu-manager-cli-menu' }
 $script:PreferredSource = $Source
 # Resolve the curl executable once: Windows ships curl.exe (Schannel), Linux
 # runners (Linux CI) only have `curl`. Production stays on curl.exe because
@@ -1583,6 +1587,177 @@ function Get-LayeroUpdateBundle {
         Write-Host "  Layero bundle fetch failed: $($_.Exception.Message)" -ForegroundColor Yellow
         Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
         return $null
+    }
+}
+
+# ── unpkg source ────────────────────────────────────────────────────
+# The "unpkg" option installs the release file set from the npm package
+# mumu-manager-cli-menu (published from this repository) through the
+# unpkg.com CDN: https://unpkg.com/mumu-manager-cli-menu@latest/<file>.
+# Same gates as the Layero bundle: every file present, .version must match
+# mumu-menu.ps1's $scriptVer, and update-bundle.sha256 when served.
+function Get-UnpkgBaseUrl {
+    # https for any host; plain http only for loopback (local emulation).
+    param([string]$BaseUrl = $script:UnpkgBaseUrl)
+    if (-not $BaseUrl) { return '' }
+    $b = $BaseUrl.Trim().TrimEnd('/')
+    if ($b -match '^https://[^\s''"<>]+$') { return $b }
+    if ($b -match '^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/[^\s''"<>]*)?$') { return $b } # DevSkim: ignore DS137138,DS162092
+    return ''
+}
+
+function Get-UnpkgUpdateBundle {
+    param([string[]]$Files, [string]$BaseUrl = $script:UnpkgBaseUrl, [string]$Package = $script:UnpkgPackage)
+    $base = Get-UnpkgBaseUrl -BaseUrl $BaseUrl
+    if (-not $base) {
+        Write-Host '  unpkg URL is missing or not https (http is allowed only for localhost) - rejected.' -ForegroundColor Yellow # DevSkim: ignore DS162092
+        return $null
+    }
+    $pkg = ([string]$Package).Trim()
+    if (-not $pkg) {
+        Write-Host '  unpkg package name is missing - rejected.' -ForegroundColor Yellow
+        return $null
+    }
+    $pkgPath = $pkg -replace '/', '%2F'
+    $workDir = Join-Path $env:TEMP ('mumu-unpkg-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+    try {
+        Write-Host "  Downloading from unpkg ($base/$pkg@latest) ..." -ForegroundColor DarkGray
+        $wanted = @($Files) + @('.version', 'update-bundle.sha256')
+        foreach ($f in $wanted) {
+            $dest = Join-Path $workDir $f
+            $url = "$base/$pkgPath@latest/$f"
+            # -L: unpkg redirects @latest to the exact published version.
+            $curlArgs = @('-sS', '--fail', '-L', '--connect-timeout', '10', '--max-time', '30') + @($script:CurlRetryArgs)
+            if ($url -match '^https://') { $curlArgs += @('--proto', '=https', '--proto-redir', '=https') }
+            $curlArgs += @('-o', $dest)
+            $null = & $script:CurlExe @curlArgs -- $url
+            if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue }
+        }
+        $missing = @($Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $workDir $_) -PathType Leaf) })
+        if ($missing.Count -gt 0) {
+            Write-Host ('  unpkg bundle incomplete (missing: ' + ($missing -join ', ') + ') - rejected.') -ForegroundColor Yellow
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $ver = ''
+        if (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf) {
+            $ver = (Get-Content -LiteralPath (Join-Path $workDir '.version') -Raw).Trim()
+        }
+        if ($ver -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            Write-Host "  unpkg .version is malformed ('$ver') - rejected." -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $menuText = [System.IO.File]::ReadAllText((Join-Path $workDir 'mumu-menu.ps1'))
+        $cloneVer = ''
+        foreach ($line in ($menuText -split "`n" | Select-Object -First 320)) {
+            if ($line -match "\`$scriptVer\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'") { $cloneVer = $Matches[1]; break }
+        }
+        if (-not $cloneVer -or (('v' + $cloneVer) -ne $ver)) {
+            Write-Host "  unpkg content version ($cloneVer) does not match its .version marker ($ver) - rejected." -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+        $manifest = Join-Path $workDir 'update-bundle.sha256'
+        if (Test-Path -LiteralPath $manifest -PathType Leaf) {
+            $expected = @{}
+            foreach ($line in (Get-Content -LiteralPath $manifest)) {
+                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$matches[2].Trim()] = $matches[1].ToLowerInvariant() }
+            }
+            $bad = @()
+            foreach ($f in @($Files) + @('.version')) {
+                if (-not $expected.ContainsKey($f)) { $bad += "$f not in manifest"; continue }
+                if ((Get-FileSha256 -Path (Join-Path $workDir $f)) -ne $expected[$f]) { $bad += "$f hash mismatch" }
+            }
+            if ($bad.Count -gt 0) {
+                Write-Host ('  unpkg bundle rejected: ' + ($bad -join ', ')) -ForegroundColor Red
+                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+                return $null
+            }
+        }
+        return @{ Dir = $workDir; Version = $ver }
+    } catch {
+        Write-Host "  unpkg bundle fetch failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+        return $null
+    }
+}
+
+if ($PreferredSource -eq 'unpkg') {
+    $versionPath = Join-Path $TargetDir '.version'
+    $localVerEarly = ''
+    if (Test-Path -LiteralPath $versionPath -PathType Leaf) {
+        try { $localVerEarly = (Get-Content -LiteralPath $versionPath -Raw).Trim() } catch { Write-Debug "Version file read failed: $($_.Exception.Message)" }
+    }
+    $unpkgBundle = $null
+    if ($NoVerify) {
+        Write-Host '  -NoVerify does not apply to the unpkg source (download + version check is the check) - using GitHub.' -ForegroundColor Yellow
+    } else {
+        $unpkgBundle = Get-UnpkgUpdateBundle -Files $files
+    }
+    if ($unpkgBundle) {
+        $latestTag = Get-LatestGitHubTag
+        if (-not $latestTag) {
+            Write-Host '  Could not check the latest GitHub release - installing the unpkg bundle without a freshness check.' -ForegroundColor Yellow
+        } elseif (Test-MirrorIsBehind -MirrorTag $unpkgBundle.Version -LatestTag $latestTag) {
+            Write-Host "  unpkg bundle is $($unpkgBundle.Version), but the latest GitHub release is $latestTag." -ForegroundColor Yellow
+            Write-Host '  Refusing to install an older version - using GitHub instead.' -ForegroundColor Yellow
+            Remove-Item -LiteralPath $unpkgBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            $unpkgBundle = $null
+        }
+    }
+    if (-not $unpkgBundle) {
+        Write-Host '  unpkg source unavailable - using GitHub instead.' -ForegroundColor Yellow
+    } else {
+        $unpkgTag = $unpkgBundle.Version
+        $unpkgMissing = @($files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $TargetDir $_) -PathType Leaf) })
+        if ($WhatIf) {
+            Write-Host ''
+            Write-Host '=== Dry-run: unpkg update plan (nothing was downloaded or changed) ===' -ForegroundColor Cyan
+            Write-Host "  Action:    $localVerEarly -> $unpkgTag" -ForegroundColor White
+            Write-Host "  Target:    $TargetDir"
+            Write-Host "  Files:     $($files -join ', ')"
+            Write-Host "  Source:    unpkg npm package ($script:UnpkgPackage via $script:UnpkgBaseUrl), completeness + version consistency checked" -ForegroundColor DarkGray
+            Write-Host "  .version:  would be set to $unpkgTag" -ForegroundColor DarkGray
+            Write-Host ''
+            Write-Host 'Run without -WhatIf to apply.' -ForegroundColor Green
+            Remove-Item -LiteralPath $unpkgBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            exit 0
+        }
+        if ($unpkgTag -eq $localVerEarly -and -not $Force -and $unpkgMissing.Count -eq 0) {
+            Write-Host "  Up to date ($localVerEarly) - nothing to download." -ForegroundColor Green
+            Write-Host '  Use -Force to re-download anyway.' -ForegroundColor DarkGray
+            Remove-Item -LiteralPath $unpkgBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            exit 0
+        }
+        if (-not (New-UpdateLock -Dir $TargetDir)) { exit 1 }
+        try {
+            $null = Backup-UpdateFiles -UpdateFiles $files -TargetDir $TargetDir
+            Write-Host "  Local:  $localVerEarly" -ForegroundColor DarkGray
+            Write-Host "  unpkg:  $unpkgTag" -ForegroundColor Green
+            $unpkgOk = 0
+            foreach ($f in $files) {
+                $null = Install-UpdateFile -Source (Join-Path $unpkgBundle.Dir $f) -Name $f -TargetDir $TargetDir
+                Write-Host "  $f" -ForegroundColor Yellow -NoNewline
+                Write-Host '  OK  (unpkg package verified)' -ForegroundColor Green
+                $unpkgOk++
+            }
+            [System.IO.File]::WriteAllText($versionPath, $unpkgTag, (New-Object System.Text.UTF8Encoding($false)))
+            try { [System.IO.File]::WriteAllText((Join-Path $TargetDir '.update-pending'), $unpkgTag, (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "pending marker write failed: $($_.Exception.Message)" }
+            Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $unpkgTag -Detail "$unpkgOk file(s) from unpkg ($script:UnpkgBaseUrl)"
+            if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $unpkgTag) {
+                Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $unpkgTag." -ForegroundColor Green
+            } elseif (Test-Path -LiteralPath (Join-Path $TargetDir 'bootstrap-update.ps1.new')) {
+                Write-Host '  Updater .new saved (file busy) - the menu will apply it at startup.' -ForegroundColor Yellow
+            }
+            Write-Host "Done: $unpkgOk file(s) updated to $unpkgTag (source: unpkg.com)" -ForegroundColor Green
+            Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
+        } finally {
+            Remove-UpdateLock -Dir $TargetDir
+            Remove-Item -LiteralPath $unpkgBundle.Dir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        exit 0
     }
 }
 

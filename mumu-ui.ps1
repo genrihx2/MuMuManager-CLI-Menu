@@ -893,6 +893,7 @@ $script:LangStrings = @{
     UpdateSourceGitflicHint = 'Обновление через gitflic.ru (зеркало)'
     UpdateSourceGitlabHint = 'Обновление с self-hosted GitLab (GitLab API)'
     UpdateSourceLayeroHint = 'Обновление с layero (mumumanager-cli-menu.layero.app, Россия, основной источник)'
+    UpdateSourceUnpkgHint = 'Обновление с unpkg (npm-пакет mumu-manager-cli-menu через unpkg.com)'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'Проект GitLab:'
     GitLabTokenLabel = 'Токен GitLab:'
@@ -1149,6 +1150,7 @@ $script:LangStrings = @{
     UpdateSourceGitflicHint = 'Update via gitflic.ru (mirror)'
     UpdateSourceGitlabHint = 'Update from self-hosted GitLab (GitLab API)'
     UpdateSourceLayeroHint = 'Update from layero (mumumanager-cli-menu.layero.app, Russia, primary source)'
+    UpdateSourceUnpkgHint = 'Update from unpkg (the mumu-manager-cli-menu npm package via unpkg.com)'
     GitLabUrlLabel = 'GitLab URL:'
     GitLabProjectLabel = 'GitLab project:'
     GitLabTokenLabel = 'GitLab token:'
@@ -1320,7 +1322,7 @@ function Load-UiSettings {
         }
         if ($obj.Language -and ($obj.Language -eq 'ru' -or $obj.Language -eq 'en')) { $script:CurrentLang = $obj.Language }
         if ($obj.MuMuPath) { $script:Mgr = $obj.MuMuPath }
-        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'gitflic' -or $obj.UpdateSource -eq 'gitlab' -or $obj.UpdateSource -eq 'layero')) { $script:UpdateSource = $obj.UpdateSource }
+        if ($obj.UpdateSource -and ($obj.UpdateSource -eq 'github' -or $obj.UpdateSource -eq 'cdn' -or $obj.UpdateSource -eq 'gitflic' -or $obj.UpdateSource -eq 'gitlab' -or $obj.UpdateSource -eq 'layero' -or $obj.UpdateSource -eq 'unpkg')) { $script:UpdateSource = $obj.UpdateSource }
         if ($obj.UpdateChannel -in @('stable', 'beta')) { $script:UpdateChannel = $obj.UpdateChannel }
         if ($obj.GitLabUrl) { $script:GitLabUrl = [string]$obj.GitLabUrl }
         if ($obj.GitLabProject) { $script:GitLabProject = [string]$obj.GitLabProject }
@@ -1426,8 +1428,8 @@ function Save-InstanceMeta {
 }
 function Get-UpdateCommand {
     # Picks the updater to launch for the chosen update source. 'gitflic',
-    # 'gitlab' and 'layero' run bootstrap-update.ps1; everything else runs
-    # mumu-menu.ps1, which reads 'cdn' from the settings itself.
+    # 'gitlab', 'layero' and 'unpkg' run bootstrap-update.ps1; everything else
+    # runs mumu-menu.ps1, which reads 'cdn' from the settings itself.
     param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath)
     $updater = $MenuPath
     $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update')
@@ -1443,14 +1445,18 @@ function Get-UpdateCommand {
         $updater = $BootstrapPath
         $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'layero', '-Force')
     }
+    if ($UpdateSource -eq 'unpkg' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $updater = $BootstrapPath
+        $updaterArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'unpkg', '-Force')
+    }
     return [pscustomobject]@{ Updater = $updater; Args = $updaterArgs }
 }
 function Get-UpdateFallbackChain {
     # Ordered list of updater commands to try for the chosen source. A failed
     # step falls through to the next one: gitflic -> cdn -> github,
-    # gitlab -> cdn -> github, and layero -> cdn -> github when that is the
-    # chosen source. For every other source Layero is the last-resort step
-    # when bootstrap-update.ps1 is present.
+    # gitlab -> cdn -> github, unpkg -> cdn -> github, and layero -> cdn -> github
+    # when that is the chosen source. For every other source Layero is the
+    # last-resort step when bootstrap-update.ps1 is present.
     param([string]$UpdateSource, [string]$MenuPath, [string]$BootstrapPath, [bool]$RetryFailed = $false)
     $retryFlag = if ($RetryFailed) { @('-RetryFailed') } else { @() }
     $chain = @()
@@ -1462,6 +1468,9 @@ function Get-UpdateFallbackChain {
     }
     if ($UpdateSource -eq 'layero' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
         $chain += [pscustomobject]@{ Source = 'layero'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'layero', '-Force') + $retryFlag }
+    }
+    if ($UpdateSource -eq 'unpkg' -and $BootstrapPath -and (Test-Path -LiteralPath $BootstrapPath -PathType Leaf)) {
+        $chain += [pscustomobject]@{ Source = 'unpkg'; Updater = $BootstrapPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $BootstrapPath, '-Source', 'unpkg', '-Force') + $retryFlag }
     }
     $chain += [pscustomobject]@{ Source = 'cdn'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'cdn') + $retryFlag }
     $chain += [pscustomobject]@{ Source = 'github'; Updater = $MenuPath; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MenuPath, '-Update', '-Source', 'github') + $retryFlag }
@@ -1487,6 +1496,7 @@ function Get-UpdateSourceLabel {
         'cdn' { return 'CDN (jsDelivr)' }
         'gitflic' { return 'gitflic.ru' }
         'layero' { return 'layero' }
+        'unpkg' { return 'unpkg.com' }
         'gitlab' {
             $name = 'GitLab'
             try { if ($GitLabUrl) { $name = 'GitLab: ' + ([uri]$GitLabUrl).Host } } catch { Write-Debug "GitLab URL parse failed: $($_.Exception.Message)" }
@@ -1514,6 +1524,7 @@ function Get-UpdateStage {
         }
         if ($line -match 'Downloading from GitLab') { $stage = 'Загрузка с GitLab'; continue }
         if ($line -match 'Downloading from Layero') { $stage = 'Загрузка с Layero'; continue }
+        if ($line -match 'Downloading from unpkg') { $stage = 'Загрузка с unpkg'; continue }
         if ($line -match 'Cloning the GitFlic') { $stage = 'Клонирование репозитория GitFlic'; continue }
         if ($line -match 'Verifying downloaded files|hash OK|HASH MISMATCH|MISSING after download') { $stage = 'Проверка скачанных файлов'; continue }
         if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading') { $stage = 'Подготовка файлов'; continue }
@@ -1620,11 +1631,12 @@ function Show-AppSettingsWindow {
     $cbSrc.Items.Add('gitflic.ru') | Out-Null
     $cbSrc.Items.Add('GitLab (self-hosted)') | Out-Null
     $cbSrc.Items.Add('layero') | Out-Null
+    $cbSrc.Items.Add('unpkg') | Out-Null
     [System.Windows.Controls.Grid]::SetRow($cbSrc, 3)
     [System.Windows.Controls.Grid]::SetColumn($cbSrc, 1)
     $cbSrc.Margin = '0,6'
     $root.Children.Add($cbSrc) | Out-Null
-    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'gitflic') { 2 } elseif ($script:UpdateSource -eq 'gitlab') { 3 } elseif ($script:UpdateSource -eq 'layero') { 4 } else { 0 }
+    $cbSrc.SelectedIndex = if ($script:UpdateSource -eq 'cdn') { 1 } elseif ($script:UpdateSource -eq 'gitflic') { 2 } elseif ($script:UpdateSource -eq 'gitlab') { 3 } elseif ($script:UpdateSource -eq 'layero') { 4 } elseif ($script:UpdateSource -eq 'unpkg') { 5 } else { 0 }
     $cbSrc.UpdateLayout()
 
     & $mkLabel (L 'UpdateChannel') 4
@@ -1701,7 +1713,7 @@ function Show-AppSettingsWindow {
         if (-not (& $validatePath)) { return }
         $script:CurrentLang = if ($cb.SelectedIndex -eq 1) { 'en' } else { 'ru' }
         $script:Mgr = $tb.Text.Trim().Trim('"')
-        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'gitflic' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitlab' } elseif ($cbSrc.SelectedIndex -eq 4) { 'layero' } else { 'github' }
+        $script:UpdateSource = if ($cbSrc.SelectedIndex -eq 1) { 'cdn' } elseif ($cbSrc.SelectedIndex -eq 2) { 'gitflic' } elseif ($cbSrc.SelectedIndex -eq 3) { 'gitlab' } elseif ($cbSrc.SelectedIndex -eq 4) { 'layero' } elseif ($cbSrc.SelectedIndex -eq 5) { 'unpkg' } else { 'github' }
         $script:UpdateChannel = if ($cbCh.SelectedIndex -eq 1) { 'beta' } else { 'stable' }
         $script:GitLabUrl = $tbGlUrl.Text.Trim()
         $script:GitLabProject = $tbGlProj.Text.Trim()

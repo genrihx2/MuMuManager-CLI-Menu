@@ -243,7 +243,7 @@ Describe 'mumu-ui.ps1 update source handling' {
         $updRegion | Should -Not -Match 'mumu-ui\.settings'
 
         # 4. No updater argument names a protected file for any source.
-        foreach ($src in @('github', 'cdn', 'gitflic', 'layero')) {
+        foreach ($src in @('github', 'cdn', 'gitflic', 'layero', 'unpkg')) {
             foreach ($step in @(Get-UpdateFallbackChain -UpdateSource $src -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)) {
                 ($step.Args -join ' ') | Should -Not -Match 'github-token|mumu-ui\.settings' -Because "the $src step must not pass a protected file"
             }
@@ -262,6 +262,23 @@ Describe 'mumu-ui.ps1 update source handling' {
         Get-UpdateSourceLabel -Source 'cdn' | Should -Be 'CDN (jsDelivr)'
         Get-UpdateSourceLabel -Source 'gitflic' | Should -Be 'gitflic.ru'
         Get-UpdateSourceLabel -Source 'gitlab' -GitLabUrl 'https://gitlab.example.com' | Should -Be 'GitLab: gitlab.example.com'
+        Get-UpdateSourceLabel -Source 'unpkg' | Should -Be 'unpkg.com'
+    }
+
+    It 'unpkg source runs bootstrap-update.ps1 -Source unpkg -Force' {
+        $cmd = Get-UpdateCommand -UpdateSource 'unpkg' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath
+        $cmd.Updater | Should -Be $script:bootstrapPath
+        ($cmd.Args -join ' ') | Should -Match '-Source\s+unpkg'
+        ($cmd.Args -join ' ') | Should -Match '-Force'
+    }
+
+    It 'fallback chain for unpkg source tries unpkg, cdn, github, then layero' {
+        $chain = @(Get-UpdateFallbackChain -UpdateSource 'unpkg' -MenuPath $script:menuPath -BootstrapPath $script:bootstrapPath)
+        $chain.Count | Should -Be 4
+        $chain[0].Source | Should -Be 'unpkg'
+        $chain[1].Source | Should -Be 'cdn'
+        $chain[2].Source | Should -Be 'github'
+        $chain[3].Source | Should -Be 'layero'
     }
 
     It 'Get-UpdateStage names the current updater step from the log' {
