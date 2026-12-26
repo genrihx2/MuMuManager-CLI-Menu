@@ -1640,6 +1640,12 @@ function Get-UnpkgUpdateBundle {
             Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
             return $null
         }
+        $manifest = Join-Path $workDir 'update-bundle.sha256'
+        if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+            Write-Host '  unpkg bundle rejected: update-bundle.sha256 missing.' -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
         $ver = ''
         if (Test-Path -LiteralPath (Join-Path $workDir '.version') -PathType Leaf) {
             $ver = (Get-Content -LiteralPath (Join-Path $workDir '.version') -Raw).Trim()
@@ -1659,23 +1665,22 @@ function Get-UnpkgUpdateBundle {
             Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
             return $null
         }
-        $manifest = Join-Path $workDir 'update-bundle.sha256'
-        if (Test-Path -LiteralPath $manifest -PathType Leaf) {
-            $expected = @{}
-            foreach ($line in (Get-Content -LiteralPath $manifest)) {
-                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$matches[2].Trim()] = $matches[1].ToLowerInvariant() }
-            }
-            $bad = @()
-            foreach ($f in @($Files) + @('.version')) {
-                if (-not $expected.ContainsKey($f)) { $bad += "$f not in manifest"; continue }
-                if ((Get-FileSha256 -Path (Join-Path $workDir $f)) -ne $expected[$f]) { $bad += "$f hash mismatch" }
-            }
-            if ($bad.Count -gt 0) {
-                Write-Host ('  unpkg bundle rejected: ' + ($bad -join ', ')) -ForegroundColor Red
-                Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
-                return $null
-            }
+                $manifest = Join-Path $workDir 'update-bundle.sha256'
+        $expected = @{}
+        foreach ($line in (Get-Content -LiteralPath $manifest)) {
+            if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$matches[2].Trim()] = $matches[1].ToLowerInvariant() }
         }
+        $bad = @()
+        foreach ($f in @($Files) + @('.version')) {
+            if (-not $expected.ContainsKey($f)) { $bad += "$f not in manifest"; continue }
+            if ((Get-FileSha256 -Path (Join-Path $workDir $f)) -ne $expected[$f]) { $bad += "$f hash mismatch" }
+        }
+        if ($bad.Count -gt 0) {
+            Write-Host ('  unpkg bundle rejected: ' + ($bad -join ', ')) -ForegroundColor Red
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            return $null
+        }
+
         return @{ Dir = $workDir; Version = $ver }
     } catch {
         Write-Host "  unpkg bundle fetch failed: $($_.Exception.Message)" -ForegroundColor Yellow

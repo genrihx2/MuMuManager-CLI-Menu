@@ -50,13 +50,17 @@ Describe 'bootstrap-update.ps1 unpkg source' {
         Copy-Item -LiteralPath $script:siteDir -Destination $script:siteDirBad -Recurse -Force
         [System.IO.File]::WriteAllText((Join-Path $script:siteDirBad 'notes.txt'), 'tampered')
 
+        $script:siteDirNoManifest = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mockunpkg-nomf-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        Copy-Item -LiteralPath $script:siteDir -Destination $script:siteDirNoManifest -Recurse -Force
+        Remove-Item -LiteralPath (Join-Path $script:siteDirNoManifest 'update-bundle.sha256') -Force -ErrorAction SilentlyContinue
+
         $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
         $listener.Start()
         $script:port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
         $script:listener = $listener
         $server = [System.Management.Automation.PowerShell]::Create()
         $null = $server.AddScript({
-                param($listener, $goodDir, $badDir)
+                param($listener, $goodDir, $badDir, $noManifestDir)
                 try {
                     while ($true) {
                         $client = $listener.AcceptTcpClient()
@@ -71,6 +75,7 @@ Describe 'bootstrap-update.ps1 unpkg source' {
                             $path = [Uri]::UnescapeDataString($path)
                             $dir = $goodDir
                             if ($path.StartsWith('bad/')) { $dir = $badDir; $path = $path.Substring(4) }
+                            if ($path.StartsWith('nomf/')) { $dir = $noManifestDir; $path = $path.Substring(5) }
                             $path = $path -replace '^@mumu-manager/cli-menu@latest/', ''
                             $file = Join-Path $dir $path
                             if ($path -and (Test-Path -LiteralPath $file -PathType Leaf)) {
@@ -90,7 +95,7 @@ Describe 'bootstrap-update.ps1 unpkg source' {
                 } catch {
                     Write-Verbose 'mock unpkg listener stopped'
                 }
-            }).AddArgument($listener).AddArgument($script:siteDir).AddArgument($script:siteDirBad)
+            }).AddArgument($listener).AddArgument($script:siteDir).AddArgument($script:siteDirBad).AddArgument($script:siteDirNoManifest)
         $script:serverHandle = $server.BeginInvoke()
         $script:server = $server
         $script:base = "http://127.0.0.1:$($script:port)"
@@ -103,6 +108,7 @@ Describe 'bootstrap-update.ps1 unpkg source' {
         try { $script:server.Dispose() } catch { $null = $_ }
         Remove-Item -LiteralPath $script:siteDir -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $script:siteDirBad -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $script:siteDirNoManifest -Recurse -Force -ErrorAction SilentlyContinue
     }
 
     It 'accepts https URLs and loopback http, rejects remote http' {
@@ -132,6 +138,11 @@ Describe 'bootstrap-update.ps1 unpkg source' {
 
     It 'rejects a bundle whose files do not match update-bundle.sha256' {
         $r = Get-UnpkgUpdateBundle -Files @('mumu-menu.ps1', 'notes.txt') -BaseUrl "$($script:base)/bad"
+        $r | Should -BeNullOrEmpty
+    }
+
+    It 'rejects a bundle without update-bundle.sha256' {
+        $r = Get-UnpkgUpdateBundle -Files @('mumu-menu.ps1', 'notes.txt') -BaseUrl "$($script:base)/nomf"
         $r | Should -BeNullOrEmpty
     }
 
