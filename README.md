@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.201 (26.12.2026)
+
+- Switch publish workflow to NPM_TOKEN
+
+**EN summary (v10.4.201):** Switch publish workflow to NPM_TOKEN
+
 ### v10.4.200 (26.12.2026)
 
 - Валидация trusted publishing через OIDC
@@ -1777,6 +1783,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.201 | 26.12.2026 | Switch publish workflow to NPM_TOKEN |
 | v10.4.200 | 26.12.2026 | Валидация trusted publishing через OIDC |
 | v10.4.199 | 26.12.2026 | Валидация конфигурации trusted publishing в npm |
 | v10.4.198 | 26.12.2026 | Обновить имя npm-пакета для unpkg на @mumu-manager/cli-menu |
