@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.199 (26.12.2026)
+
+- Валидация конфигурации trusted publishing в npm
+
+**EN summary (v10.4.199):** Валидация конфигурации trusted publishing в npm
+
 ### v10.4.198 (26.12.2026)
 
 - Обновить имя npm-пакета для unpkg на @mumu-manager/cli-menu
@@ -1765,6 +1771,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.199 | 26.12.2026 | Валидация конфигурации trusted publishing в npm |
 | v10.4.198 | 26.12.2026 | Обновить имя npm-пакета для unpkg на @mumu-manager/cli-menu |
 | v10.4.197 | 26.12.2026 | Добавлен источник обновлений unpkg.com (цепочка фолбэка unpkg -> cdn -> github -> layero) |
 | v10.4.196 | 26.12.2026 | Add update rollback marker (.update-pending), RepairInProgress guards, startup environment check, cancel button, and Pester tests for create flow and marker lifecycle |
