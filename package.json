@@ -31,8 +31,7 @@
     "check:archil": "node check-archil-persistence.mjs",
     "sync:archil": "node scripts/sync-archil.mjs",
     "test": "node --test tests/archil-storage.test.mjs tests/sync-archil.test.mjs",
-    "prepack": "node scripts/gen-update-bundle.mjs",
-    "prepublishOnly": "node scripts/gen-update-bundle.mjs"
+    "prepack": "node scripts/gen-update-bundle.mjs"
   },
   "dependencies": {
     "disk": "1.22.0"
