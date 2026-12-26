@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.200 (26.12.2026)
+
+- Валидация trusted publishing через OIDC
+
+**EN summary (v10.4.200):** Валидация trusted publishing через OIDC
+
 ### v10.4.199 (26.12.2026)
 
 - Валидация конфигурации trusted publishing в npm
@@ -1771,6 +1777,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.200 | 26.12.2026 | Валидация trusted publishing через OIDC |
 | v10.4.199 | 26.12.2026 | Валидация конфигурации trusted publishing в npm |
 | v10.4.198 | 26.12.2026 | Обновить имя npm-пакета для unpkg на @mumu-manager/cli-menu |
 | v10.4.197 | 26.12.2026 | Добавлен источник обновлений unpkg.com (цепочка фолбэка unpkg -> cdn -> github -> layero) |
