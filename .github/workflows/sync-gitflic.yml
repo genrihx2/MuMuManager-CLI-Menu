@@ -47,6 +47,8 @@ jobs:
           GF_USER="${GITFLIC_TOKEN_USER:-kinfe331}"
           git remote remove gitflic 2>/dev/null || true
           git remote add gitflic "https://${GF_USER}:${GITFLIC_DEPLOY_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
+          # Pull remote changes to avoid non-fast-forward rejection.
+          git pull --rebase gitflic master || true
           # Two pushes can race: another run may update GitFlic to this same
           # commit before this job pushes. The push then fails with a stale
           # lease error even though the mirror is already correct. Treat
