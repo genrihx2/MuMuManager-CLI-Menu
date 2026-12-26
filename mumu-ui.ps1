@@ -5673,9 +5673,6 @@ function Show-AboutWindow {
                             try { [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke([Action] { }, 'Background') } catch { Write-UiError ("ui pump failed: " + $_.Exception.Message) }
                         }
                         $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-                        # Pending-launch marker: if the new version never reaches
-                        # its Loaded event, mumu-ui.cmd rolls the backup back.
-                        try { [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot '.update-pending'), 'pending', (New-Object System.Text.UTF8Encoding($false))) } catch { Write-UiError ("pending marker write failed: " + $_.Exception.Message) }
                         Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
                         $dlg.Close()
                         $window.Close()
@@ -8312,7 +8309,6 @@ $ui.ExitButton.Add_Click({$window.Close() })
 $window.Add_Loaded({
         Add-DeviceLog -Key 'UiStarted'
         if ($script:Mgr) { Add-DeviceLog "MuMuManager: $script:Mgr" } else { Add-DeviceLog -Key 'MgrNotFoundShort' }
-        try { Remove-Item -LiteralPath (Join-Path $PSScriptRoot '.update-pending') -Force -ErrorAction SilentlyContinue } catch { Write-UiError ("pending update marker clear failed: " + $_.Exception.Message) }
         $startupEnv = $null
         try { $startupEnv = Test-StartupEnvironment } catch { Write-UiError ("startup env check failed: " + $_.Exception.Message) }
         if ($startupEnv -and -not $startupEnv.Ok) { try { Set-Status $startupEnv.Summary } catch { Write-UiError ("startup env status failed: " + $_.Exception.Message) } }
@@ -8361,6 +8357,11 @@ $window.Add_Loaded({
         }.GetNewClosure()
         $fail = { param($m) Write-UiError ("Silent update check failed: " + $m) }.GetNewClosure()
         Start-UiBackgroundJob -Body $body -OnComplete $done -OnFail $fail
+    })
+
+$window.Add_ContentRendered({
+        # The new version really rendered its window: drop the pending marker.
+        try { Remove-Item -LiteralPath (Join-Path $PSScriptRoot '.update-pending') -Force -ErrorAction SilentlyContinue } catch { Write-UiError ("pending update marker clear failed: " + $_.Exception.Message) }
     })
 
 $window.Add_Closing({

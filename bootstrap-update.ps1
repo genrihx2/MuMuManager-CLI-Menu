@@ -1646,6 +1646,7 @@ if ($PreferredSource -eq 'layero') {
                 $layeroOk++
             }
             [System.IO.File]::WriteAllText($versionPath, $layeroTag, (New-Object System.Text.UTF8Encoding($false)))
+            try { [System.IO.File]::WriteAllText((Join-Path $TargetDir '.update-pending'), $layeroTag, (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "pending marker write failed: $($_.Exception.Message)" }
             Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $layeroTag -Detail "$layeroOk file(s) from the Layero site ($script:LayeroBaseUrl)"
             if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $layeroTag) {
                 Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $layeroTag." -ForegroundColor Green
@@ -1722,6 +1723,7 @@ if ($PreferredSource -eq 'gitlab') {
                 $gitlabOk++
             }
             [System.IO.File]::WriteAllText($versionPath, $gitlabTag, (New-Object System.Text.UTF8Encoding($false)))
+            try { [System.IO.File]::WriteAllText((Join-Path $TargetDir '.update-pending'), $gitlabTag, (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "pending marker write failed: $($_.Exception.Message)" }
             Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $gitlabTag -Detail "$gitlabOk file(s) from the GitLab API ($script:GitLabBaseUrl)"
             if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $gitlabTag) {
                 Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $gitlabTag." -ForegroundColor Green
@@ -1798,6 +1800,7 @@ if ($PreferredSource -eq 'gitflic') {
                 $gitflicOk++
             }
             [System.IO.File]::WriteAllText($versionPath, $gitflicTag, (New-Object System.Text.UTF8Encoding($false)))
+            try { [System.IO.File]::WriteAllText((Join-Path $TargetDir '.update-pending'), $gitflicTag, (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "pending marker write failed: $($_.Exception.Message)" }
             Write-UpdateJournal -EventType 'update-ok' -From $localVerEarly -To $gitflicTag -Detail "$gitflicOk file(s) from the GitFlic repository (git clone)"
             if (Apply-PendingUpdater -Dir $TargetDir -From $localVerEarly -To $gitflicTag) {
                 Write-Host "  Updater refreshed: bootstrap-update.ps1 now matches $gitflicTag." -ForegroundColor Green
@@ -2095,6 +2098,7 @@ foreach ($f in $files) {
 if ($remoteTag -and $fail -eq 0 -and $ok -gt 0) {
     try {
         [System.IO.File]::WriteAllText($versionFile, $remoteTag, (New-Object System.Text.UTF8Encoding($false)))
+        try { [System.IO.File]::WriteAllText((Join-Path $TargetDir '.update-pending'), $remoteTag, (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "pending marker write failed: $($_.Exception.Message)" }
     } catch {
         Write-Host "  Warning: Could not update .version ($($_.Exception.Message))" -ForegroundColor Yellow
     }

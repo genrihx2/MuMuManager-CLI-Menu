@@ -4960,6 +4960,9 @@ function Update-FromGitHub {
             Remove-Item -LiteralPath $retryFailedSidecar -Force -ErrorAction SilentlyContinue
             Write-UpdateJournal -EventType 'update-ok' -From $localTag -To $tag -Detail ($fileResults -join ', ')
             [System.IO.File]::WriteAllText($VersionFile, $tag, (New-Object System.Text.UTF8Encoding($false)))
+            # Pending-launch marker: cleared by mumu-ui.ps1 only after the new
+            # version renders its window; mumu-ui.cmd rolls back if it never does.
+            try { [System.IO.File]::WriteAllText((Join-Path $ScriptDir '.update-pending'), $tag, (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "pending marker write failed: $($_.Exception.Message)" }
             # Post-update integrity check (issue #27 follow-up): verify the
             # deployed set and that the marker now agrees with the content.
             try {
@@ -4970,7 +4973,7 @@ function Update-FromGitHub {
                 else {
                     Write-Host "  Integrity check FAILED: $($ic.Detail)" -ForegroundColor Red
                     $ar = Invoke-AutoRollbackOnIntegrityFailure -InstallDir $ScriptDir -VersionFile $VersionFile -IntegrityResult $ic
-                    if ($ar.RolledBack) { Write-Host "  Auto-rollback succeeded: restored from $($ar.Backup)." -ForegroundColor Yellow }
+                    if ($ar.RolledBack) { try { Remove-Item -LiteralPath (Join-Path $ScriptDir '.update-pending') -Force -ErrorAction SilentlyContinue } catch { Write-Debug "pending marker clear failed: $($_.Exception.Message)" }; Write-Host "  Auto-rollback succeeded: restored from $($ar.Backup)." -ForegroundColor Yellow }
                     else { Write-Host "  Auto-rollback skipped: $($ar.Reason)." -ForegroundColor Yellow }
                 }
             } catch { Write-Debug "post-update integrity check failed: $($_.Exception.Message)" }
