@@ -51,7 +51,7 @@ jobs:
           # commit before this job pushes. The push then fails with a stale
           # lease error even though the mirror is already correct. Treat
           # that case as success and continue with the tags.
-          if ! git push --force-with-lease gitflic main:master; then
+          if ! git push --force gitflic main:master; then
             remote_sha="$(git ls-remote gitflic refs/heads/master | awk '{print $1}')"
             local_sha="$(git rev-parse HEAD)"
             if [ "$remote_sha" = "$local_sha" ]; then
