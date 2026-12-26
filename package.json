@@ -5,7 +5,7 @@
   "description": "Archil disk storage integration for the MuMuManager CLI Menu repo",
   "repository": {
     "type": "git",
-    "url": "https://github.com/genrihx2/MuMuManager-CLI-Menu.git"
+    "url": "git+https://github.com/genrihx2/MuMuManager-CLI-Menu.git"
   },
   "files": [
     "mumu-menu.ps1",
