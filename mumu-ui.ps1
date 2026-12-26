@@ -8009,10 +8009,18 @@ $ui.RepairHelperButton.Add_Click({
                             # real repair. When nothing was repaired it does nothing, so
                             # offer the same restart here, using MuMuManager.
                             try {
-                                # Restart only the selected device, not every instance.
-                                $selIdx = Get-SelectedIndex
-                                if (-not $selIdx) { return }
-                                $rows = @(Get-Instances | Where-Object { [string]$_.Index -eq $selIdx })
+                                # Restart only the chosen device: the checked one
+                                # first, then the highlighted row. Never all rows.
+                                $targets = @()
+                                if (Get-Command Get-SelectedIndices -ErrorAction SilentlyContinue) {
+                                    $targets = @(Get-SelectedIndices)
+                                }
+                                if ($targets.Count -eq 0) {
+                                    $selIdx = Get-SelectedIndex
+                                    if (-not $selIdx) { return }
+                                    $targets = @($selIdx)
+                                }
+                                $rows = @(Get-Instances | Where-Object { $targets -contains [string]$_.Index } | Select-Object -First 1)
                                 if ($rows.Count -gt 0) {
                                     $names = ($rows | ForEach-Object { "$($_.Index): $($_.Name)" }) -join ', '
                                     $answer = [System.Windows.MessageBox]::Show(

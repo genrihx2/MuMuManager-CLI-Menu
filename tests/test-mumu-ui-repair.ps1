@@ -52,7 +52,7 @@ Describe 'mumu-ui.ps1 repair handlers' {
 
         # The click handler bodies, for the wiring checks.
         $script:handlers = @{}
-        foreach ($name in @('RepairButton', 'RepairAllButton')) {
+        foreach ($name in @('RepairButton', 'RepairAllButton', 'RepairHelperButton')) {
             $call = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
@@ -246,6 +246,12 @@ Describe 'mumu-ui.ps1 repair handlers' {
 
         It 'RepairAllButton handler falls back to StateKey when BrokenReason is empty' {
             $script:handlers['RepairAllButton'] | Should -Match '\$reason\s*=\s*if\s*\(\$_\.BrokenReason\)'
+        }
+
+        It 'RepairHelperButton handler restarts only the selected device after the helper closes' {
+            $script:handlers['RepairHelperButton'] | Should -Match 'Get-SelectedIndices'
+            $script:handlers['RepairHelperButton'] | Should -Match 'Invoke-RestartDevicesAfterRepair\s+-Rows\s+\$rows'
+            $script:handlers['RepairHelperButton'] | Should -Match 'Select-Object\s+-First\s+1'
         }
 
         It 'Invoke-RepairInstance sends shutdown before delete and delete before create' {
