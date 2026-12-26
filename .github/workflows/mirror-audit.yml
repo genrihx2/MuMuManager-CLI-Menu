@@ -19,6 +19,8 @@ on:
   workflow_run:
     workflows:
       - 'Sync main to GitFlic'
+      - 'Sync main and tags to GitLab'
+      - 'Sync GitHub release to GitLab'
     types:
       - completed
 

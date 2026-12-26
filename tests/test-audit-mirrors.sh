@@ -545,6 +545,136 @@ SUMMARY_OUT=$(cat "$SUMMARY" 2>/dev/null || echo "")
 assert_contains "read-only violation" "$SUMMARY_OUT" "reports read-only divergence"
 teardown_tmp
 
+echo "=== Test 14: tag set mismatch within grace period is a note, not a problem ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"rev-parse"*) echo "abc123" ;;
+  *"-s"*) echo "$(($(date +%s) - 60))" ;;
+  *"fetch"*) exit 0 ;;
+  *"merge-base"*diverged*) exit 1 ;;
+  *"merge-base"*) exit 0 ;;
+  *"ls-remote"*gitflic*) printf 'abc123\trefs/heads/master\n' ;;
+  *"ls-remote"*gitlab.com*tags*) printf 'v10.4.120\trefs/tags/v10.4.120\n' ;;
+  *"ls-remote"*github.com*tags*) printf 'v10.4.120\trefs/tags/v10.4.120\nv10.4.121\trefs/tags/v10.4.121\n' ;;
+  *":"*) echo "MATCHED" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+cat > "$BIN/curl" << 'MOCK'
+#!/usr/bin/env bash
+out=""
+url=""
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  case "${args[$i]}" in
+    -o) out="${args[$((i+1))]}"; i=$((i+2)); continue ;;
+    -*) i=$((i+1)); continue ;;
+    *) url="${args[$i]}"; i=$((i+1)) ;;
+  esac
+done
+content=""
+case "$url" in
+  *"cdn.jsdelivr.net"*"@main/.version"*) content="v10.4.121" ;;
+  *"cdn.jsdelivr.net"*) content="MATCHED" ;;
+  *"gitlab.com"*".version"*) content="v10.4.121" ;;
+  *) content="" ;;
+esac
+if [ -n "$out" ]; then
+  printf '%s\n' "$content" > "$out"
+else
+  printf '%s\n' "$content"
+fi
+exit 0
+MOCK
+cat > "$BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"run list"*) echo "999" ;;
+  *"run view"*) echo "Run completed; no missing secret" ;;
+  *"issue list"*) echo "" ;;
+  *"issue create"*) echo "https://github.com/o/r/issues/42" ;;
+  *) echo "" ;;
+esac
+MOCK
+chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 0 "tag mismatch within grace period exits 0"
+assert_contains "within the 30-minute grace period" "$OUT" "tag mismatch is a grace note"
+assert_not_contains "Opened a new issue" "$OUT" "no issue for grace-period tag mismatch"
+teardown_tmp
+
+echo "=== Test 15: old tag set mismatch is still a problem ==="
+setup_tmp
+BIN=$(make_mock_bin)
+cat > "$BIN/git" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"rev-parse"*) echo "abc123" ;;
+  *"-s"*) echo "0" ;;
+  *"fetch"*) exit 0 ;;
+  *"merge-base"*diverged*) exit 1 ;;
+  *"merge-base"*) exit 0 ;;
+  *"ls-remote"*gitflic*) printf 'abc123\trefs/heads/master\n' ;;
+  *"ls-remote"*gitlab.com*tags*) printf 'v10.4.120\trefs/tags/v10.4.120\n' ;;
+  *"ls-remote"*github.com*tags*) printf 'v10.4.120\trefs/tags/v10.4.120\nv10.4.121\trefs/tags/v10.4.121\n' ;;
+  *":"*) echo "MATCHED" ;;
+  *) echo "abc123" ;;
+esac
+MOCK
+cat > "$BIN/curl" << 'MOCK'
+#!/usr/bin/env bash
+out=""
+url=""
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  case "${args[$i]}" in
+    -o) out="${args[$((i+1))]}"; i=$((i+2)); continue ;;
+    -*) i=$((i+1)); continue ;;
+    *) url="${args[$i]}"; i=$((i+1)) ;;
+  esac
+done
+content=""
+case "$url" in
+  *"cdn.jsdelivr.net"*"@main/.version"*) content="v10.4.121" ;;
+  *"cdn.jsdelivr.net"*) content="MATCHED" ;;
+  *"gitlab.com"*".version"*) content="v10.4.121" ;;
+  *) content="" ;;
+esac
+if [ -n "$out" ]; then
+  printf '%s\n' "$content" > "$out"
+else
+  printf '%s\n' "$content"
+fi
+exit 0
+MOCK
+cat > "$BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  *"run list"*) echo "999" ;;
+  *"run view"*) echo "Run completed; no missing secret" ;;
+  *"issue list"*) echo "" ;;
+  *"issue create"*) echo "https://github.com/o/r/issues/42" ;;
+  *) echo "" ;;
+esac
+MOCK
+chmod +x "$BIN/git" "$BIN/curl" "$BIN/gh"
+SUMMARY="$TEST_TMP/summary.txt"
+: > "$SUMMARY"
+OUT=$(GH_TOKEN="x" REPO="o/r" GITHUB_RUN_ID="1" GITHUB_STEP_SUMMARY="$SUMMARY" PATH="$BIN:$PATH" bash "$AUDIT_SCRIPT" 2>&1); RC=$?
+assert_exit "$RC" 1 "old tag mismatch exits 1"
+SUMMARY_OUT=$(cat "$SUMMARY" 2>/dev/null || echo "")
+assert_contains "GitLab tag set differs from GitHub" "$SUMMARY_OUT" "old tag mismatch reported"
+teardown_tmp
+
 echo
 echo "=== Summary ==="
 echo "PASS: $PASS"

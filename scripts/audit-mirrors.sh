@@ -136,8 +136,14 @@ GH_TAGS="$(git ls-remote "https://github.com/${REPO}.git" 'refs/tags/*' 2>/dev/n
 if [ -z "$GL_TAGS" ]; then
   notes+=("GitLab: git ls-remote failed (token may be revoked; not a failure while GitLab sync is skipped)")
 elif [ "$GL_TAGS" != "$GH_TAGS" ]; then
-  problems+=("GitLab tag set differs from GitHub")
-  notes+=("GitLab: $(count_lines "$GL_TAGS") tags; GitHub: $(count_lines "$GH_TAGS") tags")
+  # The Release workflow creates the new tag and sync-gitlab pushes it a
+  # little later. Do not report a mid-sync tag set as a problem.
+  if [ "$MAIN_AGE" -lt "$GRACE_SECONDS" ]; then
+    notes+=("GitLab: $(count_lines "$GL_TAGS") tags; GitHub: $(count_lines "$GH_TAGS") tags (within the 30-minute grace period)")
+  else
+    problems+=("GitLab tag set differs from GitHub")
+    notes+=("GitLab: $(count_lines "$GL_TAGS") tags; GitHub: $(count_lines "$GH_TAGS") tags")
+  fi
 else
   notes+=("GitLab: tag set matches GitHub ($(count_lines "$GH_TAGS") tags)")
 fi
