@@ -8,9 +8,12 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
       - name: List trusted publishers
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          curl -s -H "Authorization: Bearer $NODE_AUTH_TOKEN" \
-            https://registry.npmjs.org/-/package/%40mumu-manager%2Fcli-menu/trust | head -c 2000
+        run: npm trust list || true
