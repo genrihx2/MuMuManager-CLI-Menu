@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.195 | 2026-12-25 | Latest |
+| v10.4.196 | 2026-12-26 | Latest |
+| v10.4.195 | 2026-12-25 | - |
 | v10.4.194 | 2026-12-25 | - |
 | v10.4.193 | 2026-12-25 | - |
 | v10.4.192 | 2026-12-25 | - |
@@ -199,6 +200,10 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.196 (2026-12-26)
+
+- Add update rollback marker (.update-pending), RepairInProgress guards, startup environment check, cancel button, and Pester tests for create flow and marker lifecycle
 
 ## v10.4.195 (2026-12-25)
 

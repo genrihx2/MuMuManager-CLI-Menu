@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.196 (26.12.2026)
+
+- Add update rollback marker (.update-pending), RepairInProgress guards, startup environment check, cancel button, and Pester tests for create flow and marker lifecycle
+
+**EN summary (v10.4.196):** Add update rollback marker (.update-pending), RepairInProgress guards, startup environment check, cancel button, and Pester tests for create flow and marker lifecycle
+
 ### v10.4.195 (25.12.2026)
 
 - Fix create hangs, repair only selected device, track CreateInProgress flag, add Pester coverage
@@ -1747,6 +1753,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.196 | 26.12.2026 | Add update rollback marker (.update-pending), RepairInProgress guards, startup environment check, cancel button, and Pester tests for create flow and marker lifecycle |
 | v10.4.195 | 25.12.2026 | Fix create hangs, repair only selected device, track CreateInProgress flag, add Pester coverage |
 | v10.4.194 | 25.12.2026 | Fix: Invoke-Mgr null exit-code handling so post-repair Android device restart reports and completes (2 of 2 devices). |
 | v10.4.193 | 25.12.2026 | UI: restore restart Android devices prompt after MuMu repair helper closes. |
