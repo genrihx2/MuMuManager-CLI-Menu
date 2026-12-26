@@ -8,7 +8,8 @@
     "build": "node scripts/build-layero.mjs",
     "menu": "node mumu-menu.cjs",
     "check:archil": "node check-archil-persistence.mjs",
-    "test": "node --test tests/archil-storage.test.mjs"
+    "sync:archil": "node scripts/sync-archil.mjs",
+    "test": "node --test tests/archil-storage.test.mjs tests/sync-archil.test.mjs"
   },
   "dependencies": {
     "disk": "1.22.0"

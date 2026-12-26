@@ -75,6 +75,28 @@ UI.
 - Publishing steps that require auth, CI dispatch, or remote git operations are not run
   automatically here; they are described so a human or another automation can execute them.
 
+## Archil auto-sync (CI secret setup)
+
+The GitHub workflow `.github/workflows/sync-archil.yml` writes every file from
+`release-files.txt` plus `update-bundle.sha256` to the Archil disk from
+`ARCHIL_DISK_ID` under `main/` (script `scripts/sync-archil.mjs`, local run:
+`npm run sync:archil`). It runs on every push to `main`, after a successful
+Release run, and on manual dispatch. Until the secrets are set the job skips
+with a note and stays green, like the GitLab and GitFlic syncs.
+
+Secrets / variables (names only, never print the values):
+
+```powershell
+gh secret set ARCHIL_API_KEY --repo genrihx2/MuMuManager-CLI-Menu   # key-... from https://console.archil.com/api-keys
+gh secret set ARCHIL_DISK_ID --repo genrihx2/MuMuManager-CLI-Menu   # dsk-... target disk
+gh variable set ARCHIL_REGION --repo genrihx2/MuMuManager-CLI-Menu --body aws-us-east-1   # optional
+```
+
+Verify: `gh secret list --repo genrihx2/MuMuManager-CLI-Menu` shows
+`ARCHIL_API_KEY` and `ARCHIL_DISK_ID`; a manual run of the workflow ends with
+`Synced N file(s) + update-bundle.sha256 to Archil under main/`. Turn it off by
+deleting the two secrets. A local check with a real key: `npm run check:archil`.
+
 ## GitFlic mirror sync (CI secret setup)
 
 The GitHub workflow `.github/workflows/sync-gitflic.yml` pushes `main` to the

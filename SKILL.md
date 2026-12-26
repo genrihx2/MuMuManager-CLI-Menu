@@ -49,6 +49,7 @@ PSScriptAnalyzerSettings.psd1
   virustotal.yml        # Post-release VT scan, appends verdicts to the release body
   release-guard.yml     # Weekly release audit (assets + VT verdicts + .version match)
   cdn-sync.yml          # Purges the jsDelivr @main mirror cache on push / weekly / manual
+  sync-archil.yml       # Auto-sync shipped files to Archil disk on push / Release / manual (secrets ARCHIL_API_KEY, ARCHIL_DISK_ID)
 ```
 
 ## Requirements

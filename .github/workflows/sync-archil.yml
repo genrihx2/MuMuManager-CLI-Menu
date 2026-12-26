@@ -1,0 +1,61 @@
+name: Sync files to Archil
+
+# Auto-sync of the update mirror on Archil disk storage:
+#   - push to main        -> every file from release-files.txt is written to
+#                            the Archil disk under main/, plus update-bundle.sha256;
+#   - Release completed   -> re-sync after a release so the mirror follows it;
+#   - workflow_dispatch   -> manual one-click sync.
+#
+# Needs the repository secrets ARCHIL_API_KEY (key-...) and ARCHIL_DISK_ID
+# (dsk-...); ARCHIL_REGION is an optional repository variable (default
+# aws-us-east-1). Until the secrets exist the run skips with a note, like the
+# GitLab and GitFlic syncs. Setup: RELEASE-RUNBOOK.md, "Archil auto-sync".
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows:
+      - 'Release'
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize syncs so two runs never write the same keys at once.
+concurrency:
+  group: sync-archil-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync shipped files to Archil
+        env:
+          ARCHIL_API_KEY: ${{ secrets.ARCHIL_API_KEY }}
+          ARCHIL_DISK_ID: ${{ secrets.ARCHIL_DISK_ID }}
+          ARCHIL_REGION: ${{ vars.ARCHIL_REGION }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ARCHIL_API_KEY:-}" ] || [ -z "${ARCHIL_DISK_ID:-}" ]; then
+            echo "ARCHIL_API_KEY / ARCHIL_DISK_ID secrets are not set; skipping sync."
+            exit 0
+          fi
+          node scripts/sync-archil.mjs --prefix main
