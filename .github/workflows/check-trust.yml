@@ -1,0 +1,16 @@
+name: Check npm trust
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - name: List trusted publishers
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          curl -s -H "Authorization: Bearer $NODE_AUTH_TOKEN" \
+            https://registry.npmjs.org/-/package/%40mumu-manager%2Fcli-menu/trust | head -c 2000
