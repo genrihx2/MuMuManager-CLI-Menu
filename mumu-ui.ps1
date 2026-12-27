@@ -984,6 +984,8 @@ $script:LangStrings = @{
     DiagVtOn = 'включён'
     DiagVtOff = 'выключен'
     DiagVtUnknown = 'не определён'
+    DiagVtNotEnabled = 'VT не включён'
+    DiagVtRecommend = 'Рекомендуется включить VT'
     DiagDiskValue = '{0} / {1} ГБ'
     DiagDevicesValue = '{0} всего, {1} запущено'
     DiagAdbValueMissing = 'не найден'
@@ -1241,6 +1243,8 @@ $script:LangStrings = @{
     DiagVtOn = 'enabled'
     DiagVtOff = 'disabled'
     DiagVtUnknown = 'not determined'
+    DiagVtNotEnabled = 'VT not enabled'
+    DiagVtRecommend = 'Recommend enabling VT'
     DiagDiskValue = '{0} / {1} GB'
     DiagDevicesValue = '{0} total, {1} running'
     DiagAdbValueMissing = 'not found'
@@ -6128,6 +6132,8 @@ function Show-DiagnosticsWindow {
         VtOn = L 'DiagVtOn'
         VtOff = L 'DiagVtOff'
         VtUnknown = L 'DiagVtUnknown'
+        VtNotEnabled = L 'DiagVtNotEnabled'
+        VtRecommend = L 'DiagVtRecommend'
         DiskValue = L 'DiagDiskValue'
         DevicesValue = L 'DiagDevicesValue'
         AdbValueMissing = L 'DiagAdbValueMissing'
@@ -7128,6 +7134,12 @@ function Show-DiagnosticsWindow {
         }
         if ([int]$res.HostsEntries -gt 0) { $checks += [pscustomobject]@{ Severity = 'error'; Text = ($diag.HostsFound -f $res.HostsEntries) } }
         else { $checks += [pscustomobject]@{ Severity = 'ok'; Text = $diag.HostsOk } }
+        if ([string]$res.Vt -eq 'off') {
+            # VT off is a recommendation (yellow), not a hard error: MuMu
+            # needs hardware virtualization, but enabling it is done in BIOS.
+            $vtCheckText = ([string]$diag.VtNotEnabled + [Environment]::NewLine + [string]$diag.VtRecommend)
+            $checks += [pscustomobject]@{ Severity = 'error'; Kind = 'recommend'; Text = $vtCheckText }
+        }
         foreach ($c in $checks) {
             $checkRow = New-Object System.Windows.Controls.Grid
             $colMark = New-Object System.Windows.Controls.ColumnDefinition
