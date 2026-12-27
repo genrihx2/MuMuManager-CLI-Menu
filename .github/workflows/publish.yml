@@ -83,6 +83,10 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Publish (dry run)
+        if: steps.exists.outcome == 'success' && steps.exists.outputs.skip != 'true'
+        run: npm publish --dry-run --access public
+
       - name: Publish
         id: publish
         if: steps.exists.outcome == 'success' && steps.exists.outputs.skip != 'true'
