@@ -12822,9 +12822,11 @@ function Start-All {
     Write-Host "Found $($indices.Count) instances" -ForegroundColor Cyan
 
     foreach ($idx in $indices) {
-        $info = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json
-        $name = $info.name
-        $state = $info.player_state
+        $info = $null
+        try { $info = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json } catch { $info = $null }
+        if ($info -and $info.$idx) { $info = $info.$idx }
+        $name = if ($info -and $info.name) { $info.name } else { "Instance $idx" }
+        $state = if ($info -and $info.player_state) { $info.player_state } else { 'unknown' }
         Write-Host "  [$idx] $name ($state) - launching..." -ForegroundColor Yellow
         & $MumuPath api -v $idx launch_player 2>&1 | Out-Null
     }
@@ -12843,6 +12845,7 @@ function Start-All {
         foreach ($idx in $indices) {
             try {
                 $s = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json
+                if ($s -and $s.$idx) { $s = $s.$idx }
                 if ($s.is_android_started -ne $true) { $allReady = $false }
             } catch { $allReady = $false }
         }
@@ -12867,9 +12870,11 @@ function Stop-All {
     $running = @()
     $names = @{}
     foreach ($idx in $indices) {
-        $info = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json
-        $names[[string]$idx] = [string]$info.name
-        if ($info.is_process_started) { $running += [string]$idx }
+        $info = $null
+        try { $info = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json } catch { $info = $null }
+        if ($info -and $info.$idx) { $info = $info.$idx }
+        $names[[string]$idx] = if ($info -and $info.name) { [string]$info.name } else { "Instance $idx" }
+        if ($info -and $info.is_process_started) { $running += [string]$idx }
     }
     if ($running.Count -eq 0) {
         foreach ($idx in $indices) {
@@ -12892,8 +12897,10 @@ function Stop-All {
         $elapsed += 2
         $still = @()
         foreach ($idx in $pending) {
-            $state = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json
-            if ($state.is_process_started) {
+            $state = $null
+            try { $state = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json } catch { $state = $null }
+            if ($state -and $state.$idx) { $state = $state.$idx }
+            if ($state -and $state.is_process_started) {
                 $still += $idx
             } else {
                 Write-Host "  [$idx] $($names[$idx]) - closed" -ForegroundColor Green
