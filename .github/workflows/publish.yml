@@ -13,6 +13,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: npm
     steps:
       - name: Checkout
@@ -27,5 +28,130 @@ jobs:
       - name: Update npm
         run: npm install -g npm@latest
 
+      - name: Resolve version and verify version sources
+        id: ver
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          PKG_NAME="$(node -p "require('./package.json').name")"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ -z "$PKG_NAME" ] || [ -z "$PKG_VERSION" ]; then
+            echo "package.json has no name or version" >&2
+            exit 1
+          fi
+          if [ "$REF_TYPE" = "tag" ]; then
+            case "$REF_NAME" in
+              v[0-9]*.[0-9]*.[0-9]*) ;;
+              *) echo "Tag '$REF_NAME' is not a vX.Y.Z release tag" >&2; exit 1 ;;
+            esac
+            REF_VERSION="${REF_NAME#v}"
+            REF_LABEL="tag $REF_NAME"
+          else
+            REF_VERSION="$(tr -d '[:space:]' < .version)"
+            REF_VERSION="${REF_VERSION#v}"
+            REF_LABEL="$REF_NAME .version"
+            case "$REF_VERSION" in
+              [0-9]*.[0-9]*.[0-9]*) ;;
+              *) echo ".version is not vX.Y.Z" >&2; exit 1 ;;
+            esac
+          fi
+          if [ "$PKG_VERSION" != "$REF_VERSION" ]; then
+            echo "Version mismatch: package.json is $PKG_VERSION, but $REF_LABEL is $REF_VERSION" >&2
+            exit 1
+          fi
+          echo "Version verified: $PKG_NAME@$PKG_VERSION ($REF_LABEL)"
+          {
+            echo "name=$PKG_NAME"
+            echo "version=$PKG_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check if version is already on npm
+        id: exists
+        env:
+          PKG_NAME: ${{ steps.ver.outputs.name }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          existing="$(npm view "${PKG_NAME}@${VERSION}" version 2>/dev/null | tail -1 | tr -d '[:space:]' || true)"
+          if [ "$existing" = "$VERSION" ]; then
+            echo "${PKG_NAME}@${VERSION} is already on npm - skipping publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "${PKG_NAME}@${VERSION} is not on npm yet - will publish."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish
+        id: publish
+        if: steps.exists.outcome == 'success' && steps.exists.outputs.skip != 'true'
         run: npm publish --access public --provenance
+
+      - name: Verify registry and unpkg
+        id: verify
+        # Runs after a fresh publish and after an idempotent skip, so an
+        # already-published version is still proven to be served correctly.
+        if: steps.ver.outcome == 'success' && (steps.exists.outputs.skip == 'true' || steps.publish.outcome == 'success')
+        env:
+          PKG_NAME: ${{ steps.ver.outputs.name }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          JUST_PUBLISHED: ${{ steps.exists.outputs.skip != 'true' && steps.publish.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          encoded_pkg="${PKG_NAME//@/%40}"
+          encoded_pkg="${encoded_pkg//\//%2F}"
+          deadline=$(( $(date +%s) + 900 ))
+          last_err=""
+
+          while :; do
+            reg="$(npm view "${PKG_NAME}@${VERSION}" version 2>/dev/null | tail -1 | tr -d '[:space:]' || true)"
+            if [ "$reg" != "$VERSION" ]; then
+              last_err="registry does not serve ${PKG_NAME}@${VERSION} yet (got '${reg:-nothing}')"
+            else
+              pkg_body="$(curl -fsSL --connect-timeout 10 --max-time 30 "https://unpkg.com/${encoded_pkg}@${VERSION}/package.json" 2>/dev/null || true)"
+              unpkg_ver="$(printf '%s' "$pkg_body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).version||""))}catch(e){}})' || true)"
+              if [ "$unpkg_ver" != "$VERSION" ]; then
+                last_err="unpkg does not serve ${PKG_NAME}@${VERSION} yet (package.json version '${unpkg_ver:-missing}')"
+              else
+                manifest="$(curl -fsSL --connect-timeout 10 --max-time 30 "https://unpkg.com/${encoded_pkg}@${VERSION}/update-bundle.sha256" 2>/dev/null || true)"
+                bad=""
+                if [ -z "$manifest" ]; then
+                  bad="update-bundle.sha256 is missing on unpkg"
+                else
+                  while read -r hash name; do
+                    [ -n "$name" ] || continue
+                    want="$(printf '%s' "$hash" | tr '[:upper:]' '[:lower:]')"
+                    actual="$(curl -fsSL --connect-timeout 10 --max-time 60 "https://unpkg.com/${encoded_pkg}@${VERSION}/${name}" 2>/dev/null | sha256sum | cut -d' ' -f1 || true)"
+                    if [ "$actual" != "$want" ]; then
+                      bad="hash mismatch for ${name} on unpkg (manifest ${want}, got '${actual:-missing}')"
+                      break
+                    fi
+                  done <<< "$manifest"
+                fi
+                if [ -n "$bad" ]; then
+                  last_err="$bad"
+                elif [ "$JUST_PUBLISHED" = "true" ]; then
+                  latest_body="$(curl -fsSL --connect-timeout 10 --max-time 30 "https://unpkg.com/${encoded_pkg}@latest/package.json" 2>/dev/null || true)"
+                  latest_ver="$(printf '%s' "$latest_body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).version||""))}catch(e){}})' || true)"
+                  if [ -z "$latest_ver" ]; then
+                    last_err="unpkg @latest did not resolve yet"
+                  elif [ "$(printf '%s\n' "$VERSION" "$latest_ver" | sort -V | head -1)" != "$VERSION" ]; then
+                    last_err="unpkg @latest is ${latest_ver}, older than published ${VERSION}"
+                  else
+                    echo "Verified: registry and unpkg serve ${PKG_NAME}@${VERSION}; unpkg @latest is ${latest_ver}; all manifest hashes match."
+                    exit 0
+                  fi
+                else
+                  echo "Verified: registry and unpkg serve ${PKG_NAME}@${VERSION}; all manifest hashes match (publish skipped: already published)."
+                  exit 0
+                fi
+              fi
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "Post-publish verification failed after 15 minutes: $last_err" >&2
+              exit 1
+            fi
+            echo "Waiting for npm/unpkg propagation: ${last_err}"
+            sleep 15
+          done
