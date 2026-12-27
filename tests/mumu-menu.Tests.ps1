@@ -37,7 +37,7 @@ BeforeAll {
                         'Get-AutoDiagSummary', 'Invoke-StartupAutoDiag', 'Show-AutoDiagLine',
                         'Read-EtagCacheFile', 'Get-EtagCacheFileState', 'Save-EtagCacheFile', 'Invoke-EtagCacheMaintenance',
                         'Test-CurlRetrySupport', 'Repair-CurlRevocation', 'Get-CurlGitHubArgs', 'Invoke-CurlUtf8', 'Invoke-GitHubApiGet', 'Get-ReleaseInfo', 'Invoke-GitHubGet',
-                        'Start-All', 'Stop-All', 'Get-AllIndices',
+                        'Start-All', 'Stop-All', 'Restart-All', 'Get-AllIndices',
                         'Get-MumuProcessSamples', 'Get-MumuResourceSnapshot', 'Show-ResourceMonitor', 'Get-InstanceProcessMap',
                         'Get-InstanceWritableSettings', 'Compare-Settings', 'Format-CompareValue',
                         'Update-ResourceStats', 'Get-ResourceStatsSummary', 'ConvertTo-ResourceExportLines', 'Export-ResourceSnapshot',
@@ -7336,5 +7336,17 @@ Describe 'Start-All / Stop-All behavioral (mocked MuMuManager)' {
         Stop-All
         $log = @(Get-Content -LiteralPath $script:__stubLog -ErrorAction SilentlyContinue)
         ($log | Where-Object { $_ -match 'control -v all shutdown' }).Count | Should -Be 0
+    }
+
+    It 'Restart-All calls Stop-All then Start-All' {
+        $script:__state['0'].process = $true
+        $script:__state['1'].process = $true
+        $script:__state['0'].android = $true
+        $script:__state['1'].android = $true
+        Mock Stop-All { }
+        Mock Start-All { }
+        Restart-All
+        Should -Invoke Stop-All -Times 1 -Exactly
+        Should -Invoke Start-All -Times 1 -Exactly
     }
 }
