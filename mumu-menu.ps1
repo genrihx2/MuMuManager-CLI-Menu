@@ -70,7 +70,7 @@ $script:UpdateSourceParam = $Source
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.203'
+$scriptVer = '10.4.204'
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -6737,6 +6737,246 @@ function Show-ProblemDiagnostics {
     }
 }
 
+# ── CEF window crash report (read-only, local-only) ──────────────────
+# MuMu's embedded browser (CEF) writes one log per main window into
+# <install>\nx_main\cef-crash-files. CEF restarts its GPU child process
+# about two minutes after every launch - that is normal. A real crash
+# leaves "GPU process exited unexpectedly" / Sentry event lines. This
+# report tells the two apart and adds the GPU driver health (adapter,
+# problem code, TDR events 4101/4102 from the System log).
+
+function ConvertTo-CefLogStamp {
+    # '[1227/052654.560]' -> '12-27 05:26:54' (the log has no year).
+    param([string]$Stamp = '')
+    $m = [regex]::Match([string]$Stamp, '^(\d{2})(\d{2})/(\d{2})(\d{2})(\d{2})')
+    if (-not $m.Success) { return [string]$Stamp }
+    return ('{0}-{1} {2}:{3}:{4}' -f $m.Groups[1].Value, $m.Groups[2].Value, $m.Groups[3].Value, $m.Groups[4].Value, $m.Groups[5].Value)
+}
+
+function Get-CefLogSummary {
+    # Classifies one cef-crash-files log text. Pure and read-only (tests).
+    # Result:
+    #   CrashCount    number of 'GPU process exited unexpectedly' events
+    #   CrashLines    timestamped real-crash lines (incl. Sentry companions)
+    #   HasCrash      $true when CrashCount > 0
+    #   RestartCount  number of normal 'GPU process launched' starts
+    #   LastLaunch    timestamp of the last GPU process launch
+    #   LastGpuInit   last 'GPU child initialization succeeded ...' line
+    param([string[]]$Lines = @())
+    $crashes = New-Object System.Collections.Generic.List[string]
+    $crashCount = 0
+    $restartCount = 0
+    $lastLaunch = ''
+    $lastGpuInit = ''
+    foreach ($raw in $Lines) {
+        if ($null -eq $raw) { continue }
+        $line = [string]$raw
+        if (-not $line.Trim()) { continue }
+        $tm = [regex]::Match($line, '^\[(\d{4}/\d{6}\.\d+)\]')
+        $when = if ($tm.Success) { ConvertTo-CefLogStamp $tm.Groups[1].Value } else { '' }
+        if ($line -match 'GPU process launched') {
+            $restartCount++
+            if ($when) { $lastLaunch = $when }
+            continue
+        }
+        if ($line -match 'GPU child initialization succeeded') {
+            # Compact form: the raw line carries long gpu_info/gpu_feature_info
+            # dumps; keep only mode, angle, renderer and driver.
+            $mode = ''; $angle = ''; $renderer = ''; $drv = ''
+            $mm = [regex]::Match($line, 'mode=([^ ]+)'); if ($mm.Success) { $mode = $mm.Groups[1].Value }
+            $mm = [regex]::Match($line, 'angle=([^ ]+)'); if ($mm.Success) { $angle = $mm.Groups[1].Value }
+            $mm = [regex]::Match($line, 'gl_renderer=([^;]+)'); if ($mm.Success) { $renderer = $mm.Groups[1].Value }
+            $mm = [regex]::Match($line, 'driver_version=([^;,\s]+)'); if ($mm.Success) { $drv = $mm.Groups[1].Value }
+            $parts = @()
+            if ($mode) { $parts += "mode=$mode" }
+            if ($angle) { $parts += "angle=$angle" }
+            if ($renderer) { $parts += $renderer }
+            if ($drv) { $parts += "driver $drv" }
+            $text = if ($parts.Count -gt 0) { 'GPU child init OK: ' + ($parts -join ', ') }
+                    else { 'GPU child init OK' }
+            $lastGpuInit = if ($when) { "$when $text" } else { $text }
+            continue
+        }
+        $isCrash = $false
+        $isCompanion = $false
+        if ($line -match 'GPU process exited unexpectedly') {
+            $isCrash = $true
+            $crashCount++
+        } elseif ($line -match 'The GPU process has crashed|Sentry event captured|Network service crashed') {
+            $isCompanion = $true
+        }
+        if ($isCrash -or $isCompanion) {
+            $text = ($line -replace '^\[[^\]]+\]\s*', '') -replace '^(ERROR|WARNING):\s*', ''
+            $text = ($text -replace '\s+', ' ').Trim()
+            # Append the hex form of the exit code (1073807364 = 0x40010004).
+            $cm = [regex]::Match($text, 'exit_code=(\d+)')
+            if ($cm.Success) {
+                $hex = ''
+                try { $hex = '0x{0:X8}' -f [uint32]$cm.Groups[1].Value } catch { $hex = '' }
+                if ($hex) { $text = $text.Replace($cm.Value, ("{0} ({1})" -f $cm.Value, $hex)) }
+            }
+            $crashes.Add($(if ($when) { "$when $text" } else { $text }))
+        }
+    }
+    return [PSCustomObject]@{
+        CrashCount   = $crashCount
+        CrashLines   = @($crashes)
+        HasCrash     = ($crashCount -gt 0)
+        RestartCount = $restartCount
+        LastLaunch   = $lastLaunch
+        LastGpuInit  = $lastGpuInit
+    }
+}
+
+function Get-CefCrashFolders {
+    # <install>\nx_main\cef-crash-files for every manager path given.
+    param([string[]]$ManagerPaths = @())
+    $dirs = @()
+    foreach ($mgr in $ManagerPaths) {
+        if (-not $mgr) { continue }
+        $m = Split-Path -Parent ([string]$mgr)
+        if (-not $m) { continue }
+        $cef = Join-Path $m 'cef-crash-files'
+        if (Test-Path -LiteralPath $cef -PathType Container) { $dirs += $cef }
+    }
+    return @($dirs | Sort-Object -Unique)
+}
+
+function Get-GpuDriverHealth {
+    # Read-only: video adapters + TDR events (Display 4101/4102) from the
+    # System event log. Never throws; a read failure goes into .Error.
+    param([int]$TdrDays = 7)
+    $r = [PSCustomObject]@{
+        Adapters  = @()
+        TdrCount  = -1
+        TdrEvents = @()
+        TdrDays   = $TdrDays
+        Error     = ''
+    }
+    $raw = @()
+    try {
+        $raw = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop)
+    } catch {
+        try { $raw = @(Get-WmiObject -Class Win32_VideoController -ErrorAction Stop) } catch { $r.Error = $_.Exception.Message }
+    }
+    $adapters = @()
+    foreach ($a in $raw) {
+        $date = ''
+        try {
+            if ($a.DriverDate) {
+                if ($a.DriverDate -is [datetime]) { $date = ([datetime]$a.DriverDate).ToString('yyyy-MM-dd') }
+                else { $date = [System.Management.ManagementDateTimeConverter]::ToDateTime([string]$a.DriverDate).ToString('yyyy-MM-dd') }
+            }
+        } catch { $date = '' }
+        $code = 0
+        try { if ($null -ne $a.ConfigManagerErrorCode) { $code = [int]$a.ConfigManagerErrorCode } } catch { $code = 0 }
+        $adapters += [PSCustomObject]@{
+            Name          = ([string]$a.Name).Trim()
+            DriverVersion = [string]$a.DriverVersion
+            DriverDate    = $date
+            Status        = [string]$a.Status
+            ProblemCode   = $code
+        }
+    }
+    $r.Adapters = @($adapters)
+    try {
+        $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Display'; Id = 4101, 4102; StartTime = (Get-Date).AddDays(-$TdrDays) } -MaxEvents 20 -ErrorAction Stop)
+        $r.TdrCount = $ev.Count
+        $r.TdrEvents = @($ev | ForEach-Object { '{0:yyyy-MM-dd HH:mm} {1}' -f $_.TimeCreated, ((($_.Message -split "`r?`n")[0]) -replace '\s+', ' ').Trim() })
+    } catch {
+        # 'No events were found' is the healthy case, not an error. The
+        # error id is language-independent (the message is localized).
+        if ($_.FullyQualifiedErrorId -match 'NoMatchingEventsFound' -or $_.Exception.Message -match 'No events were found|No events found') { $r.TdrCount = 0 }
+        else { $r.TdrCount = -1; $r.Error = ($r.Error + ' ' + $_.Exception.Message).Trim() }
+    }
+    return $r
+}
+
+function Show-CefCrashReport {
+    # [CEF] Read-only report: CEF window logs (real crashes vs the normal
+    # GPU-process restart) and GPU driver health.
+    Write-Host ''
+    Write-Host '  === CEF window crash report ===' -ForegroundColor Cyan
+    Write-Host '  Read-only: logs and the event log are only read.' -ForegroundColor DarkGray
+    Write-Host ''
+    $managers = @()
+    $active = Get-MuMuActiveManagerPath
+    if ($active) { $managers += $active }
+    try {
+        foreach ($i in @(Get-MuMuInstalls)) { if ($i -and $i.Manager) { $managers += $i.Manager } }
+    } catch { Write-Debug "install scan failed: $($_.Exception.Message)" }
+    $folders = @(Get-CefCrashFolders -ManagerPaths $managers)
+    if ($folders.Count -eq 0) {
+        Write-Host '  cef-crash-files folder not found under any MuMu install.' -ForegroundColor Yellow
+        Write-Host '  MuMu writes these logs only after the main window has started.' -ForegroundColor DarkGray
+    }
+    $totalCrash = 0
+    $totalOk = 0
+    foreach ($folder in $folders) {
+        $logs = @(Get-ChildItem -LiteralPath $folder -Filter '*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+        Write-Host ("  Folder: {0} ({1} log(s))" -f $folder, $logs.Count) -ForegroundColor White
+        if ($logs.Count -eq 0) {
+            Write-Host '    no log files' -ForegroundColor DarkGray
+            Write-Host ''
+            continue
+        }
+        $shown = 0
+        foreach ($log in $logs) {
+            if ($shown -ge 10) { break }
+            $shown++
+            $lines = @()
+            try { $lines = @(Get-Content -LiteralPath $log.FullName -ErrorAction Stop) }
+            catch { Write-Host ("    {0}: cannot read ({1})" -f $log.Name, $_.Exception.Message) -ForegroundColor Red; continue }
+            $s = Get-CefLogSummary -Lines $lines
+            $stamp = $log.LastWriteTime.ToString('yyyy-MM-dd HH:mm')
+            if ($s.HasCrash) {
+                $totalCrash++
+                Write-Host ("    [CRASH] {0}  (written {1})" -f $log.Name, $stamp) -ForegroundColor Red
+                foreach ($c in $s.CrashLines) { Write-Host ("        {0}" -f $c) -ForegroundColor Yellow }
+            } else {
+                $totalOk++
+                $launch = if ($s.LastLaunch) { ", last launch $($s.LastLaunch)" } else { '' }
+                Write-Host ("    [ok]    {0}  (written {1}) - normal GPU restart x{2}{3}, no crash markers" -f $log.Name, $stamp, $s.RestartCount, $launch) -ForegroundColor Green
+            }
+            if ($s.LastGpuInit) { Write-Host ("        {0}" -f $s.LastGpuInit) -ForegroundColor DarkGray }
+        }
+        if ($logs.Count -gt 10) { Write-Host ("    ... {0} older log(s) not shown" -f ($logs.Count - 10)) -ForegroundColor DarkGray }
+        Write-Host ''
+    }
+    if ($folders.Count -gt 0) {
+        if ($totalCrash -gt 0) {
+            Write-Host ("  Verdict: {0} log(s) with a real GPU/CEF crash, {1} log(s) with only the normal restart." -f $totalCrash, $totalOk) -ForegroundColor Yellow
+            Write-Host '  A crash has "GPU process exited unexpectedly"; a normal restart does not.' -ForegroundColor DarkGray
+        } else {
+            Write-Host ("  Verdict: no real CEF GPU crash in {0} log(s); normal restart only." -f $totalOk) -ForegroundColor Green
+        }
+        Write-Host '  Normal restart: "GPU process launched" about 2 min after start, no error lines.' -ForegroundColor DarkGray
+        Write-Host ''
+    }
+    Write-Host '  === GPU driver health ===' -ForegroundColor Cyan
+    $gpu = Get-GpuDriverHealth
+    if ($gpu.Adapters.Count -eq 0) {
+        $why = if ($gpu.Error) { " ($($gpu.Error))" } else { '' }
+        Write-Host ("  No video adapter data{0}." -f $why) -ForegroundColor Yellow
+    }
+    foreach ($a in $gpu.Adapters) {
+        $color = if ($a.ProblemCode -eq 0 -and $a.Status -eq 'OK') { 'Green' } else { 'Yellow' }
+        $d = if ($a.DriverDate) { " ($($a.DriverDate))" } else { '' }
+        Write-Host ("  {0}: driver {1}{2}, status {3}, problem code {4}" -f $a.Name, $a.DriverVersion, $d, $a.Status, $a.ProblemCode) -ForegroundColor $color
+    }
+    if ($gpu.TdrCount -eq 0) {
+        Write-Host ("  TDR events (Display 4101/4102, last {0} day(s)): none in the System log" -f $gpu.TdrDays) -ForegroundColor Green
+    } elseif ($gpu.TdrCount -gt 0) {
+        Write-Host ("  TDR events (Display 4101/4102, last {0} day(s)): {1}" -f $gpu.TdrDays, $gpu.TdrCount) -ForegroundColor Yellow
+        foreach ($e in @($gpu.TdrEvents)) { Write-Host ("    {0}" -f $e) -ForegroundColor Yellow }
+        Write-Host '  A TDR event means the driver reset the GPU. Check the NVIDIA driver.' -ForegroundColor DarkGray
+    } else {
+        $why = if ($gpu.Error) { " ($($gpu.Error))" } else { '' }
+        Write-Host ("  TDR events: could not read the System log{0}" -f $why) -ForegroundColor DarkGray
+    }
+    Write-Host ''
+}
+
 # ── Startup auto-diag (issue #30) ────────────────────────────────────
 # Runs the [DIAG] findings collector once per process, silently, at menu
 # startup and surfaces ONE line only when errors or warnings exist - info
@@ -7487,6 +7727,7 @@ function Show-Menu {
                 '[ST] Install status (read-only)'
                 '[J] Update journal'
                 '[DIAG] Problem diagnostics'
+                '[CEF] CEF window crash report (read-only)'
                 '[RB] Rollback from backup'
                 '[DL] Download repository'
                 '[CR] Create release'
@@ -17225,6 +17466,7 @@ do {
         'j' { Show-UpdateJournal }
         'st' { Show-InstallStatus; $resp = Read-Host '  d = full drift check, Enter = back'; if ($resp -eq 'd') { Show-InstallStatus -Deep } }
         'diag' { Show-ProblemDiagnostics }
+        'cef' { Show-CefCrashReport }
         'wn' { Start-MumuWatcher }
         'rm' { Show-ResourceMonitor }
         'in' { Show-MuMuInstalls }

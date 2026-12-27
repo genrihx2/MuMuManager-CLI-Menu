@@ -51,7 +51,8 @@ BeforeAll {
                         'Test-MumuGuestAnrText', 'Get-MumuGuestAnrHint', 'Get-MumuGuestAnrFromLogcat',
                         'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb',
                         'New-RandomMac', 'New-RandomAndroidId', 'New-RandomImei',
-                        'Get-UpdateSourceSetting', 'Get-UpdateChannelSetting', 'Set-UpdateChannelSetting', 'Test-MirrorFirst', 'Get-PlayerStateLabel')) {
+                        'Get-UpdateSourceSetting', 'Get-UpdateChannelSetting', 'Set-UpdateChannelSetting', 'Test-MirrorFirst', 'Get-PlayerStateLabel',
+                        'ConvertTo-CefLogStamp', 'Get-CefLogSummary', 'Get-CefCrashFolders', 'Get-GpuDriverHealth', 'Show-CefCrashReport')) {
         $f = $script:ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -1625,6 +1626,12 @@ Describe 'Problem diagnostics (Get-ProblemFindings)' {
         $raw = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
         $raw | Should -Match "\[DIAG\] Problem diagnostics"
         $raw | Should -Match "'diag' \{ Show-ProblemDiagnostics \}"
+    }
+
+    It 'the CEF crash report screen is wired into the menu' {
+        $raw = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
+        $raw | Should -Match "\[CEF\] CEF window crash report \(read-only\)"
+        $raw | Should -Match "'cef' \{ Show-CefCrashReport \}"
     }
 
     It 'network test reports CDN mirror freshness as step [5]' {
@@ -7195,6 +7202,74 @@ Describe 'Player state labels in the status header and lists' {
         $f | Should -Not -BeNullOrEmpty
         ($f.Extent.Text -match 'Get-PlayerStateLabel') | Should -Be $true
         ($f.Extent.Text -match '\[string\]\$inst\.State') | Should -Be $true
+    }
+}
+
+Describe 'CEF window crash report ([CEF])' {
+
+    It 'converts a CEF log stamp to a readable date-time' {
+        ConvertTo-CefLogStamp '1227/052654.560' | Should -Be '12-27 05:26:54'
+        ConvertTo-CefLogStamp 'notastamp' | Should -Be 'notastamp'
+        ConvertTo-CefLogStamp '' | Should -Be ''
+    }
+
+    It 'a normal log is a GPU restart, not a crash' {
+        $lines = @(
+            '[1227/052454.735] INFO: GPU process launched (recent_crash_count=0)'
+            '[1227/052455.864] INFO: GPU child initialization succeeded: mode=hardware_gl gl=angle angle=d3d11 adapter=NVIDIA GeForce RTX 3070 Ti driver=32.0.16.2147'
+            '[1227/052654.560] INFO: GPU process launched (recent_crash_count=0)'
+            '[1227/052655.952] INFO: GPU child initialization succeeded: mode=hardware_gl gl=angle angle=d3d11'
+        )
+        $s = Get-CefLogSummary -Lines $lines
+        $s.HasCrash | Should -BeFalse
+        $s.CrashCount | Should -Be 0
+        @($s.CrashLines).Count | Should -Be 0
+        $s.RestartCount | Should -Be 2
+        $s.LastLaunch | Should -Be '12-27 05:26:54'
+        $s.LastGpuInit | Should -Match 'hardware_gl'
+    }
+
+    It 'a real crash log is detected with timestamp, hex exit code and companions' {
+        $lines = @(
+            '[1226/202400.000] INFO: GPU process launched (recent_crash_count=0)'
+            '[1226/202800.000] INFO: GPU process launched (recent_crash_count=0)'
+            '[1226/202935.863] ERROR: GPU process exited unexpectedly: exit_code=1073807364'
+            '[1226/202935.863] WARNING: The GPU process has crashed 1 time(s)'
+            '[1226/202936.032] INFO: GPU diagnostics Sentry event captured: event_type=gpu_process_crashed'
+            '[1226/202936.040] ERROR: Network service crashed, restarting service.'
+        )
+        $s = Get-CefLogSummary -Lines $lines
+        $s.HasCrash | Should -BeTrue
+        $s.CrashCount | Should -Be 1
+        $s.RestartCount | Should -Be 2
+        $c = @($s.CrashLines)
+        $c.Count | Should -Be 4
+        $c[0] | Should -Be '12-26 20:29:35 GPU process exited unexpectedly: exit_code=1073807364 (0x40010004)'
+        ($c -join "`n") | Should -Match 'The GPU process has crashed 1 time\(s\)'
+        ($c -join "`n") | Should -Match 'Sentry event captured'
+        ($c -join "`n") | Should -Match 'Network service crashed'
+    }
+
+    It 'finds cef-crash-files folders only under existing installs' {
+        $root = Join-Path $TestDrive "cef_$(Get-Random)"
+        $nx = Join-Path $root 'nx_main'
+        $cef = Join-Path $nx 'cef-crash-files'
+        New-Item -ItemType Directory -Path $cef -Force | Out-Null
+        $mgr = Join-Path $nx 'MuMuManager.exe'
+        Set-Content -LiteralPath $mgr -Value 'stub'
+        $missing = Join-Path $root 'other\nx_main\MuMuManager.exe'
+        $found = @(Get-CefCrashFolders -ManagerPaths @($mgr, $missing, ''))
+        $found.Count | Should -Be 1
+        $found[0] | Should -Be $cef
+    }
+
+    It 'reports GPU driver health fields without throwing' {
+        $g = Get-GpuDriverHealth -TdrDays 7
+        $g.PSObject.Properties.Name | Should -Contain 'Adapters'
+        $g.PSObject.Properties.Name | Should -Contain 'TdrCount'
+        $g.PSObject.Properties.Name | Should -Contain 'TdrEvents'
+        $g.PSObject.Properties.Name | Should -Contain 'Error'
+        $g.TdrDays | Should -Be 7
     }
 }
 

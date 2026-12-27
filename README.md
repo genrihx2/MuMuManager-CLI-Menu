@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.204 (27.12.2026)
+
+- New: [CEF] read-only report reads cef-crash-files, tells real crashes from a normal GPU process restart, and shows NVIDIA driver health.
+
+**EN summary (v10.4.204):** New: [CEF] read-only report reads cef-crash-files, tells real crashes from a normal GPU process restart, and shows NVIDIA driver health.
+
 ### v10.4.203 (27.12.2026)
 
 - UI: problem diagnostics now shows a localized yellow recommendation when VT is disabled (RU/EN); CI: npm publish is idempotent (skips an already published version, checks tag/ref version against package.json) and verifies registry, unpkg and all update-bundle.sha256 hashes after publish.
@@ -1795,6 +1801,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.204 | 27.12.2026 | New: [CEF] read-only report reads cef-crash-files, tells real crashes from a normal GPU process restart, and shows NVIDIA driver health. |
 | v10.4.203 | 27.12.2026 | UI: problem diagnostics now shows a localized yellow recommendation when VT is disabled (RU/EN); CI: npm publish is idempotent (skips an already published version, checks tag/ref version against package.json) and verifies registry, unpkg and all update-bundle.sha256 hashes after publish. |
 | v10.4.202 | 26.12.2026 | Add prepack/prepublishOnly script that regenerates update-bundle.sha256 from package.json files, so published npm bundles carry a correct manifest. |
 | v10.4.201 | 26.12.2026 | Switch publish workflow to NPM_TOKEN |
@@ -2120,6 +2127,7 @@ mumu-menu.cmd
   [ST] Install status (read-only)
   [J] Update journal
   [DIAG] Problem diagnostics
+  [CEF] CEF window crash report (read-only)
   [RB] Rollback from backup
   [DL] Download repository
   [CR] Create release
