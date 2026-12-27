@@ -7288,8 +7288,8 @@ Describe 'Start-All / Stop-All behavioral (mocked MuMuManager)' {
         [System.IO.File]::WriteAllText($script:__stub, $bat)
         $script:MumuPath = $script:__stub
         $script:Indices = @('0', '1')
-        # Silence Start-Sleep so tests run instantly.
-        function Start-Sleep { param([int]$Seconds) }
+        # Silence Start-Sleep so tests run instantly (Pester mock, not an override).
+        Mock Start-Sleep { }
         # Default: Get-AllIndices returns the configured indices.
         function Get-AllIndices { return $script:Indices }
         # Default instance state: both stopped (process false, android false).
