@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.203 (27.12.2026)
+
+- UI: problem diagnostics now shows a localized yellow recommendation when VT is disabled (RU/EN); CI: npm publish is idempotent (skips an already published version, checks tag/ref version against package.json) and verifies registry, unpkg and all update-bundle.sha256 hashes after publish.
+
+**EN summary (v10.4.203):** UI: problem diagnostics now shows a localized yellow recommendation when VT is disabled (RU/EN); CI: npm publish is idempotent (skips an already published version, checks tag/ref version against package.json) and verifies registry, unpkg and all update-bundle.sha256 hashes after publish.
+
 ### v10.4.202 (26.12.2026)
 
 - Add prepack/prepublishOnly script that regenerates update-bundle.sha256 from package.json files, so published npm bundles carry a correct manifest.
@@ -1789,6 +1795,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.203 | 27.12.2026 | UI: problem diagnostics now shows a localized yellow recommendation when VT is disabled (RU/EN); CI: npm publish is idempotent (skips an already published version, checks tag/ref version against package.json) and verifies registry, unpkg and all update-bundle.sha256 hashes after publish. |
 | v10.4.202 | 26.12.2026 | Add prepack/prepublishOnly script that regenerates update-bundle.sha256 from package.json files, so published npm bundles carry a correct manifest. |
 | v10.4.201 | 26.12.2026 | Switch publish workflow to NPM_TOKEN |
 | v10.4.200 | 26.12.2026 | Валидация trusted publishing через OIDC |

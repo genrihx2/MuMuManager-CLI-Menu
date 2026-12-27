@@ -12,7 +12,8 @@
 
 | Версия | Дата | Примечание |
 |--------|------|------------|
-| v10.4.202 | 2026-12-26 | Latest |
+| v10.4.203 | 2026-12-27 | Latest |
+| v10.4.202 | 2026-12-26 | - |
 | v10.4.201 | 2026-12-26 | - |
 | v10.4.200 | 2026-12-26 | - |
 | v10.4.199 | 2026-12-26 | - |
@@ -206,6 +207,10 @@
 | v10.2.0 | 2026-10-18 | — |
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
+
+## v10.4.203 (2026-12-27)
+
+- UI: problem diagnostics now shows a localized yellow recommendation when VT is disabled (RU/EN); CI: npm publish is idempotent (skips an already published version, checks tag/ref version against package.json) and verifies registry, unpkg and all update-bundle.sha256 hashes after publish.
 
 ## v10.4.202 (2026-12-26)
 
