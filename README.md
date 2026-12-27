@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.206 (27.12.2026)
+
+- New: [SI] instance status table and [DOC] MuMu doctor read-only screen
+
+**EN summary (v10.4.206):** New: [SI] instance status table and [DOC] MuMu doctor read-only screen
+
 ### v10.4.205 (27.12.2026)
 
 - Fix: unwrap per-index key in Start-All and Stop-All; refactor to use Get-InstanceState
@@ -1807,6 +1813,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.206 | 27.12.2026 | New: [SI] instance status table and [DOC] MuMu doctor read-only screen |
 | v10.4.205 | 27.12.2026 | Fix: unwrap per-index key in Start-All and Stop-All; refactor to use Get-InstanceState |
 | v10.4.204 | 27.12.2026 | New: [CEF] read-only report reads cef-crash-files, tells real crashes from a normal GPU process restart, and shows NVIDIA driver health. |
 | v10.4.203 | 27.12.2026 | UI: problem diagnostics now shows a localized yellow recommendation when VT is disabled (RU/EN); CI: npm publish is idempotent (skips an already published version, checks tag/ref version against package.json) and verifies registry, unpkg and all update-bundle.sha256 hashes after publish. |
