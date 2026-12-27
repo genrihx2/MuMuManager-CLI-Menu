@@ -777,6 +777,15 @@ jobs:
           git remote remove gitflic 2>/dev/null || true
           git remote add gitflic "https://${GF_USER}:${GITFLIC_DEPLOY_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
           git fetch origin --tags --force >/dev/null 2>&1 || true
-          git push gitflic "HEAD:master" || echo "main push failed or already up to date"
-          git push gitflic --tags
+          expected_sha="$(git rev-parse HEAD)"
+          if ! git push --force gitflic "HEAD:master"; then
+            remote_sha="$(git ls-remote gitflic refs/heads/master | awk '{print $1}')"
+            if [ "$remote_sha" = "$expected_sha" ]; then
+              echo "GitFlic already has $expected_sha; sync is complete."
+            else
+              echo "GitFlic push failed: gitflic=$remote_sha expected=$expected_sha" >&2
+              exit 1
+            fi
+          fi
+          git push --force gitflic --tags
           echo "GitFlic sync done"

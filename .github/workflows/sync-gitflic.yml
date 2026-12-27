@@ -26,6 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       # GitFlic rejects personal API tokens for HTTPS git push
       # (verified live: oauth2/token-as-user/x-token all failed).
@@ -51,6 +52,8 @@ jobs:
           # pulling would bring mirror-only commits into local history and
           # rebase would stop on identity errors, leaving HEAD on the stale
           # mirror commit. Push main as-is instead.
+          # Make sure every tag is present locally before pushing.
+          git fetch origin --tags --force
           expected_sha="$(git rev-parse refs/heads/main)"
           # Two pushes can race: another run may update GitFlic to this same
           # commit before this job pushes. The push then fails with a stale
@@ -67,4 +70,10 @@ jobs:
             fi
           fi
           # Sync release tags too, so GitFlic mirrors the releases.
-          git push gitflic --tags
+          # Force so stale mirror tags (pointing at older commits) follow
+          # GitHub; GitFlic is a read-only mirror.
+          if ! git push --force gitflic --tags; then
+            echo "GitFlic tag push failed" >&2
+            exit 1
+          fi
+          echo "GitFlic sync done."
