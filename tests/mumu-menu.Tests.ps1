@@ -37,6 +37,7 @@ BeforeAll {
                         'Get-AutoDiagSummary', 'Invoke-StartupAutoDiag', 'Show-AutoDiagLine',
                         'Read-EtagCacheFile', 'Get-EtagCacheFileState', 'Save-EtagCacheFile', 'Invoke-EtagCacheMaintenance',
                         'Test-CurlRetrySupport', 'Repair-CurlRevocation', 'Get-CurlGitHubArgs', 'Invoke-CurlUtf8', 'Invoke-GitHubApiGet', 'Get-ReleaseInfo', 'Invoke-GitHubGet',
+                        'Start-All', 'Stop-All', 'Get-AllIndices',
                         'Get-MumuProcessSamples', 'Get-MumuResourceSnapshot', 'Show-ResourceMonitor', 'Get-InstanceProcessMap',
                         'Get-InstanceWritableSettings', 'Compare-Settings', 'Format-CompareValue',
                         'Update-ResourceStats', 'Get-ResourceStatsSummary', 'ConvertTo-ResourceExportLines', 'Export-ResourceSnapshot',
@@ -7273,3 +7274,67 @@ Describe 'CEF window crash report ([CEF])' {
     }
 }
 
+
+
+Describe 'Start-All / Stop-All behavioral (mocked MuMuManager)' {
+    BeforeEach {
+        $script:__stubDir = Join-Path $TestDrive "stub_$(Get-Random)"
+        New-Item -ItemType Directory -Path $script:__stubDir -Force | Out-Null
+        $script:__stubLog = Join-Path $script:__stubDir 'calls.log'
+        '' | Set-Content -LiteralPath $script:__stubLog -NoNewline
+        # Stub executable: log every invocation's args, then exit 0.
+        $script:__stub = Join-Path $script:__stubDir 'MuMuManager.cmd'
+        $bat = "@echo off`r`necho %* >> `"$($script:__stubLog)`"`r`nexit /b 0`r`n"
+        [System.IO.File]::WriteAllText($script:__stub, $bat)
+        $script:MumuPath = $script:__stub
+        $script:Indices = @('0', '1')
+        # Silence Start-Sleep so tests run instantly.
+        function Start-Sleep { param([int]$Seconds) }
+        # Default: Get-AllIndices returns the configured indices.
+        function Get-AllIndices { return $script:Indices }
+        # Default instance state: both stopped (process false, android false).
+        $script:__state = @{
+            '0' = @{ name = 'Inst0'; player = 'stopped'; android = $false; process = $false }
+            '1' = @{ name = 'Inst1'; player = 'stopped'; android = $false; process = $false }
+        }
+        function Get-InstanceState { param([string]$Index)
+            if ($script:__state.ContainsKey($Index)) { return $script:__state[$Index] }
+            return @{ name = "Instance $Index"; player = ''; android = $false; process = $false }
+        }
+        function Apply-SavedSim { param([string]$Index) }
+    }
+
+    AfterEach {
+        Remove-Item -LiteralPath $script:__stubDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'Start-All calls launch_player for every index' {
+        $script:__state['0'].process = $false
+        $script:__state['1'].process = $false
+        # Make both ready on first poll so Start-All returns promptly.
+        $script:__state['0'].android = $true
+        $script:__state['1'].android = $true
+        Start-All
+        $log = Get-Content -LiteralPath $script:__stubLog -Raw
+        $log | Should -Match 'api -v 0 launch_player'
+        $log | Should -Match 'api -v 1 launch_player'
+    }
+
+    It 'Stop-All calls control -v all shutdown exactly once when instances are running' {
+        $script:__state['0'].process = $true
+        $script:__state['1'].process = $true
+        $script:__state['0'].android = $true
+        $script:__state['1'].android = $true
+        Stop-All
+        $log = @(Get-Content -LiteralPath $script:__stubLog)
+        ($log | Where-Object { $_ -match 'control -v all shutdown' }).Count | Should -Be 1
+    }
+
+    It 'Stop-All does not call shutdown when nothing is running' {
+        $script:__state['0'].process = $false
+        $script:__state['1'].process = $false
+        Stop-All
+        $log = @(Get-Content -LiteralPath $script:__stubLog -ErrorAction SilentlyContinue)
+        ($log | Where-Object { $_ -match 'control -v all shutdown' }).Count | Should -Be 0
+    }
+}
