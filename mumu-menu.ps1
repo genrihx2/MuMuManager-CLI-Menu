@@ -6857,7 +6857,7 @@ function Get-GpuDriverHealth {
     try {
         $raw = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop)
     } catch {
-        try { $raw = @(Get-WmiObject -Class Win32_VideoController -ErrorAction Stop) } catch { $r.Error = $_.Exception.Message }
+        $r.Error = $_.Exception.Message
     }
     $adapters = @()
     foreach ($a in $raw) {
