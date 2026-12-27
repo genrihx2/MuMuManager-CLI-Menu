@@ -5261,7 +5261,7 @@ Describe 'Window grid [L] and close-all [D]' {
     It 'Stop-All closes every running instance with one manager call' {
         $body = Get-Body -Name 'Stop-All' -Next 'Restart-All'
         $body.Contains('control -v all shutdown') | Should -BeTrue
-        $body.Contains('is_process_started') | Should -BeTrue
+        $body.Contains('Get-InstanceState') | Should -BeTrue
         # No per-instance shutdown loop with a fixed sleep any more.
         $body.Contains('shutdown_player') | Should -BeFalse
         $body.Contains('Nothing to close.') | Should -BeTrue
