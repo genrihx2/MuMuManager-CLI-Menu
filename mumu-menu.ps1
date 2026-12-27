@@ -12822,12 +12822,9 @@ function Start-All {
     Write-Host "Found $($indices.Count) instances" -ForegroundColor Cyan
 
     foreach ($idx in $indices) {
-        $info = $null
-        try { $info = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json } catch { $info = $null }
-        if ($info -and $info.$idx) { $info = $info.$idx }
-        $name = if ($info -and $info.name) { $info.name } else { "Instance $idx" }
-        $state = if ($info -and $info.player_state) { $info.player_state } else { 'unknown' }
-        Write-Host "  [$idx] $name ($state) - launching..." -ForegroundColor Yellow
+        $st = Get-InstanceState -Index $idx
+        $state = if ($st.player) { $st.player } else { 'unknown' }
+        Write-Host "  [$idx] $($st.name) ($state) - launching..." -ForegroundColor Yellow
         & $MumuPath api -v $idx launch_player 2>&1 | Out-Null
     }
 
@@ -12843,11 +12840,7 @@ function Start-All {
         $elapsed += $interval
         $allReady = $true
         foreach ($idx in $indices) {
-            try {
-                $s = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json
-                if ($s -and $s.$idx) { $s = $s.$idx }
-                if ($s.is_android_started -ne $true) { $allReady = $false }
-            } catch { $allReady = $false }
+            if (-not (Get-InstanceState -Index $idx).android) { $allReady = $false }
         }
         if ($allReady) {
             Write-Host "  All instances ready! (~${elapsed}s)" -ForegroundColor Green
@@ -12870,11 +12863,9 @@ function Stop-All {
     $running = @()
     $names = @{}
     foreach ($idx in $indices) {
-        $info = $null
-        try { $info = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json } catch { $info = $null }
-        if ($info -and $info.$idx) { $info = $info.$idx }
-        $names[[string]$idx] = if ($info -and $info.name) { [string]$info.name } else { "Instance $idx" }
-        if ($info -and $info.is_process_started) { $running += [string]$idx }
+        $st = Get-InstanceState -Index $idx
+        $names[[string]$idx] = $st.name
+        if ($st.process) { $running += [string]$idx }
     }
     if ($running.Count -eq 0) {
         foreach ($idx in $indices) {
@@ -12897,10 +12888,7 @@ function Stop-All {
         $elapsed += 2
         $still = @()
         foreach ($idx in $pending) {
-            $state = $null
-            try { $state = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json } catch { $state = $null }
-            if ($state -and $state.$idx) { $state = $state.$idx }
-            if ($state -and $state.is_process_started) {
+            if ((Get-InstanceState -Index $idx).process) {
                 $still += $idx
             } else {
                 Write-Host "  [$idx] $($names[$idx]) - closed" -ForegroundColor Green
