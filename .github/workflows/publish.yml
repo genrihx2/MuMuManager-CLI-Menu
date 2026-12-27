@@ -84,12 +84,13 @@ jobs:
           fi
 
       - name: Publish (dry run)
+        id: dryrun
         if: steps.exists.outcome == 'success' && steps.exists.outputs.skip != 'true'
         run: npm publish --dry-run --access public
 
       - name: Publish
         id: publish
-        if: steps.exists.outcome == 'success' && steps.exists.outputs.skip != 'true'
+        if: steps.exists.outcome == 'success' && steps.exists.outputs.skip != 'true' && steps.dryrun.outcome == 'success'
         run: npm publish --access public --provenance
 
       - name: Verify registry and unpkg
