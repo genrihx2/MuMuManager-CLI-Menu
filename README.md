@@ -2132,9 +2132,11 @@ mumu-menu.cmd
   [UC] Update channel (stable/beta)
   [F] Verify installation (files vs release tag)
   [ST] Install status (read-only)
+  [SI] Instance status (read-only)
   [J] Update journal
   [DIAG] Problem diagnostics
   [CEF] CEF window crash report (read-only)
+  [DOC] MuMu doctor (read-only)
   [RB] Rollback from backup
   [DL] Download repository
   [CR] Create release
