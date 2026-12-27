@@ -6892,6 +6892,52 @@ function Get-GpuDriverHealth {
     return $r
 }
 
+function Show-MumuDoctor {
+    # Read-only diagnostic: MuMu install, CLI path, GPU driver, TDR events,
+    # adb. Prints a short recommendation per finding.
+    Write-Host ''
+    Write-Host '  === MuMu doctor (read-only) ===' -ForegroundColor Cyan
+    Write-Host ''
+    $ok = $true
+    # MuMuManager.exe
+    if (Test-Path -LiteralPath $MumuPath) {
+        Write-Host ("  MuMuManager.exe : OK ({0})" -f $MumuPath) -ForegroundColor Green
+    } else {
+        Write-Host ("  MuMuManager.exe : MISSING ({0})" -f $MumuPath) -ForegroundColor Red
+        Write-Host '    -> run [IN] to choose the active MuMu installation.' -ForegroundColor Yellow
+        $ok = $false
+    }
+    # Active install
+    try {
+        $active = Get-MuMuActiveManagerPath
+        if ($active) { Write-Host ("  Active install   : {0}" -f $active) -ForegroundColor Green }
+        else { Write-Host '  Active install   : none' -ForegroundColor Yellow; $ok = $false }
+    } catch { Write-Host ("  Active install   : error ({0})" -f $_.Exception.Message) -ForegroundColor Red; $ok = $false }
+    # GPU + TDR
+    $gh = Get-GpuDriverHealth
+    if ($gh.Error) { Write-Host ("  GPU driver       : error ({0})" -f $gh.Error) -ForegroundColor Yellow }
+    foreach ($a in $gh.Adapters) {
+        $color = if ($a.ProblemCode -eq 0) { 'Green' } else { 'Red' }
+        Write-Host ("  GPU adapter      : {0} (driver {1}, status {2})" -f $a.Name, $a.DriverVersion, $a.Status) -ForegroundColor $color
+    }
+    if ($gh.TdrCount -lt 0) {
+        Write-Host '  TDR events       : read error' -ForegroundColor Yellow
+    } elseif ($gh.TdrCount -eq 0) {
+        Write-Host ("  TDR events       : none in last {0} days" -f $gh.TdrDays) -ForegroundColor Green
+    } else {
+        Write-Host ("  TDR events       : {0} in last {1} days (GPU restarts)" -f $gh.TdrCount, $gh.TdrDays) -ForegroundColor Red
+        Write-Host '    -> update the GPU driver; repeated TDRs cause CEF crashes.' -ForegroundColor Yellow
+        $ok = $false
+    }
+    # adb
+    $adb = $null
+    try { $adb = Get-Command adb -ErrorAction Stop } catch { $adb = $null }
+    if ($adb) { Write-Host ("  adb              : {0}" -f $adb.Source) -ForegroundColor Green }
+    else { Write-Host '  adb              : not on PATH (optional)' -ForegroundColor DarkGray }
+    Write-Host ''
+    if ($ok) { Write-Host '  Overall: OK' -ForegroundColor Green } else { Write-Host '  Overall: issues found (see above)' -ForegroundColor Yellow }
+}
+
 function Show-CefCrashReport {
     # [CEF] Read-only report: CEF window logs (real crashes vs the normal
     # GPU-process restart) and GPU driver health.
@@ -7725,9 +7771,11 @@ function Show-Menu {
                 '[UC] Update channel (stable/beta)'
                 '[F] Verify installation (files vs release tag)'
                 '[ST] Install status (read-only)'
+                '[SI] Instance status (read-only)'
                 '[J] Update journal'
                 '[DIAG] Problem diagnostics'
                 '[CEF] CEF window crash report (read-only)'
+                '[DOC] MuMu doctor (read-only)'
                 '[RB] Rollback from backup'
                 '[DL] Download repository'
                 '[CR] Create release'
@@ -17179,6 +17227,28 @@ function Get-InstanceState {
     return $state
 }
 
+function Show-InstanceStatus {
+    # Read-only table of every instance: index, name, player state,
+    # Android started flag, process started flag.
+    Write-Host '  Instance status (read-only)' -ForegroundColor Cyan
+    $rows = @()
+    foreach ($idx in $Indices) {
+        $st = Get-InstanceState -Index $idx
+        $rows += [pscustomobject]@{
+            Index  = $idx
+            Name   = $st.name
+            Player = $st.player
+            Android = $(if ($st.android) { 'yes' } else { 'no' })
+            Process = $(if ($st.process) { 'yes' } else { 'no' })
+        }
+    }
+    if ($rows.Count -eq 0) {
+        Write-Host '  No instances configured.' -ForegroundColor DarkGray
+        return
+    }
+    $rows | Format-Table -AutoSize | Out-Host
+}
+
 function Start-InstanceSet {
     # Launch every index, then poll until each one reports a booted Android.
     # Wait-Boot draws a progress bar and stops at the first timeout; a batch
@@ -17460,8 +17530,10 @@ do {
         'f' { Show-InstallVerify }
         'j' { Show-UpdateJournal }
         'st' { Show-InstallStatus; $resp = Read-Host '  d = full drift check, Enter = back'; if ($resp -eq 'd') { Show-InstallStatus -Deep } }
+        'si' { Show-InstanceStatus }
         'diag' { Show-ProblemDiagnostics }
         'cef' { Show-CefCrashReport }
+        'doc' { Show-MumuDoctor }
         'wn' { Start-MumuWatcher }
         'rm' { Show-ResourceMonitor }
         'in' { Show-MuMuInstalls }

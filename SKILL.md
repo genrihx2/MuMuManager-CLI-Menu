@@ -152,7 +152,7 @@ other operation over to `mumu-menu.ps1`, which stays the reference implementatio
 ### Info / updates / diagnostics
 - `[V]` Version info — `[U]` Check for updates — `[UP]` Update plan (dry-run)
 - `[F]` Verify installation (files vs release tag, signature-block aware hashing)
-- `[ST]` Install status (read-only) — `[J]` Update journal — `[DIAG]` Problem diagnostics
+- `[ST]` Install status (read-only) — `[SI]` Instance status (read-only) — `[J]` Update journal — `[DIAG]` Problem diagnostics
 - `[DL]` Download repository — `[CR]` Create release — `[FR]` Fix release encoding
 
 ## Workflows
