@@ -47,19 +47,22 @@ jobs:
           GF_USER="${GITFLIC_TOKEN_USER:-kinfe331}"
           git remote remove gitflic 2>/dev/null || true
           git remote add gitflic "https://${GF_USER}:${GITFLIC_DEPLOY_TOKEN}@gitflic.ru/project/kinfe331/mumumanager-cli-menu.git"
-          # Pull remote changes to avoid non-fast-forward rejection.
-          git pull --rebase gitflic master || true
+          # Do not pull or rebase from GitFlic. It is a read-only mirror:
+          # pulling would bring mirror-only commits into local history and
+          # rebase would stop on identity errors, leaving HEAD on the stale
+          # mirror commit. Push main as-is instead.
+          expected_sha="$(git rev-parse refs/heads/main)"
           # Two pushes can race: another run may update GitFlic to this same
           # commit before this job pushes. The push then fails with a stale
           # lease error even though the mirror is already correct. Treat
           # that case as success and continue with the tags.
-          if ! git push --force gitflic main:master; then
+          if ! git push --force gitflic refs/heads/main:refs/heads/master; then
             remote_sha="$(git ls-remote gitflic refs/heads/master | awk '{print $1}')"
-            local_sha="$(git rev-parse HEAD)"
-            if [ "$remote_sha" = "$local_sha" ]; then
-              echo "GitFlic already has $local_sha; sync is complete."
+            if [ "$remote_sha" = "$expected_sha" ]; then
+              echo "GitFlic already has $expected_sha; sync is complete."
             else
-              echo "GitFlic push failed: gitflic=$remote_sha local=$local_sha" >&2
+              echo "GitFlic push failed: gitflic=$remote_sha expected=$expected_sha" >&2
+              echo "If GitFlic rejects force push, enable it in the project settings." >&2
               exit 1
             fi
           fi
