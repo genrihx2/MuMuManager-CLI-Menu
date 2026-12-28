@@ -8032,7 +8032,7 @@ function Show-MumuDoctor {
     # Read-only diagnostic: MuMu install, CLI path, GPU driver, TDR events,
     # adb. Prints a short recommendation per finding.
     Write-Host ''
-    Write-Host '  === MuMu doctor (read-only) ===' -ForegroundColor Cyan
+    Write-Host (T '  === MuMu doctor (read-only) ===') -ForegroundColor Cyan
     Write-Host ''
     $ok = $true
     # MuMuManager.exe
@@ -8040,14 +8040,14 @@ function Show-MumuDoctor {
         Write-Host ((T '  MuMuManager.exe : OK ({0})') -f $MumuPath) -ForegroundColor Green
     } else {
         Write-Host ((T '  MuMuManager.exe : MISSING ({0})') -f $MumuPath) -ForegroundColor Red
-        Write-Host '    -> run [IN] to choose the active MuMu installation.' -ForegroundColor Yellow
+        Write-Host (T '    -> run [IN] to choose the active MuMu installation.') -ForegroundColor Yellow
         $ok = $false
     }
     # Active install
     try {
         $active = Get-MuMuActiveManagerPath
         if ($active) { Write-Host ((T '  Active install   : {0}') -f $active) -ForegroundColor Green }
-        else { Write-Host '  Active install   : none' -ForegroundColor Yellow; $ok = $false }
+        else { Write-Host (T '  Active install   : none') -ForegroundColor Yellow; $ok = $false }
     } catch { Write-Host ((T '  Active install   : error ({0})') -f $_.Exception.Message) -ForegroundColor Red; $ok = $false }
     # GPU + TDR
     $gh = Get-GpuDriverHealth
@@ -8057,29 +8057,29 @@ function Show-MumuDoctor {
         Write-Host ((T '  GPU adapter      : {0} (driver {1}, status {2})') -f $a.Name, $a.DriverVersion, $a.Status) -ForegroundColor $color
     }
     if ($gh.TdrCount -lt 0) {
-        Write-Host '  TDR events       : read error' -ForegroundColor Yellow
+        Write-Host (T '  TDR events       : read error') -ForegroundColor Yellow
     } elseif ($gh.TdrCount -eq 0) {
         Write-Host ((T '  TDR events       : none in last {0} days') -f $gh.TdrDays) -ForegroundColor Green
     } else {
         Write-Host ((T '  TDR events       : {0} in last {1} days (GPU restarts)') -f $gh.TdrCount, $gh.TdrDays) -ForegroundColor Red
-        Write-Host '    -> update the GPU driver; repeated TDRs cause CEF crashes.' -ForegroundColor Yellow
+        Write-Host (T '    -> update the GPU driver; repeated TDRs cause CEF crashes.') -ForegroundColor Yellow
         $ok = $false
     }
     # adb
     $adb = $null
     try { $adb = Get-Command adb -ErrorAction Stop } catch { $adb = $null }
     if ($adb) { Write-Host ((T '  adb              : {0}') -f $adb.Source) -ForegroundColor Green }
-    else { Write-Host '  adb              : not on PATH (optional)' -ForegroundColor DarkGray }
+    else { Write-Host (T '  adb              : not on PATH (optional)') -ForegroundColor DarkGray }
     Write-Host ''
-    if ($ok) { Write-Host '  Overall: OK' -ForegroundColor Green } else { Write-Host '  Overall: issues found (see above)' -ForegroundColor Yellow }
+    if ($ok) { Write-Host (T '  Overall: OK') -ForegroundColor Green } else { Write-Host (T '  Overall: issues found (see above)') -ForegroundColor Yellow }
 }
 
 function Show-CefCrashReport {
     # [CEF] Read-only report: CEF window logs (real crashes vs the normal
     # GPU-process restart) and GPU driver health.
     Write-Host ''
-    Write-Host '  === CEF window crash report ===' -ForegroundColor Cyan
-    Write-Host '  Read-only: logs and the event log are only read.' -ForegroundColor DarkGray
+    Write-Host (T '  === CEF window crash report ===') -ForegroundColor Cyan
+    Write-Host (T '  Read-only: logs and the event log are only read.') -ForegroundColor DarkGray
     Write-Host ''
     $managers = @()
     $active = Get-MuMuActiveManagerPath
@@ -8089,8 +8089,8 @@ function Show-CefCrashReport {
     } catch { Write-Debug "install scan failed: $($_.Exception.Message)" }
     $folders = @(Get-CefCrashFolders -ManagerPaths $managers)
     if ($folders.Count -eq 0) {
-        Write-Host '  cef-crash-files folder not found under any MuMu install.' -ForegroundColor Yellow
-        Write-Host '  MuMu writes these logs only after the main window has started.' -ForegroundColor DarkGray
+        Write-Host (T '  cef-crash-files folder not found under any MuMu install.') -ForegroundColor Yellow
+        Write-Host (T '  MuMu writes these logs only after the main window has started.') -ForegroundColor DarkGray
     }
     $totalCrash = 0
     $totalOk = 0
@@ -8098,7 +8098,7 @@ function Show-CefCrashReport {
         $logs = @(Get-ChildItem -LiteralPath $folder -Filter '*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
         Write-Host ((T '  Folder: {0} ({1} log(s))') -f $folder, $logs.Count) -ForegroundColor White
         if ($logs.Count -eq 0) {
-            Write-Host '    no log files' -ForegroundColor DarkGray
+            Write-Host (T '    no log files') -ForegroundColor DarkGray
             Write-Host ''
             continue
         }
@@ -8128,14 +8128,14 @@ function Show-CefCrashReport {
     if ($folders.Count -gt 0) {
         if ($totalCrash -gt 0) {
             Write-Host ((T '  Verdict: {0} log(s) with a real GPU/CEF crash, {1} log(s) with only the normal restart.') -f $totalCrash, $totalOk) -ForegroundColor Yellow
-            Write-Host '  A crash has "GPU process exited unexpectedly"; a normal restart does not.' -ForegroundColor DarkGray
+            Write-Host (T '  A crash has "GPU process exited unexpectedly"; a normal restart does not.') -ForegroundColor DarkGray
         } else {
             Write-Host ((T '  Verdict: no real CEF GPU crash in {0} log(s); normal restart only.') -f $totalOk) -ForegroundColor Green
         }
-        Write-Host '  Normal restart: "GPU process launched" about 2 min after start, no error lines.' -ForegroundColor DarkGray
+        Write-Host (T '  Normal restart: "GPU process launched" about 2 min after start, no error lines.') -ForegroundColor DarkGray
         Write-Host ''
     }
-    Write-Host '  === GPU driver health ===' -ForegroundColor Cyan
+    Write-Host (T '  === GPU driver health ===') -ForegroundColor Cyan
     $gpu = Get-GpuDriverHealth
     if ($gpu.Adapters.Count -eq 0) {
         $why = if ($gpu.Error) { " ($($gpu.Error))" } else { '' }
@@ -8151,7 +8151,7 @@ function Show-CefCrashReport {
     } elseif ($gpu.TdrCount -gt 0) {
         Write-Host ((T '  TDR events (Display 4101/4102, last {0} day(s)): {1}') -f $gpu.TdrDays, $gpu.TdrCount) -ForegroundColor Yellow
         foreach ($e in @($gpu.TdrEvents)) { Write-Host ("    {0}" -f $e) -ForegroundColor Yellow }
-        Write-Host '  A TDR event means the driver reset the GPU. Check the NVIDIA driver.' -ForegroundColor DarkGray
+        Write-Host (T '  A TDR event means the driver reset the GPU. Check the NVIDIA driver.') -ForegroundColor DarkGray
     } else {
         $why = if ($gpu.Error) { " ($($gpu.Error))" } else { '' }
         Write-Host ((T '  TDR events: could not read the System log{0}') -f $why) -ForegroundColor DarkGray
