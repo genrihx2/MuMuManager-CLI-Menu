@@ -1259,6 +1259,16 @@ $script:MenuRuPairs = @(
     @('  [{0}] {1}  {2} MB  {3}{4}', '  [{0}] {1}  {2} МБ  {3}{4}')
     @('Select backup to restore (number)', 'Выберите резервную копию для восстановления (номер)')
     @('https://www.mumuplayer.com/update', 'https://www.mumuplayer.com/update')
+    @('  Full value is not printed.', '  Полное значение не выводится.')
+    @('  Token:   (INVALID or no answer from GitLab)', '  Токен:   (НЕВЕРНЫЙ или нет ответа от GitLab)')
+    @('  [2] Test token', '  [2] Проверить токен')
+    @('  [3] Remove token (public repo)', '  [3] Удалить токен (публичный репозиторий)')
+    @('  [E] Use token for this session only (not saved)', '  [E] Использовать токен только для этой сессии (не сохраняется)')
+    @('  [S] Show stored token', '  [S] Показать сохранённый токен')
+    @('No token stored.', 'Токен не сохранён.')
+    @('Select option', 'Выберите пункт')
+    @('Token format is valid. Live proof: npm run check:archil', 'Формат токена верен. Проверка: npm run check:archil')
+    @('Token is valid.', 'Токен действителен.')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -2249,13 +2259,13 @@ function Show-ArchilTokenMenu {
         }
         Write-Host ""
         Write-Host (T "  [1] Update token") -ForegroundColor Yellow
-        Write-Host "  [2] Test token" -ForegroundColor Yellow
-        Write-Host "  [3] Remove token (public repo)" -ForegroundColor Yellow
-        Write-Host "  [S] Show stored token" -ForegroundColor Yellow
-        Write-Host "  [E] Use token for this session only (not saved)" -ForegroundColor DarkCyan
-        Write-Host "  [0] Cancel" -ForegroundColor Yellow
+        Write-Host (T "  [2] Test token") -ForegroundColor Yellow
+        Write-Host (T "  [3] Remove token (public repo)") -ForegroundColor Yellow
+        Write-Host (T "  [S] Show stored token") -ForegroundColor Yellow
+        Write-Host (T "  [E] Use token for this session only (not saved)") -ForegroundColor DarkCyan
+        Write-Host (T "  [0] Cancel") -ForegroundColor Yellow
         Write-Host ""
-        $choice = (Read-Host "Select option").Trim().ToLowerInvariant()
+        $choice = (Read-Host (T "Select option")).Trim().ToLowerInvariant()
         switch ($choice) {
             '1' {
                 $kind = ''
@@ -2276,12 +2286,12 @@ function Show-ArchilTokenMenu {
             '2' {
                 if ($plain) {
                     $u2 = Test-ArchilTokenValue -Plain $plain -Type $activeType
-                    if ($null -ne $u2) { Write-Host "Token format is valid. Live proof: npm run check:archil" -ForegroundColor Green }
+                    if ($null -ne $u2) { Write-Host (T "Token format is valid. Live proof: npm run check:archil") -ForegroundColor Green }
                     else { Write-Host (T 'Token format is invalid for this type!') -ForegroundColor Red }
-                } else { Write-Host "No token stored." -ForegroundColor Yellow }
+                } else { Write-Host (T "No token stored.") -ForegroundColor Yellow }
             }
             '3' {
-                if ($store.Count -eq 0 -and -not $script:ArchilSessionToken) { Write-Host "No token stored." -ForegroundColor Yellow }
+                if ($store.Count -eq 0 -and -not $script:ArchilSessionToken) { Write-Host (T "No token stored.") -ForegroundColor Yellow }
                 else {
                     foreach ($k in @('api-key', 'mount-token')) { if ($store.ContainsKey($k)) { Remove-ArchilToken -Type $k } }
                     $script:ArchilSessionToken = ''
@@ -2292,8 +2302,8 @@ function Show-ArchilTokenMenu {
             's' {
                 if ($plain) {
                     Write-Host ("  Stored token (" + $activeType + "): " + (Mask-ArchilToken $plain)) -ForegroundColor Yellow
-                    Write-Host "  Full value is not printed." -ForegroundColor DarkGray
-                } else { Write-Host "No token stored." -ForegroundColor Yellow }
+                    Write-Host (T "  Full value is not printed.") -ForegroundColor DarkGray
+                } else { Write-Host (T "No token stored.") -ForegroundColor Yellow }
                 Show-ArchilTokens
             }
             'e' { Set-ArchilEphemeralToken }
@@ -2547,14 +2557,14 @@ function Show-GitFlicTokenMenu {
             foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
         }
         Write-Host ""
-        Write-Host "  [1] Update token" -ForegroundColor Yellow
-        Write-Host "  [2] Test token" -ForegroundColor Yellow
-        Write-Host "  [3] Remove token (public repo)" -ForegroundColor Yellow
-        Write-Host "  [S] Show stored token" -ForegroundColor Yellow
-        Write-Host "  [E] Use token for this session only (not saved)" -ForegroundColor DarkCyan
-        Write-Host "  [0] Cancel" -ForegroundColor Yellow
+        Write-Host (T "  [1] Update token") -ForegroundColor Yellow
+        Write-Host (T "  [2] Test token") -ForegroundColor Yellow
+        Write-Host (T "  [3] Remove token (public repo)") -ForegroundColor Yellow
+        Write-Host (T "  [S] Show stored token") -ForegroundColor Yellow
+        Write-Host (T "  [E] Use token for this session only (not saved)") -ForegroundColor DarkCyan
+        Write-Host (T "  [0] Cancel") -ForegroundColor Yellow
         Write-Host ""
-        $choice = (Read-Host "Select option").Trim().ToLowerInvariant()
+        $choice = (Read-Host (T "Select option")).Trim().ToLowerInvariant()
         switch ($choice) {
             '1' {
                 $kind = ''
@@ -2577,12 +2587,12 @@ function Show-GitFlicTokenMenu {
                     $u2 = Test-GitFlicTokenValue -Plain $plain
                     if ($u2) {
                         $n2 = $u2.username; if (-not $n2) { $n2 = $u2.login }
-                        if ($n2) { Write-Host "Token is valid for user: $n2" -ForegroundColor Green } else { Write-Host "Token is valid." -ForegroundColor Green }
+                        if ($n2) { Write-Host "Token is valid for user: $n2" -ForegroundColor Green } else { Write-Host (T "Token is valid.") -ForegroundColor Green }
                     } else { Write-Host (T 'Token is invalid or expired!') -ForegroundColor Red }
-                } else { Write-Host "No token stored." -ForegroundColor Yellow }
+                } else { Write-Host (T "No token stored.") -ForegroundColor Yellow }
             }
             '3' {
-                if ($store.Count -eq 0 -and -not $script:GitFlicSessionToken) { Write-Host "No token stored." -ForegroundColor Yellow }
+                if ($store.Count -eq 0 -and -not $script:GitFlicSessionToken) { Write-Host (T "No token stored.") -ForegroundColor Yellow }
                 else {
                     foreach ($k in @('api-token', 'deploy-token')) { if ($store.ContainsKey($k)) { Remove-GitFlicToken -Type $k } }
                     $script:GitFlicSessionToken = ''
@@ -2593,8 +2603,8 @@ function Show-GitFlicTokenMenu {
             's' {
                 if ($plain) {
                     Write-Host ("  Stored token (" + $activeType + "): " + (Mask-GitFlicToken $plain)) -ForegroundColor Yellow
-                    Write-Host "  Full value is not printed." -ForegroundColor DarkGray
-                } else { Write-Host "No token stored." -ForegroundColor Yellow }
+                    Write-Host (T "  Full value is not printed.") -ForegroundColor DarkGray
+                } else { Write-Host (T "No token stored.") -ForegroundColor Yellow }
                 Show-GitFlicTokens
             }
             'e' { Set-GitFlicEphemeralToken }
@@ -2812,42 +2822,42 @@ function Show-GitLabTokenMenu {
             if ($stored) { $plain = $stored }
         }
         if ($plain) {
-            Write-Host "  Token:   " -NoNewline
+            Write-Host (T "  Token:   ") -NoNewline
             Write-Host (Mask-GitLabToken $plain) -ForegroundColor Green
             if (-not $user) { try { $user = Test-GitLabTokenValue -Plain $plain } catch { $user = $null } }
             if ($user) {
                 if ($user.username) { Write-Host "  User:    $($user.username)" -ForegroundColor Green }
             } else {
-                Write-Host "  Token:   (INVALID or no answer from GitLab)" -ForegroundColor Red
+                Write-Host (T "  Token:   (INVALID or no answer from GitLab)") -ForegroundColor Red
             }
         } else {
-            Write-Host "No tokens stored." -ForegroundColor Yellow
+            Write-Host (T "No tokens stored.") -ForegroundColor Yellow
         }
         if ($store.Count -gt 0) {
             Write-Host ""
             foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
         }
         Write-Host ""
-        Write-Host "  [1] Update token" -ForegroundColor Yellow
-        Write-Host "  [2] Test token" -ForegroundColor Yellow
-        Write-Host "  [3] Remove token (public repo)" -ForegroundColor Yellow
-        Write-Host "  [S] Show stored token" -ForegroundColor Yellow
-        Write-Host "  [E] Use token for this session only (not saved)" -ForegroundColor DarkCyan
-        Write-Host "  [0] Cancel" -ForegroundColor Yellow
+        Write-Host (T "  [1] Update token") -ForegroundColor Yellow
+        Write-Host (T "  [2] Test token") -ForegroundColor Yellow
+        Write-Host (T "  [3] Remove token (public repo)") -ForegroundColor Yellow
+        Write-Host (T "  [S] Show stored token") -ForegroundColor Yellow
+        Write-Host (T "  [E] Use token for this session only (not saved)") -ForegroundColor DarkCyan
+        Write-Host (T "  [0] Cancel") -ForegroundColor Yellow
         Write-Host ""
-        $choice = (Read-Host "Select option").Trim().ToLowerInvariant()
+        $choice = (Read-Host (T "Select option")).Trim().ToLowerInvariant()
         switch ($choice) {
             '1' { Store-GitLabToken -Type 'api-token' -Force }
             '2' {
                 if ($plain) {
                     $u2 = Test-GitLabTokenValue -Plain $plain
                     if ($u2) {
-                        if ($u2.username) { Write-Host "Token is valid for user: $($u2.username)" -ForegroundColor Green } else { Write-Host "Token is valid." -ForegroundColor Green }
+                        if ($u2.username) { Write-Host "Token is valid for user: $($u2.username)" -ForegroundColor Green } else { Write-Host (T "Token is valid.") -ForegroundColor Green }
                     } else { Write-Host (T 'Token is invalid or expired!') -ForegroundColor Red }
-                } else { Write-Host "No token stored." -ForegroundColor Yellow }
+                } else { Write-Host (T "No token stored.") -ForegroundColor Yellow }
             }
             '3' {
-                if ($store.Count -eq 0 -and -not $script:GitLabSessionToken) { Write-Host "No token stored." -ForegroundColor Yellow }
+                if ($store.Count -eq 0 -and -not $script:GitLabSessionToken) { Write-Host (T "No token stored.") -ForegroundColor Yellow }
                 else {
                     if ($store.ContainsKey('api-token')) { Remove-GitLabToken -Type 'api-token' }
                     $script:GitLabSessionToken = ''
@@ -2857,8 +2867,8 @@ function Show-GitLabTokenMenu {
             's' {
                 if ($plain) {
                     Write-Host ("  Stored token (api-token): " + (Mask-GitLabToken $plain)) -ForegroundColor Yellow
-                    Write-Host "  Full value is not printed." -ForegroundColor DarkGray
-                } else { Write-Host "No token stored." -ForegroundColor Yellow }
+                    Write-Host (T "  Full value is not printed.") -ForegroundColor DarkGray
+                } else { Write-Host (T "No token stored.") -ForegroundColor Yellow }
                 Show-GitLabTokens
             }
             'e' { Set-GitLabEphemeralToken }
