@@ -857,6 +857,41 @@ $script:LangStrings = @{
     Apply = 'Применить'
     About = 'О программе'
     CheckUpdates = 'Обновления'
+    AboutTitle = 'О MuMu Manager'
+    AboutCloseHint = 'Закрыть'
+    AboutVersion = 'Версия: {0}'
+    AboutVersionUnknown = 'Версия: неизвестна'
+    AboutPingChecking = 'GitHub: проверка...'
+    AboutPingOk = 'GitHub: доступен'
+    AboutPingFail = 'GitHub: недоступен'
+    AboutSource = 'Источник: {0}'
+    AboutWhatsNew = 'Показать изменения'
+    AboutWhatsNewHint = 'Показать список исправлений'
+    AboutWhatsNewTitle = 'Что нового и исправления'
+    AboutCheckUpdates = 'Проверить обновления'
+    AboutUpdate = 'Обновить'
+    AboutUpdateLog = 'Журнал обновления'
+    AboutChecking = 'Проверяю обновления... {0} с'
+    AboutMenuMissing = 'Не найден mumu-menu.ps1'
+    AboutMenuMissingLog = 'Не найден mumu-menu.ps1 рядом с mumu-ui.ps1'
+    AboutUpdateFailed = 'Ошибка обновления'
+    AboutRetry = 'Повторить'
+    AboutCheckAgain = 'Проверить снова'
+    AboutProgress = '{0}: {1} из {2} — {3}% · {4} с · {5}'
+    AboutStageElapsed = '{0}... {1} с · источник: {2}'
+    AboutSourceFailed = 'Источник {0} не сработал, пробую {1}... 0 с'
+    AboutInstalledRestart = 'Обновление установлено, перезапускаю...'
+    AboutInstalled = 'Обновление установлено'
+    AboutTimeout = 'Превышено время ожидания'
+    AboutNoConnection = 'Нет связи с источником: {0}'
+    AboutUpToDate = 'Установлена последняя версия'
+    AboutAlreadyRunning = 'Другое обновление уже идёт'
+    AboutNoZip = 'Ошибка: архив релиза не найден'
+    AboutDone = 'Обновление завершено'
+    AboutErrorCode = 'Ошибка обновления (код {0})'
+    AboutErrorLog = 'Ошибка обновления (см. журнал)'
+    AboutVerdictLine = 'Итог: {0}'
+    AboutCancelled = 'Обновление отменено'
     Console = 'Консоль'
     Journal = 'Журнал'
     Settings = 'Настройки'
@@ -1117,6 +1152,41 @@ $script:LangStrings = @{
     Apply = 'Apply'
     About = 'About'
     CheckUpdates = 'Updates'
+    AboutTitle = 'About MuMu Manager'
+    AboutCloseHint = 'Close'
+    AboutVersion = 'Version: {0}'
+    AboutVersionUnknown = 'Version: unknown'
+    AboutPingChecking = 'GitHub: checking...'
+    AboutPingOk = 'GitHub: available'
+    AboutPingFail = 'GitHub: unavailable'
+    AboutSource = 'Source: {0}'
+    AboutWhatsNew = 'Show changes'
+    AboutWhatsNewHint = 'Show the list of changes'
+    AboutWhatsNewTitle = 'What''s new and fixes'
+    AboutCheckUpdates = 'Check for updates'
+    AboutUpdate = 'Update'
+    AboutUpdateLog = 'Update log'
+    AboutChecking = 'Checking for updates... {0} s'
+    AboutMenuMissing = 'mumu-menu.ps1 not found'
+    AboutMenuMissingLog = 'mumu-menu.ps1 not found next to mumu-ui.ps1'
+    AboutUpdateFailed = 'Update error'
+    AboutRetry = 'Retry'
+    AboutCheckAgain = 'Check again'
+    AboutProgress = '{0}: {1} of {2} — {3}% · {4} s · {5}'
+    AboutStageElapsed = '{0}... {1} s · source: {2}'
+    AboutSourceFailed = 'Source {0} failed, trying {1}... 0 s'
+    AboutInstalledRestart = 'Update installed, restarting...'
+    AboutInstalled = 'Update installed'
+    AboutTimeout = 'Timed out'
+    AboutNoConnection = 'No connection to the source: {0}'
+    AboutUpToDate = 'Already on the latest version'
+    AboutAlreadyRunning = 'Another update is already running'
+    AboutNoZip = 'Error: release archive not found'
+    AboutDone = 'Update finished'
+    AboutErrorCode = 'Update error (code {0})'
+    AboutErrorLog = 'Update error (see the log)'
+    AboutVerdictLine = 'Result: {0}'
+    AboutCancelled = 'Update cancelled'
     Console = 'Console'
     Journal = 'Journal'
     Settings = 'Settings'
@@ -1516,7 +1586,9 @@ function Get-UpdateStage {
     # updater is doing now (check, clone, download, verify, install) and, when
     # the updater prints an (i/total) counter, how far the download is.
     param([string[]]$Lines)
-    $stage = 'Проверка обновлений'
+    $en = ($script:CurrentLang -eq 'en')
+    $t = { param([string]$ru, [string]$eng) if ($en) { $eng } else { $ru } }
+    $stage = & $t 'Проверка обновлений' 'Checking for updates'
     $done = 0
     $total = 0
     $percent = $null
@@ -1524,19 +1596,19 @@ function Get-UpdateStage {
         if (-not $line) { continue }
         if ($line -match 'Downloading\s+\S+\s+\((\d+)/(\d+)\)') {
             $done = [int]$Matches[1]; $total = [int]$Matches[2]
-            $stage = 'Скачивание файлов'
+            $stage = & $t 'Скачивание файлов' 'Downloading files'
             if ($total -gt 0) { $percent = [int](100 * ($done - 1) / $total) }
             continue
         }
-        if ($line -match 'Downloading from GitLab') { $stage = 'Загрузка с GitLab'; continue }
-        if ($line -match 'Downloading from Layero') { $stage = 'Загрузка с Layero'; continue }
-        if ($line -match 'Downloading from unpkg') { $stage = 'Загрузка с unpkg'; continue }
-        if ($line -match 'Cloning the GitFlic') { $stage = 'Клонирование репозитория GitFlic'; continue }
-        if ($line -match 'Verifying downloaded files|hash OK|HASH MISMATCH|MISSING after download') { $stage = 'Проверка скачанных файлов'; continue }
-        if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading') { $stage = 'Подготовка файлов'; continue }
-        if ($line -match '=== Verify installation vs') { $stage = 'Проверка установки'; continue }
-        if ($line -match 'Restoring from (offline cache|local backup)') { $stage = 'Восстановление из резервной копии'; continue }
-        if ($line -match 'Update complete|Done: \d+ file') { $stage = 'Установка завершена'; continue }
+        if ($line -match 'Downloading from GitLab') { $stage = & $t 'Загрузка с GitLab' 'Downloading from GitLab'; continue }
+        if ($line -match 'Downloading from Layero') { $stage = & $t 'Загрузка с Layero' 'Downloading from Layero'; continue }
+        if ($line -match 'Downloading from unpkg') { $stage = & $t 'Загрузка с unpkg' 'Downloading from unpkg'; continue }
+        if ($line -match 'Cloning the GitFlic') { $stage = & $t 'Клонирование репозитория GitFlic' 'Cloning the GitFlic repository'; continue }
+        if ($line -match 'Verifying downloaded files|hash OK|HASH MISMATCH|MISSING after download') { $stage = & $t 'Проверка скачанных файлов' 'Verifying downloaded files'; continue }
+        if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading') { $stage = & $t 'Подготовка файлов' 'Preparing files'; continue }
+        if ($line -match '=== Verify installation vs') { $stage = & $t 'Проверка установки' 'Verifying the installation'; continue }
+        if ($line -match 'Restoring from (offline cache|local backup)') { $stage = & $t 'Восстановление из резервной копии' 'Restoring from a backup'; continue }
+        if ($line -match 'Update complete|Done: \d+ file') { $stage = & $t 'Установка завершена' 'Installation complete'; continue }
     }
     return [pscustomobject]@{ Stage = $stage; Done = $done; Total = $total; Percent = $percent }
 }
@@ -5188,7 +5260,7 @@ function Show-AboutWindow {
         <Grid x:Name="AboutHeader" Background="Transparent">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Border Width="18" Height="18" CornerRadius="5" Background="#2F7DF6"/>
-            <TextBlock Text="О MuMu Manager" FontSize="12" Foreground="#C7C7C7" Margin="9,0,0,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="AboutTitleText" Text="О MuMu Manager" FontSize="12" Foreground="#C7C7C7" Margin="9,0,0,0" VerticalAlignment="Center"/>
           </StackPanel>
           <Button x:Name="AboutClose" Content="✕" HorizontalAlignment="Right" Width="34" Height="30"
                   Style="{StaticResource CloseButton}"
@@ -5267,7 +5339,7 @@ function Show-AboutWindow {
                 Background="#0C0D12" BorderBrush="#23242E" BorderThickness="1" CornerRadius="8"
                 Visibility="Collapsed">
           <StackPanel>
-            <TextBlock Text="Журнал обновления" FontSize="10" Foreground="#B8BCC8" Margin="2,0,0,6"/>
+            <TextBlock x:Name="AboutLogTitle" Text="Журнал обновления" FontSize="10" Foreground="#B8BCC8" Margin="2,0,0,6"/>
             <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
               <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
                          Foreground="#B8BCC8" TextWrapping="NoWrap" LineHeight="16"/>
@@ -5282,6 +5354,15 @@ function Show-AboutWindow {
     $dlg = [Windows.Markup.XamlReader]::Parse($aboutXaml.OuterXml)
     if (-not $dlg) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Arguments @('AboutWindow'); return }
     $dlg.Owner = $window
+    # The XAML carries Russian defaults; set every caption here so the window
+    # follows the selected language, like the main window and the settings.
+    $dlg.Title = L 'AboutTitle'
+    $titleText = $dlg.FindName('AboutTitleText')
+    if ($titleText) { $titleText.Text = L 'AboutTitle' }
+    $closeBtn = $dlg.FindName('AboutClose')
+    if ($closeBtn) { $closeBtn.ToolTip = L 'AboutCloseHint' }
+    $logTitle = $dlg.FindName('AboutLogTitle')
+    if ($logTitle) { $logTitle.Text = L 'AboutUpdateLog' }
 
     $status = $dlg.FindName('AboutStatus')
     $link = $dlg.FindName('AboutLink')
@@ -5294,7 +5375,15 @@ function Show-AboutWindow {
     $pingDot = $dlg.FindName('AboutPingDot')
     $sourceText = $dlg.FindName('AboutSource')
     $whatsNew = $dlg.FindName('AboutWhatsNew')
+    if ($status) { $status.Text = L 'AboutCheckUpdates' }
+    if ($link) { $link.Content = L 'AboutUpdate' }
+    if ($cancelBtn) { $cancelBtn.Content = L 'Cancel' }
+    if ($verText) { $verText.Text = (L 'AboutVersionUnknown') }
+    if ($pingText) { $pingText.Text = L 'AboutPingChecking' }
+    if ($sourceText) { $sourceText.Text = (L 'AboutSource') -f '—' }
     if ($whatsNew) {
+        $whatsNew.Content = L 'AboutWhatsNew'
+        $whatsNew.ToolTip = L 'AboutWhatsNewHint'
         # Shows the shipped notes in a window: works with no network. The
         # browser is only a fallback for a build without the embedded list.
         $showNotes = {
@@ -5307,7 +5396,7 @@ function Show-AboutWindow {
                     return
                 }
                 & $showLog $lines
-                & $setState 'Что нового и исправления' $null
+                & $setState (L 'AboutWhatsNewTitle') $null
             } catch {
                 try { Add-DeviceLog ('Show release notes failed: ' + $_.Exception.Message) } catch { Write-UiError 'release notes log failed' }
             }
@@ -5322,7 +5411,7 @@ function Show-AboutWindow {
     $showVer = {
         if (-not $verText) { return }
         $v = & $readVer
-        $verText.Text = if ($v) { "Версия: $v" } else { 'Версия: неизвестна' }
+        $verText.Text = if ($v) { (L 'AboutVersion') -f $v } else { L 'AboutVersionUnknown' }
     }
     $showPing = {
         if (-not $pingText) { return }
@@ -5342,14 +5431,14 @@ function Show-AboutWindow {
             }
         }
         $color = if ($reachable) { '#6FCF6F' } else { '#E06C6C' }
-        $pingText.Text = if ($reachable) { 'GitHub: доступен' } else { 'GitHub: недоступен' }
+        $pingText.Text = if ($reachable) { L 'AboutPingOk' } else { L 'AboutPingFail' }
         $pingText.Foreground = Get-Brush $color
         if ($pingDot) { $pingDot.Fill = Get-Brush $color }
     }
     $showSource = {
         if (-not $sourceText) { return }
         $src = Get-UpdateSourceLabel -Source $script:UpdateSource -GitLabUrl $script:GitLabUrl
-        $sourceText.Text = "Источник: $src"
+        $sourceText.Text = (L 'AboutSource') -f $src
     }
     & $showVer
     & $showSource
@@ -5391,7 +5480,7 @@ function Show-AboutWindow {
             $reachable = ($result -eq '1')
             if ($pingText) {
                 $color = if ($reachable) { '#6FCF6F' } else { '#E06C6C' }
-                $pingText.Text = if ($reachable) { 'GitHub: доступен' } else { 'GitHub: недоступен' }
+                $pingText.Text = if ($reachable) { L 'AboutPingOk' } else { L 'AboutPingFail' }
                 $pingText.Foreground = Get-Brush $color
                 if ($pingDot) { $pingDot.Fill = Get-Brush $color }
             }
@@ -5471,7 +5560,7 @@ function Show-AboutWindow {
             $dlg.Tag.Started = Get-Date
             $dlg.Tag.TimedOut = $false
             $link.IsEnabled = $false
-            & $setState 'Проверяю обновления... 0 с' $null
+            & $setState ((L 'AboutChecking') -f 0) $null
             & $setProgress $null
             & $showLog @()
             $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-about-" + [Guid]::NewGuid().ToString('N') + ".log")
@@ -5485,8 +5574,8 @@ function Show-AboutWindow {
             $menu = Join-Path $PSScriptRoot 'mumu-menu.ps1'
             $uiPath = Join-Path $PSScriptRoot 'mumu-ui.ps1'
             if (-not (Test-Path -LiteralPath $menu -PathType Leaf)) {
-                & $setState 'Не найден mumu-menu.ps1' 'Повторить'
-                & $showLog @('Не найден mumu-menu.ps1 рядом с mumu-ui.ps1')
+                & $setState (L 'AboutMenuMissing') (L 'AboutRetry')
+                & $showLog @((L 'AboutMenuMissingLog'))
                 $dlg.Tag.Running = $false
                 $link.IsEnabled = $true
                 return
@@ -5528,7 +5617,7 @@ function Show-AboutWindow {
                 Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
                 Remove-Item -LiteralPath $errLog -Force -ErrorAction SilentlyContinue
                 Add-DeviceLog -Key 'LogUpdateStartFailed' -Arguments @($startErr)
-                & $setState 'Ошибка обновления' 'Повторить'
+                & $setState (L 'AboutUpdateFailed') (L 'AboutRetry')
                 & $showLog (@($startErr -split "`r?`n"))
                 $dlg.Tag.Running = $false
                 $link.IsEnabled = $true
@@ -5623,10 +5712,10 @@ function Show-AboutWindow {
                         if ($dlg.Tag.Chain -and $dlg.Tag.ChainIndex -ge 0 -and $dlg.Tag.ChainIndex -lt @($dlg.Tag.Chain).Count) { $stepSource = [string]@($dlg.Tag.Chain)[$dlg.Tag.ChainIndex].Source }
                         $stepLabel = Get-UpdateSourceLabel -Source $stepSource -GitLabUrl $script:GitLabUrl
                         if ($stageInfo.Total -gt 0) {
-                            & $setState ("{0}: {1} из {2} — {3}% · {4} с · {5}" -f $stageInfo.Stage, $stageInfo.Done, $stageInfo.Total, $stageInfo.Percent, $elapsed, $stepLabel) $null
+                            & $setState ((L 'AboutProgress') -f $stageInfo.Stage, $stageInfo.Done, $stageInfo.Total, $stageInfo.Percent, $elapsed, $stepLabel) $null
                             & $setProgress $stageInfo.Percent
                         } else {
-                            & $setState ("{0}... {1} с · источник: {2}" -f $stageInfo.Stage, $elapsed, $stepLabel) $null
+                            & $setState ((L 'AboutStageElapsed') -f $stageInfo.Stage, $elapsed, $stepLabel) $null
                             & $setProgress $null
                         }
                         return
@@ -5702,7 +5791,7 @@ function Show-AboutWindow {
                         $nextLabel = Get-UpdateSourceLabel -Source ([string]$next.Source) -GitLabUrl $script:GitLabUrl
                         Write-Host ("--- trying {0} ---" -f $next.Source)
                         Add-DeviceLog ("About update: {0} did not work, trying {1}" -f $failedLabel, $nextLabel)
-                        & $setState ("Источник {0} не сработал, пробую {1}... 0 с" -f $failedLabel, $nextLabel) $null
+                        & $setState ((L 'AboutSourceFailed') -f $failedLabel, $nextLabel) $null
                         try {
                             $nextExe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
                             $nextProc = Start-Process -FilePath $nextExe -ArgumentList $next.Args -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
@@ -5727,20 +5816,20 @@ function Show-AboutWindow {
                     $triedSource = 'github'
                     if ($dlg.Tag.Chain -and $dlg.Tag.ChainIndex -ge 0 -and $dlg.Tag.ChainIndex -lt @($dlg.Tag.Chain).Count) { $triedSource = [string]@($dlg.Tag.Chain)[$dlg.Tag.ChainIndex].Source }
                     $triedLabel = Get-UpdateSourceLabel -Source $triedSource -GitLabUrl $script:GitLabUrl
-                    $verdict = if ($restart) { 'Обновление установлено, перезапускаю...' }
-                               elseif ($applied) { 'Обновление установлено' }
-                               elseif ($dlg.Tag.TimedOut) { 'Превышено время ожидания' }
-                               elseif ($out -match 'unreachable|skipped|Could not check releases|Update check failed') { "Нет связи с источником: $triedLabel" }
-                               elseif ($out -match 'Up to date') { 'Установлена последняя версия' }
-                               elseif ($out -match 'Another update is already running|Another update started while') { 'Другое обновление уже идёт' }
-                               elseif ($out -match 'No ZIP found') { 'Ошибка: архив релиза не найден' }
-                               elseif ($code -eq 0) { 'Обновление завершено' }
-                               elseif ($null -ne $code) { "Ошибка обновления (код $code)" }
-                               else { 'Ошибка обновления (см. журнал)' }
-                    $actionText = if ($restart) { $null } elseif ($applied -or $out -match 'Up to date') { 'Проверить снова' } else { 'Повторить' }
+                    $verdict = if ($restart) { L 'AboutInstalledRestart' }
+                               elseif ($applied) { L 'AboutInstalled' }
+                               elseif ($dlg.Tag.TimedOut) { L 'AboutTimeout' }
+                               elseif ($out -match 'unreachable|skipped|Could not check releases|Update check failed') { (L 'AboutNoConnection') -f $triedLabel }
+                               elseif ($out -match 'Up to date') { L 'AboutUpToDate' }
+                               elseif ($out -match 'Another update is already running|Another update started while') { L 'AboutAlreadyRunning' }
+                               elseif ($out -match 'No ZIP found') { L 'AboutNoZip' }
+                               elseif ($code -eq 0) { L 'AboutDone' }
+                               elseif ($null -ne $code) { (L 'AboutErrorCode') -f $code }
+                               else { L 'AboutErrorLog' }
+                    $actionText = if ($restart) { $null } elseif ($applied -or $out -match 'Up to date') { L 'AboutCheckAgain' } else { L 'AboutRetry' }
                     $exitText = if ($null -ne $code) { $code } else { 'n/a' }
                     Add-DeviceLog (("About update: {0} (exit {1}, restart {2})" -f $verdict, $exitText, $restart))
-                    $logLines = @(@($out -split "`r?`n") | Select-Object -Last 7) + @("Итог: $verdict")
+                    $logLines = @(@($out -split "`r?`n") | Select-Object -Last 7) + @((L 'AboutVerdictLine') -f $verdict)
                     & $showLog $logLines
                     & $setState $verdict $actionText
                     if ($restart) {
@@ -5759,7 +5848,7 @@ function Show-AboutWindow {
                     try { if ($dlg -and $dlg.Tag -and $dlg.Tag.Timer) { $dlg.Tag.Timer.Stop() } } catch { Write-UiError ("timer stop failed: " + $_.Exception.Message) }
                     # Silence is the one outcome that must not happen: name it.
                     try { & $setProgress -1 } catch { Write-UiError ("progress reset failed: " + $_.Exception.Message) }
-                    try { & $setState 'Ошибка обновления (см. журнал)' 'Повторить' } catch { Write-UiError ("status reset failed: " + $_.Exception.Message) }
+                    try { & $setState (L 'AboutErrorLog') (L 'AboutRetry') } catch { Write-UiError ("status reset failed: " + $_.Exception.Message) }
                   }
                 })
             $dlg.Tag.Timer = $timer
@@ -5784,7 +5873,7 @@ function Show-AboutWindow {
         $dlg.Tag.Proc = $null; $dlg.Tag.Log = $null; $dlg.Tag.ErrLog = $null
         if ($link) { $link.IsEnabled = $true; $link.Visibility = 'Visible' }
         if ($cancelBtn) { $cancelBtn.Visibility = 'Collapsed' }
-        & $setState 'Обновление отменено' 'Повторить'
+        & $setState (L 'AboutCancelled') (L 'AboutRetry')
         & $setProgress -1
         Add-DeviceLog 'About update: cancelled by user'
     }

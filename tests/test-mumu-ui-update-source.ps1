@@ -305,8 +305,39 @@ Describe 'mumu-ui.ps1 update source handling' {
         $wait = $region.IndexOf('$proc.Refresh()')
         $read = $region.IndexOf("`$out = ''")
         ($wait -gt 0 -and $read -gt $wait) | Should -BeTrue -Because 'the exit wait must run before the log is read'
-        $region | Should -Match 'Нет связи с источником: \$triedLabel'
+        $region | Should -Match '\(L ''AboutNoConnection''\) -f \$triedLabel'
         $region | Should -Not -Match "'Нет связи с GitHub'"
+    }
+
+    It 'Get-UpdateStage returns English stage names when the UI language is en' {
+        $script:CurrentLang = 'en'
+        try {
+            (Get-UpdateStage -Lines @()).Stage | Should -Be 'Checking for updates'
+            (Get-UpdateStage -Lines @('  Downloading mumu-ui.ps1 (3/13)...')).Stage | Should -Be 'Downloading files'
+            (Get-UpdateStage -Lines @('  Downloading from Layero (https://x) ...')).Stage | Should -Be 'Downloading from Layero'
+            (Get-UpdateStage -Lines @('  Verifying downloaded files:')).Stage | Should -Be 'Verifying downloaded files'
+            (Get-UpdateStage -Lines @('  Update complete!')).Stage | Should -Be 'Installation complete'
+        } finally { $script:CurrentLang = 'ru' }
+    }
+
+    It 'About window captions exist in both languages' {
+        $raw = [System.IO.File]::ReadAllText($script:uiPath)
+        foreach ($k in @('AboutTitle', 'AboutVersion', 'AboutPingOk', 'AboutCheckUpdates', 'AboutUpdate', 'AboutUpdateLog', 'AboutWhatsNew', 'AboutNoConnection', 'AboutInstalledRestart', 'AboutUpdateFailed', 'AboutRetry', 'AboutCancelled')) {
+            $n = ([regex]::Matches($raw, '(?m)^\s+' + $k + "\s*=\s*'")).Count
+            $n | Should -Be 2 -Because "$k must be defined for ru and en"
+        }
+    }
+
+    It 'About window uses localized strings for captions and statuses' {
+        $region = $script:aboutRegion
+        $region | Should -Match '\$dlg\.Title = L ''AboutTitle'''
+        $region | Should -Match 'L ''AboutUpdateLog'''
+        $region | Should -Match 'L ''AboutPingOk'''
+        $region | Should -Match 'L ''AboutWhatsNewTitle'''
+        $region | Should -Match 'L ''AboutInstalledRestart'''
+        $region | Should -Match 'L ''AboutCheckUpdates'''
+        $region | Should -Not -Match "'GitHub: доступен'"
+        $region | Should -Not -Match "setState 'Проверяю"
     }
 }
 
