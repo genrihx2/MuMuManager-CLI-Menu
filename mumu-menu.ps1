@@ -1330,6 +1330,48 @@ $script:MenuRuPairs = @(
     @('Source (G=GitHub, F=GitFlic mirror, L=GitLab self-hosted, Enter=G)', 'Источник (G=GitHub, F=зеркало GitFlic, L=свой GitLab, Enter=G)')
     @('Source:', 'Источник:')
     @('Tag or branch name (Enter=main)', 'Имя тега или ветки (Enter=main)')
+    @('  1. Clear TikTok cache:  [ADB] -> shell pm clear com.zhiliaoapp.musically', '  1. Очистить кэш TikTok:  [ADB] -> shell pm clear com.zhiliaoapp.musically')
+    @('  2. Force-stop TikTok:    [ADB] -> shell am force-stop com.zhiliaoapp.musically', '  2. Принудительно остановить TikTok:    [ADB] -> shell am force-stop com.zhiliaoapp.musically')
+    @('  3. Restart TikTok', '  3. Перезапустить TikTok')
+    @('  ADB not ready — skipping current SIM display (will set anyway)', '  ADB не готов — пропуск отображения текущей SIM (всё равно будет установлено)')
+    @('  ADB offline — cannot set SIM properties.', '  ADB офлайн — нельзя задать свойства SIM.')
+    @('  Apply? (Y/n)', '  Применить? (Y/n)')
+    @('  Config saved. Re-run [SIM] or restart to apply.', '  Конфиг сохранён. Повторите [SIM] или перезапустите для применения.')
+    @('  Full restart: [R] -> restart emulator, then re-apply [SIM]', '  Полный перезапуск: [R] -> перезапустить эмулятор, затем повторно применить [SIM]')
+    @('  If feed does not change, a full emulator restart may be needed.', '  Если лента не изменится, может потребоваться полный перезапуск эмулятора.')
+    @('  MuMu may override shell props from its virtual modem config.', '  MuMu может переопределять shell-свойства из конфига виртуального модема.')
+    @('  This is normal — MuMu reads SIM from its own config file.', '  Это нормально — MuMu читает SIM из собственного файла конфига.')
+    @('  Type to filter (name/CC/MCC), or enter number:', '  Введите для фильтра (имя/CC/MCC) или номер:')
+    @('  [ 0] Cancel', '  [ 0] Отмена')
+    @('  [ C] Custom MCC / MNC / ISO', '  [ C] Свой MCC / MNC / ISO')
+    @('  [ F] Filter presets', '  [ F] Фильтр пресетов')
+    @('  │', '  │')
+    @('  │        persist.mumu.mccmnc, settings global', '  │        persist.mumu.mccmnc, settings global')
+    @('  │  Apps that read these props (TikTok, etc.) see spoofed values', '  │  Приложения, читающие эти свойства (TikTok и др.), видят подменённые значения')
+    @('  │  SIM CHANGE SUMMARY                     │', '  │  СВОДКА ИЗМЕНЕНИЙ SIM                     │')
+    @('  │  Saves: sim-config.json (auto-apply)', '  │  Сохраняет: sim-config.json (автоприменение)')
+    @('  │  Sets: gsm.sim.operator.*, gsm.operator.*', '  │  Задаёт: gsm.sim.operator.*, gsm.operator.*')
+    @('  │  The modem layer constructs its own state — not editable via setprop.', '  │  Слой модема строит своё состояние — не редактируется через setprop.')
+    @('  │  WHAT THIS SPOOF COVERS:', '  │  ЧТО ПОКРЫВАЕТ ЭТА ПОДМЕНА:')
+    @('  │  WHAT THIS SPOOF DOES NOT COVER:', '  │  ЧТО ЭТА ПОДМЕНА НЕ ПОКРЫВАЕТ:')
+    @('  │  ✔ debug.tracing.mcc/mnc (emulator internal)', '  │  ✔ debug.tracing.mcc/mnc (внутреннее эмулятора)')
+    @('  │  ✔ gsm.sim.operator.* (getprop)', '  │  ✔ gsm.sim.operator.* (getprop)')
+    @('  │  ✔ persist.mumu.mccmnc', '  │  ✔ persist.mumu.mccmnc')
+    @('  │  ✔ settings global operator_*', '  │  ✔ settings global operator_*')
+    @('  │  ✘  Android Settings → SIM cards (reads telephony registry)', '  │  ✘  Настройки Android → SIM-карты (читает реестр телефонии)')
+    @('  │  ✘  SubscriptionInfo (telephony framework)', '  │  ✘  SubscriptionInfo (фреймворк телефонии)')
+    @('  │  ✘  dumpsys telephony.registry (rRplmn, mMnc)', '  │  ✘  dumpsys telephony.registry (rRplmn, mMnc)')
+    @('  │  ✘  networkCountryIso (built from virtual modem)', '  │  ✘  networkCountryIso (строится из виртуального модема)')
+    @('  ┌─────────────────────────────────────────┐', '  ┌─────────────────────────────────────────┐')
+    @('  └─────────────────────────────────────────┘', '  └─────────────────────────────────────────┘')
+    @('  ├─────────────────────────────────────────┤', '  ├─────────────────────────────────────────┤')
+    @('Filter (name, CC, MCC, or region)', 'Фильтр (имя, CC, MCC или регион)')
+    @('ISO country (2 letters, e.g. ru)', 'Код страны ISO (2 буквы, напр. ru)')
+    @('MCC (3 digits, e.g. 250)', 'MCC (3 цифры, напр. 250)')
+    @('MNC (2-3 digits, e.g. 01)', 'MNC (2-3 цифры, напр. 01)')
+    @('Operator name (e.g. MTS RU)', 'Имя оператора (напр. MTS RU)')
+    @('Select SIM country', 'Выберите страну SIM')
+    @('Select SIM number', 'Выберите номер SIM')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -17077,14 +17119,14 @@ function Set-SimOperator {
         if (Wait-Job $adbJob -Timeout 10) {
             $props = Receive-Job $adbJob
         } else {
-            Write-Host '  ADB not ready — skipping current SIM display (will set anyway)' -ForegroundColor DarkGray
+            Write-Host (T '  ADB not ready — skipping current SIM display (will set anyway)') -ForegroundColor DarkGray
         }
         Remove-Job $adbJob -Force -ErrorAction SilentlyContinue
         $curNumeric = if ($props -match '\[gsm\.sim\.operator\.numeric\]:\s*\[(.*?)\]') { $Matches[1] } else { '' }
         $curIso     = if ($props -match '\[gsm\.sim\.operator\.iso-country\]:\s*\[(.*?)\]') { $Matches[1] } else { '' }
         $curAlpha   = if ($props -match '\[gsm\.sim\.operator\.alpha\]:\s*\[(.*?)\]') { $Matches[1] } else { '' }
         $curMumMcc  = if ($props -match '\[persist\.mumu\.mccmnc\]:\s*\[(.*?)\]') { $Matches[1] } else { '' }
-        Write-Host 'Current SIM operator:' -ForegroundColor DarkGray
+        Write-Host (T 'Current SIM operator:') -ForegroundColor DarkGray
         Write-Host "  Numeric (MCC+MNC): $(if ($curNumeric) { $curNumeric } else { '(not set, default 310260 US)' })" -ForegroundColor White
         Write-Host "  ISO country:       $(if ($curIso) { $curIso } else { '(not set)' })" -ForegroundColor White
         Write-Host "  Operator name:     $(if ($curAlpha) { $curAlpha } else { '(not set)' })" -ForegroundColor White
@@ -17093,7 +17135,7 @@ function Set-SimOperator {
         }
         Write-Host ''
     } catch {
-        Write-Host 'Could not read current SIM props (instance may be stopped).' -ForegroundColor Yellow
+        Write-Host (T 'Could not read current SIM props (instance may be stopped).') -ForegroundColor Yellow
     }
 
     $presets = @(
@@ -17166,7 +17208,7 @@ function Set-SimOperator {
     }
 
     Write-Host ''
-    Write-Host '  Type to filter (name/CC/MCC), or enter number:' -ForegroundColor DarkGray
+    Write-Host (T '  Type to filter (name/CC/MCC), or enter number:') -ForegroundColor DarkGray
     Write-Host ''
     $lastRegion = ''
     foreach ($f in $filtered) {
@@ -17178,16 +17220,16 @@ function Set-SimOperator {
         Write-Host ("  [{0,2}] {1,-4} {2,-22} {3}/{4}  [{5}]" -f $f.Num, $p.CC.ToUpper(), $p.Name, $p.MCC, $p.MNC, $p.Lang) -ForegroundColor White
     }
     Write-Host ''
-    Write-Host '  [ F] Filter presets' -ForegroundColor DarkGray
-    Write-Host '  [ C] Custom MCC / MNC / ISO' -ForegroundColor White
-    Write-Host '  [ 0] Cancel' -ForegroundColor Yellow
-    $choice = (Read-Host 'Select SIM country').Trim()
-    if ($choice -eq '0') { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    Write-Host (T '  [ F] Filter presets') -ForegroundColor DarkGray
+    Write-Host (T '  [ C] Custom MCC / MNC / ISO') -ForegroundColor White
+    Write-Host (T '  [ 0] Cancel') -ForegroundColor Yellow
+    $choice = (Read-Host (T 'Select SIM country')).Trim()
+    if ($choice -eq '0') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
 
     # Handle filter
     if ($choice -eq 'f' -or $choice -eq 'F') {
-        $query = (Read-Host 'Filter (name, CC, MCC, or region)').Trim()
-        if (-not $query) { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+        $query = (Read-Host (T 'Filter (name, CC, MCC, or region)')).Trim()
+        if (-not $query) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
         $query = $query.ToLower()
         $regionNames = @{ 'NA'='north america'; 'EU'='europe'; 'EA'='east asia'; 'SEA'='southeast asia'; 'SA'='south asia'; 'ME'='middle east'; 'AF'='africa'; 'LA'='latin america'; 'OC'='oceania' }
         $filtered = @()
@@ -17214,22 +17256,22 @@ function Set-SimOperator {
             Write-Host ("  [{0,2}] {1,-4} {2,-22} {3}/{4}  [{5}]" -f $f.Num, $p.CC.ToUpper(), $p.Name, $p.MCC, $p.MNC, $p.Lang) -ForegroundColor White
         }
         Write-Host ''
-        $choice = (Read-Host 'Select SIM number').Trim()
-        if ($choice -eq '0') { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+        $choice = (Read-Host (T 'Select SIM number')).Trim()
+        if ($choice -eq '0') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     }
-    if ($choice -eq '0') { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    if ($choice -eq '0') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     $sel = $null
     if ($choice -eq 'c' -or $choice -eq 'C') {
-        $mcc = Read-Host 'MCC (3 digits, e.g. 250)'
-        $mnc = Read-Host 'MNC (2-3 digits, e.g. 01)'
-        $cc  = Read-Host 'ISO country (2 letters, e.g. ru)'
-        $name= Read-Host 'Operator name (e.g. MTS RU)'
-        if (-not $mcc -or -not $mnc -or -not $cc) { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+        $mcc = Read-Host (T 'MCC (3 digits, e.g. 250)')
+        $mnc = Read-Host (T 'MNC (2-3 digits, e.g. 01)')
+        $cc  = Read-Host (T 'ISO country (2 letters, e.g. ru)')
+        $name= Read-Host (T 'Operator name (e.g. MTS RU)')
+        if (-not $mcc -or -not $mnc -or -not $cc) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
         $sel = @{ MCC=$mcc.Trim(); MNC=$mnc.Trim(); CC=$cc.Trim().ToLower(); Name=if ($name) { $name.Trim() } else { "Operator $($mcc.Trim())$($mnc.Trim())" } }
     } elseif ($choice -match '^\d+$' -and [int]$choice -ge 1 -and [int]$choice -le $presets.Count) {
         $sel = $presets[[int]$choice - 1]
     } else {
-        Write-Host 'Invalid option!' -ForegroundColor Red; return
+        Write-Host (T 'Invalid option!') -ForegroundColor Red; return
     }
 
     $numeric = "$($sel.MCC)$($sel.MNC)"
@@ -17238,25 +17280,25 @@ function Set-SimOperator {
     # Escape shell-special characters for Android sh (e.g. AT&T -> AT\&T)
     $alphaShell = ConvertTo-ShellSafe $alpha
     Write-Host ''
-    Write-Host '  ┌─────────────────────────────────────────┐' -ForegroundColor Cyan
-    Write-Host '  │  SIM CHANGE SUMMARY                     │' -ForegroundColor Cyan
-    Write-Host '  ├─────────────────────────────────────────┤' -ForegroundColor Cyan
+    Write-Host (T '  ┌─────────────────────────────────────────┐') -ForegroundColor Cyan
+    Write-Host (T '  │  SIM CHANGE SUMMARY                     │') -ForegroundColor Cyan
+    Write-Host (T '  ├─────────────────────────────────────────┤') -ForegroundColor Cyan
     Write-Host ((T '  │  Operator:  {0}') -f $alpha) -ForegroundColor White
     Write-Host ((T '  │  MCC/MNC:   {0}/{1} ({2})') -f $sel.MCC, $sel.MNC, $numeric) -ForegroundColor White
     Write-Host ((T '  │  Country:   {0}') -f $cc.ToUpper()) -ForegroundColor White
     Write-Host ((T '  │  Instance:  {0}') -f $index) -ForegroundColor White
-    Write-Host '  ├─────────────────────────────────────────┤' -ForegroundColor Cyan
-    Write-Host '  │  Sets: gsm.sim.operator.*, gsm.operator.*' -ForegroundColor DarkGray
-    Write-Host '  │        persist.mumu.mccmnc, settings global' -ForegroundColor DarkGray
-    Write-Host '  │  Saves: sim-config.json (auto-apply)' -ForegroundColor DarkGray
-    Write-Host '  └─────────────────────────────────────────┘' -ForegroundColor Cyan
-    $confirm = (Read-Host '  Apply? (Y/n)').Trim()
-    if ($confirm -eq 'n' -or $confirm -eq 'N') { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    Write-Host (T '  ├─────────────────────────────────────────┤') -ForegroundColor Cyan
+    Write-Host (T '  │  Sets: gsm.sim.operator.*, gsm.operator.*') -ForegroundColor DarkGray
+    Write-Host (T '  │        persist.mumu.mccmnc, settings global') -ForegroundColor DarkGray
+    Write-Host (T '  │  Saves: sim-config.json (auto-apply)') -ForegroundColor DarkGray
+    Write-Host (T '  └─────────────────────────────────────────┘') -ForegroundColor Cyan
+    $confirm = (Read-Host (T '  Apply? (Y/n)')).Trim()
+    if ($confirm -eq 'n' -or $confirm -eq 'N') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     Write-Host ''
     # Wait for ADB to be online
     if (-not (Wait-ADBOnline -Index $index -MaxWait 30)) {
-        Write-Host '  ADB offline — cannot set SIM properties.' -ForegroundColor Red
-        Write-Host '  Config saved. Re-run [SIM] or restart to apply.' -ForegroundColor Yellow
+        Write-Host (T '  ADB offline — cannot set SIM properties.') -ForegroundColor Red
+        Write-Host (T '  Config saved. Re-run [SIM] or restart to apply.') -ForegroundColor Yellow
         return
     }
     Write-Host ((T 'Setting SIM to {0} ({1}, {2})...') -f $alpha, $numeric, $cc) -ForegroundColor Cyan
@@ -17304,16 +17346,16 @@ function Set-SimOperator {
         $newNum  = if ($props2 -match '\[gsm\.sim\.operator\.numeric\]:\s*\[(.*?)\]') { $Matches[1] } else { '' }
         $newMum  = if ($props2 -match '\[persist\.mumu\.mccmnc\]:\s*\[(.*?)\]') { $Matches[1] } else { '' }
         Write-Host ''
-        Write-Host 'Verification:' -ForegroundColor DarkGray
+        Write-Host (T 'Verification:') -ForegroundColor DarkGray
         Write-Host ((T '  gsm.sim.operator.numeric = {0}') -f $(if ($newNum) { $newNum } else { '(empty)' })) -ForegroundColor $(if ($newNum -eq $numeric) { 'Green' } else { 'Yellow' })
         Write-Host ((T '  persist.mumu.mccmnc      = {0}') -f $(if ($newMum) { $newMum } else { '(empty)' })) -ForegroundColor $(if ($newMum -eq $numeric) { 'Green' } else { 'Yellow' })
 
         if ($newNum -ne $numeric -and $newMum -ne $numeric) {
             Write-Host ''
-            Write-Host 'WARNING: gsm.sim.operator.numeric did not update via setprop.' -ForegroundColor Yellow
-            Write-Host '  MuMu may override shell props from its virtual modem config.' -ForegroundColor Yellow
-            Write-Host '  This is normal — MuMu reads SIM from its own config file.' -ForegroundColor Yellow
-            Write-Host '  If feed does not change, a full emulator restart may be needed.' -ForegroundColor Yellow
+            Write-Host (T 'WARNING: gsm.sim.operator.numeric did not update via setprop.') -ForegroundColor Yellow
+            Write-Host (T '  MuMu may override shell props from its virtual modem config.') -ForegroundColor Yellow
+            Write-Host (T '  This is normal — MuMu reads SIM from its own config file.') -ForegroundColor Yellow
+            Write-Host (T '  If feed does not change, a full emulator restart may be needed.') -ForegroundColor Yellow
         }
 
         Write-Host ''
@@ -17325,29 +17367,29 @@ function Set-SimOperator {
         Save-SimConfig $cfg
         Write-Host ((T '  Saved for auto-apply on next boot (instance {0}).') -f $index) -ForegroundColor DarkGreen
         Write-Host ''
-        Write-Host '  ┌────────────────────────────────────────┐' -ForegroundColor Yellow
-        Write-Host '  │  WHAT THIS SPOOF COVERS:' -ForegroundColor Yellow
-        Write-Host '  │  ✔ gsm.sim.operator.* (getprop)' -ForegroundColor Green
-        Write-Host '  │  ✔ persist.mumu.mccmnc' -ForegroundColor Green
-        Write-Host '  │  ✔ settings global operator_*' -ForegroundColor Green
-        Write-Host '  │  ✔ debug.tracing.mcc/mnc (emulator internal)' -ForegroundColor Green
-        Write-Host '  │  Apps that read these props (TikTok, etc.) see spoofed values' -ForegroundColor DarkGray
-        Write-Host '  │' -ForegroundColor Yellow
-        Write-Host '  │  WHAT THIS SPOOF DOES NOT COVER:' -ForegroundColor Yellow
-        Write-Host '  │  ✘  Android Settings → SIM cards (reads telephony registry)' -ForegroundColor Red
-        Write-Host '  │  ✘  networkCountryIso (built from virtual modem)' -ForegroundColor Red
-        Write-Host '  │  ✘  SubscriptionInfo (telephony framework)' -ForegroundColor Red
-        Write-Host '  │  ✘  dumpsys telephony.registry (rRplmn, mMnc)' -ForegroundColor Red
-        Write-Host '  │  The modem layer constructs its own state — not editable via setprop.' -ForegroundColor DarkGray
-        Write-Host '  └────────────────────────────────────────┘' -ForegroundColor Yellow
+        Write-Host (T '  ┌────────────────────────────────────────┐') -ForegroundColor Yellow
+        Write-Host (T '  │  WHAT THIS SPOOF COVERS:') -ForegroundColor Yellow
+        Write-Host (T '  │  ✔ gsm.sim.operator.* (getprop)') -ForegroundColor Green
+        Write-Host (T '  │  ✔ persist.mumu.mccmnc') -ForegroundColor Green
+        Write-Host (T '  │  ✔ settings global operator_*') -ForegroundColor Green
+        Write-Host (T '  │  ✔ debug.tracing.mcc/mnc (emulator internal)') -ForegroundColor Green
+        Write-Host (T '  │  Apps that read these props (TikTok, etc.) see spoofed values') -ForegroundColor DarkGray
+        Write-Host (T '  │') -ForegroundColor Yellow
+        Write-Host (T '  │  WHAT THIS SPOOF DOES NOT COVER:') -ForegroundColor Yellow
+        Write-Host (T '  │  ✘  Android Settings → SIM cards (reads telephony registry)') -ForegroundColor Red
+        Write-Host (T '  │  ✘  networkCountryIso (built from virtual modem)') -ForegroundColor Red
+        Write-Host (T '  │  ✘  SubscriptionInfo (telephony framework)') -ForegroundColor Red
+        Write-Host (T '  │  ✘  dumpsys telephony.registry (rRplmn, mMnc)') -ForegroundColor Red
+        Write-Host (T '  │  The modem layer constructs its own state — not editable via setprop.') -ForegroundColor DarkGray
+        Write-Host (T '  └────────────────────────────────────────┘') -ForegroundColor Yellow
         Write-Host ''
-        Write-Host 'To apply in TikTok:' -ForegroundColor Cyan
-        Write-Host '  1. Clear TikTok cache:  [ADB] -> shell pm clear com.zhiliaoapp.musically' -ForegroundColor White
-        Write-Host '  2. Force-stop TikTok:    [ADB] -> shell am force-stop com.zhiliaoapp.musically' -ForegroundColor White
-        Write-Host '  3. Restart TikTok' -ForegroundColor White
+        Write-Host (T 'To apply in TikTok:') -ForegroundColor Cyan
+        Write-Host (T '  1. Clear TikTok cache:  [ADB] -> shell pm clear com.zhiliaoapp.musically') -ForegroundColor White
+        Write-Host (T '  2. Force-stop TikTok:    [ADB] -> shell am force-stop com.zhiliaoapp.musically') -ForegroundColor White
+        Write-Host (T '  3. Restart TikTok') -ForegroundColor White
         Write-Host ''
-        Write-Host 'If feed still shows old region after clearing cache:' -ForegroundColor Yellow
-        Write-Host '  Full restart: [R] -> restart emulator, then re-apply [SIM]' -ForegroundColor White
+        Write-Host (T 'If feed still shows old region after clearing cache:') -ForegroundColor Yellow
+        Write-Host (T '  Full restart: [R] -> restart emulator, then re-apply [SIM]') -ForegroundColor White
     } catch {
         Write-Host ((T 'Failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
     }
