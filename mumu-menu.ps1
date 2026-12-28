@@ -1256,6 +1256,8 @@ $script:MenuRuPairs = @(
     @('No GitFlic tokens stored.', 'Токены GitFlic не сохранены.')
     @('No GitLab tokens stored.', 'Токены GitLab не сохранены.')
     @('No tokens stored.', 'Токены не сохранены.')
+    @('  [{0}] {1}  {2} MB  {3}{4}', '  [{0}] {1}  {2} МБ  {3}{4}')
+    @('Select backup to restore (number)', 'Выберите резервную копию для восстановления (номер)')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -1663,7 +1665,7 @@ function Restore-SpoofState {
                 $e = $entries[$i]
                 Write-Host ("  [{0}] {1}  ({2})" -f ($i + 1), $e.Name, $e.LastWriteTime) -ForegroundColor White
             }
-            $sel = Read-Host 'Select backup to restore (number)'
+            $sel = Read-Host (T 'Select backup to restore (number)')
             if (-not ($sel -match '^\d+$' -and [int]$sel -ge 1 -and [int]$sel -le $entries.Count)) {
                 if (-not $Quiet) { Write-Host (T 'Invalid selection.') -ForegroundColor Red }
                 return $null
@@ -1677,7 +1679,7 @@ function Restore-SpoofState {
     if (-not $Quiet -and -not $Force) {
         $ans = Read-Host "Restore spoof state from $($chosen.Name)? (y/N)"
         if ($ans -ne 'y' -and $ans -ne 'Y') {
-            if (-not $Quiet) { Write-Host 'Cancelled.' -ForegroundColor Yellow }
+            if (-not $Quiet) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow }
             return $null
         }
     }
@@ -7816,8 +7818,8 @@ function Invoke-AutoRollbackOnIntegrityFailure {
 if ($Rollback) {
     # Non-interactive rollback to the newest backup snapshot, no prompts.
     $ok = Invoke-RollbackLatest -InstallDir $ScriptDir
-    if ($ok) { Write-Host 'Rollback complete. Restart the menu to run the restored version.' -ForegroundColor Green; exit 0 }
-    Write-Host 'Rollback failed - no usable backup found or restore error.' -ForegroundColor Red
+    if ($ok) { Write-Host (T 'Rollback complete. Restart the menu to run the restored version.') -ForegroundColor Green; exit 0 }
+    Write-Host (T 'Rollback failed - no usable backup found or restore error.') -ForegroundColor Red
     exit 1
 }
 
