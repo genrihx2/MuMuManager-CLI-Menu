@@ -44,17 +44,26 @@ Describe 'mumu-menu.ps1 language layer' {
     It 'Get-MenuLanguage reads en from the UI settings file' {
         $f = Join-Path $script:tempRoot 'en.json'
         [IO.File]::WriteAllText($f, '{"Language":"en"}')
-        Get-MenuLanguage -SettingsPath $f | Should -Be 'en'
+        Get-MenuLanguage -SettingsPath $f -SystemLocale 'ru-RU' | Should -Be 'en'
     }
 
-    It 'Get-MenuLanguage returns ru for ru, a missing file and broken JSON' {
+    It 'Get-MenuLanguage returns ru for ru, a missing file and broken JSON with a Russian locale' {
         $f = Join-Path $script:tempRoot 'ru.json'
         [IO.File]::WriteAllText($f, '{"Language":"ru"}')
-        Get-MenuLanguage -SettingsPath $f | Should -Be 'ru'
-        Get-MenuLanguage -SettingsPath (Join-Path $script:tempRoot 'missing.json') | Should -Be 'ru'
+        Get-MenuLanguage -SettingsPath $f -SystemLocale 'en-US' | Should -Be 'ru'
+        Get-MenuLanguage -SettingsPath (Join-Path $script:tempRoot 'missing.json') -SystemLocale 'ru-RU' | Should -Be 'ru'
         $bad = Join-Path $script:tempRoot 'bad.json'
         [IO.File]::WriteAllText($bad, '{not json')
-        Get-MenuLanguage -SettingsPath $bad | Should -Be 'ru'
+        Get-MenuLanguage -SettingsPath $bad -SystemLocale 'ru-RU' | Should -Be 'ru'
+    }
+
+    It 'Get-MenuLanguage follows the Windows locale when settings are absent' {
+        $missing = Join-Path $script:tempRoot 'no-settings.json'
+        Get-MenuLanguage -SettingsPath $missing -SystemLocale 'ru-RU' | Should -Be 'ru'
+        Get-MenuLanguage -SettingsPath $missing -SystemLocale 'ru' | Should -Be 'ru'
+        Get-MenuLanguage -SettingsPath $missing -SystemLocale 'en-US' | Should -Be 'en'
+        Get-MenuLanguage -SettingsPath $missing -SystemLocale 'de-DE' | Should -Be 'en'
+        Get-MenuLanguage -SettingsPath $missing -SystemLocale '' | Should -BeIn @('ru', 'en')
     }
 
     It 'T translates in Russian mode and passes English and unknown text through' {

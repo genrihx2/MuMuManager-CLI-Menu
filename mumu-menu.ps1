@@ -1820,15 +1820,27 @@ for ($i = 0; $i + 1 -lt $script:MenuRuPairs.Count; $i += 2) {
 
 $script:MenuLang = 'ru'
 function Get-MenuLanguage {
-    # 'en' only when the window settings say so; Russian is the default.
-    param([string]$SettingsPath)
+    # Language is 'en' when the window settings say so, 'ru' when they say so,
+    # and otherwise follows the Windows display language: Russian locale -> 'ru',
+    # anything else -> 'en'. SystemLocale overrides the detected locale (tests).
+    param(
+        [string]$SettingsPath,
+        [string]$SystemLocale
+    )
     if (-not $SettingsPath) { $SettingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json' }
-    $lang = 'ru'
+    $lang = $null
     if (Test-Path -LiteralPath $SettingsPath -PathType Leaf) {
         try {
             $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ([string]$uiSettings.Language -eq 'en') { $lang = 'en' }
+            $uiLang = [string]$uiSettings.Language
+            if ($uiLang -eq 'en' -or $uiLang -eq 'ru') { $lang = $uiLang }
         } catch { Write-Debug "menu language read failed: $($_.Exception.Message)" }
+    }
+    if (-not $lang) {
+        if (-not $SystemLocale) {
+            try { $SystemLocale = [System.Globalization.CultureInfo]::CurrentUICulture.Name } catch { $SystemLocale = '' }
+        }
+        if ($SystemLocale -like 'ru*') { $lang = 'ru' } else { $lang = 'en' }
     }
     return $lang
 }
