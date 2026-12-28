@@ -1019,6 +1019,79 @@ $script:MenuRuPairs = @(
     @('(empty)', '(пусто)')
     @('(default)', '(по умолчанию)')
     @('   [ C] Custom brand / model', '   [ C] Своя марка / модель')
+    @('  Instance status (read-only)', '  Статус инстансов (только чтение)')
+    @('  No instances configured.', '  Инстансы не настроены.')
+    @('No running emulators found.', 'Запущенные эмуляторы не найдены.')
+    @('Show all windows:', 'Показать все окна:')
+    @('Showing every emulator window...', 'Показываю все окна эмулятора...')
+    @('Windows shown.', 'Окна показаны.')
+    @('every running instance', 'все запущенные инстансы')
+    @('not running', 'не запущен')
+    @('  MuMu Manager window opened.', '  Окно MuMu Manager открыто.')
+    @('  Create one now? (y/N)', '  Создать сейчас? (y/N)')
+    @('  Enable it now? (Y/n)', '  Включить сейчас? (Y/n)')
+    @('  Environment name (Enter = VirtualEnv)', '  Имя среды (Enter = VirtualEnv)')
+    @('  Type YES to confirm removal', '  Введите YES для подтверждения удаления')
+    @('  [1] Enable (start user)   [2] Disable (stop user)', '  [1] Включить (запустить user)   [2] Выключить (остановить user)')
+    @('  [3] Remove (delete user and ALL its data)', '  [3] Удалить (удалить user и ВСЕ его данные)')
+    @('ENABLED (running)', 'ВКЛЮЧЕНО (запущено)')
+    @('Select (0/1/2/3)', 'Выберите (0/1/2/3)')
+    @('disabled (stopped, data kept)', 'отключено (остановлено, данные сохранены)')
+    @('  ADB not ready — cannot check properties.', '  ADB не готов — не удалось проверить свойства.')
+    @('  No properties returned.', '  Свойства не возвращены.')
+    @('  │  SIM STATUS SUMMARY                    │', '  │  СВОДКА СТАТУСА SIM                    │')
+    @('(not set)', '(не задано)')
+    @('Device Identity', 'Идентификатор устройства')
+    @('Emulator Internal', 'Внутренние эмулятора')
+    @('Network Operator (gsm.operator.*)', 'Оператор сети (gsm.operator.*)')
+    @('SIM Operator (gsm.sim.*)', 'Оператор SIM (gsm.sim.*)')
+    @('Select instance to check', 'Выберите инстанс для проверки')
+    @('Settings Global', 'Глобальные настройки')
+    @('  (none — use [SIM] to set a SIM operator first)', '  (нет — сначала задайте оператора SIM через [SIM])')
+    @('  ADB not ready — cannot verify.', '  ADB не готов — не удалось проверить.')
+    @('  AUTO-APPLY SIM CONFIG', '  АВТО-ПРИМЕНЕНИЕ КОНФИГА SIM')
+    @('  IDX  State          Operator              MCC/MNC   CC', '  IDX  Состояние     Оператор              MCC/MNC   CC')
+    @('  Re-apply with [A] or restart the emulator.', '  Повторно примените через [A] или перезапустите эмулятор.')
+    @('  [0]  Back', '  [0]  Назад')
+    @('  [A]  Apply saved config to a running instance', '  [A]  Применить сохранённый конфиг к запущенному инстансу')
+    @('  [DX] Delete SIM config for a specific instance', '  [DX] Удалить конфиг SIM для конкретного инстанса')
+    @('  [D]  Delete all saved SIM configs', '  [D]  Удалить все сохранённые конфиги SIM')
+    @('  [E]  Edit config (change operator for an instance)', '  [E]  Редактировать конфиг (сменить оператора инстанса)')
+    @('  [V]  Verify current props match saved config', '  [V]  Проверить совпадение текущих свойств с конфигом')
+    @('Instance index to apply to', 'Индекс инстанса для применения')
+    @('Instance index to clear', 'Индекс инстанса для очистки')
+    @('Instance index to edit', 'Индекс инстанса для редактирования')
+    @('Instance index to verify', 'Индекс инстанса для проверки')
+    @('not configured', 'не настроено')
+    @('rate limit', 'лимит запросов')
+    @('  Stdin is redirected - rendering a single frame.', '  Ввод перенаправлен — вывод одного кадра.')
+    @('  No MuMu processes are running right now.', '  Процессы MuMu сейчас не запущены.')
+    @('  Launch the emulator via [2] or [B], then reopen [RM].', '  Запустите эмулятор через [2] или [B], затем снова откройте [RM].')
+    @('  Press any key to redraw...', '  Нажмите любую клавишу для перерисовки...')
+    @('  Export format [1] md [2] csv [3] json (Enter = 1)', '  Формат экспорта [1] md [2] csv [3] json (Enter = 1)')
+    @('  Keys: [S]ort  [+]/[-] interval  [P]ause  [R]eset stats  [E]xport  [Q]uit', '  Клавиши: [S] сортировка  [+]/[-] интервал  [P] пауза  [R] сброс статистики  [E] экспорт  [Q] выход')
+    @('   PAUSED [P] to resume', '   ПАУЗА [P] для продолжения')
+    @('measuring... (next frame)', 'измерение... (следующий кадр)')
+    @('  MuMu resource monitor   sort: {0}   refresh: {1}s{2}', '  Монитор ресурсов MuMu   сортировка: {0}   обновление: {1} с{2}')
+    @('  CPU total {0}   peak {1}   history: {2}', '  CPU всего {0}   пик {1}   история: {2}')
+    @('  Processes: {0}   RAM: {1} MB (private {2} MB)', '  Процессы: {0}   RAM: {1} МБ (приватная {2} МБ)')
+    @('Resource monitor stopped ({0} frame(s) rendered).', 'Монитор ресурсов остановлен (отрисовано кадров: {0}).')
+    @('    [0] Cancel', '    [0] Отмена')
+    @('    [A] API key     (key- from console.archil.com/api-keys)', '    [A] API-ключ     (key- с console.archil.com/api-keys)')
+    @('    [M] Mount token (adt_..., one-time, one disk)', '    [M] Токен монтирования (adt_..., одноразовый, один диск)')
+    @('  Which token to update:', '  Какой токен обновить:')
+    @('GitFlic API token', 'Токен API GitFlic')
+    @('GitFlic deploy token', 'Деплой-токен GitFlic')
+    @('Personal, project or group access token with api/read_api scope from GitLab User Settings -> Access tokens. Also used for git clone and updates.', 'Персональный, проектный или групповой токен с правами api/read_api из GitLab User Settings -> Access tokens. Также используется для git clone и обновлений.')
+    @('Project deploy token (project settings -> Deploy Tokens) with REPOSITORY_WRITE scope. Username for git = alias of the token creator.', 'Деплой-токен проекта (настройки проекта -> Deploy Tokens) с правами REPOSITORY_WRITE. Имя пользователя для git = псевдоним создателя токена.')
+    @('Select token type', 'Выберите тип токена')
+    @('Token format is invalid for this type!', 'Неверный формат токена для этого типа!')
+    @('Token is invalid or expired!', 'Токен недействителен или истёк!')
+    @('Token removed! Public repo access works without a token.', 'Токен удалён! Публичный доступ к репозиторию работает без токена.')
+    @('    [A] API token        (REST API)', '    [A] API-токен        (REST API)')
+    @('    [P] Deploy token     (project token, REPOSITORY_WRITE)', '    [P] Деплой-токен     (токен проекта, REPOSITORY_WRITE)')
+    @('GitLab access token', 'Токен доступа GitLab')
+    @('Personal access token from your GitFlic profile settings on gitflic.ru. REST API only - HTTPS git push needs a deploy-token or an SSH key.', 'Персональный токен доступа из настроек профиля GitFlic на gitflic.ru. Только REST API - для HTTPS git push нужен deploy-токен или SSH-ключ.')
 )
 foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
 
@@ -18104,7 +18177,7 @@ function Show-ResourceMonitor {
             try { Clear-Host } catch { Write-Debug "Clear-Host unavailable: $($_.Exception.Message)" }
 
             $bar = '=' * 62
-            $totalCpuTxt = 'measuring... (next frame)'
+            $totalCpuTxt = T 'measuring... (next frame)'
             if ($null -ne $snap.TotalCpuPct) { $totalCpuTxt = ('{0}%' -f $snap.TotalCpuPct) }
             $sortTxt = switch ($sortMode) { 'cpu' { 'CPU %' } 'ram' { 'RAM' } default { 'PID' } }
             # Sparkline: one char per measured tick, '#' scaled to 0-100%.
@@ -18117,11 +18190,11 @@ function Show-ResourceMonitor {
             }
             $sparkTxt = if ($sparkChars.Count) { $sparkChars -join ' ' } else { '(measuring)' }
             $peakTotalTxt = if ($null -ne $stats.PeakTotal) { '{0}%' -f $stats.PeakTotal } else { '-' }
-            $pausedTxt = if ($paused) { '   PAUSED [P] to resume' } else { '' }
+            $pausedTxt = if ($paused) { T '   PAUSED [P] to resume' } else { '' }
             Write-Host $bar -ForegroundColor Cyan
-            Write-Host ('  MuMu resource monitor   sort: {0}   refresh: {1}s{2}' -f $sortTxt, $IntervalSeconds, $pausedTxt) -ForegroundColor Cyan
-            Write-Host ('  CPU total {0}   peak {1}   history: {2}' -f $totalCpuTxt, $peakTotalTxt, $sparkTxt) -ForegroundColor White
-            Write-Host ('  Processes: {0}   RAM: {1} MB (private {2} MB)' -f $snap.ProcessCount, $snap.TotalRamMB, $snap.TotalPrivMB) -ForegroundColor White
+            Write-Host ((T '  MuMu resource monitor   sort: {0}   refresh: {1}s{2}') -f $sortTxt, $IntervalSeconds, $pausedTxt) -ForegroundColor Cyan
+            Write-Host ((T '  CPU total {0}   peak {1}   history: {2}') -f $totalCpuTxt, $peakTotalTxt, $sparkTxt) -ForegroundColor White
+            Write-Host ((T '  Processes: {0}   RAM: {1} MB (private {2} MB)') -f $snap.ProcessCount, $snap.TotalRamMB, $snap.TotalPrivMB) -ForegroundColor White
             Write-Host $bar -ForegroundColor Cyan
 
             if ($snap.ProcessCount -eq 0) {
@@ -18199,7 +18272,7 @@ function Show-ResourceMonitor {
         }
     } finally {
         Write-Host ''
-        Write-Host ('Resource monitor stopped ({0} frame(s) rendered).' -f $frames) -ForegroundColor Cyan
+        Write-Host ((T 'Resource monitor stopped ({0} frame(s) rendered).') -f $frames) -ForegroundColor Cyan
     }
 }
 
