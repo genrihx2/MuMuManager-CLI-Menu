@@ -4320,9 +4320,11 @@ function Save-SettingValue {
     # otherwise the card is set in MuMuManager but "Режим сетевого моста"
     # still shows as off in MuMu's UI.
     if ($ok -and $Key -eq 'net_bridge_card') { Sync-BridgeCardToCustomerConfig -Card $Value; Sync-BridgeModeToCustomerConfig -Enabled $true }
-    # A resolution change rewrites width/height/DPI, so only then is the
-    # section rebuilt; anything else would just cost another round trip.
-    if ($ok -and $Key -eq 'resolution_mode' -and $script:SettingsRefresh) { & $script:SettingsRefresh }
+    # A resolution change rewrites width/height/DPI, and switching the bridge
+    # IP mode flips the address rows between editable fields and the
+    # automatic-mode text, so only then is the section rebuilt; anything else
+    # would just cost another round trip.
+    if ($ok -and ($Key -eq 'resolution_mode' -or $Key -eq 'net_bridge_ip_mode') -and $script:SettingsRefresh) { & $script:SettingsRefresh }
 }
 
 function Set-SettingsStatus {
@@ -4460,6 +4462,33 @@ function New-SettingText {
             param($source, $e)
             if ($e.Key -eq [System.Windows.Input.Key]::Enter) { $tb.MoveFocus([System.Windows.Input.FocusNavigationDirection]::Next) }
         }.GetNewClosure())
+    return $tb
+}
+
+# MuMu's own device screen shows these rows as "Автоматическое получение"
+# while the bridge uses DHCP. Mirror that: in DHCP mode the address rows are
+# read-only text, so an empty input is no longer mistaken for a missing IP
+# and saved back as a blank value. Switching "Режим IP" to Вручную (static)
+# rebuilds the section and makes the fields editable.
+function Test-BridgeIpAddressRow {
+    param([string]$Key)
+    return (@('net_bridge_ip_addr', 'net_bridge_gateway', 'net_bridge_dns1', 'net_bridge_dns2', 'net_bridge_subnet_mask') -contains $Key)
+}
+
+function Test-BridgeIpAutomatic {
+    param($Map)
+    return ([string]$Map['net_bridge_ip_mode'] -eq 'dhcp')
+}
+
+function New-SettingReadOnlyText {
+    param([string]$Key, [string]$Text, $Win)
+    $tb = New-Object System.Windows.Controls.TextBlock
+    $tb.Text = $Text
+    $tb.Foreground = (Get-Brush '#B8BCC8')
+    $tb.FontSize = 13
+    $tb.VerticalAlignment = 'Center'
+    $tb.MinWidth = 210
+    $tb.SetValue([System.Windows.Automation.AutomationProperties]::AutomationIdProperty, $Key)
     return $tb
 }
 
@@ -4966,12 +4995,16 @@ function Show-SettingsWindow {
             $card.FindName('Desc').Text = ("{0}  ·  {1}" -f $row.D, $row.K)
             $options = $row.Options
             if ($row.K -eq 'net_bridge_card') { $options = @(Get-NetworkCardOptions -Map $mapNow) }
-            $control = switch ($row.Type) {
-                'bool' { New-SettingSwitch -Key $row.K -Value $value -Win $win }
-                'choice' { New-SettingChoice -Key $row.K -Value $value -Options $options -Win $win }
-                'preset' { New-SettingPreset -Options $row.Options -Win $win -Current $mapNow }
-                'disk' { New-SettingDisk -Key $row.K -Label $row.Label -Win $win -Disk $disk }
-                default { New-SettingText -Key $row.K -Value $value -Win $win }
+            if ((Test-BridgeIpAddressRow -Key $row.K) -and (Test-BridgeIpAutomatic -Map $mapNow)) {
+                $control = New-SettingReadOnlyText -Key $row.K -Text 'Автоматическое получение' -Win $win
+            } else {
+                $control = switch ($row.Type) {
+                    'bool' { New-SettingSwitch -Key $row.K -Value $value -Win $win }
+                    'choice' { New-SettingChoice -Key $row.K -Value $value -Options $options -Win $win }
+                    'preset' { New-SettingPreset -Options $row.Options -Win $win -Current $mapNow }
+                    'disk' { New-SettingDisk -Key $row.K -Label $row.Label -Win $win -Disk $disk }
+                    default { New-SettingText -Key $row.K -Value $value -Win $win }
+                }
             }
             $card.FindName('Slot').Content = $control
             [void]$panel.Children.Add($card)

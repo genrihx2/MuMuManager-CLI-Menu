@@ -36,7 +36,7 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Restore-CustomerConfigBackup', 'Test-SettingValueMatch', 'Write-UiError')) {
+        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Restore-CustomerConfigBackup', 'Test-SettingValueMatch', 'Test-BridgeIpAddressRow', 'Test-BridgeIpAutomatic', 'Write-UiError')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -333,6 +333,29 @@ if ($args -contains 'setting') {
         $script:SettingsIndex = '2'
         { Restore-CustomerConfigBackup } | Should -Not -Throw
         (Get-Content -LiteralPath $cfgPath -Raw).Trim() | Should -Be '{"customer":{"network_bridge_opened":"true"}}'
+    }
+
+    It 'Test-BridgeIpAutomatic is true only for dhcp mode' {
+        Test-BridgeIpAutomatic -Map @{ 'net_bridge_ip_mode' = 'dhcp' } | Should -BeTrue
+        Test-BridgeIpAutomatic -Map @{ 'net_bridge_ip_mode' = 'static' } | Should -BeFalse
+        Test-BridgeIpAutomatic -Map @{ 'net_bridge_ip_mode' = '' } | Should -BeFalse
+        Test-BridgeIpAutomatic -Map @{} | Should -BeFalse
+    }
+
+    It 'Test-BridgeIpAddressRow covers exactly the five address rows' {
+        foreach ($k in @('net_bridge_ip_addr', 'net_bridge_gateway', 'net_bridge_dns1', 'net_bridge_dns2', 'net_bridge_subnet_mask')) {
+            Test-BridgeIpAddressRow -Key $k | Should -BeTrue
+        }
+        foreach ($k in @('net_bridge.enabled', 'net_bridge_card', 'net_bridge_ip_mode', 'net_bridge_open', 'phone_model')) {
+            Test-BridgeIpAddressRow -Key $k | Should -BeFalse
+        }
+    }
+
+    It 'settings window shows automatic text for address rows in DHCP mode and refreshes on mode change' {
+        $src = Get-Content -LiteralPath $script:uiPath -Raw
+        ($src -match 'New-SettingReadOnlyText -Key \$row\.K -Text ''Автоматическое получение''') | Should -BeTrue
+        ($src -match 'Test-BridgeIpAddressRow -Key \$row\.K\) -and \(Test-BridgeIpAutomatic -Map \$mapNow\)') | Should -BeTrue
+        ($src -match '\$Key -eq ''net_bridge_ip_mode''\) -and \$script:SettingsRefresh') | Should -BeTrue
     }
 
     It 'End-to-end: toggling bridge mode syncs customer_config and Get-SettingsMap (on then off)' {
