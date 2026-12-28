@@ -139,13 +139,13 @@ function Invoke-FixGithubHostsElevated {
         Write-Host 'Pinned api.github.com -> 140.82.121.6'
     } catch {
         Write-Host ("ERROR writing hosts: {0}" -f $_.Exception.Message)
-        $null = Read-Host 'Press Enter to close'
+        $null = Read-Host (L 'PressEnterToClose')
         return
     }
     try { & ipconfig.exe /flushdns | Out-Null; Write-Host 'DNS cache flushed.' } catch { $null = $_ }
     Write-Host ''
     Write-Host 'Done. Re-run the diagnostics to confirm.'
-    $null = Read-Host 'Press Enter to close'
+    $null = Read-Host (L 'PressEnterToClose')
 }
 
 function Invoke-FixEnvironmentElevated {
@@ -219,7 +219,7 @@ function Invoke-FixEnvironmentElevated {
         & shutdown.exe /r /t 10 /c 'Fix runtime environment: restart to apply'
     } else {
         Write-Host 'Restart the PC manually later.'
-        $null = Read-Host 'Press Enter to close'
+        $null = Read-Host (L 'PressEnterToClose')
     }
 }
 
@@ -627,17 +627,17 @@ function Invoke-ComRegisterElevated {
     $regPaths = @(Get-MumuComRegisterPaths)
     if ($regPaths.Count -eq 0) {
         Write-Host 'comregister.cmd was not found in MuMu Hypervisor folders.'
-        $null = Read-Host 'Press Enter to close'
+        $null = Read-Host (L 'PressEnterToClose')
         return
     }
     $failed = Invoke-MumuComRegisterAll -Paths $regPaths
     Write-Host ''
-    if ($failed -gt 0) { Write-Host ("comregister.cmd failed in {0} of {1} folder(s)." -f $failed, $regPaths.Count) }
-    else { Write-Host 'comregister.cmd done for all folders.' }
+    if ($failed -gt 0) { Write-Host ((L 'ComRegisterFailedFolders') -f $failed, $regPaths.Count) }
+    else { Write-Host (L 'ComRegisterDoneAll') }
     Write-Host ''
-    Write-Host 'MuMuPlayer was closed for the registration. Instances may now report error 900 (VBoxC crash on stop) - this is NOT a broken device.'
-    Write-Host 'In the main window, select each affected instance and press "Start again" (Запустить заново).'
-    $null = Read-Host 'Press Enter to close'
+    Write-Host (L 'ComRegisterVboxNote')
+    Write-Host (L 'ComRegisterRestartHint')
+    $null = Read-Host (L 'PressEnterToClose')
 }
 
 if ($ComRegister) {
@@ -653,7 +653,7 @@ if ($ComRegister) {
         Invoke-ComRegisterElevated
     } catch {
         Write-Host ("ERROR: {0}" -f $_.Exception.Message)
-        $null = Read-Host 'Press Enter to close'
+        $null = Read-Host (L 'PressEnterToClose')
     }
     exit 0
 }
@@ -671,7 +671,7 @@ if ($FixEnvironment) {
         Invoke-FixEnvironmentElevated
     } catch {
         Write-Host ("ERROR: {0}" -f $_.Exception.Message)
-        $null = Read-Host 'Press Enter to close'
+        $null = Read-Host (L 'PressEnterToClose')
     }
     exit 0
 }
@@ -689,7 +689,7 @@ if ($FixGithubHosts) {
         Invoke-FixGithubHostsElevated
     } catch {
         Write-Host ("ERROR: {0}" -f $_.Exception.Message)
-        $null = Read-Host 'Press Enter to close'
+        $null = Read-Host (L 'PressEnterToClose')
     }
     exit 0
 }
@@ -1094,7 +1094,13 @@ $script:LangStrings = @{
     DiagFirewallOn = 'Включено (рекомендуется отключить)'
     DiagFirewallOff = 'Отключено'
     DiagJournalHeader = 'Журнал приложения'
+    PressEnterToClose = 'Нажмите Enter для закрытия'
+    ComRegisterFailedFolders = 'comregister.cmd завершился с ошибкой в {0} из {1} папок.'
+    ComRegisterDoneAll = 'comregister.cmd выполнен для всех папок.'
+    ComRegisterVboxNote = 'MuMuPlayer был закрыт для регистрации. Устройства могут выдать ошибку 900 (сбой VBoxC при остановке) — это НЕ сломанное устройство.'
+    ComRegisterRestartHint = 'В главном окне выберите затронутые устройства и нажмите «Запустить заново».'
     LogRaw = '{0}'
+
   }
   en = @{
     Title = 'MuMu Manager'
@@ -1410,7 +1416,13 @@ $script:LangStrings = @{
     DiagFirewallOn = 'Enabled (recommended to disable)'
     DiagFirewallOff = 'Disabled'
     DiagJournalHeader = 'Application journal'
+    PressEnterToClose = 'Press Enter to close'
+    ComRegisterFailedFolders = 'comregister.cmd failed in {0} of {1} folder(s).'
+    ComRegisterDoneAll = 'comregister.cmd done for all folders.'
+    ComRegisterVboxNote = 'MuMuPlayer was closed for the registration. Instances may now report error 900 (VBoxC crash on stop) - this is NOT a broken device.'
+    ComRegisterRestartHint = 'In the main window, select each affected instance and press "Start again".'
     LogRaw = '{0}'
+
   }
 }
 function Write-UiLog {
