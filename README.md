@@ -285,6 +285,10 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.208 (28.12.2026)
+
+- Show a short what-changed summary on the update screen
+
 ### v10.4.207 (28.12.2026)
 
 - Translate console menu screens to Russian and fix update failure messaging tests
@@ -1819,6 +1823,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.208 | 28.12.2026 | Show a short what-changed summary on the update screen |
 | v10.4.207 | 28.12.2026 | Translate console menu screens to Russian and fix update failure messaging tests |
 | v10.4.206 | 27.12.2026 | New: [SI] instance status table and [DOC] MuMu doctor read-only screen |
 | v10.4.205 | 27.12.2026 | Fix: unwrap per-index key in Start-All and Stop-All; refactor to use Get-InstanceState |

@@ -212,6 +212,10 @@
 | v10.1.0 | 2026-10-17 | — |
 | v10.0.0 | 2026-10-14 | — |
 
+## v10.4.208 (2026-12-28)
+
+- Show a short what-changed summary on the update screen
+
 ## v10.4.207 (2026-12-28)
 
 - Translate console menu screens to Russian and fix update failure messaging tests
