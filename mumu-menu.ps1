@@ -1197,6 +1197,8 @@ $script:MenuRuPairs = @(
     @('RAM MB', 'ОЗУ МБ')
     @('RAM d', 'ОЗУ д')
     @('Uptime', 'Время работы')
+    @('  ============================================', '  ============================================')
+    @(' - {0}', ' - {0}')
     @('MuMu', 'MuMu')
     @('PowerShell', 'PowerShell')
     @('.NET', '.NET')
@@ -2202,11 +2204,11 @@ function Show-ArchilTokenMenu {
                 $kind = ''
                 while ($kind -eq '') {
                     Write-Host ''
-                    Write-Host '  Which token to update:' -ForegroundColor Yellow
-                    Write-Host '    [A] API key     (key- from console.archil.com/api-keys)' -ForegroundColor Yellow
-                    Write-Host '    [M] Mount token (adt_..., one-time, one disk)' -ForegroundColor Yellow
-                    Write-Host '    [0] Cancel' -ForegroundColor Yellow
-                    $pick = (Read-Host 'Select token type').Trim().ToLowerInvariant()
+                    Write-Host (T '  Which token to update:') -ForegroundColor Yellow
+                    Write-Host (T '    [A] API key     (key- from console.archil.com/api-keys)') -ForegroundColor Yellow
+                    Write-Host (T '    [M] Mount token (adt_..., one-time, one disk)') -ForegroundColor Yellow
+                    Write-Host (T '    [0] Cancel') -ForegroundColor Yellow
+                    $pick = (Read-Host (T 'Select token type')).Trim().ToLowerInvariant()
                     if ($pick -eq 'a' -or $pick -eq 'api' -or $pick -eq 'api-key') { $kind = 'api-key' }
                     elseif ($pick -eq 'm' -or $pick -eq 'mount' -or $pick -eq 'mount-token' -or $pick -eq 'adt') { $kind = 'mount-token' }
                     elseif ($pick -eq '0') { break }
@@ -2218,7 +2220,7 @@ function Show-ArchilTokenMenu {
                 if ($plain) {
                     $u2 = Test-ArchilTokenValue -Plain $plain -Type $activeType
                     if ($null -ne $u2) { Write-Host "Token format is valid. Live proof: npm run check:archil" -ForegroundColor Green }
-                    else { Write-Host 'Token format is invalid for this type!' -ForegroundColor Red }
+                    else { Write-Host (T 'Token format is invalid for this type!') -ForegroundColor Red }
                 } else { Write-Host "No token stored." -ForegroundColor Yellow }
             }
             '3' {
@@ -2227,7 +2229,7 @@ function Show-ArchilTokenMenu {
                     foreach ($k in @('api-key', 'mount-token')) { if ($store.ContainsKey($k)) { Remove-ArchilToken -Type $k } }
                     $script:ArchilSessionToken = ''
                     $script:ArchilSessionTokenType = ''
-                    Write-Host 'Token removed! Public repo access works without a token.' -ForegroundColor Green
+                    Write-Host (T 'Token removed! Public repo access works without a token.') -ForegroundColor Green
                 }
             }
             's' {
@@ -2501,11 +2503,11 @@ function Show-GitFlicTokenMenu {
                 $kind = ''
                 while ($kind -eq '') {
                     Write-Host ''
-                    Write-Host '  Which token to update:' -ForegroundColor Yellow
-                    Write-Host '    [A] API token        (REST API)' -ForegroundColor Yellow
-                    Write-Host '    [P] Deploy token     (project token, REPOSITORY_WRITE)' -ForegroundColor Yellow
-                    Write-Host '    [0] Cancel' -ForegroundColor Yellow
-                    $pick = (Read-Host 'Select token type').Trim().ToLowerInvariant()
+                    Write-Host (T '  Which token to update:') -ForegroundColor Yellow
+                    Write-Host (T '    [A] API token        (REST API)') -ForegroundColor Yellow
+                    Write-Host (T '    [P] Deploy token     (project token, REPOSITORY_WRITE)') -ForegroundColor Yellow
+                    Write-Host (T '    [0] Cancel') -ForegroundColor Yellow
+                    $pick = (Read-Host (T 'Select token type')).Trim().ToLowerInvariant()
                     if ($pick -eq 'a' -or $pick -eq 'api' -or $pick -eq 'api-token') { $kind = 'api-token' }
                     elseif ($pick -eq 'p' -or $pick -eq 'deploy' -or $pick -eq 'deploy-token') { $kind = 'deploy-token' }
                     elseif ($pick -eq '0') { break }
@@ -2519,7 +2521,7 @@ function Show-GitFlicTokenMenu {
                     if ($u2) {
                         $n2 = $u2.username; if (-not $n2) { $n2 = $u2.login }
                         if ($n2) { Write-Host "Token is valid for user: $n2" -ForegroundColor Green } else { Write-Host "Token is valid." -ForegroundColor Green }
-                    } else { Write-Host 'Token is invalid or expired!' -ForegroundColor Red }
+                    } else { Write-Host (T 'Token is invalid or expired!') -ForegroundColor Red }
                 } else { Write-Host "No token stored." -ForegroundColor Yellow }
             }
             '3' {
@@ -2528,7 +2530,7 @@ function Show-GitFlicTokenMenu {
                     foreach ($k in @('api-token', 'deploy-token')) { if ($store.ContainsKey($k)) { Remove-GitFlicToken -Type $k } }
                     $script:GitFlicSessionToken = ''
                     $script:GitFlicSessionTokenType = ''
-                    Write-Host 'Token removed! Public repo access works without a token.' -ForegroundColor Green
+                    Write-Host (T 'Token removed! Public repo access works without a token.') -ForegroundColor Green
                 }
             }
             's' {
@@ -2784,7 +2786,7 @@ function Show-GitLabTokenMenu {
                     $u2 = Test-GitLabTokenValue -Plain $plain
                     if ($u2) {
                         if ($u2.username) { Write-Host "Token is valid for user: $($u2.username)" -ForegroundColor Green } else { Write-Host "Token is valid." -ForegroundColor Green }
-                    } else { Write-Host 'Token is invalid or expired!' -ForegroundColor Red }
+                    } else { Write-Host (T 'Token is invalid or expired!') -ForegroundColor Red }
                 } else { Write-Host "No token stored." -ForegroundColor Yellow }
             }
             '3' {
@@ -2792,7 +2794,7 @@ function Show-GitLabTokenMenu {
                 else {
                     if ($store.ContainsKey('api-token')) { Remove-GitLabToken -Type 'api-token' }
                     $script:GitLabSessionToken = ''
-                    Write-Host 'Token removed! Public repo access works without a token.' -ForegroundColor Green
+                    Write-Host (T 'Token removed! Public repo access works without a token.') -ForegroundColor Green
                 }
             }
             's' {
@@ -4690,7 +4692,7 @@ function Test-ReleaseZip {
 
 function Show-InstallVerify {
     Write-Host ''
-    Write-Host 'Verifying installation against the current release tag...' -ForegroundColor Cyan
+    Write-Host (T 'Verifying installation against the current release tag...') -ForegroundColor Cyan
     $resolvedTag = ''
     $integrityReport = @()
     try {
@@ -4732,7 +4734,7 @@ function Show-InstallVerify {
     # Release ZIPs are unpacked by hand - this is the 'before unpacking' gate.
     try {
         Write-Host ''
-        $zipAsk = Read-Host '  Verify a downloaded release ZIP? (y/N)'
+        $zipAsk = Read-Host (T '  Verify a downloaded release ZIP? (y/N)')
         if ($zipAsk -eq 'y' -or $zipAsk -eq 'Y') {
             $defaultZip = "MuMuManager-CLI-Menu-$resolvedTag.zip"
             $zipInput = Read-Host ((T '  ZIP path (Enter = .{0})') -f $defaultZip)
@@ -4755,7 +4757,7 @@ function Show-InstallVerify {
                 Write-Host ((T 'ZIP: OK ({0} files, sha256 match) - safe to install') -f $r.EntryNames.Count) -ForegroundColor Green
                 Write-UpdateJournal -EventType 'zip-verify-ok' -From '' -To $zipTag -Detail "sha256 match; $($r.EntryNames.Count) files"
             } else {
-                Write-Host 'ZIP: FAILED - do not install from this archive' -ForegroundColor Red
+                Write-Host (T 'ZIP: FAILED - do not install from this archive') -ForegroundColor Red
                 Write-UpdateJournal -EventType 'zip-verify-fail' -From '' -To $zipTag -Detail ($r.Checks -join '; ')
             }
         }
@@ -4953,22 +4955,22 @@ function Show-UpdatePlan {
     $authNote = if ($GitHubToken) { T 'authenticated (5000 req/hr)' } else { T 'unauthenticated - the check uses a few requests of the 60 req/hr budget' }
 
     Write-Host ''
-    Write-Host '  ============================================' -ForegroundColor Cyan
-    Write-Host '    UPDATE PLAN (dry-run - nothing was replaced)' -ForegroundColor White
-    Write-Host '  ============================================' -ForegroundColor Cyan
+    Write-Host (T '  ============================================') -ForegroundColor Cyan
+    Write-Host (T '    UPDATE PLAN (dry-run - nothing was replaced)') -ForegroundColor White
+    Write-Host (T '  ============================================') -ForegroundColor Cyan
     Write-Host ((T '  Action:    update {0} -> {1}') -f $LocalTag, $Tag) -ForegroundColor Green
     Write-Host ((T '  Target:    {0}') -f $ScriptDir)
     Write-Host ((T '  Files:     {0}') -f ($files -join ', '))
     Write-Host ((T '  Scope:     {0}') -f $scopeNote)
     if ($diskNote) { Write-Host ((T '  Disk:      {0}') -f $diskNote) -ForegroundColor DarkGray }
-    Write-Host '  Sources:   GitHub contents API (fallback: cdn.jsdelivr.net mirror, same pinned SHA); SHA-256 of every downloaded file is verified against that commit content' -ForegroundColor DarkGray
-    Write-Host '  Backup:    existing files would be copied to backup\<timestamp> (last 5 kept)'
+    Write-Host (T '  Sources:   GitHub contents API (fallback: cdn.jsdelivr.net mirror, same pinned SHA); SHA-256 of every downloaded file is verified against that commit content') -ForegroundColor DarkGray
+    Write-Host (T '  Backup:    existing files would be copied to backup\<timestamp> (last 5 kept)')
     Write-Host ((T '  .version:  would be set to {0} (only if every file is replaced and verified)') -f $Tag)
-    Write-Host '  Lock:      a single-flight lock guards the run - parallel updaters wait or refuse'
-    Write-Host '  Journal:   one update-ok / update-fail event is appended to update-journal.log'
+    Write-Host (T '  Lock:      a single-flight lock guards the run - parallel updaters wait or refuse')
+    Write-Host (T '  Journal:   one update-ok / update-fail event is appended to update-journal.log')
     Write-Host ((T '  API:       {0}') -f $authNote) -ForegroundColor DarkGray
-    Write-Host '  ============================================' -ForegroundColor Cyan
-    Write-Host '  Preview only - select [U] Check for updates and confirm (y) to apply.' -ForegroundColor Green
+    Write-Host (T '  ============================================') -ForegroundColor Cyan
+    Write-Host (T '  Preview only - select [U] Check for updates and confirm (y) to apply.') -ForegroundColor Green
 }
 
 function Show-ReleaseList {
@@ -7777,26 +7779,26 @@ if ($CheckIntegrity) {
 
 function Show-RollbackFromBackup {
     Write-Host ''
-    Write-Host '=== Rollback from backup ===' -ForegroundColor Cyan
+    Write-Host (T '=== Rollback from backup ===') -ForegroundColor Cyan
     $backups = @(Get-BackupFolders -InstallDir $ScriptDir)
     if ($backups.Count -eq 0) {
-        Write-Host '  No backup folders found - nothing to roll back to.' -ForegroundColor Yellow
-        Write-Host '  Backups are created automatically before every update (backup\YYYYMMDD_HHMMSS).' -ForegroundColor DarkGray
+        Write-Host (T '  No backup folders found - nothing to roll back to.') -ForegroundColor Yellow
+        Write-Host (T '  Backups are created automatically before every update (backup\YYYYMMDD_HHMMSS).') -ForegroundColor DarkGray
         return
     }
-    Write-Host '  Available backups (newest first):' -ForegroundColor White
+    Write-Host (T '  Available backups (newest first):') -ForegroundColor White
     $i = 1
     foreach ($b in $backups) {
         $note = if ($b.HasMenu) { '' } else { '  (incomplete - no mumu-menu.ps1)' }
         Write-Host ((T '  [{0}] {1}  {2} MB  {3}{4}') -f $i, $b.Name, $b.SizeMB, $b.LastWrite.ToString('yyyy-MM-dd HH:mm'), $note) -ForegroundColor $(if ($b.HasMenu) { 'Yellow' } else { 'DarkGray' })
         $i++
     }
-    Write-Host '  [0] Cancel'
-    $sel = Read-Host 'Select backup to restore'
-    if ($sel -eq '' -or $sel -eq '0' -or $sel -eq 'q') { Write-Host '  Cancelled.' -ForegroundColor DarkGray; return }
+    Write-Host (T '  [0] Cancel')
+    $sel = Read-Host (T 'Select backup to restore')
+    if ($sel -eq '' -or $sel -eq '0' -or $sel -eq 'q') { Write-Host (T '  Cancelled.') -ForegroundColor DarkGray; return }
     $idx = 0
     if (-not [int]::TryParse($sel, [ref]$idx) -or $idx -lt 1 -or $idx -gt $backups.Count) {
-        Write-Host '  Invalid selection.' -ForegroundColor Red; return
+        Write-Host (T '  Invalid selection.') -ForegroundColor Red; return
     }
     $chosen = $backups[$idx - 1]
     $plan = Build-RollbackPlan -BackupDir $chosen.Path -InstallDir $ScriptDir
@@ -7807,17 +7809,17 @@ function Show-RollbackFromBackup {
     if ($plan.MarkerWrite) {
         Write-Host ((T '  Marker will be re-aligned to {0} (the restored content''s own scriptVer).') -f $plan.MarkerTo) -ForegroundColor DarkGray
     } else {
-        Write-Host '  The restored content claims no version - the marker will be left unchanged.' -ForegroundColor DarkGray
+        Write-Host (T '  The restored content claims no version - the marker will be left unchanged.') -ForegroundColor DarkGray
     }
-    Write-Host '  Note: the current (newer) files are not backed up by this operation.' -ForegroundColor Yellow
-    $confirm = Read-Host 'Type ROLLBACK to confirm'
-    if ($confirm -cne 'ROLLBACK') { Write-Host '  Cancelled.' -ForegroundColor DarkGray; return }
+    Write-Host (T '  Note: the current (newer) files are not backed up by this operation.') -ForegroundColor Yellow
+    $confirm = Read-Host (T 'Type ROLLBACK to confirm')
+    if ($confirm -cne 'ROLLBACK') { Write-Host (T '  Cancelled.') -ForegroundColor DarkGray; return }
     if (Invoke-Rollback -BackupDir $chosen.Path -InstallDir $ScriptDir) {
-        Write-Host '  Rollback complete. Restart the menu to run the restored version.' -ForegroundColor Green
-        $vf = Read-Host '  Run [F] verify installation now? (y/N)'
+        Write-Host (T '  Rollback complete. Restart the menu to run the restored version.') -ForegroundColor Green
+        $vf = Read-Host (T '  Run [F] verify installation now? (y/N)')
         if ($vf -eq 'y') { Show-InstallVerify }
     } else {
-        Write-Host '  Rollback FAILED - see the journal for details.' -ForegroundColor Red
+        Write-Host (T '  Rollback FAILED - see the journal for details.') -ForegroundColor Red
     }
 }
 
@@ -8216,7 +8218,7 @@ function Show-MumuDiagnose {
         [string]$ScriptVer = ''
     )
     Write-Host ''
-    Write-Host '=== MuMu Diagnose ===' -ForegroundColor Cyan
+    Write-Host (T '=== MuMu Diagnose ===') -ForegroundColor Cyan
 
     # Platform
     try {
@@ -8250,7 +8252,7 @@ function Show-MumuDiagnose {
 
     # instances and ports
     Write-Host ''
-    Write-Host 'Instances and ports:' -ForegroundColor Cyan
+    Write-Host (T 'Instances and ports:') -ForegroundColor Cyan
     $instances = @{}
     if ($MumuPath -and (Test-Path -LiteralPath $MumuPath -PathType Leaf)) {
         try {
@@ -8272,12 +8274,12 @@ function Show-MumuDiagnose {
             Write-Host ((T '  [{0}] {1} - {2}, adb port {3}') -f $idx, $inst.name, $running, $portStr) -ForegroundColor White
         }
     } else {
-        Write-Host '  (no instances reported)' -ForegroundColor DarkGray
+        Write-Host (T '  (no instances reported)') -ForegroundColor DarkGray
     }
 
     # adb devices
     Write-Host ''
-    Write-Host 'ADB devices:' -ForegroundColor Cyan
+    Write-Host (T 'ADB devices:') -ForegroundColor Cyan
     if ($adbPath) {
         try {
             $devOut = & $adbPath devices 2>&1 | Out-String
@@ -8286,7 +8288,7 @@ function Show-MumuDiagnose {
             Write-Host ((T '  failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
         }
     } else {
-        Write-Host '  adb not found' -ForegroundColor DarkGray
+        Write-Host (T '  adb not found') -ForegroundColor DarkGray
     }
 }
 
@@ -8474,7 +8476,7 @@ function Show-InstallStatus {
     # the persistent ETag cache state.
     param([switch]$Deep)
     Write-Host ''
-    Write-Host '  === Install status ===' -ForegroundColor Cyan
+    Write-Host (T '  === Install status ===') -ForegroundColor Cyan
     Write-Host ((T '  ETag cache:                {0}') -f (Get-EtagCacheFileState -CacheFile $script:EtagCacheFile)) -ForegroundColor DarkGray
     $relTag = $null
     $driftCheck = $null
@@ -8533,11 +8535,11 @@ function Show-InstallStatus {
     if ($st.journal.exists) {
         Write-Host ((T '  Journal:                   {0} event(s), {1} error(s), last at {2}') -f $st.journal.events, $st.journal.errors, $(if ($st.journal.lastAt) { $st.journal.lastAt } else { T 'n/a' })) -ForegroundColor $(if ($st.journal.errors -gt 0) { 'Yellow' } else { 'White' })
     } else {
-        Write-Host '  Journal:                   none yet - no updates performed' -ForegroundColor DarkGray
+        Write-Host (T '  Journal:                   none yet - no updates performed') -ForegroundColor DarkGray
     }
     Write-Host ((T '  install: {0}') -f $MumuPath) -ForegroundColor DarkGray
     if (-not $Deep) {
-        Write-Host '  Press d in the menu for a full drift check (network).' -ForegroundColor DarkGray
+        Write-Host (T '  Press d in the menu for a full drift check (network).') -ForegroundColor DarkGray
     }
 }
 
@@ -14240,7 +14242,7 @@ function Show-Apps {
     if (-not $info.is_process_started) {
         $st = Read-Host (T 'Emulator is not running. Start it now? (Y/n)')
         if ($st -eq 'n' -or $st -eq 'N') { return }
-        Write-Host 'Starting emulator...' -ForegroundColor Cyan
+        Write-Host (T 'Starting emulator...') -ForegroundColor Cyan
         & $MumuPath control -v $index launch 2>&1 | Out-Null
         $tries = 0
         do {
@@ -14249,13 +14251,13 @@ function Show-Apps {
             $s = (& $MumuPath info -v $index 2>$null | ConvertFrom-Json).is_android_started
         } while ($s -ne $true -and $tries -lt 24)
         if ($s -ne $true) {
-            Write-Host 'Emulator did not boot in time. Try again later.' -ForegroundColor Red
+            Write-Host (T 'Emulator did not boot in time. Try again later.') -ForegroundColor Red
             return
         }
         Start-Sleep -Seconds 5
     }
 
-    Write-Host '  Fetching installed apps...' -ForegroundColor Cyan
+    Write-Host (T '  Fetching installed apps...') -ForegroundColor Cyan
     $job = Start-Job -ScriptBlock {
         param($mp, $idx)
         & $mp adb --vmindex $idx --cmd 'shell pm list packages -3' 2>&1
@@ -14266,8 +14268,8 @@ function Show-Apps {
     } else {
         Stop-Job $job
         Remove-Job $job -Force
-        Write-Host 'Timed out (30s) — ADB is slow or emulator is not responding.' -ForegroundColor Red
-        Write-Host 'Try restarting the emulator.' -ForegroundColor Yellow
+        Write-Host (T 'Timed out (30s) — ADB is slow or emulator is not responding.') -ForegroundColor Red
+        Write-Host (T 'Try restarting the emulator.') -ForegroundColor Yellow
         return
     }
     Remove-Job $job -Force
@@ -14277,9 +14279,9 @@ function Show-Apps {
 
     if ($packages.Count -eq 0) {
         if ($text -match 'offline|unauthorized|not found|no devices|error') {
-            Write-Host 'ADB could not read the package list.' -ForegroundColor Red
+            Write-Host (T 'ADB could not read the package list.') -ForegroundColor Red
             Write-Host ((T 'Details: {0}') -f $text.Trim()) -ForegroundColor DarkGray
-            Write-Host 'Try restarting the emulator and waiting for full boot.' -ForegroundColor Yellow
+            Write-Host (T 'Try restarting the emulator and waiting for full boot.') -ForegroundColor Yellow
             return
         }
 
@@ -14292,7 +14294,7 @@ function Show-Apps {
         } else {
             Stop-Job $job2
             Remove-Job $job2 -Force
-            Write-Host 'Timed out (30s) — could not list system packages.' -ForegroundColor Red
+            Write-Host (T 'Timed out (30s) — could not list system packages.') -ForegroundColor Red
             return
         }
         Remove-Job $job2 -Force
@@ -14304,7 +14306,7 @@ function Show-Apps {
             Write-Host ((T 'Third-party apps: none. Only system packages found ({0}).') -f $all.Count) -ForegroundColor Yellow
             $show = Read-Host (T 'Show all system packages? (y/N)')
             if ($show -eq 'y' -or $show -eq 'Y') {
-                $width = Write-ScreenFrame -Title 'System packages' -Context ((T 'instance {0} | {1} package(s)') -f $index, $all.Count)
+                $width = Write-ScreenFrame -Title (T 'System packages') -Context ((T 'instance {0} | {1} package(s)') -f $index, $all.Count)
                 Write-MenuGroup -Title (T 'All system packages') -Width $width
                 foreach ($line in @(Format-Columns -Items @($all) -Width $width)) {
                     Write-Host ('  ' + $line) -ForegroundColor White
@@ -14312,13 +14314,13 @@ function Show-Apps {
                 Write-Host ''
             }
         } else {
-            Write-Host 'ADB returned no package list.' -ForegroundColor Yellow
-            Write-Host 'Wait for full boot or restart the emulator.' -ForegroundColor Yellow
+            Write-Host (T 'ADB returned no package list.') -ForegroundColor Yellow
+            Write-Host (T 'Wait for full boot or restart the emulator.') -ForegroundColor Yellow
         }
         return
     }
 
-    $width = Write-ScreenFrame -Title 'Installed apps' -Context ((T 'instance {0} | {1} third-party package(s)') -f $index, $packages.Count)
+    $width = Write-ScreenFrame -Title (T 'Installed apps') -Context ((T 'instance {0} | {1} third-party package(s)') -f $index, $packages.Count)
     Write-MenuGroup -Title (T 'Third-party apps') -Width $width
     foreach ($line in @(Format-Columns -Items @($packages) -Width $width)) {
         Write-Host ('  ' + $line) -ForegroundColor White
@@ -14340,22 +14342,22 @@ function Show-Settings {
         if ($wrapped) { $info = $wrapped.Value }
     }
     if (-not $info -or -not $info.is_process_started) {
-        Write-Host '  Emulator is not running! Start it first with [2].' -ForegroundColor Red
+        Write-Host (T '  Emulator is not running! Start it first with [2].') -ForegroundColor Red
         return
     }
 
     Write-Host ('  ' + ((T 'Fetching settings for instance {0}...') -f $index)) -ForegroundColor Cyan
     $res = Get-InstanceWritableSettings -Index $index
     if (-not $res.ok) {
-        $null = Write-ScreenFrame -Title 'Settings' -Context ((T 'instance {0}') -f $index)
+        $null = Write-ScreenFrame -Title (T 'Settings') -Context ((T 'instance {0}') -f $index)
         Write-Host ('  ' + ((T 'Could not read settings: {0}') -f $res.error)) -ForegroundColor Yellow
-        Write-Host '  Try the MuMu settings UI instead.' -ForegroundColor DarkGray
+        Write-Host (T '  Try the MuMu settings UI instead.') -ForegroundColor DarkGray
         Write-Host ''
         return
     }
 
     $keys = @($res.settings.Keys | Sort-Object)
-    $width = Write-ScreenFrame -Title 'Settings' -Context ((T 'instance {0} | {1} writable key(s)') -f $index, $keys.Count)
+    $width = Write-ScreenFrame -Title (T 'Settings') -Context ((T 'instance {0} | {1} writable key(s)') -f $index, $keys.Count)
 
     $keyWidth = 26
     foreach ($key in $keys) {
