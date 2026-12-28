@@ -1233,6 +1233,29 @@ $script:MenuRuPairs = @(
     @('What', 'Что')
     @('android {0}', 'android {0}')
     @('═══════════════════════════════════════════', '═══════════════════════════════════════════')
+    @('    [A] API token        (REST API, /user/me)', '    [A] API-токен        (REST API, /user/me)')
+    @('  Format looks right. Live proof: npm run check:archil', '  Формат выглядит верно. Проверка: npm run check:archil')
+    @('  Token type for this session:', '  Тип токена для этой сессии:')
+    @('  Token will be lost when the menu exits (not saved to disk).', '  Токен пропадёт при выходе из меню (не сохраняется на диск).')
+    @('Cancelled (empty input).', 'Отменено (пустой ввод).')
+    @('Enter GitLab token (session only, not saved):', 'Введите токен GitLab (только для сессии, не сохраняется):')
+    @('Enter token (session only, not saved):', 'Введите токен (только для сессии, не сохраняется):')
+    @('Testing...', 'Проверка...')
+    @('Token rejected (bad format for this type).', 'Токен отклонён (неверный формат для этого типа).')
+    @('Token rejected by GitFlic.', 'Токен отклонён GitFlic.')
+    @('Token rejected by GitLab.', 'Токен отклонён GitLab.')
+    @('    Archil Token Manager (DPAPI)', '    Менеджер токенов Archil (DPAPI)')
+    @('    GitFlic Token Manager (DPAPI)', '    Менеджер токенов GitFlic (DPAPI)')
+    @('    GitLab Token Manager (DPAPI)', '    Менеджер токенов GitLab (DPAPI)')
+    @('  Format:  (does not look like this token type)', '  Формат:  (не похоже на этот тип токена)')
+    @('  Token:   ', '  Токен:   ')
+    @('  Token:   (INVALID or no answer from gitflic.ru)', '  Токен:   (НЕВЕРНЫЙ или нет ответа от gitflic.ru)')
+    @('  [1] Update token', '  [1] Обновить токен')
+    @('======================================', '======================================')
+    @('No Archil tokens stored.', 'Токены Archil не сохранены.')
+    @('No GitFlic tokens stored.', 'Токены GitFlic не сохранены.')
+    @('No GitLab tokens stored.', 'Токены GitLab не сохранены.')
+    @('No tokens stored.', 'Токены не сохранены.')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -2097,7 +2120,7 @@ function Show-ArchilTokens {
     #>
     $store = Load-ArchilTokenStore
     if ($store.Count -eq 0) {
-        Write-Host "No Archil tokens stored."
+        Write-Host (T "No Archil tokens stored.")
         return
     }
     foreach ($k in $store.Keys | Sort-Object) {
@@ -2139,32 +2162,32 @@ function Set-ArchilEphemeralToken {
     $type = ''
     while ($type -eq '') {
         Write-Host ''
-        Write-Host '  Token type for this session:' -ForegroundColor DarkCyan
-        Write-Host '    [A] API key     (key- from console.archil.com/api-keys)' -ForegroundColor DarkCyan
-        Write-Host '    [M] Mount token (adt_..., one-time, one disk)' -ForegroundColor DarkCyan
-        Write-Host '    [0] Cancel' -ForegroundColor DarkCyan
-        $pick = (Read-Host 'Select token type').Trim().ToLowerInvariant()
+        Write-Host (T '  Token type for this session:') -ForegroundColor DarkCyan
+        Write-Host (T '    [A] API key     (key- from console.archil.com/api-keys)') -ForegroundColor DarkCyan
+        Write-Host (T '    [M] Mount token (adt_..., one-time, one disk)') -ForegroundColor DarkCyan
+        Write-Host (T '    [0] Cancel') -ForegroundColor DarkCyan
+        $pick = (Read-Host (T 'Select token type')).Trim().ToLowerInvariant()
         if ($pick -eq 'a' -or $pick -eq 'api' -or $pick -eq 'api-key') { $type = 'api-key' }
         elseif ($pick -eq 'm' -or $pick -eq 'mount' -or $pick -eq 'mount-token' -or $pick -eq 'adt') { $type = 'mount-token' }
-        elseif ($pick -eq '0') { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+        elseif ($pick -eq '0') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
         else { Write-Host "Unknown choice '$pick'." -ForegroundColor Yellow }
     }
     Write-Host ''
-    Write-Host 'Enter token (session only, not saved):' -ForegroundColor DarkCyan
+    Write-Host (T 'Enter token (session only, not saved):') -ForegroundColor DarkCyan
     $sec = Read-Host -AsSecureString
     $plain = ConvertFrom-SecureToken $sec
-    if ([string]::IsNullOrWhiteSpace($plain)) { Write-Host 'Cancelled (empty input).' -ForegroundColor Yellow; return }
-    Write-Host 'Testing...' -ForegroundColor Yellow
+    if ([string]::IsNullOrWhiteSpace($plain)) { Write-Host (T 'Cancelled (empty input).') -ForegroundColor Yellow; return }
+    Write-Host (T 'Testing...') -ForegroundColor Yellow
     $u = Test-ArchilTokenValue -Plain $plain -Type $type
     if ($null -ne $u) {
         $script:ArchilSessionToken = $plain
         $script:ArchilSessionTokenType = $type
         Write-Host ("  Ephemeral token active: " + (Mask-ArchilToken $plain)) -ForegroundColor DarkCyan
         Write-Host ("  Type: " + $type) -ForegroundColor DarkCyan
-        Write-Host '  Format looks right. Live proof: npm run check:archil' -ForegroundColor DarkCyan
-        Write-Host '  Token will be lost when the menu exits (not saved to disk).' -ForegroundColor DarkCyan
+        Write-Host (T '  Format looks right. Live proof: npm run check:archil') -ForegroundColor DarkCyan
+        Write-Host (T '  Token will be lost when the menu exits (not saved to disk).') -ForegroundColor DarkCyan
     } else {
-        Write-Host 'Token rejected (bad format for this type).' -ForegroundColor Red
+        Write-Host (T 'Token rejected (bad format for this type).') -ForegroundColor Red
     }
 }
 
@@ -2184,9 +2207,9 @@ function Show-ArchilTokenMenu {
     #>
     while ($true) {
         Write-Host ""
-        Write-Host "======================================" -ForegroundColor Cyan
-        Write-Host "    Archil Token Manager (DPAPI)" -ForegroundColor Cyan
-        Write-Host "======================================" -ForegroundColor Cyan
+        Write-Host (T "======================================") -ForegroundColor Cyan
+        Write-Host (T "    Archil Token Manager (DPAPI)") -ForegroundColor Cyan
+        Write-Host (T "======================================") -ForegroundColor Cyan
         Write-Host ""
         $store = Load-ArchilTokenStore
         $plain = $null
@@ -2205,24 +2228,24 @@ function Show-ArchilTokenMenu {
             }
         }
         if ($plain) {
-            Write-Host "  Token:   " -NoNewline
+            Write-Host (T "  Token:   ") -NoNewline
             Write-Host (Mask-ArchilToken $plain) -ForegroundColor Green
             Write-Host "  Type:    $activeType" -ForegroundColor DarkGray
             $fmt = Test-ArchilTokenValue -Plain $plain -Type $activeType
             if ($null -ne $fmt) {
                 Write-Host "  Format:  plausible ($($fmt.Format)...)" -ForegroundColor Green
             } else {
-                Write-Host "  Format:  (does not look like this token type)" -ForegroundColor Yellow
+                Write-Host (T "  Format:  (does not look like this token type)") -ForegroundColor Yellow
             }
         } else {
-            Write-Host "No tokens stored." -ForegroundColor Yellow
+            Write-Host (T "No tokens stored.") -ForegroundColor Yellow
         }
         if ($store.Count -gt 0) {
             Write-Host ""
             foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
         }
         Write-Host ""
-        Write-Host "  [1] Update token" -ForegroundColor Yellow
+        Write-Host (T "  [1] Update token") -ForegroundColor Yellow
         Write-Host "  [2] Test token" -ForegroundColor Yellow
         Write-Host "  [3] Remove token (public repo)" -ForegroundColor Yellow
         Write-Host "  [S] Show stored token" -ForegroundColor Yellow
@@ -2407,7 +2430,7 @@ function Remove-GitFlicToken {
 
 function Show-GitFlicTokens {
     $store = Load-GitFlicTokenStore
-    if ($store.Count -eq 0) { Write-Host "No GitFlic tokens stored."; return }
+    if ($store.Count -eq 0) { Write-Host (T "No GitFlic tokens stored."); return }
     foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
 }
 
@@ -2439,22 +2462,22 @@ function Set-GitFlicEphemeralToken {
     $type = ''
     while ($type -eq '') {
         Write-Host ''
-        Write-Host '  Token type for this session:' -ForegroundColor DarkCyan
-        Write-Host '    [A] API token        (REST API, /user/me)' -ForegroundColor DarkCyan
-        Write-Host '    [P] Deploy token     (project token, REPOSITORY_WRITE)' -ForegroundColor DarkCyan
-        Write-Host '    [0] Cancel' -ForegroundColor DarkCyan
-        $pick = (Read-Host 'Select token type').Trim().ToLowerInvariant()
+        Write-Host (T '  Token type for this session:') -ForegroundColor DarkCyan
+        Write-Host (T '    [A] API token        (REST API, /user/me)') -ForegroundColor DarkCyan
+        Write-Host (T '    [P] Deploy token     (project token, REPOSITORY_WRITE)') -ForegroundColor DarkCyan
+        Write-Host (T '    [0] Cancel') -ForegroundColor DarkCyan
+        $pick = (Read-Host (T 'Select token type')).Trim().ToLowerInvariant()
         if ($pick -eq 'a' -or $pick -eq 'api' -or $pick -eq 'api-token') { $type = 'api-token' }
         elseif ($pick -eq 'p' -or $pick -eq 'deploy' -or $pick -eq 'deploy-token') { $type = 'deploy-token' }
-        elseif ($pick -eq '0') { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+        elseif ($pick -eq '0') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
         else { Write-Host "Unknown choice '$pick'." -ForegroundColor Yellow }
     }
     Write-Host ''
-    Write-Host 'Enter token (session only, not saved):' -ForegroundColor DarkCyan
+    Write-Host (T 'Enter token (session only, not saved):') -ForegroundColor DarkCyan
     $sec = Read-Host -AsSecureString
     $plain = ConvertFrom-SecureToken $sec
-    if ([string]::IsNullOrWhiteSpace($plain)) { Write-Host 'Cancelled (empty input).' -ForegroundColor Yellow; return }
-    Write-Host 'Testing...' -ForegroundColor Yellow
+    if ([string]::IsNullOrWhiteSpace($plain)) { Write-Host (T 'Cancelled (empty input).') -ForegroundColor Yellow; return }
+    Write-Host (T 'Testing...') -ForegroundColor Yellow
     $user = Test-GitFlicTokenValue -Plain $plain
     if ($user) {
         $script:GitFlicSessionToken = $plain
@@ -2463,18 +2486,18 @@ function Set-GitFlicEphemeralToken {
         Write-Host ("  Ephemeral token active: " + (Mask-GitFlicToken $plain)) -ForegroundColor DarkCyan
         Write-Host ("  Type: " + $type) -ForegroundColor DarkCyan
         if ($name) { Write-Host "  User: $name" -ForegroundColor DarkCyan }
-        Write-Host '  Token will be lost when the menu exits (not saved to disk).' -ForegroundColor DarkCyan
+        Write-Host (T '  Token will be lost when the menu exits (not saved to disk).') -ForegroundColor DarkCyan
     } else {
-        Write-Host 'Token rejected by GitFlic.' -ForegroundColor Red
+        Write-Host (T 'Token rejected by GitFlic.') -ForegroundColor Red
     }
 }
 
 function Show-GitFlicTokenMenu {
     while ($true) {
         Write-Host ""
-        Write-Host "======================================" -ForegroundColor Cyan
-        Write-Host "    GitFlic Token Manager (DPAPI)" -ForegroundColor Cyan
-        Write-Host "======================================" -ForegroundColor Cyan
+        Write-Host (T "======================================") -ForegroundColor Cyan
+        Write-Host (T "    GitFlic Token Manager (DPAPI)") -ForegroundColor Cyan
+        Write-Host (T "======================================") -ForegroundColor Cyan
         Write-Host ""
         $store = Load-GitFlicTokenStore
         $user = $null
@@ -2503,7 +2526,7 @@ function Show-GitFlicTokenMenu {
             if (-not $plain -and $fallbackPlain) { $plain = $fallbackPlain; $activeType = $fallbackType }
         }
         if ($plain) {
-            Write-Host "  Token:   " -NoNewline
+            Write-Host (T "  Token:   ") -NoNewline
             Write-Host (Mask-GitFlicToken $plain) -ForegroundColor Green
             Write-Host "  Type:    $activeType" -ForegroundColor DarkGray
             if (-not $user) { try { $user = Test-GitFlicTokenValue -Plain $plain } catch { $user = $null } }
@@ -2511,10 +2534,10 @@ function Show-GitFlicTokenMenu {
                 $name = $user.username; if (-not $name) { $name = $user.login }
                 if ($name) { Write-Host "  User:    $name" -ForegroundColor Green }
             } else {
-                Write-Host "  Token:   (INVALID or no answer from gitflic.ru)" -ForegroundColor Red
+                Write-Host (T "  Token:   (INVALID or no answer from gitflic.ru)") -ForegroundColor Red
             }
         } else {
-            Write-Host "No tokens stored." -ForegroundColor Yellow
+            Write-Host (T "No tokens stored.") -ForegroundColor Yellow
         }
         if ($store.Count -gt 0) {
             Write-Host ""
@@ -2703,7 +2726,7 @@ function Remove-GitLabToken {
 
 function Show-GitLabTokens {
     $store = Load-GitLabTokenStore
-    if ($store.Count -eq 0) { Write-Host "No GitLab tokens stored."; return }
+    if ($store.Count -eq 0) { Write-Host (T "No GitLab tokens stored."); return }
     foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
 }
 
@@ -2751,28 +2774,28 @@ function Test-GitLabTokenValue {
 function Set-GitLabEphemeralToken {
     # Session-only token: validate, keep in memory only, never write to disk.
     Write-Host ''
-    Write-Host 'Enter GitLab token (session only, not saved):' -ForegroundColor DarkCyan
+    Write-Host (T 'Enter GitLab token (session only, not saved):') -ForegroundColor DarkCyan
     $sec = Read-Host -AsSecureString
     $plain = ConvertFrom-SecureToken $sec
-    if ([string]::IsNullOrWhiteSpace($plain)) { Write-Host 'Cancelled (empty input).' -ForegroundColor Yellow; return }
-    Write-Host 'Testing...' -ForegroundColor Yellow
+    if ([string]::IsNullOrWhiteSpace($plain)) { Write-Host (T 'Cancelled (empty input).') -ForegroundColor Yellow; return }
+    Write-Host (T 'Testing...') -ForegroundColor Yellow
     $user = Test-GitLabTokenValue -Plain $plain
     if ($user) {
         $script:GitLabSessionToken = $plain
         Write-Host ("  Ephemeral token active: " + (Mask-GitLabToken $plain)) -ForegroundColor DarkCyan
         if ($user.username) { Write-Host "  User: $($user.username)" -ForegroundColor DarkCyan }
-        Write-Host '  Token will be lost when the menu exits (not saved to disk).' -ForegroundColor DarkCyan
+        Write-Host (T '  Token will be lost when the menu exits (not saved to disk).') -ForegroundColor DarkCyan
     } else {
-        Write-Host 'Token rejected by GitLab.' -ForegroundColor Red
+        Write-Host (T 'Token rejected by GitLab.') -ForegroundColor Red
     }
 }
 
 function Show-GitLabTokenMenu {
     while ($true) {
         Write-Host ""
-        Write-Host "======================================" -ForegroundColor Cyan
-        Write-Host "    GitLab Token Manager (DPAPI)" -ForegroundColor Cyan
-        Write-Host "======================================" -ForegroundColor Cyan
+        Write-Host (T "======================================") -ForegroundColor Cyan
+        Write-Host (T "    GitLab Token Manager (DPAPI)") -ForegroundColor Cyan
+        Write-Host (T "======================================") -ForegroundColor Cyan
         Write-Host ""
         $store = Load-GitLabTokenStore
         $user = $null
