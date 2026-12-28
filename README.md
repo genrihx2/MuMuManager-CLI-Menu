@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.207 (28.12.2026)
+
+- Translate console menu screens to Russian and fix update failure messaging tests
+
+**EN summary (v10.4.207):** Translate console menu screens to Russian and fix update failure messaging tests
+
 ### v10.4.206 (27.12.2026)
 
 - New: [SI] instance status table and [DOC] MuMu doctor read-only screen
@@ -1813,6 +1819,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.207 | 28.12.2026 | Translate console menu screens to Russian and fix update failure messaging tests |
 | v10.4.206 | 27.12.2026 | New: [SI] instance status table and [DOC] MuMu doctor read-only screen |
 | v10.4.205 | 27.12.2026 | Fix: unwrap per-index key in Start-All and Stop-All; refactor to use Get-InstanceState |
 | v10.4.204 | 27.12.2026 | New: [CEF] read-only report reads cef-crash-files, tells real crashes from a normal GPU process restart, and shows NVIDIA driver health. |
