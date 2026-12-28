@@ -1202,6 +1202,37 @@ $script:MenuRuPairs = @(
     @('MuMu', 'MuMu')
     @('PowerShell', 'PowerShell')
     @('.NET', '.NET')
+    @('  ', '  ')
+    @('      DEFAULT (avoid Redmi/Huawei/Honor spoofs), save, restart', '      DEFAULT (избегайте подмен Redmi/Huawei/Honor), сохраните, перезапустите')
+    @('      MuMu official fix for this banner: in the emulator', '      Официальное исправление MuMu для этого баннера: в эмуляторе')
+    @('      Open the in-emulator Google Installer, install the three', '      Откройте встроенный установщик Google в эмуляторе, установите три')
+    @('      Settings Center > Properties set the device model to', '      Центр настроек > Свойства: задайте модель устройства')
+    @('      and time in the emulator, then reopen Google Play.', '      и время в эмуляторе, затем снова откройте Google Play.')
+    @('      certifies test-key builds. A system update inside the', '      сертифицирует сборки тестовым ключом. Обновление системы внутри')
+    @('      emulator cannot change that.', '      эмулятора этого не изменит.')
+    @('      from this menu, open [DM] and pick preset [1] Default', '      из этого меню откройте [DM] и выберите пресет [1] Default')
+    @('      packages in order (framework, services, store), restart', '      пакеты по порядку (framework, services, store), перезапустите')
+    @('      the instance fully, then sign in again.', '      инстанс полностью, затем снова войдите.')
+    @('      the instance, then reinstall the Google suite with the', '      инстанс, затем переустановите Google-пакеты с помощью')
+    @('  ---  -------------- --------------------- --------- --', '  ---  -------------- --------------------- --------- --')
+    @('  The bridge answers echo but logcat streams nothing - re-run [G] once Android has settled, or use the snapshot [2].', '  Мост отвечает на echo, но logcat ничего не потокует - повторите [G], когда Android стабилизируется, или используйте снимок [2].')
+    @('  [1] All (no filter)', '  [1] Все (без фильтра)')
+    @('  [2] Errors only (E)', '  [2] Только ошибки (E)')
+    @('  [3] Warnings + Errors (W)', '  [3] Предупреждения + ошибки (W)')
+    @('  [4] Custom tag (e.g. ActivityManager)', '  [4] Свой тег (например ActivityManager)')
+    @('  [5] Quiet — hide known noise (Play Store, vsync, GC)', '  [5] Тихий — скрыть известный шум (Play Store, vsync, GC)')
+    @('  [6] Search — substring in messages, matches highlighted', '  [6] Поиск — подстрока в сообщениях, совпадения подсвечены')
+    @('  {0} - {1}', '  {0} - {1}')
+    @('  ┌─────────────────────────────────────────────┐', '  ┌─────────────────────────────────────────────┐')
+    @('  ┌────────────────────────────────────────┐', '  ┌────────────────────────────────────────┐')
+    @('  └─────────────────────────────────────────────┘', '  └─────────────────────────────────────────────┘')
+    @('  └────────────────────────────────────────┘', '  └────────────────────────────────────────┘')
+    @('  ├────────────────────────────────────────┤', '  ├────────────────────────────────────────┤')
+    @(', MuMu {0}', ', MuMu {0}')
+    @('Action', 'Действие')
+    @('What', 'Что')
+    @('android {0}', 'android {0}')
+    @('═══════════════════════════════════════════', '═══════════════════════════════════════════')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -4997,7 +5028,7 @@ function Show-ReleaseList {
     #>
     $page = "https://api.github.com/repos/$GitHubRepo/releases?per_page=30"
 
-    $width = Write-ScreenFrame -Title 'Releases' -Context 'published GitHub releases for this menu | read-only'
+    $width = Write-ScreenFrame -Title (T 'Releases') -Context 'published GitHub releases for this menu | read-only'
     Write-ScreenNote -Text ((T 'Source: https://github.com/{0}/releases') -f $GitHubRepo) -Tone DarkGray
 
     # 2 attempts mirrors every other read-only screen: a single TLS flake
@@ -5044,7 +5075,7 @@ function Show-ReleaseList {
     Write-Host ((T '  (total: {0} release(s) - {1} stable, {2} pre-release)') -f $count, $normal.Count, $pre.Count) -ForegroundColor DarkGray
     Write-Host ''
 
-    Write-MenuGroup -Title 'Stable' -Width $width
+    Write-MenuGroup -Title (T 'Stable') -Width $width
     foreach ($rel in @($normal)) {
         $tag     = if ($rel.tag_name)     { $rel.tag_name }     else { '?' }
         $author  = if ($rel.author -and $rel.author.login) { $rel.author.login } else { '?' }
@@ -5062,16 +5093,16 @@ function Show-ReleaseList {
         $status  = if ($rel.prerelease) { 'pre-release' } else { 'stable' }
         $size    = @($rel.assets).Count
 
-        Write-KeyValue -Key 'Tag'   -Value $tag -KeyWidth 12 -Width $width
-        Write-KeyValue -Key 'Date'  -Value $date   -KeyWidth 12 -Width $width -ValueColor DarkGray
-        Write-KeyValue -Key 'Author'-Value $author -KeyWidth 12 -Width $width -ValueColor DarkGray
-        Write-KeyValue -Key 'Status'-Value $status -KeyWidth 12 -Width $width -ValueColor $(if ($rel.prerelease) { 'DarkYellow' } else { 'DarkGray' })
-        Write-KeyValue -Key 'Files' -Value $size   -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Tag')   -Value $tag -KeyWidth 12 -Width $width
+        Write-KeyValue -Key (T 'Date')  -Value $date   -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Author')-Value $author -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Status')-Value $status -KeyWidth 12 -Width $width -ValueColor $(if ($rel.prerelease) { 'DarkYellow' } else { 'DarkGray' })
+        Write-KeyValue -Key (T 'Files') -Value $size   -KeyWidth 12 -Width $width -ValueColor DarkGray
         Write-Host ''
     }
 
     if ($pre.Count -gt 0) {
-        Write-MenuGroup -Title 'Pre-release' -Width $width
+        Write-MenuGroup -Title (T 'Pre-release') -Width $width
         foreach ($rel in $pre) {
             $tag  = if ($rel.tag_name)     { $rel.tag_name }     else { '?' }
             $date = if ($rel.published_at -is [datetime]) {
@@ -5081,10 +5112,10 @@ function Show-ReleaseList {
                 try { ([datetime]::Parse($rawDate, [Globalization.CultureInfo]::InvariantCulture)).ToString('yyyy-MM-dd HH:mm') } catch { $rawDate }
             } else { '?' }
 
-            Write-KeyValue -Key 'Tag' -Value $tag -KeyWidth 12 -Width $width -ValueColor Yellow
-            Write-KeyValue -Key 'Date'-Value $date  -KeyWidth 12 -Width $width -ValueColor DarkGray
-            Write-KeyValue -Key 'Status'-Value 'pre-release' -KeyWidth 12 -Width $width -ValueColor DarkYellow
-            Write-KeyValue -Key 'URL' -Value "https://github.com/$GitHubRepo/releases/tag/$($rel.tag_name)" -KeyWidth 12 -Width $width -ValueColor DarkGray
+            Write-KeyValue -Key (T 'Tag') -Value $tag -KeyWidth 12 -Width $width -ValueColor Yellow
+            Write-KeyValue -Key (T 'Date')-Value $date  -KeyWidth 12 -Width $width -ValueColor DarkGray
+            Write-KeyValue -Key (T 'Status')-Value (T 'pre-release') -KeyWidth 12 -Width $width -ValueColor DarkYellow
+            Write-KeyValue -Key (T 'URL') -Value "https://github.com/$GitHubRepo/releases/tag/$($rel.tag_name)" -KeyWidth 12 -Width $width -ValueColor DarkGray
             Write-Host ''
         }
     }
@@ -5094,7 +5125,7 @@ function Show-ReleaseList {
     # ---------- the manual release body (only for the top stable tag) ----------
     $top = @($normal | Sort-Object { $_.published_at } -Descending | Select-Object -First 1)
     if ($top.Count -gt 0 -and $top[0].body) {
-        Write-MenuGroup -Title 'What''s new' -Width $width
+        Write-MenuGroup -Title (T 'What')'s new' -Width $width
         # A release body is many lines of markdown. Split on newlines first -
         # Split-MenuWrappedText wraps ONE line and used to glue the whole body
         # (newlines included) into a single paragraph - and stop at 30 rendered
@@ -5116,8 +5147,8 @@ function Show-ReleaseList {
         Write-Host ''
     }
 
-    Write-Host '  [0] Back' -ForegroundColor Yellow
-    $choice = Read-Host 'Select'
+    Write-Host (T '  [0] Back') -ForegroundColor Yellow
+    $choice = Read-Host (T 'Select')
     if ($choice -eq '0') { return }
     Show-ReleaseList
 }
@@ -6798,24 +6829,24 @@ function Show-UpdateJournal {
     $file = $script:JournalFile
     Write-Host ''
     if (-not ($file -and (Test-Path -LiteralPath $file -PathType Leaf))) {
-        Write-Host '  Update journal is empty - no updates have been performed yet.' -ForegroundColor Yellow
+        Write-Host (T '  Update journal is empty - no updates have been performed yet.') -ForegroundColor Yellow
         Write-Host ((T '  Expected file: {0}') -f $file) -ForegroundColor DarkGray
         return
     }
     $lines = @(Get-Content -LiteralPath $file -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_.Trim() })
     if ($lines.Count -eq 0) {
-        Write-Host '  Update journal is empty.' -ForegroundColor Yellow
+        Write-Host (T '  Update journal is empty.') -ForegroundColor Yellow
         return
     }
 
     if (-not $Mode) {
-        Write-Host '  [1] Last 20 events (default)' -ForegroundColor White
-        Write-Host '  [2] Full journal' -ForegroundColor White
-        Write-Host '  [3] Errors and partial failures only' -ForegroundColor White
-        Write-Host '  [4] Open journal file in notepad' -ForegroundColor White
-        Write-Host '  [5] Export journal (MD / CSV / JSON)' -ForegroundColor White
-        Write-Host '  [0] Cancel' -ForegroundColor Yellow
-        $Mode = Read-Host 'Select'
+        Write-Host (T '  [1] Last 20 events (default)') -ForegroundColor White
+        Write-Host (T '  [2] Full journal') -ForegroundColor White
+        Write-Host (T '  [3] Errors and partial failures only') -ForegroundColor White
+        Write-Host (T '  [4] Open journal file in notepad') -ForegroundColor White
+        Write-Host (T '  [5] Export journal (MD / CSV / JSON)') -ForegroundColor White
+        Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+        $Mode = Read-Host (T 'Select')
     }
     $mode = $Mode
     if ($mode -eq '0' -or $mode -eq '') { return }
@@ -6840,7 +6871,7 @@ function Show-UpdateJournal {
         if ($mode -eq '3') {
             Write-Host ((T '  No errors recorded - all {0} journal events are successes or skips (update-ok / version-fix / updater-refresh / self-apply / update-skipped).') -f $lines.Count) -ForegroundColor Green
         } else {
-            Write-Host '  No matching entries.' -ForegroundColor Yellow
+            Write-Host (T '  No matching entries.') -ForegroundColor Yellow
         }
         return
     }
@@ -7839,7 +7870,7 @@ function Show-ProblemDiagnostics {
     try { $orphan = Get-MuMuOrphanInstanceDirs -ManagerPath $MumuPath } catch { Write-Debug "orphan scan failed: $($_.Exception.Message)" }
     $findings = @(Get-ProblemFindings -ScriptDir $ScriptDir -VersionFile $VersionFile -MenuPath (Join-Path $ScriptDir 'mumu-menu.ps1') -JournalFile $script:JournalFile -MumuPath $MumuPath -InstalledVersion $InstalledVersion -ScriptVer $scriptVer -DriftFindings $(if ($drift) { $drift.Findings } else { @() }) -OrphanDirs $(if ($orphan -and $orphan.Scanned) { $orphan.Entries } else { @() }))
     Write-Host ''
-    Write-Host '  === Problem diagnostics ===' -ForegroundColor Cyan
+    Write-Host (T '  === Problem diagnostics ===') -ForegroundColor Cyan
     $errors = @($findings | Where-Object { $_.severity -eq 'error' })
     $warns  = @($findings | Where-Object { $_.severity -eq 'warn' })
     $infos  = @($findings | Where-Object { $_.severity -eq 'info' })
@@ -7851,8 +7882,8 @@ function Show-ProblemDiagnostics {
     # found: 1"; the honest per-severity counts stay visible either way.
     $diag = Get-DiagSummary -Findings $findings
     if ($findings.Count -eq 0) {
-        Write-Host '  No problems detected - install, lock, journal and MuMu environment are healthy.' -ForegroundColor Green
-        Write-Host '  Problems found: 0' -ForegroundColor Green
+        Write-Host (T '  No problems detected - install, lock, journal and MuMu environment are healthy.') -ForegroundColor Green
+        Write-Host (T '  Problems found: 0') -ForegroundColor Green
     } elseif ($diag.errors -eq 0 -and $diag.warns -eq 0) {
         Write-Host ''
         Write-Host ((T '  {0} ({1} info note(s) - nothing to fix)') -f $diag.verdict, $diag.infos) -ForegroundColor Green
@@ -7864,7 +7895,7 @@ function Show-ProblemDiagnostics {
     Write-Host ((T '  install: {0}') -f $MumuPath) -ForegroundColor DarkGray
     if ($drift -and @($drift.Installs).Count -ge 2) {
         Write-Host ''
-        Write-Host '  MuMu installations:' -ForegroundColor Cyan
+        Write-Host (T '  MuMu installations:') -ForegroundColor Cyan
         foreach ($d in $drift.Installs) {
             $mark = if ($d.IsActive) { '*' } else { ' ' }
             $state = if ($d.Total -ge 0) { (T '{0}/{1} running') -f $d.Running, $d.Total } else { T 'state unknown' }
@@ -7872,7 +7903,7 @@ function Show-ProblemDiagnostics {
             Write-Host ((T '  {0} {1} - {2}{3}, updater build {4}') -f $mark, $d.Label, $state, $(if ($d.Product) { (T ', MuMu {0}') -f $d.Product } else { '' }), $(if ($d.BuildDate) { $d.BuildDate } else { T 'unknown' })) -ForegroundColor $color
             if ($d.Signer) { Write-Host ((T '      signer: {0}') -f $d.Signer) -ForegroundColor DarkGray }
         }
-        Write-Host '  (* = the install this menu drives; switch with [IN])' -ForegroundColor DarkGray
+        Write-Host (T '  (* = the install this menu drives; switch with [IN])') -ForegroundColor DarkGray
         # Quick fix for the wrong-install warning: the report already knows
         # which install owns the running emulator - offer to switch inline.
         $active = $drift.Installs | Where-Object { $_.IsActive } | Select-Object -First 1
@@ -7894,7 +7925,7 @@ function Show-ProblemDiagnostics {
         if ($orphan.Scanned) {
             if (@($orphan.Entries).Count) {
                 Write-Host ''
-                Write-Host '  Instance folders in vms not used by the active install:' -ForegroundColor Cyan
+                Write-Host (T '  Instance folders in vms not used by the active install:') -ForegroundColor Cyan
                 foreach ($e in @($orphan.Entries)) {
                     $why = switch ([string]$e.Status) {
                         'stale'   { (T 'old android {0} folder of live index {1}') -f $e.Android, $e.Index }
@@ -7906,7 +7937,7 @@ function Show-ProblemDiagnostics {
                     $color = if ($e.Status -eq 'orphan') { 'Yellow' } else { 'White' }
                     Write-Host ((T '    {0}  {1}  {2}  {3:yyyy-MM-dd}  {4} MB  ({5})') -f $e.Name, $idx, $verTxt, $e.LastWrite, $e.SizeMB, $why) -ForegroundColor $color
                 }
-                Write-Host '  Read-only scan - nothing was deleted; removing a folder is a manual decision.' -ForegroundColor DarkGray
+                Write-Host (T '  Read-only scan - nothing was deleted; removing a folder is a manual decision.') -ForegroundColor DarkGray
             } else {
                 Write-Host ''
                 Write-Host ((T '  Every vms instance folder is in use by the active install. ({0})') -f $ScriptDir) -ForegroundColor DarkGray
@@ -13638,20 +13669,20 @@ function Show-Logs {
     } catch { Write-Debug "info read failed: $($_.Exception.Message)" }
 
     Write-Host ''
-    Write-Host '  ┌─────────────────────────────────────────────┐' -ForegroundColor Cyan
+    Write-Host (T '  ┌─────────────────────────────────────────────┐') -ForegroundColor Cyan
     Write-Host ("  │  View logs: {0,-32}│" -f $instName) -ForegroundColor Cyan
-    Write-Host '  └─────────────────────────────────────────────┘' -ForegroundColor Cyan
+    Write-Host (T '  └─────────────────────────────────────────────┘') -ForegroundColor Cyan
     Write-Host ''
     if ($androidUp) {
         Write-Host (T '    ● Instance: ') -NoNewline
-        Write-Host 'RUNNING ✓' -ForegroundColor Green
+        Write-Host (T 'RUNNING ✓') -ForegroundColor Green
     } elseif ($procUp) {
         Write-Host (T '    ● Instance: ') -NoNewline
         Write-Host (T 'STARTING ◐') -ForegroundColor Yellow
         Write-Host (T '      Player is up, Android is still booting - logcat begins once it finishes.') -ForegroundColor DarkGray
     } else {
         Write-Host (T '    ● Instance: ') -NoNewline
-        Write-Host 'STOPPED ○' -ForegroundColor DarkGray
+        Write-Host (T 'STOPPED ○') -ForegroundColor DarkGray
         Write-Host (T '      logcat needs a booted Android; static files still work and it can be started from here.') -ForegroundColor DarkGray
     }
     Write-Host ''
@@ -13834,13 +13865,13 @@ function Show-Logs {
         }
 
         Write-Host ''
-        Write-Host 'Logcat filter:' -ForegroundColor Cyan
-        Write-Host '  [1] All (no filter)' -ForegroundColor White
-        Write-Host '  [2] Errors only (E)' -ForegroundColor White
-        Write-Host '  [3] Warnings + Errors (W)' -ForegroundColor White
-        Write-Host '  [4] Custom tag (e.g. ActivityManager)' -ForegroundColor White
-        Write-Host '  [5] Quiet — hide known noise (Play Store, vsync, GC)' -ForegroundColor White
-        Write-Host '  [6] Search — substring in messages, matches highlighted' -ForegroundColor White
+        Write-Host (T 'Logcat filter:') -ForegroundColor Cyan
+        Write-Host (T '  [1] All (no filter)') -ForegroundColor White
+        Write-Host (T '  [2] Errors only (E)') -ForegroundColor White
+        Write-Host (T '  [3] Warnings + Errors (W)') -ForegroundColor White
+        Write-Host (T '  [4] Custom tag (e.g. ActivityManager)') -ForegroundColor White
+        Write-Host (T '  [5] Quiet — hide known noise (Play Store, vsync, GC)') -ForegroundColor White
+        Write-Host (T '  [6] Search — substring in messages, matches highlighted') -ForegroundColor White
         # Snapshot default: errors-only (E) - the common debugging question is
         # "what broke?"; live mode keeps the unfiltered view on plain Enter.
         $defaultFmode = if ($mode -eq '2') { '2' } else { '1' }
@@ -14018,7 +14049,7 @@ function Show-Logs {
                 if ($stoppedByCtrlC) { $script:SkipContinuePause = $true }
                 if ($counter.lines -eq 0 -and -not $stoppedByCtrlC) {
                     Write-Host ("logcat produced no output after {0} attempt(s) on transport '$transport'." -f $liveAttempt) -ForegroundColor Yellow
-                    Write-Host '  The bridge answers echo but logcat streams nothing - re-run [G] once Android has settled, or use the snapshot [2].' -ForegroundColor DarkGray
+                    Write-Host (T '  The bridge answers echo but logcat streams nothing - re-run [G] once Android has settled, or use the snapshot [2].') -ForegroundColor DarkGray
                 }
 
                 if ($searchNeedle) {
@@ -14055,7 +14086,7 @@ function Show-Logs {
         return
     }
 
-    Write-Host 'Invalid choice.' -ForegroundColor Yellow
+    Write-Host (T 'Invalid choice.') -ForegroundColor Yellow
 }
 
 # Close an active logcat live session cleanly: sends the "quit" command
@@ -16634,7 +16665,7 @@ function Show-PlayCertificationCheck {
         $res = Receive-Job $checkJob
         $props = [string]$res.Props; $packages = [string]$res.Packages; $guestDate = [string]$res.Date
     } else {
-        Write-Host '  ADB not ready - start the instance and try again.' -ForegroundColor Yellow
+        Write-Host (T '  ADB not ready - start the instance and try again.') -ForegroundColor Yellow
         Remove-Job $checkJob -Force -ErrorAction SilentlyContinue
         return
     }
@@ -16642,7 +16673,7 @@ function Show-PlayCertificationCheck {
 
     $info = Get-PlayCertificationInfo -Props $props -Packages $packages -GuestDate $guestDate
     Write-Host ''
-    Write-Host '  PLAY CERTIFICATION CHECK' -ForegroundColor Cyan
+    Write-Host (T '  PLAY CERTIFICATION CHECK') -ForegroundColor Cyan
     Write-Host ('  ' + ('-' * 40)) -ForegroundColor DarkGray
     Write-Host ((T '    Brand / model : {0} / {1}') -f $info.Brand, $info.Model) -ForegroundColor White
     Write-Host ((T '    Android       : {0}') -f $info.Release) -ForegroundColor White
@@ -16654,64 +16685,64 @@ function Show-PlayCertificationCheck {
     Write-Host ((T '    Guest date    : {0}') -f $guestDate.Trim()) -ForegroundColor $(if ($info.DateBad) { 'Red' } else { 'White' })
 
     Write-Host ''
-    Write-Host '  What Google Play checks: the build fingerprint must match a' -ForegroundColor White
-    Write-Host '  CERTIFIED retail build in Google database. An emulator image' -ForegroundColor White
-    Write-Host '  (MuMu build V...) never matches, and a spoofed phone model on' -ForegroundColor White
-    Write-Host '  top of it (Samsung SM-..., Pixel, Redmi...) mismatches even more.' -ForegroundColor White
+    Write-Host (T '  What Google Play checks: the build fingerprint must match a') -ForegroundColor White
+    Write-Host (T '  CERTIFIED retail build in Google database. An emulator image') -ForegroundColor White
+    Write-Host (T '  (MuMu build V...) never matches, and a spoofed phone model on') -ForegroundColor White
+    Write-Host (T '  top of it (Samsung SM-..., Pixel, Redmi...) mismatches even more.') -ForegroundColor White
     $problems = 0
     if (-not $info.GooglePackages) {
         $problems++
         Write-Host ''
-        Write-Host '  [1] Google apps are NOT fully installed.' -ForegroundColor Yellow
-        Write-Host '      Open the in-emulator Google Installer, install the three' -ForegroundColor White
-        Write-Host '      packages in order (framework, services, store), restart' -ForegroundColor White
-        Write-Host '      the instance fully, then sign in again.' -ForegroundColor White
+        Write-Host (T '  [1] Google apps are NOT fully installed.') -ForegroundColor Yellow
+        Write-Host (T '      Open the in-emulator Google Installer, install the three') -ForegroundColor White
+        Write-Host (T '      packages in order (framework, services, store), restart') -ForegroundColor White
+        Write-Host (T '      the instance fully, then sign in again.') -ForegroundColor White
     }
     if ($info.SpoofedModel) {
         $problems++
         Write-Host ''
-        Write-Host '  [2] The device model is spoofed on the MuMu build image.' -ForegroundColor Yellow
-        Write-Host '      MuMu official fix for this banner: in the emulator' -ForegroundColor White
-        Write-Host '      Settings Center > Properties set the device model to' -ForegroundColor White
-        Write-Host '      DEFAULT (avoid Redmi/Huawei/Honor spoofs), save, restart' -ForegroundColor White
-        Write-Host '      the instance, then reinstall the Google suite with the' -ForegroundColor White
-        Write-Host '      Google Installer and sign in again. To undo the spoof' -ForegroundColor White
-        Write-Host '      from this menu, open [DM] and pick preset [1] Default' -ForegroundColor White
-        Write-Host '      (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed.' -ForegroundColor White
+        Write-Host (T '  [2] The device model is spoofed on the MuMu build image.') -ForegroundColor Yellow
+        Write-Host (T '      MuMu official fix for this banner: in the emulator') -ForegroundColor White
+        Write-Host (T '      Settings Center > Properties set the device model to') -ForegroundColor White
+        Write-Host (T '      DEFAULT (avoid Redmi/Huawei/Honor spoofs), save, restart') -ForegroundColor White
+        Write-Host (T '      the instance, then reinstall the Google suite with the') -ForegroundColor White
+        Write-Host (T '      Google Installer and sign in again. To undo the spoof') -ForegroundColor White
+        Write-Host (T '      from this menu, open [DM] and pick preset [1] Default') -ForegroundColor White
+        Write-Host (T '      (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed.') -ForegroundColor White
     }
     if ($info.TestKeys) {
         $problems++
         Write-Host ''
-        Write-Host '  [3] The build is signed with test keys - Google never' -ForegroundColor Yellow
-        Write-Host '      certifies test-key builds. A system update inside the' -ForegroundColor White
-        Write-Host '      emulator cannot change that.' -ForegroundColor White
+        Write-Host (T '  [3] The build is signed with test keys - Google never') -ForegroundColor Yellow
+        Write-Host (T '      certifies test-key builds. A system update inside the') -ForegroundColor White
+        Write-Host (T '      emulator cannot change that.') -ForegroundColor White
     }
     if ($info.DateBad) {
         $problems++
         Write-Host ''
-        Write-Host '  [4] The guest date is off by more than 2 days. Fix the date' -ForegroundColor Yellow
-        Write-Host '      and time in the emulator, then reopen Google Play.' -ForegroundColor White
+        Write-Host (T '  [4] The guest date is off by more than 2 days. Fix the date') -ForegroundColor Yellow
+        Write-Host (T '      and time in the emulator, then reopen Google Play.') -ForegroundColor White
     }
     if ($problems -eq 0 -and $info.MumuImage) {
         Write-Host ''
-        Write-Host '  The build image is the MuMu image, which Google never certifies.' -ForegroundColor Yellow
-        Write-Host '  If Play still shows the banner after the model is Default, use' -ForegroundColor White
-        Write-Host '  the Google Installer (uninstall + reinstall the Google suite),' -ForegroundColor White
-        Write-Host '  restart the instance fully, and sign in again. If the banner' -ForegroundColor White
-        Write-Host '  persists, register this instance GSF id once at' -ForegroundColor White
-        Write-Host '  https://www.google.com/android/uncertified/ (needs the Device' -ForegroundColor White
-        Write-Host '  ID app inside the emulator) and wait 1-2 hours.' -ForegroundColor White
+        Write-Host (T '  The build image is the MuMu image, which Google never certifies.') -ForegroundColor Yellow
+        Write-Host (T '  If Play still shows the banner after the model is Default, use') -ForegroundColor White
+        Write-Host (T '  the Google Installer (uninstall + reinstall the Google suite),') -ForegroundColor White
+        Write-Host (T '  restart the instance fully, and sign in again. If the banner') -ForegroundColor White
+        Write-Host (T '  persists, register this instance GSF id once at') -ForegroundColor White
+        Write-Host (T '  https://www.google.com/android/uncertified/ (needs the Device') -ForegroundColor White
+        Write-Host (T '  ID app inside the emulator) and wait 1-2 hours.') -ForegroundColor White
     }
     if ($problems -eq 0 -and -not $info.MumuImage) {
         Write-Host ''
-        Write-Host '  No structural problem found. Force-stop Google Play, clear' -ForegroundColor Green
-        Write-Host '  its cache, reopen it, and tap "Fix device issue" if shown.' -ForegroundColor White
-        Write-Host '  Still red? Clear data of Play Services too (Settings > Apps),' -ForegroundColor White
-        Write-Host '  reopen Play, and wait a few minutes.' -ForegroundColor White
+        Write-Host (T '  No structural problem found. Force-stop Google Play, clear') -ForegroundColor Green
+        Write-Host (T '  its cache, reopen it, and tap "Fix device issue" if shown.') -ForegroundColor White
+        Write-Host (T '  Still red? Clear data of Play Services too (Settings > Apps),') -ForegroundColor White
+        Write-Host (T '  reopen Play, and wait a few minutes.') -ForegroundColor White
     }
     Write-Host ''
-    Write-Host '  Note: "check for system updates" inside an emulator cannot certify' -ForegroundColor DarkGray
-    Write-Host '  this build - Google certification is per build image, not per update.' -ForegroundColor DarkGray
+    Write-Host (T '  Note: "check for system updates" inside an emulator cannot certify') -ForegroundColor DarkGray
+    Write-Host (T '  this build - Google certification is per build image, not per update.') -ForegroundColor DarkGray
 }
 
 function Show-SimCheck {
@@ -16730,7 +16761,7 @@ function Show-SimCheck {
         if (Wait-Job $checkJob -Timeout 10) {
             $props = Receive-Job $checkJob
         } else {
-            Write-Host '  ADB not ready — cannot check properties.' -ForegroundColor Yellow
+            Write-Host (T '  ADB not ready — cannot check properties.') -ForegroundColor Yellow
             Remove-Job $checkJob -Force -ErrorAction SilentlyContinue
             return
         }
@@ -16741,7 +16772,7 @@ function Show-SimCheck {
     }
 
     if (-not $props) {
-        Write-Host '  No properties returned.' -ForegroundColor Yellow
+        Write-Host (T '  No properties returned.') -ForegroundColor Yellow
         return
     }
 
@@ -16784,16 +16815,16 @@ function Show-SimCheck {
     if ($props -match '\[debug\.tracing\.mcc\]:\s*\[(.*?)\]') { $traceMcc = $Matches[1] }
 
     Write-Host ''
-    Write-Host '  ┌────────────────────────────────────────┐' -ForegroundColor Cyan
-    Write-Host '  │  SIM STATUS SUMMARY                    │' -ForegroundColor Cyan
-    Write-Host '  ├────────────────────────────────────────┤' -ForegroundColor Cyan
+    Write-Host (T '  ┌────────────────────────────────────────┐') -ForegroundColor Cyan
+    Write-Host (T '  │  SIM STATUS SUMMARY                    │') -ForegroundColor Cyan
+    Write-Host (T '  ├────────────────────────────────────────┤') -ForegroundColor Cyan
     Write-Host ((T '  │  Operator:  {0}') -f $(if ($alpha) { $alpha } else { '(not set)' })) -ForegroundColor White
     Write-Host ((T '  │  MCC/MNC:   {0}') -f $(if ($mccmnc) { $mccmnc } else { '(not set)' })) -ForegroundColor White
     Write-Host ((T '  │  Persist:   {0}') -f $(if ($persist) { $persist } else { '(not set)' })) -ForegroundColor $(if ($persist -eq $mccmnc) { 'Green' } else { 'Yellow' })
     Write-Host ((T '  │  Tracing:   {0}') -f $(if ($traceMcc) { $traceMcc } else { '(not set)' })) -ForegroundColor $(if ($traceMcc -and $traceMcc -ne '460') { 'Green' } else { 'Yellow' })
     $match = ($mccmnc -eq $persist) -and ($persist -ne '')
     Write-Host ((T '  │  Consistent: {0}') -f $(if ($match) { 'YES' } else { 'NO - some values differ' })) -ForegroundColor $(if ($match) { 'Green' } else { 'Yellow' })
-    Write-Host '  └────────────────────────────────────────┘' -ForegroundColor Cyan
+    Write-Host (T '  └────────────────────────────────────────┘') -ForegroundColor Cyan
 }
 
 function Show-SimConfig {
@@ -16818,16 +16849,16 @@ function Show-SimConfig {
     }
 
     Write-Host ''
-    Write-Host '═══════════════════════════════════════════' -ForegroundColor Cyan
-    Write-Host '  AUTO-APPLY SIM CONFIG' -ForegroundColor Cyan
-    Write-Host '═══════════════════════════════════════════' -ForegroundColor Cyan
+    Write-Host (T '═══════════════════════════════════════════') -ForegroundColor Cyan
+    Write-Host (T '  AUTO-APPLY SIM CONFIG') -ForegroundColor Cyan
+    Write-Host (T '═══════════════════════════════════════════') -ForegroundColor Cyan
     if ($entries.Count -eq 0) {
         Write-Host ''
-        Write-Host '  (none — use [SIM] to set a SIM operator first)' -ForegroundColor DarkGray
+        Write-Host (T '  (none — use [SIM] to set a SIM operator first)') -ForegroundColor DarkGray
     } else {
         Write-Host ''
-        Write-Host '  IDX  State          Operator              MCC/MNC   CC' -ForegroundColor DarkGray
-        Write-Host '  ---  -------------- --------------------- --------- --' -ForegroundColor DarkGray
+        Write-Host (T '  IDX  State          Operator              MCC/MNC   CC') -ForegroundColor DarkGray
+        Write-Host (T '  ---  -------------- --------------------- --------- --') -ForegroundColor DarkGray
         foreach ($e in $entries) {
             $v = $e.Entry
             $state = if ($states.ContainsKey($e.Index)) { $states[$e.Index] } else { 'unknown' }
@@ -16837,7 +16868,7 @@ function Show-SimConfig {
                           else { '?' }
             $stateColor = if ($stateShort -eq 'running') { 'Green' } elseif ($stateShort -eq 'stopped') { 'DarkGray' } else { 'Yellow' }
             $mccmnc = "$($v.mcc)/$($v.mnc)"
-            Write-Host '  ' -NoNewline
+            Write-Host (T '  ') -NoNewline
             Write-Host ('{0,-4}' -f $e.Index) -NoNewline -ForegroundColor White
             Write-Host ('{0,-15}' -f "[$stateShort]") -NoNewline -ForegroundColor $stateColor
             Write-Host ('{0,-22}' -f $v.name) -NoNewline -ForegroundColor White
@@ -16845,29 +16876,29 @@ function Show-SimConfig {
             Write-Host $v.cc -ForegroundColor White
         }
         Write-Host ''
-        Write-Host '  [A]  Apply saved config to a running instance' -ForegroundColor Yellow
-        Write-Host '  [E]  Edit config (change operator for an instance)' -ForegroundColor Yellow
-        Write-Host '  [V]  Verify current props match saved config' -ForegroundColor Yellow
-        Write-Host '  [D]  Delete all saved SIM configs' -ForegroundColor Yellow
-        Write-Host '  [DX] Delete SIM config for a specific instance' -ForegroundColor Yellow
-        Write-Host '  [0]  Back' -ForegroundColor Yellow
-        $choice = (Read-Host 'Action').Trim()
+        Write-Host (T '  [A]  Apply saved config to a running instance') -ForegroundColor Yellow
+        Write-Host (T '  [E]  Edit config (change operator for an instance)') -ForegroundColor Yellow
+        Write-Host (T '  [V]  Verify current props match saved config') -ForegroundColor Yellow
+        Write-Host (T '  [D]  Delete all saved SIM configs') -ForegroundColor Yellow
+        Write-Host (T '  [DX] Delete SIM config for a specific instance') -ForegroundColor Yellow
+        Write-Host (T '  [0]  Back') -ForegroundColor Yellow
+        $choice = (Read-Host (T 'Action')).Trim()
         if ($choice -eq 'd' -or $choice -eq 'D') {
             Remove-Item -LiteralPath $SimConfigFile -Force -ErrorAction SilentlyContinue
-            Write-Host 'All saved SIM configs cleared.' -ForegroundColor Green
+            Write-Host (T 'All saved SIM configs cleared.') -ForegroundColor Green
         } elseif ($choice -eq 'dx' -or $choice -eq 'DX') {
-            $idx = (Read-Host 'Instance index to clear').Trim()
+            $idx = (Read-Host (T 'Instance index to clear')).Trim()
             if ($idx -and $cfg.$idx) {
                 $cfg.Remove($idx)
                 Save-SimConfig $cfg
                 Write-Host ((T 'SIM config for instance {0} cleared.') -f $idx) -ForegroundColor Green
             } else {
-                Write-Host 'No config found for that instance.' -ForegroundColor Yellow
+                Write-Host (T 'No config found for that instance.') -ForegroundColor Yellow
             }
         } elseif ($choice -eq 'a' -or $choice -eq 'A') {
-            $idx = (Read-Host 'Instance index to apply to').Trim()
+            $idx = (Read-Host (T 'Instance index to apply to')).Trim()
             if (-not $idx -or -not $cfg.$idx) {
-                Write-Host 'No saved config for that instance.' -ForegroundColor Yellow; return
+                Write-Host (T 'No saved config for that instance.') -ForegroundColor Yellow; return
             }
             $v = $cfg.$idx
             $state = if ($states.ContainsKey($idx)) { $states[$idx] } else { '' }
@@ -16878,9 +16909,9 @@ function Show-SimConfig {
             Write-Host ((T '  Applying {0} ({1}{2}) to instance {3}...') -f $v.name, $v.mcc, $v.mnc, $idx) -ForegroundColor Cyan
             Apply-SavedSim -Index $idx
         } elseif ($choice -eq 'e' -or $choice -eq 'E') {
-            $idx = (Read-Host 'Instance index to edit').Trim()
+            $idx = (Read-Host (T 'Instance index to edit')).Trim()
             if (-not $idx -or -not $cfg.$idx) {
-                Write-Host 'No saved config for that instance.' -ForegroundColor Yellow; return
+                Write-Host (T 'No saved config for that instance.') -ForegroundColor Yellow; return
             }
             $v = $cfg.$idx
             Write-Host ((T '  Current: {0} (MCC={1} MNC={2} CC={3})') -f $v.name, $v.mcc, $v.mnc, $v.cc) -ForegroundColor DarkGray
@@ -16896,9 +16927,9 @@ function Show-SimConfig {
             Save-SimConfig $cfg
             Write-Host ((T '  Config for instance {0} updated.') -f $idx) -ForegroundColor Green
         } elseif ($choice -eq 'v' -or $choice -eq 'V') {
-            $idx = (Read-Host 'Instance index to verify').Trim()
+            $idx = (Read-Host (T 'Instance index to verify')).Trim()
             if (-not $idx -or -not $cfg.$idx) {
-                Write-Host 'No saved config for that instance.' -ForegroundColor Yellow; return
+                Write-Host (T 'No saved config for that instance.') -ForegroundColor Yellow; return
             }
             $v = $cfg.$idx
             $expected = "$($v.mcc)$($v.mnc)"
@@ -16912,7 +16943,7 @@ function Show-SimConfig {
                 if (Wait-Job $vj -Timeout 10) { $props = Receive-Job $vj }
                 Remove-Job $vj -Force -ErrorAction SilentlyContinue
                 if (-not $props) {
-                    Write-Host '  ADB not ready — cannot verify.' -ForegroundColor Yellow
+                    Write-Host (T '  ADB not ready — cannot verify.') -ForegroundColor Yellow
                     return
                 }
                 $curNum = if ($props -match '\[gsm\.sim\.operator\.numeric\]:\s*\[(.*?)\]') { $Matches[1] } else { '' }
@@ -16922,7 +16953,7 @@ function Show-SimConfig {
                     Write-Host ((T '  MATCH: {0} = {1}') -f $curNum, $expected) -ForegroundColor Green
                 } else {
                     Write-Host ((T '  MISMATCH: gsm.sim={0}, persist.mumu={1}, expected={2}') -f $curNum, $curMum, $expected) -ForegroundColor Red
-                    Write-Host '  Re-apply with [A] or restart the emulator.' -ForegroundColor Yellow
+                    Write-Host (T '  Re-apply with [A] or restart the emulator.') -ForegroundColor Yellow
                 }
             } catch {
                 Write-Host ((T '  Verify failed: {0}') -f $_.Exception.Message) -ForegroundColor Yellow
