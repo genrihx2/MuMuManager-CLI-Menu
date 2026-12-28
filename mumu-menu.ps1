@@ -4512,7 +4512,7 @@ trap {
     Write-Host ("Error (the menu stays open): {0}" -f $_.Exception.Message) -ForegroundColor Red
     $trapMsg = '  Pick a menu option to continue, or 0/q to exit.'
     if (Get-Command T -ErrorAction SilentlyContinue) {
-        try { $trapMsg = T $trapMsg } catch { }
+        try { $trapMsg = T $trapMsg } catch { Write-Debug "Trap message translation failed: $($_.Exception.Message)" }
     }
     Write-Host $trapMsg -ForegroundColor DarkGray
     continue
