@@ -77,6 +77,24 @@ jobs:
           REPO="genrihx2/MuMuManager-CLI-Menu"
           REF="$(git rev-parse HEAD)"
           echo "Checking the mirror at commit $REF"
+          # Wait for jsDelivr to index the commit before checking files. A
+          # freshly pushed commit can lag at @<commit>; polling .version as a
+          # sentinel stops the file loop from emitting false warnings.
+          # Bounded: 5 attempts, 10s curl + 5s sleep (worst case ~70s).
+          indexed=0
+          sentinel_local="$(sha256sum .version | awk '{print $1}')"
+          for attempt in 1 2 3 4 5; do
+            tmp="$(mktemp)"
+            if curl -fsSL --max-time 10 "https://cdn.jsdelivr.net/gh/${REPO}@${REF}/.version" -o "$tmp" 2>/dev/null; then
+              sentinel_cdn="$(sha256sum "$tmp" | awk '{print $1}')"
+              if [ "$sentinel_local" = "$sentinel_cdn" ]; then indexed=1; rm -f "$tmp"; break; fi
+            fi
+            rm -f "$tmp"
+            if [ "$attempt" -lt 5 ]; then echo "  commit not indexed yet (attempt ${attempt}/5)..."; sleep 5; fi
+          done
+          if [ "$indexed" -eq 0 ]; then
+            echo "  WARN: commit not indexed after 5 attempts - checking files anyway"
+          fi
           # jsDelivr answers 403 for .cmd files; the updater falls back to
           # raw.githubusercontent.com for those, so they are not checked here.
           FILES=(mumu-menu.ps1 mumu-menu.cjs SKILL.md README.md bootstrap-update.ps1 Watch-MumuConnections.ps1 Test-MumuTunnelAB.ps1 Diag-MumuNx.ps1 mmor-run.ps1 mumu-f11-probe.ps1 mumu-token-manager.ps1 mumu-ui.ps1 .version)
@@ -85,7 +103,7 @@ jobs:
             tmp="$(mktemp)"
             ok=0
             for attempt in 1 2; do
-              if curl -fsSL --max-time 20 "https://cdn.jsdelivr.net/gh/${REPO}@${REF}/${f}" -o "$tmp" 2>/dev/null; then
+              if curl -fsSL --max-time 15 "https://cdn.jsdelivr.net/gh/${REPO}@${REF}/${f}" -o "$tmp" 2>/dev/null; then
                 local_sha="$(sha256sum "$f" | awk '{print $1}')"
                 cdn_sha="$(sha256sum "$tmp" | awk '{print $1}')"
                 if [ "$local_sha" = "$cdn_sha" ]; then
@@ -94,7 +112,7 @@ jobs:
                 fi
               fi
               echo "  retry ${attempt}/2 for ${f}..."
-              sleep 5
+              sleep 3
             done
             if [ "$ok" -eq 1 ]; then
               echo "  OK: ${f}"
