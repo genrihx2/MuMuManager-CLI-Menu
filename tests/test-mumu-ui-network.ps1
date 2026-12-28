@@ -36,7 +36,7 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Restore-CustomerConfigBackup', 'Test-SettingValueMatch', 'Test-BridgeIpAddressRow', 'Test-BridgeIpAutomatic', 'Write-UiError')) {
+        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Restore-CustomerConfigBackup', 'Test-SettingValueMatch', 'Test-BridgeIpAddressRow', 'Test-BridgeIpAutomatic', 'Write-UiError', 'Invoke-MgrText', 'ConvertFrom-SettingList', 'Get-NetworkCardOptions')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -370,6 +370,32 @@ if ($args -contains 'setting') {
         ($src -match 'New-SettingReadOnlyText -Key \$row\.K -Text ''Автоматическое получение''') | Should -BeTrue
         ($src -match 'Test-BridgeIpAddressRow -Key \$row\.K\) -and \(Test-BridgeIpAutomatic -Map \$mapNow\)') | Should -BeTrue
         ($src -match '\$Key -eq ''net_bridge_ip_mode''\) -and \$script:SettingsRefresh') | Should -BeTrue
+    }
+
+    It 'Invoke-MgrText returns the manager output text' {
+        $script:Mgr = $script:fakeMgrPs1
+        $env:MUMU_FAKE_ENABLED = 'false'
+        $text = Invoke-MgrText -Arguments @('setting', '-v', '1', '-k', 'net_bridge_card')
+        $text | Should -Match '"net_bridge_card"'
+    }
+
+    It 'Invoke-MgrText returns empty text when no manager is set' {
+        $script:Mgr = $null
+        Invoke-MgrText -Arguments @('setting', '-v', '1', '-a') | Should -Be ''
+    }
+
+    It 'Get-NetworkCardOptions keeps Cyrillic adapter names from the MuMu list' {
+        $map = @{ 'net_bridge_card.list' = '[Realtek PCIe GbE Family Controller,Адаптер замыкания на себя Microsoft KM-TEST]' }
+        $opts = @(Get-NetworkCardOptions -Map $map)
+        $opts.Count | Should -Be 2
+        $opts[1].v | Should -Be 'Адаптер замыкания на себя Microsoft KM-TEST'
+    }
+
+    It 'settings code reads MuMuManager output through Invoke-MgrText' {
+        $src = Get-Content -LiteralPath $script:uiPath -Raw
+        ($src -match '\$raw = \(Invoke-MgrText -Arguments @\(''setting'', ''-v'', \$Index, ''-a''\)\)') | Should -BeTrue
+        ($src -match '\$back = \(Invoke-MgrText -Arguments @\(''setting'', ''-v'', \$script:SettingsIndex, ''-k'', \$Key\)\)\.Trim\(\)') | Should -BeTrue
+        ($src -match '\$cardOut = \(Invoke-MgrText -Arguments') | Should -BeTrue
     }
 
     It 'End-to-end: toggling bridge mode syncs customer_config and Get-SettingsMap (on then off)' {

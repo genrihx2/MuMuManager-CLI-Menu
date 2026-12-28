@@ -4069,6 +4069,24 @@ function Show-CreateDialog {
 }
 
 # --- device settings -------------------------------------------------------
+# Windows PowerShell decodes child-process stdout with the console code page
+# (cp866 on Russian Windows), while MuMuManager writes UTF-8 JSON. Cyrillic
+# adapter names then arrive as garbage ("РђРґР°РїС‚РµСЂ..."). Switch the console
+# output encoding to UTF-8 around the call and restore it afterwards.
+function Invoke-MgrText {
+    param([string[]]$Arguments)
+    if (-not $script:Mgr) { return '' }
+    $prev = $null
+    try {
+        $prev = [Console]::OutputEncoding
+        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    } catch { $prev = $null }
+    try { return (& $script:Mgr @Arguments 2>$null | Out-String) }
+    finally {
+        if ($prev) { try { [Console]::OutputEncoding = $prev } catch { $null = $_ } }
+    }
+}
+
 # Every row below writes one key through "setting -v <i> -k <key> -val <v>"
 # and then reads it back: the manager is the source of truth, not what we sent.
 function Get-SettingsMap {
@@ -4076,7 +4094,7 @@ function Get-SettingsMap {
     $map = [ordered]@{}
     if (-not $script:Mgr) { return $map }
     try {
-        $raw = (& $script:Mgr setting -v $Index -a 2>$null | Out-String)
+        $raw = (Invoke-MgrText -Arguments @('setting', '-v', $Index, '-a'))
         foreach ($line in ($raw -split "`n")) {
             $m = [regex]::Match($line.TrimEnd("`r"), '^\s*"([^"]+)"\s*:\s*"(.*)",?$')
             if ($m.Success) {$map[$m.Groups[1].Value] = $m.Groups[2].Value }
@@ -4163,7 +4181,7 @@ function Sync-BridgeModeToCustomerConfig {
         if (-not (Test-Path -LiteralPath $cfgPath)) { return }
         $card = ''
         try {
-            $cardOut = (& $script:Mgr setting -v $script:SettingsIndex -k net_bridge_card 2>$null | Out-String).Trim()
+            $cardOut = (Invoke-MgrText -Arguments @('setting', '-v', $script:SettingsIndex, '-k', 'net_bridge_card')).Trim()
             if ($cardOut -match '"net_bridge_card"\s*:\s*"([^"]*)"') { $card = $Matches[1] }
         } catch {
             # MuMuManager may be unavailable or the wrong architecture for this
@@ -4297,7 +4315,7 @@ function Save-SettingValue {
     # another process spawn per edit and made the window feel sluggish.
     $now = $Value
     try {
-        $back = (& $script:Mgr setting -v $script:SettingsIndex -k $Key 2>$null | Out-String).Trim()
+        $back = (Invoke-MgrText -Arguments @('setting', '-v', $script:SettingsIndex, '-k', $Key)).Trim()
         if ($back -match '"([^"]+)"\s*:\s*"(.*)"') { $now = $Matches[2] }
         elseif ($back -match '^\s*"?([^"\s]+)"?\s*$') { $now = $Matches[1] }
     } catch { Write-UiError "read back failed: $($_.Exception.Message)" }
