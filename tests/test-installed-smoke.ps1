@@ -205,7 +205,7 @@ if ($parseErrors -and $parseErrors.Count) {
 $need = @(
     'Show-ReleaseList', 'Write-ScreenFrame', 'Write-ScreenNote', 'Write-MenuGroup',
     'Write-KeyValue', 'Split-MenuWrappedText', 'Invoke-GitHubApiGet', 'Get-CurlGitHubArgs',
-    'Invoke-CurlUtf8', 'ConvertFrom-SecureToken', 'Get-GitHubToken', 'Initialize-TokenStorage'
+    'Invoke-CurlUtf8', 'ConvertFrom-SecureToken', 'Get-GitHubToken', 'Initialize-TokenStorage', 'T'
 )
 foreach ($name in $need) {
     $fn = $ast.FindAll({
@@ -218,6 +218,10 @@ foreach ($name in $need) {
     }
     . ([scriptblock]::Create($fn.Extent.Text))
 }
+
+# The screen kit translates its captions through T; render English here so the
+# smoke assertions below can match the fixed English labels.
+$script:MenuLang = 'en'
 
 # State the extracted functions read, pointed at the copy under test so the
 # saved token is the one that copy would use.
@@ -256,7 +260,7 @@ if ($SkipNetwork) {
         $need = @(
             'Show-ReleaseList', 'Write-ScreenFrame', 'Write-ScreenNote', 'Write-MenuGroup',
             'Write-KeyValue', 'Split-MenuWrappedText', 'Invoke-GitHubApiGet', 'Get-CurlGitHubArgs',
-            'Invoke-CurlUtf8', 'ConvertFrom-SecureToken', 'Get-GitHubToken', 'Initialize-TokenStorage'
+            'Invoke-CurlUtf8', 'ConvertFrom-SecureToken', 'Get-GitHubToken', 'Initialize-TokenStorage', 'T'
         )
         $missing = @()
         foreach ($name in $need) {
