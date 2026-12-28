@@ -1808,6 +1808,19 @@ $script:MenuRuPairs = @(
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
+    @('  [{0}] {1} (encrypted)', '  [{0}] {1} (зашифровано)')
+    @('  Format:  plausible ({0}...)', '  Формат:  похоже корректно ({0}...)')
+    @('  Hint: {0}', '  Подсказка: {0}')
+    @('  Type:    {0}', '  Тип:     {0}')
+    @('  User:    {0}', '  Пользователь:    {0}')
+    @('  User: {0}', '  Пользователь: {0}')
+    @('A {0} is already stored.', 'Уже сохранён {0}.')
+    @('No stored {0} to remove.', 'Нет сохранённого {0} для удаления.')
+    @('Removed {0} from the encrypted store.', '{0} удалён из зашифрованного хранилища.')
+    @('Stored {0} encrypted under DPAPI (CurrentUser).', '{0} сохранён в зашифрованном виде (DPAPI, CurrentUser).')
+    @('Storing {0}.', 'Сохранение {0}.')
+    @('Token is valid for user: {0}', 'Токен действителен для пользователя: {0}')
+    @('Unknown choice ''{0}''.', 'Неизвестный выбор «{0}».')
 )
 foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
 
@@ -2551,13 +2564,13 @@ function Store-ArchilToken {
 
     $existing = (Load-ArchilTokenStore)[$Type]
     if ($null -ne $existing -and -not $Force) {
-        Write-Host "A $($script:ArchilTokenMetadata[$Type].Label) is already stored."
+        Write-Host ((T 'A {0} is already stored.') -f $script:ArchilTokenMetadata[$Type].Label)
         Write-Host (T 'Run with -Force to overwrite it.')
         return
     }
 
-    Write-Host "Storing $($script:ArchilTokenMetadata[$Type].Label)."
-    Write-Host "  Hint: $($script:ArchilTokenMetadata[$Type].Hint)"
+    Write-Host ((T 'Storing {0}.') -f $script:ArchilTokenMetadata[$Type].Label)
+    Write-Host ((T '  Hint: {0}') -f $script:ArchilTokenMetadata[$Type].Hint)
     $label = $script:ArchilTokenMetadata[$Type].Label
 
     # Read value once; plain text exists only in memory for this duration.
@@ -2579,7 +2592,7 @@ function Store-ArchilToken {
     Save-ArchilTokenStore -TokensByKey $store
 
     # Never print the value or the ciphertext.
-    Write-Host "Stored $($script:ArchilTokenMetadata[$Type].Label) encrypted under DPAPI (CurrentUser)."
+    Write-Host ((T 'Stored {0} encrypted under DPAPI (CurrentUser).') -f $script:ArchilTokenMetadata[$Type].Label)
 }
 
 function Get-ArchilToken {
@@ -2644,7 +2657,7 @@ function Remove-ArchilToken {
     )
     $store = Load-ArchilTokenStore
     if ($null -eq $store -or $null -eq $store[$Type]) {
-        Write-Host "No stored $($script:ArchilTokenMetadata[$Type].Label) to remove."
+        Write-Host ((T 'No stored {0} to remove.') -f $script:ArchilTokenMetadata[$Type].Label)
         return
     }
     $store.Remove($Type)
@@ -2659,7 +2672,7 @@ function Remove-ArchilToken {
             Remove-Item -LiteralPath $TokenDirX -Force
         }
     }
-    Write-Host "Removed $($script:ArchilTokenMetadata[$Type].Label) from the encrypted store."
+    Write-Host ((T 'Removed {0} from the encrypted store.') -f $script:ArchilTokenMetadata[$Type].Label)
 }
 
 function Show-ArchilTokens {
@@ -2673,7 +2686,7 @@ function Show-ArchilTokens {
         return
     }
     foreach ($k in $store.Keys | Sort-Object) {
-        Write-Host "  [$( $k )] $($store[$k].Label) (encrypted)"
+        Write-Host ((T '  [{0}] {1} (encrypted)') -f $k, $store[$k].Label)
     }
 }
 
@@ -2719,7 +2732,7 @@ function Set-ArchilEphemeralToken {
         if ($pick -eq 'a' -or $pick -eq 'api' -or $pick -eq 'api-key') { $type = 'api-key' }
         elseif ($pick -eq 'm' -or $pick -eq 'mount' -or $pick -eq 'mount-token' -or $pick -eq 'adt') { $type = 'mount-token' }
         elseif ($pick -eq '0') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
-        else { Write-Host "Unknown choice '$pick'." -ForegroundColor Yellow }
+        else { Write-Host ((T "Unknown choice '{0}'.") -f $pick) -ForegroundColor Yellow }
     }
     Write-Host ''
     Write-Host (T 'Enter token (session only, not saved):') -ForegroundColor DarkCyan
@@ -2779,10 +2792,10 @@ function Show-ArchilTokenMenu {
         if ($plain) {
             Write-Host (T "  Token:   ") -NoNewline
             Write-Host (Mask-ArchilToken $plain) -ForegroundColor Green
-            Write-Host "  Type:    $activeType" -ForegroundColor DarkGray
+            Write-Host ((T '  Type:    {0}') -f $activeType) -ForegroundColor DarkGray
             $fmt = Test-ArchilTokenValue -Plain $plain -Type $activeType
             if ($null -ne $fmt) {
-                Write-Host "  Format:  plausible ($($fmt.Format)...)" -ForegroundColor Green
+                Write-Host ((T '  Format:  plausible ({0}...)') -f $fmt.Format) -ForegroundColor Green
             } else {
                 Write-Host (T "  Format:  (does not look like this token type)") -ForegroundColor Yellow
             }
@@ -2791,7 +2804,7 @@ function Show-ArchilTokenMenu {
         }
         if ($store.Count -gt 0) {
             Write-Host (T '')
-            foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
+            foreach ($k in $store.Keys | Sort-Object) { Write-Host ((T '  [{0}] {1} (encrypted)') -f $k.ToUpper(), $store[$k].Label) }
         }
         Write-Host (T '')
         Write-Host (T "  [1] Update token") -ForegroundColor Yellow
@@ -2815,7 +2828,7 @@ function Show-ArchilTokenMenu {
                     if ($pick -eq 'a' -or $pick -eq 'api' -or $pick -eq 'api-key') { $kind = 'api-key' }
                     elseif ($pick -eq 'm' -or $pick -eq 'mount' -or $pick -eq 'mount-token' -or $pick -eq 'adt') { $kind = 'mount-token' }
                     elseif ($pick -eq '0') { break }
-                    else { Write-Host "Unknown choice '$pick'." -ForegroundColor Yellow }
+                    else { Write-Host ((T "Unknown choice '{0}'.") -f $pick) -ForegroundColor Yellow }
                 }
                 if ($kind) { Store-ArchilToken -Type $kind -Force }
             }
@@ -2844,7 +2857,7 @@ function Show-ArchilTokenMenu {
             }
             'e' { Set-ArchilEphemeralToken }
             '0' { return }
-            default { Write-Host "Unknown choice '$choice'." -ForegroundColor Yellow }
+            default { Write-Host ((T "Unknown choice '{0}'.") -f $choice) -ForegroundColor Yellow }
         }
     }
 }
@@ -2924,12 +2937,12 @@ function Store-GitFlicToken {
     )
     $existing = (Load-GitFlicTokenStore)[$Type]
     if ($null -ne $existing -and -not $Force) {
-        Write-Host "A $($script:GitFlicTokenMetadata[$Type].Label) is already stored."
+        Write-Host ((T 'A {0} is already stored.') -f $script:GitFlicTokenMetadata[$Type].Label)
         Write-Host (T 'Remove it first with [D], then store again.')
         return
     }
-    Write-Host "Storing $($script:GitFlicTokenMetadata[$Type].Label)."
-    Write-Host "  Hint: $($script:GitFlicTokenMetadata[$Type].Hint)"
+    Write-Host ((T 'Storing {0}.') -f $script:GitFlicTokenMetadata[$Type].Label)
+    Write-Host ((T '  Hint: {0}') -f $script:GitFlicTokenMetadata[$Type].Hint)
     $label = $script:GitFlicTokenMetadata[$Type].Label
     $value = Read-Host "Paste the $label (it will be encrypted immediately)"
     if ([string]::IsNullOrWhiteSpace($value)) { Write-Host (T 'Empty input. Nothing stored.'); return }
@@ -2937,7 +2950,7 @@ function Store-GitFlicToken {
     $store = Load-GitFlicTokenStore
     $store[$Type] = @{ Label = $label; Cipher = $cipher }
     Save-GitFlicTokenStore -TokensByKey $store
-    Write-Host "Stored $label encrypted under DPAPI (CurrentUser)."
+    Write-Host ((T 'Stored {0} encrypted under DPAPI (CurrentUser).') -f $label)
 }
 
 function Get-GitFlicToken {
@@ -2966,7 +2979,7 @@ function Remove-GitFlicToken {
     )
     $storePath = Get-GitFlicTokenStorePath
     $store = Load-GitFlicTokenStore
-    if ($null -eq $store -or $null -eq $store[$Type]) { Write-Host "No stored $($script:GitFlicTokenMetadata[$Type].Label) to remove."; return }
+    if ($null -eq $store -or $null -eq $store[$Type]) { Write-Host ((T 'No stored {0} to remove.') -f $script:GitFlicTokenMetadata[$Type].Label); return }
     $store.Remove($Type)
     if ($store.Count -gt 0) { Save-GitFlicTokenStore -TokensByKey $store }
     else {
@@ -2974,13 +2987,13 @@ function Remove-GitFlicToken {
         $dir = [System.IO.Path]::GetDirectoryName($storePath)
         if ($dir -and (Test-Path $dir) -and -not (Get-ChildItem $dir -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $dir -Force }
     }
-    Write-Host "Removed $($script:GitFlicTokenMetadata[$Type].Label) from the encrypted store."
+    Write-Host ((T 'Removed {0} from the encrypted store.') -f $script:GitFlicTokenMetadata[$Type].Label)
 }
 
 function Show-GitFlicTokens {
     $store = Load-GitFlicTokenStore
     if ($store.Count -eq 0) { Write-Host (T "No GitFlic tokens stored."); return }
-    foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
+    foreach ($k in $store.Keys | Sort-Object) { Write-Host ((T '  [{0}] {1} (encrypted)') -f $k.ToUpper(), $store[$k].Label) }
 }
 
 $script:GitFlicSessionToken = ''
@@ -3019,7 +3032,7 @@ function Set-GitFlicEphemeralToken {
         if ($pick -eq 'a' -or $pick -eq 'api' -or $pick -eq 'api-token') { $type = 'api-token' }
         elseif ($pick -eq 'p' -or $pick -eq 'deploy' -or $pick -eq 'deploy-token') { $type = 'deploy-token' }
         elseif ($pick -eq '0') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
-        else { Write-Host "Unknown choice '$pick'." -ForegroundColor Yellow }
+        else { Write-Host ((T "Unknown choice '{0}'.") -f $pick) -ForegroundColor Yellow }
     }
     Write-Host ''
     Write-Host (T 'Enter token (session only, not saved):') -ForegroundColor DarkCyan
@@ -3034,7 +3047,7 @@ function Set-GitFlicEphemeralToken {
         $name = $user.username; if (-not $name) { $name = $user.login }
         Write-Host ("  Ephemeral token active: " + (Mask-GitFlicToken $plain)) -ForegroundColor DarkCyan
         Write-Host ("  Type: " + $type) -ForegroundColor DarkCyan
-        if ($name) { Write-Host "  User: $name" -ForegroundColor DarkCyan }
+        if ($name) { Write-Host ((T '  User: {0}') -f $name) -ForegroundColor DarkCyan }
         Write-Host (T '  Token will be lost when the menu exits (not saved to disk).') -ForegroundColor DarkCyan
     } else {
         Write-Host (T 'Token rejected by GitFlic.') -ForegroundColor Red
@@ -3077,11 +3090,11 @@ function Show-GitFlicTokenMenu {
         if ($plain) {
             Write-Host (T "  Token:   ") -NoNewline
             Write-Host (Mask-GitFlicToken $plain) -ForegroundColor Green
-            Write-Host "  Type:    $activeType" -ForegroundColor DarkGray
+            Write-Host ((T '  Type:    {0}') -f $activeType) -ForegroundColor DarkGray
             if (-not $user) { try { $user = Test-GitFlicTokenValue -Plain $plain } catch { $user = $null } }
             if ($user) {
                 $name = $user.username; if (-not $name) { $name = $user.login }
-                if ($name) { Write-Host "  User:    $name" -ForegroundColor Green }
+                if ($name) { Write-Host ((T '  User:    {0}') -f $name) -ForegroundColor Green }
             } else {
                 Write-Host (T "  Token:   (INVALID or no answer from gitflic.ru)") -ForegroundColor Red
             }
@@ -3090,7 +3103,7 @@ function Show-GitFlicTokenMenu {
         }
         if ($store.Count -gt 0) {
             Write-Host (T '')
-            foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
+            foreach ($k in $store.Keys | Sort-Object) { Write-Host ((T '  [{0}] {1} (encrypted)') -f $k.ToUpper(), $store[$k].Label) }
         }
         Write-Host (T '')
         Write-Host (T "  [1] Update token") -ForegroundColor Yellow
@@ -3114,7 +3127,7 @@ function Show-GitFlicTokenMenu {
                     if ($pick -eq 'a' -or $pick -eq 'api' -or $pick -eq 'api-token') { $kind = 'api-token' }
                     elseif ($pick -eq 'p' -or $pick -eq 'deploy' -or $pick -eq 'deploy-token') { $kind = 'deploy-token' }
                     elseif ($pick -eq '0') { break }
-                    else { Write-Host "Unknown choice '$pick'." -ForegroundColor Yellow }
+                    else { Write-Host ((T "Unknown choice '{0}'.") -f $pick) -ForegroundColor Yellow }
                 }
                 if ($kind) { Store-GitFlicToken -Type $kind -Force }
             }
@@ -3123,7 +3136,7 @@ function Show-GitFlicTokenMenu {
                     $u2 = Test-GitFlicTokenValue -Plain $plain
                     if ($u2) {
                         $n2 = $u2.username; if (-not $n2) { $n2 = $u2.login }
-                        if ($n2) { Write-Host "Token is valid for user: $n2" -ForegroundColor Green } else { Write-Host (T "Token is valid.") -ForegroundColor Green }
+                        if ($n2) { Write-Host ((T 'Token is valid for user: {0}') -f $n2) -ForegroundColor Green } else { Write-Host (T 'Token is valid.') -ForegroundColor Green }
                     } else { Write-Host (T 'Token is invalid or expired!') -ForegroundColor Red }
                 } else { Write-Host (T "No token stored.") -ForegroundColor Yellow }
             }
@@ -3145,7 +3158,7 @@ function Show-GitFlicTokenMenu {
             }
             'e' { Set-GitFlicEphemeralToken }
             '0' { return }
-            default { Write-Host "Unknown choice '$choice'." -ForegroundColor Yellow }
+            default { Write-Host ((T "Unknown choice '{0}'.") -f $choice) -ForegroundColor Yellow }
         }
     }
 }
@@ -3220,12 +3233,12 @@ function Store-GitLabToken {
     )
     $existing = (Load-GitLabTokenStore)[$Type]
     if ($null -ne $existing -and -not $Force) {
-        Write-Host "A $($script:GitLabTokenMetadata[$Type].Label) is already stored."
+        Write-Host ((T 'A {0} is already stored.') -f $script:GitLabTokenMetadata[$Type].Label)
         Write-Host (T 'Remove it first with [3], then store again.')
         return
     }
-    Write-Host "Storing $($script:GitLabTokenMetadata[$Type].Label)."
-    Write-Host "  Hint: $($script:GitLabTokenMetadata[$Type].Hint)"
+    Write-Host ((T 'Storing {0}.') -f $script:GitLabTokenMetadata[$Type].Label)
+    Write-Host ((T '  Hint: {0}') -f $script:GitLabTokenMetadata[$Type].Hint)
     $label = $script:GitLabTokenMetadata[$Type].Label
     $value = Read-Host "Paste the $label (it will be encrypted immediately)"
     if ([string]::IsNullOrWhiteSpace($value)) { Write-Host (T 'Empty input. Nothing stored.'); return }
@@ -3233,7 +3246,7 @@ function Store-GitLabToken {
     $store = Load-GitLabTokenStore
     $store[$Type] = @{ Label = $label; Cipher = $cipher }
     Save-GitLabTokenStore -TokensByKey $store
-    Write-Host "Stored $label encrypted under DPAPI (CurrentUser)."
+    Write-Host ((T 'Stored {0} encrypted under DPAPI (CurrentUser).') -f $label)
 }
 
 function Get-GitLabToken {
@@ -3262,7 +3275,7 @@ function Remove-GitLabToken {
     )
     $storePath = Get-GitLabTokenStorePath
     $store = Load-GitLabTokenStore
-    if ($null -eq $store -or $null -eq $store[$Type]) { Write-Host "No stored $($script:GitLabTokenMetadata[$Type].Label) to remove."; return }
+    if ($null -eq $store -or $null -eq $store[$Type]) { Write-Host ((T 'No stored {0} to remove.') -f $script:GitLabTokenMetadata[$Type].Label); return }
     $store.Remove($Type)
     if ($store.Count -gt 0) { Save-GitLabTokenStore -TokensByKey $store }
     else {
@@ -3270,13 +3283,13 @@ function Remove-GitLabToken {
         $dir = [System.IO.Path]::GetDirectoryName($storePath)
         if ($dir -and (Test-Path $dir) -and -not (Get-ChildItem $dir -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $dir -Force }
     }
-    Write-Host "Removed $($script:GitLabTokenMetadata[$Type].Label) from the encrypted store."
+    Write-Host ((T 'Removed {0} from the encrypted store.') -f $script:GitLabTokenMetadata[$Type].Label)
 }
 
 function Show-GitLabTokens {
     $store = Load-GitLabTokenStore
     if ($store.Count -eq 0) { Write-Host (T "No GitLab tokens stored."); return }
-    foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
+    foreach ($k in $store.Keys | Sort-Object) { Write-Host ((T '  [{0}] {1} (encrypted)') -f $k.ToUpper(), $store[$k].Label) }
 }
 
 $script:GitLabSessionToken = ''
@@ -3332,7 +3345,7 @@ function Set-GitLabEphemeralToken {
     if ($user) {
         $script:GitLabSessionToken = $plain
         Write-Host ("  Ephemeral token active: " + (Mask-GitLabToken $plain)) -ForegroundColor DarkCyan
-        if ($user.username) { Write-Host "  User: $($user.username)" -ForegroundColor DarkCyan }
+        if ($user.username) { Write-Host ((T '  User: {0}') -f $user.username) -ForegroundColor DarkCyan }
         Write-Host (T '  Token will be lost when the menu exits (not saved to disk).') -ForegroundColor DarkCyan
     } else {
         Write-Host (T 'Token rejected by GitLab.') -ForegroundColor Red
@@ -3362,7 +3375,7 @@ function Show-GitLabTokenMenu {
             Write-Host (Mask-GitLabToken $plain) -ForegroundColor Green
             if (-not $user) { try { $user = Test-GitLabTokenValue -Plain $plain } catch { $user = $null } }
             if ($user) {
-                if ($user.username) { Write-Host "  User:    $($user.username)" -ForegroundColor Green }
+                if ($user.username) { Write-Host ((T '  User:    {0}') -f $user.username) -ForegroundColor Green }
             } else {
                 Write-Host (T "  Token:   (INVALID or no answer from GitLab)") -ForegroundColor Red
             }
@@ -3371,7 +3384,7 @@ function Show-GitLabTokenMenu {
         }
         if ($store.Count -gt 0) {
             Write-Host (T '')
-            foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
+            foreach ($k in $store.Keys | Sort-Object) { Write-Host ((T '  [{0}] {1} (encrypted)') -f $k.ToUpper(), $store[$k].Label) }
         }
         Write-Host (T '')
         Write-Host (T "  [1] Update token") -ForegroundColor Yellow
@@ -3388,7 +3401,7 @@ function Show-GitLabTokenMenu {
                 if ($plain) {
                     $u2 = Test-GitLabTokenValue -Plain $plain
                     if ($u2) {
-                        if ($u2.username) { Write-Host "Token is valid for user: $($u2.username)" -ForegroundColor Green } else { Write-Host (T "Token is valid.") -ForegroundColor Green }
+                        if ($u2.username) { Write-Host ((T 'Token is valid for user: {0}') -f $u2.username) -ForegroundColor Green } else { Write-Host (T 'Token is valid.') -ForegroundColor Green }
                     } else { Write-Host (T 'Token is invalid or expired!') -ForegroundColor Red }
                 } else { Write-Host (T "No token stored.") -ForegroundColor Yellow }
             }
@@ -3409,7 +3422,7 @@ function Show-GitLabTokenMenu {
             }
             'e' { Set-GitLabEphemeralToken }
             '0' { return }
-            default { Write-Host "Unknown choice '$choice'." -ForegroundColor Yellow }
+            default { Write-Host ((T "Unknown choice '{0}'.") -f $choice) -ForegroundColor Yellow }
         }
     }
 }
