@@ -24,10 +24,14 @@ Describe 'mumu-menu.ps1 language layer' {
         $m = [regex]::Match($script:src, '(?ms)^\$script:MenuRuPairs = @\((.*?)^\)')
         if (-not $m.Success) { throw 'MenuRuPairs list not found' }
         $script:MenuRu = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+        $script:MenuRuKeys = New-Object 'System.Collections.Generic.List[string]'
         foreach ($p in [regex]::Matches($m.Groups[1].Value, "(?m)^\s*@\('((?:[^']|'')*)', '((?:[^']|'')*)'\)\s*(?:#.*)?$")) {
-            $script:MenuRu[$p.Groups[1].Value.Replace("''", "'")] = $p.Groups[2].Value.Replace("''", "'")
+            $key = $p.Groups[1].Value.Replace("''", "'")
+            $script:MenuRu[$key] = $p.Groups[2].Value.Replace("''", "'")
+            $script:MenuRuKeys.Add($key)
         }
         if ($script:MenuRu.Count -lt 200) { throw 'MenuRu dictionary is too small' }
+        $script:duplicateKeys = @($script:MenuRuKeys | Group-Object -CaseSensitive | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
 
         $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) "menu-lang-$([guid]::NewGuid())"
         New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
@@ -137,6 +141,14 @@ Describe 'mumu-menu.ps1 language layer' {
             $unwrapped | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
         }
         $unwrapped.Count | Should -Be 0 -Because 'static UI strings must be wrapped in T'
+    }
+
+    It 'MenuRuPairs has no duplicate keys' {
+        if ($script:duplicateKeys.Count -gt 0) {
+            Write-Host "DUPLICATE DICTIONARY KEYS:" -ForegroundColor Red
+            $script:duplicateKeys | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        }
+        $script:duplicateKeys.Count | Should -Be 0 -Because 'a duplicate key silently overwrites the earlier translation'
     }
 
     It 'every main menu item and group title has a Russian caption' {
