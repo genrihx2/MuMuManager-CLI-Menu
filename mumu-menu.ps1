@@ -1273,6 +1273,63 @@ $script:MenuRuPairs = @(
     @('  ----------------------------------------', '  ----------------------------------------')
     @('  Download and verify these files? (y/N)', '  Скачать и проверить эти файлы? (y/N)')
     @('  Restart now to use the new version? (y/N)', '  Перезапустить сейчас для использования новой версии? (y/N)')
+    @('  (Server returned JSON; Accept header may be missing)', '  (Сервер вернул JSON; возможно отсутствует заголовок Accept)')
+    @('  Already up to date!', '  Уже актуально!')
+    @('  Available branches:', '  Доступные ветки:')
+    @('  Changes available:', '  Доступны изменения:')
+    @('  Download and update? (Y/n)', '  Скачать и обновить? (Y/n)')
+    @('  Download failed!', '  Скачивание не удалось!')
+    @('  Extracting and updating files...', '  Распаковка и обновление файлов...')
+    @('  FAILED', '  НЕУДАЧА')
+    @('  FAILED (JSON metadata)', '  НЕУДАЧА (метаданные JSON)')
+    @('  Falling back to individual file download...', '  Переход к скачиванию отдельных файлов...')
+    @('  Fetching from remote...', '  Получение с удалённого репозитория...')
+    @('  Folder browser unavailable, enter path manually', '  Обозреватель папок недоступен, введите путь вручную')
+    @('  GitLab URL is missing or not https (http is allowed only for localhost) - fill it in the settings window.', '  URL GitLab отсутствует или не https (http разрешён только для localhost) - укажите его в окне настроек.')
+    @('  GitLab project is not set - fill it in the settings window.', '  Проект GitLab не задан - укажите его в окне настроек.')
+    @('  No ZIP asset attached to this release.', '  К этому релизу не приложен ZIP-архив.')
+    @('  No ZIP asset found - downloading files individually...', '  ZIP-архив не найден - скачивание файлов по отдельности...')
+    @('  No ZIP asset found. Downloading files individually...', '  ZIP-архив не найден. Скачивание файлов по отдельности...')
+    @('  Pull changes? (Y/n)', '  Подтянуть изменения? (Y/n)')
+    @('  Pull failed!', '  Подтягивание не удалось!')
+    @('  Pulling changes...', '  Подтягивание изменений...')
+    @('  Restart the script to use the updated version.', '  Перезапустите скрипт для использования обновлённой версии.')
+    @('  Update complete!', '  Обновление завершено!')
+    @('  Using: main (no releases found)', '  Используется: main (релизы не найдены)')
+    @('  [1] From latest release', '  [1] Из последнего релиза')
+    @('  [1] Git clone (full repo with history; GitHub, GitFlic mirror or GitLab)', '  [1] Git clone (полный репозиторий с историей; GitHub, зеркало GitFlic или GitLab)')
+    @('  [2] Download release ZIP (specific version)', '  [2] Скачать ZIP релиза (конкретная версия)')
+    @('  [2] From specific tag/branch', '  [2] Из конкретного тега/ветки')
+    @('  [3] Download latest release ZIP', '  [3] Скачать ZIP последнего релиза')
+    @('  [4] Update from GitHub (pull latest changes)', '  [4] Обновить с GitHub (подтянуть последние изменения)')
+    @('  [5] Download single file from repo', '  [5] Скачать один файл из репозитория')
+    @('=== Download Repository ===', '=== Скачивание репозитория ===')
+    @('=== Update from GitHub ===', '=== Обновление с GitHub ===')
+    @('Available releases:', 'Доступные релизы:')
+    @('Clone failed!', 'Клонирование не удалось!')
+    @('Detected git repository. Using git pull...', 'Обнаружен git-репозиторий. Используется git pull...')
+    @('Download failed!', 'Скачивание не удалось!')
+    @('Download method:', 'Метод скачивания:')
+    @('Download single file from repository', 'Скачать один файл из репозитория')
+    @('Enter full path', 'Введите полный путь')
+    @('Extract now? (Y/n)', 'Распаковать сейчас? (Y/n)')
+    @('Extracting...', 'Распаковка...')
+    @('Fetching branches...', 'Получение веток...')
+    @('Fetching latest release...', 'Получение последнего релиза...')
+    @('Fetching releases...', 'Получение релизов...')
+    @('File path (e.g. mumu-menu.ps1)', 'Путь к файлу (например mumu-menu.ps1)')
+    @('No files found.', 'Файлы не найдены.')
+    @('No files in repository root.', 'Файлы в корне репозитория не найдены.')
+    @('No releases found.', 'Релизы не найдены.')
+    @('Not a git repository. Checking for updates...', 'Не git-репозиторий. Проверка обновлений...')
+    @('Overwrite? (y/N)', 'Перезаписать? (y/N)')
+    @('Quick paths:', 'Быстрые пути:')
+    @('Select (1/2)', 'Выберите (1/2)')
+    @('Select method (1/2/3/4/5)', 'Выберите метод (1/2/3/4/5)')
+    @('Select release (number)', 'Выберите релиз (номер)')
+    @('Source (G=GitHub, F=GitFlic mirror, L=GitLab self-hosted, Enter=G)', 'Источник (G=GitHub, F=зеркало GitFlic, L=свой GitLab, Enter=G)')
+    @('Source:', 'Источник:')
+    @('Tag or branch name (Enter=main)', 'Имя тега или ветки (Enter=main)')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -12229,7 +12286,7 @@ function Get-GitLabGitAuthEnv {
 
 function Download-Repository {
     Write-Host ''
-    Write-Host '=== Download Repository ===' -ForegroundColor Cyan
+    Write-Host (T '=== Download Repository ===') -ForegroundColor Cyan
     Write-Host "  Repo: $GitHubRepo" -ForegroundColor DarkGray
     Write-Host ''
 
@@ -12237,7 +12294,7 @@ function Download-Repository {
     function Get-TargetPath {
         param([string]$Prompt = 'Target directory')
         Write-Host ''
-        Write-Host 'Quick paths:' -ForegroundColor DarkGray
+        Write-Host (T 'Quick paths:') -ForegroundColor DarkGray
         Write-Host "  [D] Desktop\MuMuManager-CLI-Menu" -ForegroundColor White
         Write-Host "  [W] Downloads\MuMuManager-CLI-Menu" -ForegroundColor White
         Write-Host "  [C] Current folder ($PWD.Path)" -ForegroundColor White
@@ -12261,8 +12318,8 @@ function Download-Repository {
                     }
                     return $null
                 } catch {
-                    Write-Host '  Folder browser unavailable, enter path manually' -ForegroundColor Yellow
-                    $manual = (Read-Host 'Enter full path').Trim()
+                    Write-Host (T '  Folder browser unavailable, enter path manually') -ForegroundColor Yellow
+                    $manual = (Read-Host (T 'Enter full path')).Trim()
                     return $manual.Trim('"').Trim()
                 }
             }
@@ -12274,14 +12331,14 @@ function Download-Repository {
     }
 
     # 1. Choose download method
-    Write-Host 'Download method:' -ForegroundColor Yellow
-    Write-Host '  [1] Git clone (full repo with history; GitHub, GitFlic mirror or GitLab)' -ForegroundColor White
-    Write-Host '  [2] Download release ZIP (specific version)' -ForegroundColor White
-    Write-Host '  [3] Download latest release ZIP' -ForegroundColor White
-    Write-Host '  [4] Update from GitHub (pull latest changes)' -ForegroundColor White
-    Write-Host '  [5] Download single file from repo' -ForegroundColor White
+    Write-Host (T 'Download method:') -ForegroundColor Yellow
+    Write-Host (T '  [1] Git clone (full repo with history; GitHub, GitFlic mirror or GitLab)') -ForegroundColor White
+    Write-Host (T '  [2] Download release ZIP (specific version)') -ForegroundColor White
+    Write-Host (T '  [3] Download latest release ZIP') -ForegroundColor White
+    Write-Host (T '  [4] Update from GitHub (pull latest changes)') -ForegroundColor White
+    Write-Host (T '  [5] Download single file from repo') -ForegroundColor White
     Write-Host ''
-    $method = Read-Host 'Select method (1/2/3/4/5)'
+    $method = Read-Host (T 'Select method (1/2/3/4/5)')
 
     if ($method -eq '1') {
         # Git clone
@@ -12289,17 +12346,17 @@ function Download-Repository {
         if (-not $targetDir) { return }
 
         # Source selection: GitHub (default), the GitFlic mirror, or self-hosted GitLab.
-        $srcChoice = (Read-Host 'Source (G=GitHub, F=GitFlic mirror, L=GitLab self-hosted, Enter=G)').Trim().ToUpper()
+        $srcChoice = (Read-Host (T 'Source (G=GitHub, F=GitFlic mirror, L=GitLab self-hosted, Enter=G)')).Trim().ToUpper()
         $useGitFlic = ($srcChoice -eq 'F')
         $useGitLab = ($srcChoice -eq 'L')
         $repoSettings = Get-GitLabRepoDownloadSettings
         if ($useGitLab) {
             if (-not $repoSettings.BaseUrl) {
-                Write-Host '  GitLab URL is missing or not https (http is allowed only for localhost) - fill it in the settings window.' -ForegroundColor Red # DevSkim: ignore DS162092
+                Write-Host (T '  GitLab URL is missing or not https (http is allowed only for localhost) - fill it in the settings window.') -ForegroundColor Red # DevSkim: ignore DS162092
                 return
             }
             if (-not $repoSettings.Project) {
-                Write-Host '  GitLab project is not set - fill it in the settings window.' -ForegroundColor Red
+                Write-Host (T '  GitLab project is not set - fill it in the settings window.') -ForegroundColor Red
                 return
             }
         }
@@ -12312,7 +12369,7 @@ function Download-Repository {
         # Fetch available branches. GitLab and GitFlic use ls-remote; the GitLab
         # token travels in the git HTTP header from the environment.
         Write-Host ''
-        Write-Host 'Fetching branches...' -ForegroundColor DarkGray
+        Write-Host (T 'Fetching branches...') -ForegroundColor DarkGray
         if ($useGitFlic -or $useGitLab) {
             $savedEnv = @{}
             foreach ($k in $gitAuthEnv.Keys) {
@@ -12334,7 +12391,7 @@ function Download-Repository {
         }
 
         if ($branches -and $branches.Count -gt 0) {
-            Write-Host '  Available branches:' -ForegroundColor DarkGray
+            Write-Host (T '  Available branches:') -ForegroundColor DarkGray
             foreach ($b in $branches) {
                 $marker = if ($b.name -eq 'main') { ' <-- default' } else { '' }
                 Write-Host "    $($b.name)$marker" -ForegroundColor White
@@ -12353,7 +12410,7 @@ function Download-Repository {
 
         if (Test-Path -LiteralPath $clonePath) {
             Write-Host "  Directory already exists: $clonePath" -ForegroundColor Yellow
-            $over = Read-Host 'Overwrite? (y/N)'
+            $over = Read-Host (T 'Overwrite? (y/N)')
             if ($over -ne 'y' -and $over -ne 'Y') { return }
             Remove-Item -LiteralPath $clonePath -Recurse -Force -ErrorAction SilentlyContinue
         }
@@ -12392,23 +12449,23 @@ function Download-Repository {
             Write-Host ("Clone complete! {0:N2} MB in {1:mm\:ss}" -f ($size / 1MB), $sw.Elapsed) -ForegroundColor Green
             Write-Host "  Location: $clonePath" -ForegroundColor DarkGray
         } else {
-            Write-Host 'Clone failed!' -ForegroundColor Red
+            Write-Host (T 'Clone failed!') -ForegroundColor Red
         }
 
     } elseif ($method -eq '2') {
         # Specific release
         Write-Host ''
-        Write-Host 'Fetching releases...' -ForegroundColor DarkGray
+        Write-Host (T 'Fetching releases...') -ForegroundColor DarkGray
         $relListJson = Invoke-GitHubApiGet -Url "https://api.github.com/repos/$GitHubRepo/releases?per_page=20"
         try { $releases = $relListJson | ConvertFrom-Json } catch { $releases = @() }
 
         if (-not $releases -or $releases.Count -eq 0) {
-            Write-Host 'No releases found.' -ForegroundColor Yellow
+            Write-Host (T 'No releases found.') -ForegroundColor Yellow
             return
         }
 
         Write-Host ''
-        Write-Host 'Available releases:' -ForegroundColor Cyan
+        Write-Host (T 'Available releases:') -ForegroundColor Cyan
         Write-Host ''
         for ($i = 0; $i -lt $releases.Count; $i++) {
             $r = $releases[$i]
@@ -12425,9 +12482,9 @@ function Download-Repository {
         }
 
         Write-Host ''
-        $sel = Read-Host 'Select release (number)'
+        $sel = Read-Host (T 'Select release (number)')
         if (-not ($sel -match '^\d+$' -and [int]$sel -ge 1 -and [int]$sel -le $releases.Count)) {
-            Write-Host 'Invalid selection.' -ForegroundColor Red
+            Write-Host (T 'Invalid selection.') -ForegroundColor Red
             return
         }
         $release = $releases[[int]$sel - 1]
@@ -12448,7 +12505,7 @@ function Download-Repository {
 
         if (-not $zipAsset) {
             Write-Host ''
-            Write-Host '  No ZIP asset found - downloading files individually...' -ForegroundColor Yellow
+            Write-Host (T '  No ZIP asset found - downloading files individually...') -ForegroundColor Yellow
 
             $targetDir = Get-TargetPath 'Download to'
             if (-not $targetDir) { return }
@@ -12507,7 +12564,7 @@ function Download-Repository {
         $sw.Stop()
 
         if ($curlExit -ne 0 -or -not (Test-Path -LiteralPath $zipPath) -or (Get-Item -LiteralPath $zipPath).Length -eq 0) {
-            Write-Host 'Download failed!' -ForegroundColor Red
+            Write-Host (T 'Download failed!') -ForegroundColor Red
             if (Test-Path -LiteralPath $errFile) {
                 $errMsg = (Get-Content -LiteralPath $errFile -Raw).Trim()
                 if ($errMsg) { Write-Host "  $errMsg" -ForegroundColor DarkGray }
@@ -12524,17 +12581,17 @@ function Download-Repository {
         Write-Host ("Downloaded: {0:N1} MB in {1:mm\:ss}" -f ($actualSize / 1MB), $sw.Elapsed) -ForegroundColor Green
 
         # Extract
-        $extract = Read-Host 'Extract now? (Y/n)'
+        $extract = Read-Host (T 'Extract now? (Y/n)')
         if ($extract -ne 'n' -and $extract -ne 'N') {
             $extractDir = Join-Path $targetDir ($zipAsset.name -replace '\.zip$', '')
             if (Test-Path -LiteralPath $extractDir) {
                 Write-Host "  Extract dir exists: $extractDir" -ForegroundColor Yellow
-                $ow = Read-Host 'Overwrite? (y/N)'
+                $ow = Read-Host (T 'Overwrite? (y/N)')
                 if ($ow -ne 'y' -and $ow -ne 'Y') { return }
                 Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
             }
 
-            Write-Host 'Extracting...' -ForegroundColor Cyan
+            Write-Host (T 'Extracting...') -ForegroundColor Cyan
             $tarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
             if (Test-Path $tarExe) {
                 & $tarExe -xf $zipPath -C $targetDir 2>&1 | Out-Null
@@ -12547,12 +12604,12 @@ function Download-Repository {
     } elseif ($method -eq '3') {
         # Latest release
         Write-Host ''
-        Write-Host 'Fetching latest release...' -ForegroundColor DarkGray
+        Write-Host (T 'Fetching latest release...') -ForegroundColor DarkGray
         $relJson = Invoke-GitHubApiGet -Url "https://api.github.com/repos/$GitHubRepo/releases/latest"
         try { $release = $relJson | ConvertFrom-Json } catch { $release = $null }
 
         if (-not $release -or -not $release.tag_name) {
-            Write-Host 'No releases found.' -ForegroundColor Yellow
+            Write-Host (T 'No releases found.') -ForegroundColor Yellow
             return
         }
 
@@ -12563,8 +12620,8 @@ function Download-Repository {
         $zipAsset = $release.assets | Where-Object { $_.name -match '\.zip$' } | Select-Object -First 1
         if (-not $zipAsset) {
             Write-Host ''
-            Write-Host '  No ZIP asset attached to this release.' -ForegroundColor Yellow
-            Write-Host '  Falling back to individual file download...' -ForegroundColor DarkGray
+            Write-Host (T '  No ZIP asset attached to this release.') -ForegroundColor Yellow
+            Write-Host (T '  Falling back to individual file download...') -ForegroundColor DarkGray
 
             $targetDir = Get-TargetPath 'Download to'
             if (-not $targetDir) { return }
@@ -12623,7 +12680,7 @@ function Download-Repository {
         $sw.Stop()
 
         if ($curlExit -ne 0 -or -not (Test-Path -LiteralPath $zipPath) -or (Get-Item -LiteralPath $zipPath).Length -eq 0) {
-            Write-Host 'Download failed!' -ForegroundColor Red
+            Write-Host (T 'Download failed!') -ForegroundColor Red
             if (Test-Path -LiteralPath $errFile) {
                 $errMsg = (Get-Content -LiteralPath $errFile -Raw).Trim()
                 if ($errMsg) { Write-Host "  $errMsg" -ForegroundColor DarkGray }
@@ -12639,13 +12696,13 @@ function Download-Repository {
         Write-Host ''
         Write-Host ("Downloaded: {0:N1} MB in {1:mm\:ss}" -f ($actualSize / 1MB), $sw.Elapsed) -ForegroundColor Green
 
-        $extract = Read-Host 'Extract now? (Y/n)'
+        $extract = Read-Host (T 'Extract now? (Y/n)')
         if ($extract -ne 'n' -and $extract -ne 'N') {
             $extractDir = Join-Path $targetDir ($zipAsset.name -replace '\.zip$', '')
             if (Test-Path -LiteralPath $extractDir) {
                 Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
             }
-            Write-Host 'Extracting...' -ForegroundColor Cyan
+            Write-Host (T 'Extracting...') -ForegroundColor Cyan
             $tarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
             if (Test-Path $tarExe) {
                 & $tarExe -xf $zipPath -C $targetDir 2>&1 | Out-Null
@@ -12657,7 +12714,7 @@ function Download-Repository {
     } elseif ($method -eq '4') {
         # Update from GitHub
         Write-Host ''
-        Write-Host '=== Update from GitHub ===' -ForegroundColor Cyan
+        Write-Host (T '=== Update from GitHub ===') -ForegroundColor Cyan
         Write-Host ''
 
         # Check if we're in a git repo
@@ -12669,7 +12726,7 @@ function Download-Repository {
 
         if ($inGitRepo) {
             # Git repo - use git pull
-            Write-Host 'Detected git repository. Using git pull...' -ForegroundColor Cyan
+            Write-Host (T 'Detected git repository. Using git pull...') -ForegroundColor Cyan
             Write-Host ''
 
             # Check current branch
@@ -12678,7 +12735,7 @@ function Download-Repository {
             Write-Host "  Current branch: $currentBranch" -ForegroundColor DarkGray
 
             # Check remote status
-            Write-Host '  Fetching from remote...' -ForegroundColor DarkGray
+            Write-Host (T '  Fetching from remote...') -ForegroundColor DarkGray
             & git fetch origin 2>&1 | Out-Null
 
             # Check if there are changes
@@ -12688,13 +12745,13 @@ function Download-Repository {
             $remoteHash = $remoteHash.Trim()
 
             if ($localHash -eq $remoteHash) {
-                Write-Host '  Already up to date!' -ForegroundColor Green
+                Write-Host (T '  Already up to date!') -ForegroundColor Green
                 return
             }
 
             # Show what will be updated
             Write-Host ''
-            Write-Host '  Changes available:' -ForegroundColor Yellow
+            Write-Host (T '  Changes available:') -ForegroundColor Yellow
             $commits = & git log --oneline "$localHash..origin/$currentBranch" 2>&1 | Out-String
             if ($commits) {
                 $commitLines = $commits.Trim() -split "`n" | Select-Object -First 10
@@ -12708,30 +12765,30 @@ function Download-Repository {
             }
 
             Write-Host ''
-            $confirm = Read-Host '  Pull changes? (Y/n)'
+            $confirm = Read-Host (T '  Pull changes? (Y/n)')
             if ($confirm -eq 'n' -or $confirm -eq 'N') {
-                Write-Host '  Cancelled.' -ForegroundColor Yellow
+                Write-Host (T '  Cancelled.') -ForegroundColor Yellow
                 return
             }
 
             Write-Host ''
-            Write-Host '  Pulling changes...' -ForegroundColor Cyan
+            Write-Host (T '  Pulling changes...') -ForegroundColor Cyan
             $result = & git pull origin $currentBranch 2>&1 | Out-String
             $exitCode = $LASTEXITCODE
 
             if ($exitCode -eq 0) {
                 Write-Host ''
-                Write-Host '  Update complete!' -ForegroundColor Green
+                Write-Host (T '  Update complete!') -ForegroundColor Green
                 Write-Host "  $result" -ForegroundColor DarkGray
             } else {
                 Write-Host ''
-                Write-Host '  Pull failed!' -ForegroundColor Red
+                Write-Host (T '  Pull failed!') -ForegroundColor Red
                 Write-Host "  $result" -ForegroundColor Red
             }
 
         } else {
             # Not a git repo - download latest release
-            Write-Host 'Not a git repository. Checking for updates...' -ForegroundColor Cyan
+            Write-Host (T 'Not a git repository. Checking for updates...') -ForegroundColor Cyan
             Write-Host ''
 
             # Get latest release
@@ -12739,7 +12796,7 @@ function Download-Repository {
             try { $release = $relJson | ConvertFrom-Json } catch { $release = $null }
 
             if (-not $release -or -not $release.tag_name) {
-                Write-Host 'No releases found.' -ForegroundColor Yellow
+                Write-Host (T 'No releases found.') -ForegroundColor Yellow
                 return
             }
 
@@ -12768,12 +12825,12 @@ function Download-Repository {
             # Show changelog
             if ($release.body) {
                 Write-Host ''
-                Write-Host '  --- Release notes ---' -ForegroundColor Cyan
+                Write-Host (T '  --- Release notes ---') -ForegroundColor Cyan
                 $lines = $release.body -split "`n"
                 $shown = 0
                 foreach ($line in $lines) {
                     if ($shown -ge 15) {
-                        Write-Host '  ... (more in GitHub releases)' -ForegroundColor DarkGray
+                        Write-Host (T '  ... (more in GitHub releases)') -ForegroundColor DarkGray
                         break
                     }
                     if ($line.Trim()) {
@@ -12787,7 +12844,7 @@ function Download-Repository {
                         $shown++
                     }
                 }
-                Write-Host '  ---------------------' -ForegroundColor Cyan
+                Write-Host (T '  ---------------------') -ForegroundColor Cyan
             }
 
             $zipAsset = $release.assets | Where-Object { $_.name -match '\.zip$' } | Select-Object -First 1
@@ -12796,16 +12853,16 @@ function Download-Repository {
                 Write-Host "  Asset:  $($zipAsset.name) ($zipSize)" -ForegroundColor White
             }
 
-            $confirm = Read-Host '  Download and update? (Y/n)'
+            $confirm = Read-Host (T '  Download and update? (Y/n)')
             if ($confirm -eq 'n' -or $confirm -eq 'N') {
-                Write-Host '  Cancelled.' -ForegroundColor Yellow
+                Write-Host (T '  Cancelled.') -ForegroundColor Yellow
                 return
             }
 
             if (-not $zipAsset) {
                 # Fallback: download files individually from the release tag
                 Write-Host ''
-                Write-Host '  No ZIP asset found. Downloading files individually...' -ForegroundColor Yellow
+                Write-Host (T '  No ZIP asset found. Downloading files individually...') -ForegroundColor Yellow
                 Write-Host ''
                 $dlFiles = @('mumu-menu.ps1', 'README.md', 'SKILL.md', '.version')
                 $ok = 0; $fail = 0
@@ -12819,7 +12876,7 @@ function Download-Repository {
                         $fContent = Get-Content -LiteralPath $fDest -Raw -ErrorAction SilentlyContinue
                         if ($fContent -and $fContent.TrimStart().StartsWith('{') -and $fContent -match '"name"|"_links"|"encoding"') {
                             Remove-Item -LiteralPath $fDest -Force
-                            Write-Host '  FAILED (JSON metadata)' -ForegroundColor Red
+                            Write-Host (T '  FAILED (JSON metadata)') -ForegroundColor Red
                             $fail++
                         } else {
                             $sz = '{0:N0}' -f ((Get-Item -LiteralPath $fDest).Length / 1KB)
@@ -12828,7 +12885,7 @@ function Download-Repository {
                         }
                     } else {
                         if (Test-Path -LiteralPath $fDest) { Remove-Item -LiteralPath $fDest -Force -ErrorAction SilentlyContinue }
-                        Write-Host '  FAILED' -ForegroundColor Red
+                        Write-Host (T '  FAILED') -ForegroundColor Red
                         $fail++
                     }
                 }
@@ -12839,7 +12896,7 @@ function Download-Repository {
                 } else {
                     Write-Host "  Updated $ok file(s), failed $fail" -ForegroundColor Yellow
                 }
-                Write-Host '  Restart the script to use the updated version.' -ForegroundColor Yellow
+                Write-Host (T '  Restart the script to use the updated version.') -ForegroundColor Yellow
                 return
             }
 
@@ -12869,7 +12926,7 @@ function Download-Repository {
             $sw.Stop()
 
             if (-not (Test-Path -LiteralPath $tmp)) {
-                Write-Host '  Download failed!' -ForegroundColor Red
+                Write-Host (T '  Download failed!') -ForegroundColor Red
                 return
             }
 
@@ -12879,7 +12936,7 @@ function Download-Repository {
 
             # Extract and update
             Write-Host ''
-            Write-Host '  Extracting and updating files...' -ForegroundColor Cyan
+            Write-Host (T '  Extracting and updating files...') -ForegroundColor Cyan
             $tmpDir = Join-Path $env:TEMP "mumu_update_$stamp"
             New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
 
@@ -12948,31 +13005,31 @@ function Download-Repository {
             }
             Write-Host "  Backup: backup\$stamp" -ForegroundColor DarkGray
             Write-Host ''
-            Write-Host '  Restart the script to use the updated version.' -ForegroundColor Yellow
+            Write-Host (T '  Restart the script to use the updated version.') -ForegroundColor Yellow
         }
 
     } elseif ($method -eq '5') {
         # Download single file
         Write-Host ''
-        Write-Host 'Download single file from repository' -ForegroundColor Cyan
+        Write-Host (T 'Download single file from repository') -ForegroundColor Cyan
         Write-Host ''
 
         # Choose source
-        Write-Host 'Source:' -ForegroundColor Yellow
-        Write-Host '  [1] From latest release' -ForegroundColor White
-        Write-Host '  [2] From specific tag/branch' -ForegroundColor White
+        Write-Host (T 'Source:') -ForegroundColor Yellow
+        Write-Host (T '  [1] From latest release') -ForegroundColor White
+        Write-Host (T '  [2] From specific tag/branch') -ForegroundColor White
         Write-Host ''
-        $src = Read-Host 'Select (1/2)'
+        $src = Read-Host (T 'Select (1/2)')
         $ref = ''
         if ($src -eq '2') {
-            $ref = (Read-Host 'Tag or branch name (Enter=main)').Trim()
+            $ref = (Read-Host (T 'Tag or branch name (Enter=main)')).Trim()
             if (-not $ref) { $ref = 'main' }
         } else {
             # Get latest tag
             $ltJson = Invoke-GitHubApiGet -Url "https://api.github.com/repos/$GitHubRepo/releases/latest"
             try { $lt = $ltJson | ConvertFrom-Json } catch { $lt = $null }
             if ($lt.tag_name) { $ref = $lt.tag_name; Write-Host "  Using: $ref" -ForegroundColor DarkGray }
-            else { $ref = 'main'; Write-Host '  Using: main (no releases found)' -ForegroundColor DarkGray }
+            else { $ref = 'main'; Write-Host (T '  Using: main (no releases found)') -ForegroundColor DarkGray }
         }
 
         # List files in repo root
@@ -12982,7 +13039,7 @@ function Download-Repository {
         try { $files = $listJson | ConvertFrom-Json } catch { $files = @() }
 
         if (-not $files -or $files.Count -eq 0) {
-            Write-Host 'No files found.' -ForegroundColor Yellow
+            Write-Host (T 'No files found.') -ForegroundColor Yellow
             return
         }
 
@@ -13002,7 +13059,7 @@ function Download-Repository {
         }
 
         if ($fileList.Count -eq 0) {
-            Write-Host 'No files in repository root.' -ForegroundColor Yellow
+            Write-Host (T 'No files in repository root.') -ForegroundColor Yellow
             return
         }
 
@@ -13015,7 +13072,7 @@ function Download-Repository {
         $downloadUrl = ''
         $fileName = ''
         if ($fSel -eq '0') {
-            $filePath = (Read-Host 'File path (e.g. mumu-menu.ps1)').Trim()
+            $filePath = (Read-Host (T 'File path (e.g. mumu-menu.ps1)')).Trim()
             if (-not $filePath) { return }
             $fileName = Split-Path $filePath -Leaf
             $downloadUrl = "https://api.github.com/repos/$GitHubRepo/contents/$filePath`?ref=$ref"
@@ -13024,7 +13081,7 @@ function Download-Repository {
             $fileName = $chosen.name
             $downloadUrl = $chosen.url
         } else {
-            Write-Host 'Invalid selection.' -ForegroundColor Red
+            Write-Host (T 'Invalid selection.') -ForegroundColor Red
             return
         }
 
@@ -13052,14 +13109,14 @@ function Download-Repository {
                     Remove-Item -LiteralPath $destFile -Force
                     $apiMsg = try { ($content | ConvertFrom-Json).message } catch { 'JSON metadata returned instead of raw file' }
                     Write-Host "  API error: $apiMsg" -ForegroundColor Red
-                    Write-Host '  (Server returned JSON; Accept header may be missing)' -ForegroundColor DarkGray
+                    Write-Host (T '  (Server returned JSON; Accept header may be missing)') -ForegroundColor DarkGray
                     return
                 }
             }
             $sz = '{0:N1} KB' -f ($size / 1KB)
             Write-Host ("  Saved: $fileName ($sz) in {0:mm\:ss}" -f $sw.Elapsed) -ForegroundColor Green
         } else {
-            Write-Host '  Download failed!' -ForegroundColor Red
+            Write-Host (T '  Download failed!') -ForegroundColor Red
         }
     }
 }
