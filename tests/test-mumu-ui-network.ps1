@@ -36,7 +36,7 @@ Describe 'mumu-ui.ps1 network bridge helpers' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Restore-CustomerConfigBackup', 'Test-SettingValueMatch', 'Test-BridgeIpAddressRow', 'Test-BridgeIpAutomatic', 'Write-UiError', 'Invoke-MgrText', 'ConvertFrom-SettingList', 'Get-NetworkCardOptions')) {
+        foreach ($fname in @('Get-InstanceFolder', 'Get-SettingsMap', 'Sync-BridgeCardToCustomerConfig', 'Sync-BridgeModeToCustomerConfig', 'Restore-CustomerConfigBackup', 'Test-SettingValueMatch', 'Test-BridgeIpAddressRow', 'Test-BridgeIpAutomatic', 'Write-UiError', 'Invoke-MgrText', 'ConvertFrom-SettingList', 'Get-NetworkCardOptions', 'Get-SettingSchema')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -367,7 +367,7 @@ if ($args -contains 'setting') {
 
     It 'settings window shows automatic text for address rows in DHCP mode and refreshes on mode change' {
         $src = Get-Content -LiteralPath $script:uiPath -Raw
-        ($src -match 'New-SettingReadOnlyText -Key \$row\.K -Text ''Автоматическое получение''') | Should -BeTrue
+        ($src -match 'New-SettingReadOnlyText -Key \$row\.K -Text \(L ''DevSetAuto''\)') | Should -BeTrue
         ($src -match 'Test-BridgeIpAddressRow -Key \$row\.K\) -and \(Test-BridgeIpAutomatic -Map \$mapNow\)') | Should -BeTrue
         ($src -match '\$Key -eq ''net_bridge_ip_mode''\) -and \$script:SettingsRefresh') | Should -BeTrue
     }
@@ -396,6 +396,26 @@ if ($args -contains 'setting') {
         ($src -match '\$raw = \(Invoke-MgrText -Arguments @\(''setting'', ''-v'', \$Index, ''-a''\)\)') | Should -BeTrue
         ($src -match '\$back = \(Invoke-MgrText -Arguments @\(''setting'', ''-v'', \$script:SettingsIndex, ''-k'', \$Key\)\)\.Trim\(\)') | Should -BeTrue
         ($src -match '\$cardOut = \(Invoke-MgrText -Arguments') | Should -BeTrue
+    }
+
+    It 'Get-SettingSchema returns Russian captions by default and English when language is en' {
+        $script:CurrentLang = 'ru'
+        $ru = @(Get-SettingSchema)
+        ($ru | ForEach-Object { $_.Title }) | Should -Contain 'Сеть'
+        $ruNet = $ru | Where-Object { $_.Title -eq 'Сеть' }
+        ($ruNet.Rows | ForEach-Object { $_.T }) | Should -Contain 'Мостовое соединение'
+
+        $script:CurrentLang = 'en'
+        try {
+            $en = @(Get-SettingSchema)
+            ($en | ForEach-Object { $_.Title }) | Should -Contain 'Network'
+            $enNet = $en | Where-Object { $_.Title -eq 'Network' }
+            ($enNet.Rows | ForEach-Object { $_.T }) | Should -Contain 'Bridge mode'
+            $enRow = $enNet.Rows | Where-Object { $_.K -eq 'net_bridge_card' }
+            $enRow.D | Should -Be 'Bridge adapter from the MuMu list'
+            # Every row still carries its key and type in both languages.
+            $en.Count | Should -Be $ru.Count
+        } finally { $script:CurrentLang = 'ru' }
     }
 
     It 'End-to-end: toggling bridge mode syncs customer_config and Get-SettingsMap (on then off)' {

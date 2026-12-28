@@ -892,6 +892,27 @@ $script:LangStrings = @{
     AboutErrorLog = 'Ошибка обновления (см. журнал)'
     AboutVerdictLine = 'Итог: {0}'
     AboutCancelled = 'Обновление отменено'
+    DevSetTitle = 'Настройки устройства'
+    DevSetSub = '{0} · инстанс {1} · самые важные ключи MuMu'
+    DevSetAuto = 'Автоматическое получение'
+    DevSetSaved = 'Сохранено: {0} = {1}'
+    DevSetSavedRestart = 'Сохранено: {0} = {1} · перезапустите устройство, чтобы применить'
+    DevSetNotWritable = 'Это свойство недоступно для записи в MuMu Manager (требуется другой режим/права). Значение оставлено как есть.'
+    DevSetNotApplied = 'Не применилось: {0} = ''{1}'', менеджер отдаёт {2}'
+    DevSetEmpty = 'пусто'
+    DevSetNow = 'Сейчас: {0}'
+    DevSetSavedOpt = 'Сохранено: {0}'
+    DevSetOpenFolder = 'Открыть папку'
+    DevSetFolderOpened = 'Открыта папка: {0}'
+    DevSetFolderMissing = 'Папка инстанса не найдена: менеджер не назвал путь'
+    DevSetUsed = '{0} занято'
+    DevSetFree = 'свободно {0} на {1}'
+    DevSetFreeUnknown = 'свободное место не прочитано'
+    DevSetRestarting = 'Перезапускаю устройство...'
+    DevSetRestarted = 'Устройство перезапущено — настройки применены'
+    DevSetRestartFailed = 'Перезапуск не удался — см. журнал'
+    DevSetStatusDefault = 'Изменения сохраняются сразу и проверяются чтением обратно'
+    DevSetRestartBtn = 'Перезапустить устройство'
     Console = 'Консоль'
     Journal = 'Журнал'
     Settings = 'Настройки'
@@ -1187,6 +1208,27 @@ $script:LangStrings = @{
     AboutErrorLog = 'Update error (see the log)'
     AboutVerdictLine = 'Result: {0}'
     AboutCancelled = 'Update cancelled'
+    DevSetTitle = 'Device settings'
+    DevSetSub = '{0} · instance {1} · key MuMu settings'
+    DevSetAuto = 'Automatic'
+    DevSetSaved = 'Saved: {0} = {1}'
+    DevSetSavedRestart = 'Saved: {0} = {1} · restart the device to apply'
+    DevSetNotWritable = 'This setting is not writable in MuMu Manager (another mode or rights are needed). The value is left as is.'
+    DevSetNotApplied = 'Not applied: {0} = ''{1}'', the manager returns {2}'
+    DevSetEmpty = 'empty'
+    DevSetNow = 'Current: {0}'
+    DevSetSavedOpt = 'Saved: {0}'
+    DevSetOpenFolder = 'Open folder'
+    DevSetFolderOpened = 'Folder opened: {0}'
+    DevSetFolderMissing = 'Instance folder not found: the manager returned no path'
+    DevSetUsed = '{0} used'
+    DevSetFree = '{0} free on {1}'
+    DevSetFreeUnknown = 'free space unknown'
+    DevSetRestarting = 'Restarting the device...'
+    DevSetRestarted = 'Device restarted - the settings are applied'
+    DevSetRestartFailed = 'Restart failed - see the log'
+    DevSetStatusDefault = 'Changes are saved at once and read back for verification'
+    DevSetRestartBtn = 'Restart device'
     Console = 'Console'
     Journal = 'Journal'
     Settings = 'Settings'
@@ -4379,7 +4421,7 @@ function Save-SettingValue {
     if ($Key -eq 'net_bridge.enabled') {
         $enabled = ($Value -eq 'true')
         Sync-BridgeModeToCustomerConfig -Enabled $enabled -DryRun:$DryRun
-        Set-SettingsStatus ("Сохранено: {0} = {1}" -f $Key, $Value) '#5BE39B'
+        Set-SettingsStatus ((L 'DevSetSaved') -f $Key, $Value) '#5BE39B'
         return
     }
     $out = (& $script:Mgr setting -v $script:SettingsIndex -k $Key -val $Value 2>&1 | Out-String).Trim()
@@ -4396,17 +4438,17 @@ function Save-SettingValue {
     $ok = $valueMatches -and -not $notWritable
     Add-DeviceLog ("setting {0} {1} = {2} -> {3}{4}" -f $script:SettingsIndex, $Key, $Value, $now, $(if ($out) { " | $out" } else { '' }))
     if ($notWritable) {
-        Set-SettingsStatus ("Это свойство недоступно для записи в MuMu Manager (требуется другой режим/права). Значение оставлено как есть." ) '#FFB347'
+        Set-SettingsStatus (L 'DevSetNotWritable') '#FFB347'
     } elseif ($ok) {
         if (Test-SettingNeedsRestart -Key $Key -Index $script:SettingsIndex) {
-            Set-SettingsStatus ("Сохранено: {0} = {1} · перезапустите устройство, чтобы применить" -f $Key, $Value) '#E0B34C'
+            Set-SettingsStatus ((L 'DevSetSavedRestart') -f $Key, $Value) '#E0B34C'
             if ($script:SettingsRestartButton) { $script:SettingsRestartButton.Visibility = 'Visible' }
         } else {
-            Set-SettingsStatus ("Сохранено: {0} = {1}" -f $Key, $Value) '#5BE39B'
+            Set-SettingsStatus ((L 'DevSetSaved') -f $Key, $Value) '#5BE39B'
         }
     } else {
-        $shown = if ("$now" -eq '') { 'пусто' } else { "'$now'" }
-        Set-SettingsStatus ("Не применилось: {0} = '{1}', менеджер отдаёт {2}" -f $Key, $Value, $shown) '#FF8A8A'
+        $shown = if ("$now" -eq '') { L 'DevSetEmpty' } else { "'$now'" }
+        Set-SettingsStatus ((L 'DevSetNotApplied') -f $Key, $Value, $shown) '#FF8A8A'
     }
     # MuMu's own device screen reads the selected adapter from the instance's
     # customer_config.json, so keep that field in sync with the manager value;
@@ -4487,7 +4529,7 @@ function New-SettingChoice {
     $items = @()
     $known = @($Options | ForEach-Object { $_.v })
     if ($Value -and ($known -notcontains $Value)) {
-        $items += [pscustomobject]@{ Value = $Value; Label = ("Сейчас: " + $Value) }
+        $items += [pscustomobject]@{ Value = $Value; Label = ((L 'DevSetNow') -f $Value) }
     }
     foreach ($o in $Options) { $items += [pscustomobject]@{ Value = $o.v; Label = $o.l } }
     $c.ItemsSource = $items
@@ -4537,7 +4579,7 @@ function New-SettingPreset {
             $opt = $Options | Where-Object { $_.v -eq $pick } | Select-Object -First 1
             if (-not $opt) { return }
             foreach ($k in $opt.extra.Keys) { Save-SettingValue -Key $k -Value ([string]$opt.extra[$k]) }
-            Set-SettingsStatus ("Сохранено: {0}" -f $opt.l) '#5BE39B'
+            Set-SettingsStatus ((L 'DevSetSavedOpt') -f $opt.l) '#5BE39B'
         }.GetNewClosure())
     return $c
 }
@@ -4594,8 +4636,10 @@ function New-SettingReadOnlyText {
 function Format-Size {
     param([double]$Bytes)
     if ($Bytes -le 0) { return '—' }
-    if ($Bytes -ge 1GB) { return ('{0:N1} ГБ' -f ($Bytes / 1GB)) }
-    return ('{0:N0} МБ' -f ($Bytes / 1MB))
+    $gb = if ($script:CurrentLang -eq 'en') { 'GB' } else { 'ГБ' }
+    $mb = if ($script:CurrentLang -eq 'en') { 'MB' } else { 'МБ' }
+    if ($Bytes -ge 1GB) { return ('{0:N1} {1}' -f ($Bytes / 1GB), $gb) }
+    return ('{0:N0} {1}' -f ($Bytes / 1MB), $mb)
 }
 
 # Not every instance has device_thumbnail: an instance created later can be
@@ -4650,16 +4694,16 @@ function New-SettingDisk {
     param([string]$Key, [string]$Label, $Win, $Disk)
     if ($Key -eq 'disk_cleanup') {
         $b = New-Object System.Windows.Controls.Button
-        $b.Content = $(if ($Label) { $Label } else { 'Открыть папку' })
+        $b.Content = $(if ($Label) { $Label } else { L 'DevSetOpenFolder' })
         $b.Style = $Win.Resources['RowBtn']
         $b.Cursor = [System.Windows.Input.Cursors]::Hand
         $b.Add_Click({
                 if ($Disk.Path -and (Test-Path -LiteralPath $Disk.Path)) {
                     Start-Process explorer.exe -ArgumentList ('"{0}"' -f $Disk.Path)
                     Add-DeviceLog ("disk {0}: open {1}" -f $script:SettingsIndex, $Disk.Path)
-                    Set-SettingsStatus ("Открыта папка: {0}" -f $Disk.Path) '#5BE39B'
+                    Set-SettingsStatus ((L 'DevSetFolderOpened') -f $Disk.Path) '#5BE39B'
                 } else {
-                    Set-SettingsStatus 'Папка инстанса не найдена: менеджер не назвал путь' '#FF8A8A'
+                    Set-SettingsStatus (L 'DevSetFolderMissing') '#FF8A8A'
                 }
             }.GetNewClosure())
         return $b
@@ -4667,13 +4711,13 @@ function New-SettingDisk {
     $sp = New-Object System.Windows.Controls.StackPanel
     $sp.HorizontalAlignment = 'Right'
     $used = New-Object System.Windows.Controls.TextBlock
-    $used.Text = ("{0} занято" -f (Format-Size $Disk.Used))
+    $used.Text = ((L 'DevSetUsed') -f (Format-Size $Disk.Used))
     $used.FontSize = 14
     $used.FontWeight = 'SemiBold'
     $used.Foreground = (Get-Brush '#9CC8FF')
     $used.HorizontalAlignment = 'Right'
     $free = New-Object System.Windows.Controls.TextBlock
-    $free.Text = $(if ($Disk.Free -gt 0) { 'свободно {0} на {1}' -f (Format-Size $Disk.Free), $Disk.Drive } else { 'свободное место не прочитано' })
+    $free.Text = $(if ($Disk.Free -gt 0) { (L 'DevSetFree') -f (Format-Size $Disk.Free), $Disk.Drive } else { L 'DevSetFreeUnknown' })
     $free.FontSize = 11
     $free.Foreground = (Get-Brush '#787C8E')
     $free.HorizontalAlignment = 'Right'
@@ -4684,17 +4728,22 @@ function New-SettingDisk {
 }
 
 function Get-SettingSchema {
+    # Row captions carry both languages: Russian stays the default, English is
+    # picked when the UI language is set to en, so the device settings window
+    # follows the language selector like the main and About windows.
+    $en = ($script:CurrentLang -eq 'en')
+    $t = { param([string]$ru, [string]$eng) if ($en) { $eng } else { $ru } }
     $fps = @(15, 20, 30, 45, 60, 90, 120, 144, 240 | ForEach-Object { @{ v = [string]$_; l = ("$_ FPS") } })
     # Same presets and the same "WxH, DPI (family)" wording MuMu's own
     # resolution menu shows, plus the custom entry it ends with.
     $res = @(
-        @{ v = 'tablet.0'; l = '1920 × 1080, 280 DPI (Планшет)' }, @{ v = 'tablet.1'; l = '1600 × 900, 240 DPI (Планшет)' },
-        @{ v = 'tablet.2'; l = '1280 × 720, 240 DPI (Планшет)' }, @{ v = 'tablet.3'; l = '960 × 540, 220 DPI (Планшет)' },
-        @{ v = 'phone.0'; l = '1080 × 1920, 480 DPI (Телефон)' }, @{ v = 'phone.1'; l = '900 × 1600, 320 DPI (Телефон)' },
-        @{ v = 'phone.2'; l = '720 × 1280, 320 DPI (Телефон)' }, @{ v = 'phone.3'; l = '540 × 960, 240 DPI (Телефон)' },
-        @{ v = 'widescreen.0'; l = '3440 × 1440, 480 DPI (Сверхширокий)' }, @{ v = 'widescreen.1'; l = '2560 × 1080, 360 DPI (Сверхширокий)' },
-        @{ v = 'widescreen.2'; l = '1920 × 864, 240 DPI (Сверхширокий)' }, @{ v = 'widescreen.3'; l = '1680 × 720, 240 DPI (Сверхширокий)' },
-        @{ v = 'custom'; l = 'Пользовательский' }
+        @{ v = 'tablet.0'; l = ('1920 × 1080, 280 DPI ({0})' -f (& $t 'Планшет' 'Tablet')) }, @{ v = 'tablet.1'; l = ('1600 × 900, 240 DPI ({0})' -f (& $t 'Планшет' 'Tablet')) },
+        @{ v = 'tablet.2'; l = ('1280 × 720, 240 DPI ({0})' -f (& $t 'Планшет' 'Tablet')) }, @{ v = 'tablet.3'; l = ('960 × 540, 220 DPI ({0})' -f (& $t 'Планшет' 'Tablet')) },
+        @{ v = 'phone.0'; l = ('1080 × 1920, 480 DPI ({0})' -f (& $t 'Телефон' 'Phone')) }, @{ v = 'phone.1'; l = ('900 × 1600, 320 DPI ({0})' -f (& $t 'Телефон' 'Phone')) },
+        @{ v = 'phone.2'; l = ('720 × 1280, 320 DPI ({0})' -f (& $t 'Телефон' 'Phone')) }, @{ v = 'phone.3'; l = ('540 × 960, 240 DPI ({0})' -f (& $t 'Телефон' 'Phone')) },
+        @{ v = 'widescreen.0'; l = ('3440 × 1440, 480 DPI ({0})' -f (& $t 'Сверхширокий' 'Ultrawide')) }, @{ v = 'widescreen.1'; l = ('2560 × 1080, 360 DPI ({0})' -f (& $t 'Сверхширокий' 'Ultrawide')) },
+        @{ v = 'widescreen.2'; l = ('1920 × 864, 240 DPI ({0})' -f (& $t 'Сверхширокий' 'Ultrawide')) }, @{ v = 'widescreen.3'; l = ('1680 × 720, 240 DPI ({0})' -f (& $t 'Сверхширокий' 'Ultrawide')) },
+        @{ v = 'custom'; l = (& $t 'Пользовательский' 'Custom') }
     )
     # Device presets: a pick writes the brand, model and model code together,
     # which is what MuMu's "Модель устройства" sheet does. Free-text rows below
@@ -4714,79 +4763,78 @@ function Get-SettingSchema {
         @{ v = 'honor-magic5'; l = 'HONOR Magic5 Pro'; extra = @{ phone_brand = 'HONOR'; phone_model = 'PGT-AN10'; phone_miit = 'PGT-AN10' } }
     )
     return @(
-        @{ Title = 'Производительность'; Icon = [char]0xE9D9; Rows = @(
-                @{ K = 'performance_mode'; T = 'Настройки производительности'; D = 'Пресет CPU и RAM'; Type = 'choice'; Options = @(
-                        @{ v = 'low'; l = 'Низкая (1 ядро, 1 ГБ)' }, @{ v = 'middle'; l = 'Средняя (4 ядра, 6 ГБ)' },
-                        @{ v = 'high'; l = 'Высокая (6 ядер, 12 ГБ)' }, @{ v = 'custom'; l = 'Пользовательская' }) }
-                @{ K = 'performance_cpu.custom'; T = 'Ядра CPU (пользовательский)'; D = 'Сколько ядер видит Android в пользовательском режиме'; Type = 'choice'; Options = @(1..12 | ForEach-Object { @{ v = [string]$_; l = ("$_ яд.") } }) }
-                @{ K = 'performance_mem.custom'; T = 'Оперативная память (пользовательская)'; D = 'ОЗУ устройства в гигабайтах в пользовательском режиме'; Type = 'choice'; Options = @(0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16 | ForEach-Object { @{ v = ([string]$_); l = ("$_ ГБ") } }) }
+        @{ Title = (& $t 'Производительность' 'Performance'); Icon = [char]0xE9D9; Rows = @(
+                @{ K = 'performance_mode'; T = (& $t 'Настройки производительности' 'Performance settings'); D = (& $t 'Пресет CPU и RAM' 'CPU and RAM preset'); Type = 'choice'; Options = @(
+                        @{ v = 'low'; l = (& $t 'Низкая (1 ядро, 1 ГБ)' 'Low (1 core, 1 GB)') }, @{ v = 'middle'; l = (& $t 'Средняя (4 ядра, 6 ГБ)' 'Medium (4 cores, 6 GB)') },
+                        @{ v = 'high'; l = (& $t 'Высокая (6 ядер, 12 ГБ)' 'High (6 cores, 12 GB)') }, @{ v = 'custom'; l = (& $t 'Пользовательская' 'Custom') }) }
+                @{ K = 'performance_cpu.custom'; T = (& $t 'Ядра CPU (пользовательский)' 'CPU cores (custom)'); D = (& $t 'Сколько ядер видит Android в пользовательском режиме' 'How many cores Android sees in custom mode'); Type = 'choice'; Options = @(1..12 | ForEach-Object { @{ v = [string]$_; l = ('{0} {1}' -f $_, (& $t 'яд.' 'cores')) } }) }
+                @{ K = 'performance_mem.custom'; T = (& $t 'Оперативная память (пользовательская)' 'RAM (custom)'); D = (& $t 'ОЗУ устройства в гигабайтах в пользовательском режиме' 'Device RAM in gigabytes in custom mode'); Type = 'choice'; Options = @(0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16 | ForEach-Object { @{ v = ([string]$_); l = ('{0} {1}' -f $_, (& $t 'ГБ' 'GB')) } }) }
                 # Only vk and dx survive a write here (checked by reading back:
                 # gles/gl/opengl/directx/angle are silently ignored), so these
                 # are the two the dropdown offers.
-                @{ K = 'renderer_mode'; T = 'Графический рендерер'; D = 'Режим рендеринга, который примет MuMu'; Type = 'choice'; Options = @(
-                        @{ v = 'vk'; l = 'Режим Vulkan' }, @{ v = 'dx'; l = 'Режим DirectX' }) }
-                @{ K = 'force_discrete_graphics'; T = 'Дискретная графика'; D = 'Как NVIDIA High Performance Mode: отдавать игры на внешнюю видеокарту'; Type = 'bool' }
-                @{ K = 'vertical_sync'; T = 'Вертикальная синхронизация'; D = 'Привязать кадры к обновлению экрана'; Type = 'bool' }
-                @{ K = 'dynamic_adjust_frame_rate'; T = 'Динамическая подстройка FPS'; D = 'Снижать FPS, когда в игре нет движения'; Type = 'bool' }
-                @{ K = 'show_frame_rate'; T = 'Показывать FPS'; D = 'Счётчик кадров в окне устройства'; Type = 'bool' }
+                @{ K = 'renderer_mode'; T = (& $t 'Графический рендерер' 'Graphics renderer'); D = (& $t 'Режим рендеринга, который примет MuMu' 'Rendering mode that MuMu accepts'); Type = 'choice'; Options = @(
+                        @{ v = 'vk'; l = (& $t 'Режим Vulkan' 'Vulkan mode') }, @{ v = 'dx'; l = (& $t 'Режим DirectX' 'DirectX mode') }) }
+                @{ K = 'force_discrete_graphics'; T = (& $t 'Дискретная графика' 'Discrete graphics'); D = (& $t 'Как NVIDIA High Performance Mode: отдавать игры на внешнюю видеокарту' 'Like NVIDIA High Performance Mode: send games to the discrete GPU'); Type = 'bool' }
+                @{ K = 'vertical_sync'; T = (& $t 'Вертикальная синхронизация' 'Vertical sync'); D = (& $t 'Привязать кадры к обновлению экрана' 'Tie frames to the screen refresh'); Type = 'bool' }
+                @{ K = 'dynamic_adjust_frame_rate'; T = (& $t 'Динамическая подстройка FPS' 'Dynamic FPS adjustment'); D = (& $t 'Снижать FPS, когда в игре нет движения' 'Lower the FPS when the game has no motion'); Type = 'bool' }
+                @{ K = 'show_frame_rate'; T = (& $t 'Показывать FPS' 'Show FPS'); D = (& $t 'Счётчик кадров в окне устройства' 'Frame counter in the device window'); Type = 'bool' }
             ) }
-        @{ Title = 'Дисплей'; Icon = [char]0xE7F4; Rows = @(
-                @{ K = 'max_frame_rate'; T = 'Максимальный FPS'; D = 'Тот же предел, что в «Настройки устройства → Дисплей»'; Type = 'choice'; Options =$fps }
-                @{ K = 'resolution_mode'; T = 'Разрешение'; D = 'Пресет экрана устройства'; Type = 'choice'; Options =$res }
-                @{ K = 'resolution_width.custom'; T = 'Ширина, px'; D = 'Своё значение для пользовательского разрешения'; Type = 'text' }
-                @{ K = 'resolution_height.custom'; T = 'Высота, px'; D = 'Своё значение для пользовательского разрешения'; Type = 'text' }
-                @{ K = 'resolution_dpi.custom'; T = 'DPI'; D = 'Плотность точек экрана'; Type = 'text' }
-                @{ K = 'screen_brightness'; T = 'Яркость'; D = 'От 0 до 100'; Type = 'text' }
-                @{ K = 'window_auto_rotate'; T = 'Поворот окна'; D = 'Поворачивать окно вместе с экраном'; Type = 'bool' }
+        @{ Title = (& $t 'Дисплей' 'Display'); Icon = [char]0xE7F4; Rows = @(
+                @{ K = 'max_frame_rate'; T = (& $t 'Максимальный FPS' 'Maximum FPS'); D = (& $t 'Тот же предел, что в «Настройки устройства → Дисплей»' 'Same limit as in Device settings -> Display'); Type = 'choice'; Options =$fps }
+                @{ K = 'resolution_mode'; T = (& $t 'Разрешение' 'Resolution'); D = (& $t 'Пресет экрана устройства' 'Device screen preset'); Type = 'choice'; Options =$res }
+                @{ K = 'resolution_width.custom'; T = (& $t 'Ширина, px' 'Width, px'); D = (& $t 'Своё значение для пользовательского разрешения' 'Custom width for the custom resolution'); Type = 'text' }
+                @{ K = 'resolution_height.custom'; T = (& $t 'Высота, px' 'Height, px'); D = (& $t 'Своё значение для пользовательского разрешения' 'Custom height for the custom resolution'); Type = 'text' }
+                @{ K = 'resolution_dpi.custom'; T = 'DPI'; D = (& $t 'Плотность точек экрана' 'Screen pixel density'); Type = 'text' }
+                @{ K = 'screen_brightness'; T = (& $t 'Яркость' 'Brightness'); D = (& $t 'От 0 до 100' 'From 0 to 100'); Type = 'text' }
+                @{ K = 'window_auto_rotate'; T = (& $t 'Поворот окна' 'Window rotation'); D = (& $t 'Поворачивать окно вместе с экраном' 'Rotate the window together with the screen'); Type = 'bool' }
             ) }
-        @{ Title = 'Звук'; Icon = [char]0xE767; Rows = @(
-                @{ K = 'system_volume_close'; T = 'Глушить при закрытии'; D = 'Выключать звук, когда окно устройства закрыто'; Type = 'bool' }
+        @{ Title = (& $t 'Звук' 'Sound'); Icon = [char]0xE767; Rows = @(
+                @{ K = 'system_volume_close'; T = (& $t 'Глушить при закрытии' 'Mute on close'); D = (& $t 'Выключать звук, когда окно устройства закрыто' 'Turn the sound off when the device window is closed'); Type = 'bool' }
             ) }
-        @{ Title = 'Диск'; Icon = [char]0xEDA2; Rows = @(
+        @{ Title = (& $t 'Диск' 'Disk'); Icon = [char]0xEDA2; Rows = @(
                 # Same two cards MuMu's own "Диск" page shows. The cleanup and
                 # "expand" buttons there have no manager command behind them,
                 # so this page reports real numbers and opens the folder
                 # instead of pretending to clean or resize anything.
-                @{ K = 'disk_cleanup'; T = 'Очистка диска'; D = 'Команды очистки нет — открывается папка инстанса'; Type = 'disk'; Label = 'Открыть папку' }
-                @{ K = 'disk_space'; T = 'Дисковое пространство'; D = 'Занято инстансом и свободно на диске MuMu'; Type = 'disk' }
+                @{ K = 'disk_cleanup'; T = (& $t 'Очистка диска' 'Disk cleanup'); D = (& $t 'Команды очистки нет — открывается папка инстанса' 'No cleanup command exists - opens the instance folder'); Type = 'disk'; Label = (& $t 'Открыть папку' 'Open folder') }
+                @{ K = 'disk_space'; T = (& $t 'Дисковое пространство' 'Disk space'); D = (& $t 'Занято инстансом и свободно на диске MuMu' 'Used by the instance and free on the MuMu drive'); Type = 'disk' }
             ) }
-        @{ Title = 'Сеть'; Icon = [char]0xE968; Rows = @(
-                @{ K = 'net_bridge.enabled'; T = 'Мостовое соединение'; D = 'Сетевой мост вместо NAT'; Type = 'bool' }
-                @{ K = 'net_bridge_card'; T = 'Сетевая карта'; D = 'Адаптер для моста из списка MuMu'; Type = 'choice' }
-                @{ K = 'net_bridge_ip_mode'; T = 'Режим IP'; D = 'dhcp или static'; Type = 'choice'; Options = @(@{ v = 'dhcp'; l = 'DHCP' }, @{ v = 'static'; l = 'Вручную' }) }
-                @{ K = 'net_bridge_ip_addr'; T = 'IP-адрес'; D = 'Для ручного режима'; Type = 'text' }
-                @{ K = 'net_bridge_gateway'; T = 'Шлюз'; D = 'Для ручного режима'; Type = 'text' }
-                @{ K = 'net_bridge_dns1'; T = 'DNS 1'; D = 'Для ручного режима'; Type = 'text' }
-                @{ K = 'net_bridge_dns2'; T = 'DNS 2'; D = 'Для ручного режима'; Type = 'text' }
-                @{ K = 'net_bridge_subnet_mask'; T = 'Маска подсети'; D = 'Для ручного режима'; Type = 'text' }
+        @{ Title = (& $t 'Сеть' 'Network'); Icon = [char]0xE968; Rows = @(
+                @{ K = 'net_bridge.enabled'; T = (& $t 'Мостовое соединение' 'Bridge mode'); D = (& $t 'Сетевой мост вместо NAT' 'Network bridge instead of NAT'); Type = 'bool' }
+                @{ K = 'net_bridge_card'; T = (& $t 'Сетевая карта' 'Network card'); D = (& $t 'Адаптер для моста из списка MuMu' 'Bridge adapter from the MuMu list'); Type = 'choice' }
+                @{ K = 'net_bridge_ip_mode'; T = (& $t 'Режим IP' 'IP mode'); D = 'dhcp / static'; Type = 'choice'; Options = @(@{ v = 'dhcp'; l = 'DHCP' }, @{ v = 'static'; l = (& $t 'Вручную' 'Manual') }) }
+                @{ K = 'net_bridge_ip_addr'; T = (& $t 'IP-адрес' 'IP address'); D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
+                @{ K = 'net_bridge_gateway'; T = (& $t 'Шлюз' 'Gateway'); D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
+                @{ K = 'net_bridge_dns1'; T = 'DNS 1'; D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
+                @{ K = 'net_bridge_dns2'; T = 'DNS 2'; D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
+                @{ K = 'net_bridge_subnet_mask'; T = (& $t 'Маска подсети' 'Subnet mask'); D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
             ) }
-        @{ Title = 'Модель'; Icon = [char]0xE8B8; Rows = @(
-                @{ K = 'phone_model'; T = 'Модель устройства'; D = 'Готовый набор: бренд, модель и код сразу'; Type = 'preset'; Options = $models }
-                @{ K = 'phone_brand'; T = 'Производитель'; D = 'Подмена вендора (Samsung, Xiaomi...)'; Type = 'text' }
-                @{ K = 'phone_model'; T = 'Модель'; D = 'Имя устройства для игр'; Type = 'text' }
-                @{ K = 'phone_miit'; T = 'Код модели'; D = 'Например SM-A546E'; Type = 'text' }
-                @{ K = 'phone_imei'; T = 'IMEI'; D = 'Идентификатор устройства'; Type = 'text' }
-                @{ K = 'phone_number'; T = 'Номер телефона'; D = 'Можно оставить пустым'; Type = 'text' }
+        @{ Title = (& $t 'Модель' 'Model'); Icon = [char]0xE8B8; Rows = @(
+                @{ K = 'phone_model'; T = (& $t 'Модель устройства' 'Device model'); D = (& $t 'Готовый набор: бренд, модель и код сразу' 'Ready set: brand, model and code at once'); Type = 'preset'; Options = $models }
+                @{ K = 'phone_brand'; T = (& $t 'Производитель' 'Manufacturer'); D = (& $t 'Подмена вендора (Samsung, Xiaomi...)' 'Vendor override (Samsung, Xiaomi...)'); Type = 'text' }
+                @{ K = 'phone_model'; T = (& $t 'Модель' 'Model'); D = (& $t 'Имя устройства для игр' 'Device name for games'); Type = 'text' }
+                @{ K = 'phone_miit'; T = (& $t 'Код модели' 'Model code'); D = (& $t 'Например SM-A546E' 'For example SM-A546E'); Type = 'text' }
+                @{ K = 'phone_imei'; T = 'IMEI'; D = (& $t 'Идентификатор устройства' 'Device identifier'); Type = 'text' }
+                @{ K = 'phone_number'; T = (& $t 'Номер телефона' 'Phone number'); D = (& $t 'Можно оставить пустым' 'Can be left empty'); Type = 'text' }
             ) }
-        @{ Title = 'Для разработчиков'; Icon = [char]0xE943; Rows = @(
-                @{ K = 'root_permission'; T = 'Root'; D = 'Права суперпользователя в Android'; Type = 'bool' }
-                @{ K = 'system_disk_readonly'; T = 'Системный диск только для чтения'; D = 'Защита от изменений системы'; Type = 'bool' }
-                @{ K = 'net_bridge_open'; T = 'Открыть сеть моста'; D = 'Разрешить входящие соединения'; Type = 'bool' }
+        @{ Title = (& $t 'Для разработчиков' 'Developer options'); Icon = [char]0xE943; Rows = @(
+                @{ K = 'root_permission'; T = 'Root'; D = (& $t 'Права суперпользователя в Android' 'Superuser rights in Android'); Type = 'bool' }
+                @{ K = 'system_disk_readonly'; T = (& $t 'Системный диск только для чтения' 'Read-only system disk'); D = (& $t 'Защита от изменений системы' 'Protection against system changes'); Type = 'bool' }
+                @{ K = 'net_bridge_open'; T = (& $t 'Открыть сеть моста' 'Open the bridge network'); D = (& $t 'Разрешить входящие соединения' 'Allow incoming connections'); Type = 'bool' }
             ) }
-        @{ Title = 'Другие'; Icon = [char]0xE712; Rows = @(
-                @{ K = 'player_name'; T = 'Имя устройства'; D = 'Как инстанс называется в менеджере'; Type = 'text' }
-                @{ K = 'mini_disk'; T = 'Минимальный диск'; D = 'Экономит место на диске'; Type = 'bool' }
-                @{ K = 'quit_confirm'; T = 'Подтверждать закрытие'; D = 'Спрашивать перед выходом'; Type = 'bool' }
-                @{ K = 'window_size_fixed'; T = 'Фиксированный размер окна'; D = 'Запретить менять размер окна'; Type = 'bool' }
-                @{ K = 'window_save_rect'; T = 'Запоминать позицию окна'; D = 'Возвращать окно на то же место'; Type = 'bool' }
-                @{ K = 'mouse_style'; T = 'Курсор в стиле игры'; D = 'Скрывать системный курсор'; Type = 'bool' }
-                @{ K = 'joystick_auto_connect'; T = 'Автоподключение геймпада'; D = 'Подключать джойстик при запуске'; Type = 'bool' }
-                @{ K = 'app_keptlive'; T = 'Не усыплять приложения'; D = 'Держать процессы живыми в фоне'; Type = 'bool' }
-                @{ K = 'apk_asscciation'; T = 'Ассоциация APK'; D = 'Открывать APK в MuMu двойным щелчком'; Type = 'bool' }
+        @{ Title = (& $t 'Другие' 'Other'); Icon = [char]0xE712; Rows = @(
+                @{ K = 'player_name'; T = (& $t 'Имя устройства' 'Device name'); D = (& $t 'Как инстанс называется в менеджере' 'How the instance is named in the manager'); Type = 'text' }
+                @{ K = 'mini_disk'; T = (& $t 'Минимальный диск' 'Minimal disk'); D = (& $t 'Экономит место на диске' 'Saves disk space'); Type = 'bool' }
+                @{ K = 'quit_confirm'; T = (& $t 'Подтверждать закрытие' 'Confirm closing'); D = (& $t 'Спрашивать перед выходом' 'Ask before exiting'); Type = 'bool' }
+                @{ K = 'window_size_fixed'; T = (& $t 'Фиксированный размер окна' 'Fixed window size'); D = (& $t 'Запретить менять размер окна' 'Do not allow resizing the window'); Type = 'bool' }
+                @{ K = 'window_save_rect'; T = (& $t 'Запоминать позицию окна' 'Remember window position'); D = (& $t 'Возвращать окно на то же место' 'Put the window back in the same place'); Type = 'bool' }
+                @{ K = 'mouse_style'; T = (& $t 'Курсор в стиле игры' 'Game-style cursor'); D = (& $t 'Скрывать системный курсор' 'Hide the system cursor'); Type = 'bool' }
+                @{ K = 'joystick_auto_connect'; T = (& $t 'Автоподключение геймпада' 'Auto-connect gamepad'); D = (& $t 'Подключать джойстик при запуске' 'Connect the joystick on launch'); Type = 'bool' }
+                @{ K = 'app_keptlive'; T = (& $t 'Не усыплять приложения' 'Keep apps awake'); D = (& $t 'Держать процессы живыми в фоне' 'Keep processes alive in the background'); Type = 'bool' }
+                @{ K = 'apk_asscciation'; T = (& $t 'Ассоциация APK' 'APK association'); D = (& $t 'Открывать APK в MuMu двойным щелчком' 'Open APK in MuMu on double-click'); Type = 'bool' }
             ) }
     )
 }
-
 $script:RowXaml = Expand-XamlNamespace -Text @'
 <Border xmlns="__WPFNS__"
         xmlns:x="__XAMLNS__"
@@ -4998,8 +5046,12 @@ function Show-SettingsWindow {
     $win = [Windows.Markup.XamlReader]::Parse($setXaml.OuterXml)
     if (-not $win) { Add-DeviceLog -Key 'LogXamlNotRecognized' -Arguments @('SettingsWindow'); return $null }
     $win.Owner = $window
-    $win.FindName('SetTitle').Text = 'Настройки устройства'
-    $win.FindName('SetSub').Text = ("{0} · инстанс {1} · самые важные ключи MuMu" -f $DeviceName, $Index)
+    $win.FindName('SetTitle').Text = (L 'DevSetTitle')
+    $win.FindName('SetSub').Text = ((L 'DevSetSub') -f $DeviceName, $Index)
+    $statusText = $win.FindName('SetStatus')
+    if ($statusText) { $statusText.Text = (L 'DevSetStatusDefault') }
+    $restartBtn0 = $win.FindName('SetRestart')
+    if ($restartBtn0) { $restartBtn0.Content = (L 'DevSetRestartBtn') }
     $restoreCfgBtn = $win.FindName('SetRestoreCfg')
     if ($restoreCfgBtn) {
         $restoreCfgBtn.Content = (L 'RestoreConfig')
@@ -5031,7 +5083,7 @@ function Show-SettingsWindow {
                 if (-not $script:Mgr -or -not $i) { return }
                 $btn = $script:SettingsRestartButton
                 if ($btn) { $btn.IsEnabled = $false }
-                Set-SettingsStatus 'Перезапускаю устройство...' '#E0B34C'
+                Set-SettingsStatus (L 'DevSetRestarting') '#E0B34C'
                 $body = {
                     param($mgr, $argLine)
                     $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-mgr-" + [Guid]::NewGuid().ToString('N') + ".log")
@@ -5056,16 +5108,16 @@ function Show-SettingsWindow {
                     Add-DeviceLog (("settings restart {0}: ok={1} {2}" -f $i, $r.Ok, $r.Text).Trim())
                     if ($btn) { $btn.IsEnabled = $true }
                     if ($r.Ok) {
-                        Set-SettingsStatus 'Устройство перезапущено — настройки применены' '#5BE39B'
+                        Set-SettingsStatus (L 'DevSetRestarted') '#5BE39B'
                         if ($btn) { $btn.Visibility = 'Collapsed' }
                     } else {
-                        Set-SettingsStatus 'Перезапуск не удался — см. журнал' '#FF8A8A'
+                        Set-SettingsStatus (L 'DevSetRestartFailed') '#FF8A8A'
                     }
                 }.GetNewClosure()
                 $fail = {
                     param($m)
                     if ($btn) { $btn.IsEnabled = $true; $btn.Visibility = 'Visible' }
-                    Set-SettingsStatus 'Перезапуск не удался — см. журнал' '#FF8A8A'
+                    Set-SettingsStatus (L 'DevSetRestartFailed') '#FF8A8A'
                 }.GetNewClosure()
                 Start-UiBackgroundJob -Body $body -Arguments @($script:Mgr, $argLine) -OnComplete $done -OnFail $fail
             })
@@ -5096,7 +5148,7 @@ function Show-SettingsWindow {
             $options = $row.Options
             if ($row.K -eq 'net_bridge_card') { $options = @(Get-NetworkCardOptions -Map $mapNow) }
             if ((Test-BridgeIpAddressRow -Key $row.K) -and (Test-BridgeIpAutomatic -Map $mapNow)) {
-                $control = New-SettingReadOnlyText -Key $row.K -Text 'Автоматическое получение' -Win $win
+                $control = New-SettingReadOnlyText -Key $row.K -Text (L 'DevSetAuto') -Win $win
             } else {
                 $control = switch ($row.Type) {
                     'bool' { New-SettingSwitch -Key $row.K -Value $value -Win $win }
