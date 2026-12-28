@@ -856,6 +856,169 @@ $script:MenuRuPairs = @(
     @('logcat stopped (Ctrl+C).', 'logcat остановлен (Ctrl+C).')
     @('   The bridge answers echo but logcat streams nothing - re-run [G] once Android has settled, or use the snapshot [2].', '   Мост отвечает на echo, но logcat ничего не передаёт - запустите [G] снова после загрузки Android или используйте снимок [2].')
     @('Invalid choice.', 'Неверный выбор.')
+    @('  === Identifier spoofing - confirmation required ===', '  === Подмена идентификаторов - требуется подтверждение ===')
+    @('  These options change device identity values (model, IMEI,', '  Эти параметры меняют значения идентичности устройства (модель, IMEI,')
+    @('  Android ID, MAC) of YOUR OWN local emulator instances for', '  Android ID, MAC) ВАШИХ локальных инстансов эмулятора для')
+    @('  privacy protection and application testing only.', '  защиты приватности и тестирования приложений.')
+    @('  Do not use them to impersonate devices you do not own or', '  Не используйте их для выдачи себя за устройства, которыми не владеете, или')
+    @('  for any unlawful purpose.', '  для любых незаконных целей.')
+    @('  Type OK or yes to continue (anything else cancels)', '  Введите OK или yes для продолжения (иначе отмена)')
+    @('Current device model:', 'Текущая модель устройства:')
+    @('Device presets:', 'Пресеты устройств:')
+    @('   [ C] Custom brand / model', '   [ C] Своя марка / модель')
+    @('   [ 0] Cancel', '   [ 0] Отмена')
+    @('Setting device to {0} ({1})...', 'Установка устройства в {0} ({1})...')
+    @('Device model set to {0}!', 'Модель устройства установлена в {0}!')
+    @('Device name updated live.', 'Имя устройства обновлено на лету.')
+    @('Restart the emulator to fully apply build properties.', 'Перезапустите эмулятор для полного применения свойств сборки.')
+    @('Default (MuMu) restored. For the Play certification banner:', 'Восстановлено значение по умолчанию (MuMu). Для баннера сертификации Play:')
+    @('   restart fully, reinstall the Google suite with the Google', '   перезапустите полностью, переустановите набор Google с помощью Google')
+    @('   Installer, sign in again. See menu [PC].', '   Installer, войдите снова. См. меню [PC].')
+    @('Current values:', 'Текущие значения:')
+    @('Could not read simulation properties.', 'Не удалось прочитать свойства симуляции.')
+    @('Set Android ID:', 'Установка Android ID:')
+    @('   [1] Random (16 hex chars)', '   [1] Случайный (16 hex-символов)')
+    @('   [2] Custom value', '   [2] Своё значение')
+    @('   [3] Clear (reset to default)', '   [3] Очистить (сбросить по умолчанию)')
+    @('   Generated: {0}', '   Сгенерировано: {0}')
+    @('   Invalid format. Must be 16 hex characters.', '   Неверный формат. Нужно 16 hex-символов.')
+    @('   Will reset to default.', '   Будет сброшено по умолчанию.')
+    @('   Android ID set to: {0}', '   Android ID установлен в: {0}')
+    @('   Android ID cleared.', '   Android ID очищен.')
+    @('   Verified: Android ID is now {0}', '   Проверено: Android ID теперь {0}')
+    @('   Verified: Android ID = {0}', '   Проверено: Android ID = {0}')
+    @('   Warning: expected {0}, got {1}', '   Предупреждение: ожидали {0}, получили {1}')
+    @('NOTE: Changes only take effect after emulator restart.', 'ПРИМЕЧАНИЕ: изменения вступают в силу только после перезапуска эмулятора.')
+    @('Restarting emulator...', 'Перезапуск эмулятора...')
+    @('Emulator restarting. Android ID will be active after boot.', 'Эмулятор перезапускается. Android ID будет активен после загрузки.')
+    @('Restart failed: {0}. Please restart manually.', 'Перезапуск не удался: {0}. Перезапустите вручную.')
+    @('Set MAC address:', 'Установка MAC-адреса:')
+    @('   [1] Random (locally administered unicast)', '   [1] Случайный (локально администрируемый unicast)')
+    @('   [2] Custom value (17 hex chars with colons, e.g. 02:1A:2B:3C:4D:5E)', '   [2] Своё значение (17 hex-символов с двоеточиями, напр. 02:1A:2B:3C:4D:5E)')
+    @('   [3] Clear (reset to default/factory)', '   [3] Очистить (сбросить по умолчанию/заводским)')
+    @('   Generated: {0}', '   Сгенерировано: {0}')
+    @('   Invalid format. Must be 17 hex characters with colons (e.g. 02:1A:2B:3C:4D:5E).', '   Неверный формат. Нужно 17 hex-символов с двоеточиями (напр. 02:1A:2B:3C:4D:5E).')
+    @('   Will reset to default.', '   Будет сброшено по умолчанию.')
+    @('   MAC set to: {0}', '   MAC установлен в: {0}')
+    @('   MAC cleared.', '   MAC очищен.')
+    @('   Verified: MAC is now {0}', '   Проверено: MAC теперь {0}')
+    @('   Verified: MAC = {0}', '   Проверено: MAC = {0}')
+    @('   Warning: expected {0}, got {1}', '   Предупреждение: ожидали {0}, получили {1}')
+    @('Emulator restarting. MAC will be active after boot.', 'Эмулятор перезапускается. MAC будет активен после загрузки.')
+    @('Current simulation values:', 'Текущие значения симуляции:')
+    @('Randomize:', 'Рандомизация:')
+    @('   [1] IMEI', '   [1] IMEI')
+    @('   [2] Android ID', '   [2] Android ID')
+    @('   [3] MAC address', '   [3] MAC-адрес')
+    @('   [4] All of the above', '   [4] Всё вышеперечисленное')
+    @('   {0} -> {1}  (simulation)', '   {0} -> {1}  (симуляция)')
+    @('   Failed to set {0} via simulation: {1}', '   Не удалось установить {0} через симуляцию: {1}')
+    @('imei', 'imei')
+    @('   Failed to set phone_imei via setting: {0}', '   Не удалось установить phone_imei через настройку: {0}')
+    @('Verifying simulation.json...', 'Проверка simulation.json...')
+    @('   Content: {0}', '   Содержимое: {0}')
+    @('IMPORTANT: Changes only take effect after emulator restart!', 'ВАЖНО: изменения вступают в силу только после перезапуска эмулятора!')
+    @('   [R] Restart emulator now', '   [R] Перезапустить эмулятор сейчас')
+    @('   [S] Skip restart (apply later via [R] or MuMu GUI)', '   [S] Пропустить перезапуск (применить позже через [R] или MuMu GUI)')
+    @('Emulator restarting. Values will be active after boot completes.', 'Эмулятор перезапускается. Значения будут активны после завершения загрузки.')
+    @('Skipped. Restart manually via [R] or MuMu GUI to apply.', 'Пропущено. Перезапустите вручную через [R] или MuMu GUI для применения.')
+    @('   ADB not ready - start the instance and try again.', '   ADB не готов - запустите инстанс и попробуйте снова.')
+    @('   PLAY CERTIFICATION CHECK', '   ПРОВЕРКА СЕРТИФИКАЦИИ PLAY')
+    @('MISSING', 'ОТСУТСТВУЕТ')
+    @('   What Google Play checks: the build fingerprint must match a', '   Что проверяет Google Play: отпечаток сборки должен совпадать с')
+    @('   CERTIFIED retail build in Google database. An emulator image', '   сертифицированной розничной сборкой в базе Google. Образ эмулятора')
+    @('   (MuMu build V...) never matches, and a spoofed phone model on', '   (MuMu build V...) никогда не совпадает, а подменённая модель телефона поверх')
+    @('   top of it (Samsung SM-..., Pixel, Redmi...) mismatches even more.', '   него (Samsung SM-..., Pixel, Redmi...) не совпадает ещё сильнее.')
+    @('   [1] Google apps are NOT fully installed.', '   [1] Приложения Google НЕ установлены полностью.')
+    @('       Open the in-emulator Google Installer, install the three', '       Откройте Google Installer в эмуляторе, установите три')
+    @('       packages in order (framework, services, store), restart', '       пакета по порядку (framework, services, store), перезапустите')
+    @('       the instance fully, then sign in again.', '       инстанс полностью, затем войдите снова.')
+    @('   [2] The device model is spoofed on the MuMu build image.', '   [2] Модель устройства подменена поверх образа MuMu.')
+    @('       MuMu official fix for this banner: in the emulator', '       Официальное исправление MuMu для этого баннера: в эмуляторе')
+    @('       Settings Center > Properties set the device model to', '       Центр настроек > Свойства установите модель устройства в')
+    @('       DEFAULT (avoid Redmi/Huawei/Honor spoofs), save, restart', '       DEFAULT (избегайте подмен Redmi/Huawei/Honor), сохраните, перезапустите')
+    @('       the instance, then reinstall the Google suite with the', '       инстанс, затем переустановите набор Google с помощью')
+    @('       Google Installer and sign in again. To undo the spoof', '       Google Installer и войдите снова. Чтобы отменить подмену')
+    @('       from this menu, open [DM] and pick preset [1] Default', '       из этого меню, откройте [DM] и выберите пресет [1] Default')
+    @('       (MuMu) - it writes MuMu/MuMu/DCO-AL00, no CLI needed.', '       (MuMu) - он записывает MuMu/MuMu/DCO-AL00, CLI не нужен.')
+    @('   [3] The build is signed with test keys - Google never', '   [3] Сборка подписана тестовыми ключами - Google никогда')
+    @('       certifies test-key builds. A system update inside the', '       не сертифицирует сборки с тестовыми ключами. Обновление системы внутри')
+    @('       emulator cannot change that.', '       эмулятора этого не изменит.')
+    @('   [4] The guest date is off by more than 2 days. Fix the date', '   [4] Дата гостя отличается более чем на 2 дня. Исправьте дату')
+    @('       and time in the emulator, then reopen Google Play.', '       и время в эмуляторе, затем снова откройте Google Play.')
+    @('   The build image is the MuMu image, which Google never certifies.', '   Образ сборки - образ MuMu, который Google никогда не сертифицирует.')
+    @('   If Play still shows the banner after the model is Default, use', '   Если Play всё ещё показывает баннер после установки модели Default, используйте')
+    @('   the Google Installer (uninstall + reinstall the Google suite),', '   Google Installer (удалите + переустановите набор Google),')
+    @('   restart the instance fully, and sign in again. If the banner', '   полностью перезапустите инстанс и войдите снова. Если баннер')
+    @('   persists, register this instance GSF id once at', '   остаётся, зарегистрируйте GSF id этого инстанса один раз на')
+    @('   https://www.google.com/android/uncertified/ (needs the Device', '   https://www.google.com/android/uncertified/ (нужно приложение Device')
+    @('   ID app inside the emulator) and wait 1-2 hours.', '   ID внутри эмулятора) и подождите 1-2 часа.')
+    @('   No structural problem found. Force-stop Google Play, clear', '   Структурных проблем не найдено. Принудительно остановите Google Play, очистите')
+    @('   its cache, reopen it, and tap "Fix device issue" if shown.', '   кэш, снова откройте его и нажмите "Fix device issue", если показано.')
+    @('   Still red? Clear data of Play Services too (Settings > Apps),', '   Всё ещё красный? Очистите данные Play Services тоже (Настройки > Приложения),')
+    @('   reopen Play, and wait a few minutes.', '   снова откройте Play и подождите несколько минут.')
+    @('   Note: "check for system updates" inside an emulator cannot certify', '   Примечание: "проверка обновлений системы" внутри эмулятора не может сертифицировать')
+    @('   this build - Google certification is per build image, not per update.', '   эту сборку - сертификация Google привязана к образу сборки, а не к обновлению.')
+    @('   ADB not ready - cannot check properties.', '   ADB не готов - невозможно проверить свойства.')
+    @('   No properties returned.', '   Свойства не возвращены.')
+    @('   ADB not ready - cannot verify.', '   ADB не готов - невозможно проверить.')
+    @('   Re-apply with [A] or restart the emulator.', '   Повторно примените через [A] или перезапустите эмулятор.')
+    @('   ADB not ready - skipping current SIM display (will set anyway)', '   ADB не готов - пропускаю отображение текущего SIM (всё равно установлю)')
+    @('Current SIM operator:', 'Текущий оператор SIM:')
+    @('Could not read current SIM props (instance may be stopped).', 'Не удалось прочитать свойства SIM (инстанс может быть остановлен).')
+    @('   Type to filter (name/CC/MCC), or enter number:', '   Введите для фильтра (имя/CC/MCC) или номер:')
+    @('   [ F] Filter presets', '   [ F] Фильтровать пресеты')
+    @('   [ C] Custom MCC / MNC / ISO', '   [ C] Свой MCC / MNC / ISO')
+    @('   [ 0] Cancel', '   [ 0] Отмена')
+    @('All saved SIM configs cleared.', 'Все сохранённые конфиги SIM очищены.')
+    @('No config found for that instance.', 'Конфиг для этого инстанса не найден.')
+    @('No saved config for that instance.', 'Нет сохранённого конфига для этого инстанса.')
+    @('   ADB offline - cannot set SIM properties.', '   ADB офлайн - невозможно установить свойства SIM.')
+    @('   Config saved. Re-run [SIM] or restart to apply.', '   Конфиг сохранён. Повторно запустите [SIM] или перезапустите для применения.')
+    @('Verification:', 'Проверка:')
+    @('WARNING: gsm.sim.operator.numeric did not update via setprop.', 'ВНИМАНИЕ: gsm.sim.operator.numeric не обновился через setprop.')
+    @('   MuMu may override shell props from its virtual modem config.', '   MuMu может переопределять свойства оболочки из конфига виртуального модема.')
+    @('   This is normal - MuMu reads SIM from its own config file.', '   Это нормально - MuMu читает SIM из собственного файла конфига.')
+    @('   If feed does not change, a full emulator restart may be needed.', '   Если лента не меняется, может потребоваться полный перезапуск эмулятора.')
+    @('   �  WHAT THIS SPOOF COVERS:', '   �  ЧТО ПОКРЫВАЕТ ЭТА ПОДМЕНА:')
+    @('   �  ? gsm.sim.operator.* (getprop)', '   �  ? gsm.sim.operator.* (getprop)')
+    @('   �  ? persist.mumu.mccmnc', '   �  ? persist.mumu.mccmnc')
+    @('   �  ? settings global operator_*', '   �  ? settings global operator_*')
+    @('   �  ? debug.tracing.mcc/mnc (emulator internal)', '   �  ? debug.tracing.mcc/mnc (внутренний эмулятор)')
+    @('   �  Apps that read these props (TikTok, etc.) see spoofed values', '   �  Приложения, читающие эти свойства (TikTok и т.д.), видят подменённые значения')
+    @('   �  WHAT THIS SPOOF DOES NOT COVER:', '   �  ЧТО ЭТА ПОДМЕНА НЕ ПОКРЫВАЕТ:')
+    @('   �  ?  Android Settings \u001a SIM cards (reads telephony registry)', '   �  ?  Настройки Android \u001a SIM-карты (читает реестр телефонии)')
+    @('   �  ?  networkCountryIso (built from virtual modem)', '   �  ?  networkCountryIso (строится из виртуального модема)')
+    @('   �  ?  SubscriptionInfo (telephony framework)', '   �  ?  SubscriptionInfo (фреймворк телефонии)')
+    @('   �  ?  dumpsys telephony.registry (rRplmn, mMnc)', '   �  ?  dumpsys telephony.registry (rRplmn, mMnc)')
+    @('   �  The modem layer constructs its own state - not editable via setprop.', '   �  Слой модема строит собственное состояние - не редактируется через setprop.')
+    @('To apply in TikTok:', 'Для применения в TikTok:')
+    @('   1. Clear TikTok cache:  [ADB] -> shell pm clear com.zhiliaoapp.musically', '   1. Очистите кэш TikTok:  [ADB] -> shell pm clear com.zhiliaoapp.musically')
+    @('   2. Force-stop TikTok:    [ADB] -> shell am force-stop com.zhiliaoapp.musically', '   2. Принудительно остановите TikTok:    [ADB] -> shell am force-stop com.zhiliaoapp.musically')
+    @('   3. Restart TikTok', '   3. Перезапустите TikTok')
+    @('If feed still shows old region after clearing cache:', 'Если лента всё ещё показывает старый регион после очистки кэша:')
+    @('   Full restart: [R] -> restart emulator, then re-apply [SIM]', '   Полный перезапуск: [R] -> перезапустить эмулятор, затем повторно применить [SIM]')
+    @('   ADB not ready - cannot check properties.', '   ADB не готов - невозможно проверить свойства.')
+    @('   (not set)', '(не задано)')
+    @('   (not set, default 310260 US)', '(не задано, по умолчанию 310260 US)')
+    @('YES', 'ДА')
+    @('NO - some values differ', 'НЕТ - некоторые значения отличаются')
+    @('   AUTO-APPLY SIM CONFIG', '   АВТОПРИМЕНЕНИЕ КОНФИГА SIM')
+    @('   (none - use [SIM] to set a SIM operator first)', '   (нет - сначала используйте [SIM] для установки оператора SIM)')
+    @('   IDX  State          Operator              MCC/MNC   CC', '   IDX  Состояние     Оператор              MCC/MNC   CC')
+    @('   [A]  Apply saved config to a running instance', '   [A]  Применить сохранённый конфиг к запущенному инстансу')
+    @('   [E]  Edit config (change operator for an instance)', '   [E]  Редактировать конфиг (изменить оператора для инстанса)')
+    @('   [V]  Verify current props match saved config', '   [V]  Проверить соответствие текущих свойств сохранённому конфигу')
+    @('   [D]  Delete all saved SIM configs', '   [D]  Удалить все сохранённые конфиги SIM')
+    @('   [DX] Delete SIM config for a specific instance', '   [DX] Удалить конфиг SIM для конкретного инстанса')
+    @('   [0]  Back', '   [0]  Назад')
+    @('   SIM STATUS SUMMARY                    �', '   СВОДКА СТАТУСА SIM                    �')
+    @('   SIM CHANGE SUMMARY                     �', '   СВОДКА ИЗМЕНЕНИЯ SIM                   �')
+    @('   Sets: gsm.sim.operator.*, gsm.operator.*', '   Устанавливает: gsm.sim.operator.*, gsm.operator.*')
+    @('   Saves: sim-config.json (auto-apply)', '   Сохраняет: sim-config.json (автоприменение)')
+    @('(empty)', '(пусто)')
+    @('(default)', '(по умолчанию)')
+    @('   [ C] Custom brand / model', '   [ C] Своя марка / модель')
 )
 foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
 
@@ -16049,12 +16212,12 @@ $script:SpoofConsentAccepted = $false
 function Confirm-SpoofConsent {
     if ($script:SpoofConsentAccepted) { return $true }
     Write-Host ''
-    Write-Host '  === Identifier spoofing - confirmation required ===' -ForegroundColor Yellow
-    Write-Host '  These options change device identity values (model, IMEI,' -ForegroundColor White
-    Write-Host '  Android ID, MAC) of YOUR OWN local emulator instances for' -ForegroundColor White
-    Write-Host '  privacy protection and application testing only.' -ForegroundColor White
-    Write-Host '  Do not use them to impersonate devices you do not own or' -ForegroundColor White
-    Write-Host '  for any unlawful purpose.' -ForegroundColor White
+    Write-Host (T '  === Identifier spoofing - confirmation required ===') -ForegroundColor Yellow
+    Write-Host (T '  These options change device identity values (model, IMEI,') -ForegroundColor White
+    Write-Host (T '  Android ID, MAC) of YOUR OWN local emulator instances for') -ForegroundColor White
+    Write-Host (T '  privacy protection and application testing only.') -ForegroundColor White
+    Write-Host (T '  Do not use them to impersonate devices you do not own or') -ForegroundColor White
+    Write-Host (T '  for any unlawful purpose.') -ForegroundColor White
     $ans = Read-Host '  Type OK or yes to continue (anything else cancels)'
     if (Test-ConsentAnswer $ans) {
         $script:SpoofConsentAccepted = $true
@@ -16096,9 +16259,9 @@ function Set-DeviceModel {
     try {
         $info = & $MumuPath setting -v $index -k phone_brand -k phone_model -k phone_miit 2>$null | ConvertFrom-Json
         Write-Host 'Current device model:' -ForegroundColor DarkGray
-        Write-Host "  Brand: $($info.phone_brand)" -ForegroundColor White
-        Write-Host "  Model: $($info.phone_model)" -ForegroundColor White
-        Write-Host "  Code:  $($info.phone_miit)" -ForegroundColor White
+        Write-Host ((T '  Brand: {0}') -f $info.phone_brand) -ForegroundColor White
+        Write-Host ((T '  Model: {0}') -f $info.phone_model) -ForegroundColor White
+        Write-Host ((T '  Code:  {0}') -f $info.phone_miit) -ForegroundColor White
         Write-Host ''
     } catch {
         Write-Warning "Current model read failed: $($_.Exception.Message)"
@@ -16163,10 +16326,10 @@ function Set-DeviceModel {
     if ($isDefaultDevice) { $display = 'Default (MuMu)' }
 
     Write-Host ''
-    Write-Host "Setting device to $display ($code)..." -ForegroundColor Cyan
+    Write-Host ((T 'Setting device to {0} ({1})...') -f $display, $code) -ForegroundColor Cyan
     try {
         & $MumuPath setting -v $index -k phone_brand -val $brand -k phone_model -val $model -k phone_miit -val $code 2>&1 | Out-Null
-        Write-Host "Device model set to $display!" -ForegroundColor Green
+        Write-Host ((T 'Device model set to {0}!') -f $display) -ForegroundColor Green
         try {
             $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
             if ($info.is_android_started) {
@@ -16890,9 +17053,9 @@ function Set-AndroidId {
     try {
         $sim = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
         Write-Host 'Current values:' -ForegroundColor DarkGray
-        Write-Host "  Android ID: $(if ($sim.android_id) { $sim.android_id } else { '(not set)' })" -ForegroundColor White
-        Write-Host "  IMEI:       $(if ($sim.imei) { $sim.imei } else { '(not set)' })" -ForegroundColor DarkGray
-        Write-Host "  MAC:        $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })" -ForegroundColor DarkGray
+        Write-Host ((T '  Android ID: {0}') -f $(if ($sim.android_id) { $sim.android_id } else { '(not set)' })) -ForegroundColor White
+        Write-Host ((T '  IMEI:       {0}') -f $(if ($sim.imei) { $sim.imei } else { '(not set)' })) -ForegroundColor DarkGray
+        Write-Host ((T '  MAC:        {0}') -f $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })) -ForegroundColor DarkGray
     } catch {
         Write-Host 'Could not read simulation properties.' -ForegroundColor Yellow
     }
@@ -16906,7 +17069,7 @@ function Set-AndroidId {
 
     $newId = $null
     switch ($choice) {
-        '1' { $newId = New-RandomAndroidId; Write-Host "  Generated: $newId" -ForegroundColor Green }
+        '1' { $newId = New-RandomAndroidId; Write-Host ((T '  Generated: {0}') -f $newId) -ForegroundColor Green }
         '2' {
             $userInput = (Read-Host 'Enter Android ID (16 hex chars)').Trim()
             if (-not $userInput -or $userInput.Length -ne 16 -or $userInput -notmatch '^[0-9a-fA-F]+$') {
@@ -16924,12 +17087,12 @@ function Set-AndroidId {
     try {
         & $MumuPath simulation -v $index -sk android_id -sv $newId 2>&1 | Out-Null
         if ($newId -ne '__null__') {
-            Write-Host "  Android ID set to: $newId" -ForegroundColor Green
+            Write-Host ((T '  Android ID set to: {0}') -f $newId) -ForegroundColor Green
         } else {
             Write-Host '  Android ID cleared.' -ForegroundColor Green
         }
     } catch {
-        Write-Host "  Failed: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host ((T '  Failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
         return
     }
 
@@ -16938,11 +17101,11 @@ function Set-AndroidId {
         $sim2 = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
         $verify = $sim2.android_id
         if ($newId -eq '__null__') {
-            Write-Host "  Verified: Android ID is now $(if ($verify) { $verify } else { '(default)' })" -ForegroundColor Green
+            Write-Host ((T '  Verified: Android ID is now {0}') -f $(if ($verify) { $verify } else { '(default)' })) -ForegroundColor Green
         } elseif ($verify -eq $newId) {
-            Write-Host "  Verified: Android ID = $verify" -ForegroundColor Green
+            Write-Host ((T '  Verified: Android ID = {0}') -f $verify) -ForegroundColor Green
         } else {
-            Write-Host "  Warning: expected $newId, got $verify" -ForegroundColor Yellow
+            Write-Host ((T '  Warning: expected {0}, got {1}') -f $newId, $verify) -ForegroundColor Yellow
         }
     } catch {
         Write-Debug "Verify Android ID failed: $($_.Exception.Message)"
@@ -16957,7 +17120,7 @@ function Set-AndroidId {
             & $MumuPath control -v $index restart 2>&1 | Out-Null
             Write-Host 'Emulator restarting. Android ID will be active after boot.' -ForegroundColor Green
         } catch {
-            Write-Host "Restart failed: $($_.Exception.Message). Please restart manually." -ForegroundColor Red
+            Write-Host ((T 'Restart failed: {0}. Please restart manually.') -f $_.Exception.Message) -ForegroundColor Red
         }
     }
 }
@@ -16975,7 +17138,7 @@ function Set-MacAddress {
     try {
         $sim = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
         Write-Host 'Current values:' -ForegroundColor DarkGray
-        Write-Host "  MAC:        $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })" -ForegroundColor White
+        Write-Host ((T '  MAC:        {0}') -f $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })) -ForegroundColor White
     } catch {
         Write-Host 'Could not read simulation properties.' -ForegroundColor Yellow
     }
@@ -16990,7 +17153,7 @@ function Set-MacAddress {
 
     $newMac = $null
     switch ($choice) {
-        '1' { $newMac = New-RandomMac; Write-Host "  Generated: $newMac" -ForegroundColor Green }
+        '1' { $newMac = New-RandomMac; Write-Host ((T '  Generated: {0}') -f $newMac) -ForegroundColor Green }
         '2' {
             $userInput = (Read-Host 'Enter MAC address (17 hex chars with colons)').Trim()
             if ($userInput -notmatch '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$') {
@@ -17009,12 +17172,12 @@ function Set-MacAddress {
     try {
         & $MumuPath simulation -v $index -sk mac_address -sv $newMac 2>&1 | Out-Null
         if ($newMac -ne '__null__') {
-            Write-Host "  MAC set to: $newMac" -ForegroundColor Green
+            Write-Host ((T '  MAC set to: {0}') -f $newMac) -ForegroundColor Green
         } else {
             Write-Host '  MAC cleared.' -ForegroundColor Green
         }
     } catch {
-        Write-Host "  Failed: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host ((T '  Failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
         return
     }
 
@@ -17023,11 +17186,11 @@ function Set-MacAddress {
         $sim2 = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
         $verify = $sim2.mac_address
         if ($newMac -eq '__null__') {
-            Write-Host "  Verified: MAC is now $(if ($verify) { $verify } else { '(default)' })" -ForegroundColor Green
+            Write-Host ((T '  Verified: MAC is now {0}') -f $(if ($verify) { $verify } else { '(default)' })) -ForegroundColor Green
         } elseif ($verify -eq $newMac) {
-            Write-Host "  Verified: MAC = $verify" -ForegroundColor Green
+            Write-Host ((T '  Verified: MAC = {0}') -f $verify) -ForegroundColor Green
         } else {
-            Write-Host "  Warning: expected $newMac, got $verify" -ForegroundColor Yellow
+            Write-Host ((T '  Warning: expected {0}, got {1}') -f $newMac, $verify) -ForegroundColor Yellow
         }
     } catch {
         Write-Debug "Verify MAC failed: $($_.Exception.Message)"
@@ -17042,7 +17205,7 @@ function Set-MacAddress {
             & $MumuPath control -v $index restart 2>&1 | Out-Null
             Write-Host 'Emulator restarting. MAC will be active after boot.' -ForegroundColor Green
         } catch {
-            Write-Host "Restart failed: $($_.Exception.Message). Please restart manually." -ForegroundColor Red
+            Write-Host ((T 'Restart failed: {0}. Please restart manually.') -f $_.Exception.Message) -ForegroundColor Red
         }
     }
 }
@@ -17077,16 +17240,16 @@ function Set-RandomDeviceIds {
     try {
         $sim = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
         Write-Host 'Current simulation values:' -ForegroundColor DarkGray
-        Write-Host "  IMEI:       $(if ($sim.imei) { $sim.imei } else { '(not set)' })" -ForegroundColor White
-        Write-Host "  Android ID: $(if ($sim.android_id) { $sim.android_id } else { '(not set)' })" -ForegroundColor White
-        Write-Host "  MAC:        $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })" -ForegroundColor White
+        Write-Host ((T '  IMEI:       {0}') -f $(if ($sim.imei) { $sim.imei } else { '(not set)' })) -ForegroundColor White
+        Write-Host ((T '  Android ID: {0}') -f $(if ($sim.android_id) { $sim.android_id } else { '(not set)' })) -ForegroundColor White
+        Write-Host ((T '  MAC:        {0}') -f $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })) -ForegroundColor White
     } catch {
         Write-Host 'Could not read simulation properties.' -ForegroundColor Yellow
     }
     try {
         $set = & $MumuPath setting -v $index -k phone_imei 2>$null | ConvertFrom-Json
         if ($set.phone_imei) {
-            Write-Host "  Setting IMEI: $($set.phone_imei)" -ForegroundColor DarkGray
+            Write-Host ((T '  Setting IMEI: {0}') -f $set.phone_imei) -ForegroundColor DarkGray
         }
     } catch { Write-Verbose "setting phone_imei read failed: $($_.Exception.Message)" }
     Write-Host ''
@@ -17130,9 +17293,9 @@ function Set-RandomDeviceIds {
         try {
             & $MumuPath simulation -v $index -sk $t -sv $vals[$t] 2>&1 | Out-Null
             $label = switch ($t) { 'imei' { 'IMEI' } 'android_id' { 'Android ID' } 'mac_address' { 'MAC' } }
-            Write-Host "  $label -> $($vals[$t])  (simulation)" -ForegroundColor Green
+            Write-Host ((T '  {0} -> {1}  (simulation)') -f $label, $vals[$t]) -ForegroundColor Green
         } catch {
-            Write-Host "  Failed to set ${t} via simulation: $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host ((T '  Failed to set {0} via simulation: {1}') -f ${t}, $_.Exception.Message) -ForegroundColor Red
         }
     }
 
@@ -17140,9 +17303,9 @@ function Set-RandomDeviceIds {
     if ($vals.ContainsKey('imei')) {
         try {
             & $MumuPath setting -v $index -k phone_imei -val $vals['imei'] 2>&1 | Out-Null
-            Write-Host "  IMEI -> $($vals['imei'])  (setting)" -ForegroundColor Green
+            Write-Host ((T "  IMEI -> {0}  (setting)") -f $vals['imei']) -ForegroundColor Green
         } catch {
-            Write-Host "  Failed to set phone_imei via setting: $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host ((T '  Failed to set phone_imei via setting: {0}') -f $_.Exception.Message) -ForegroundColor Red
         }
     }
 
@@ -17165,7 +17328,7 @@ function Set-RandomDeviceIds {
                     # Match by IMEI if we set one, otherwise skip
                     if ($vals.ContainsKey('imei') -and $content.imei -eq $vals['imei']) {
                         Write-Host "  Found: $($dir.Name)\configs\simulation.json" -ForegroundColor Green
-                        Write-Host "  Content: $((Get-Content $simFile -Raw -Encoding UTF8).Trim())" -ForegroundColor White
+                        Write-Host ((T '  Content: {0}') -f (Get-Content $simFile -Raw -Encoding UTF8).Trim()) -ForegroundColor White
                         $found = $true
                         break
                     }
@@ -17188,7 +17351,7 @@ function Set-RandomDeviceIds {
             & $MumuPath control -v $index restart 2>&1 | Out-Null
             Write-Host 'Emulator restarting. Values will be active after boot completes.' -ForegroundColor Green
         } catch {
-            Write-Host "Restart failed: $($_.Exception.Message). Please restart manually." -ForegroundColor Red
+            Write-Host ((T 'Restart failed: {0}. Please restart manually.') -f $_.Exception.Message) -ForegroundColor Red
         }
     } else {
         Write-Host 'Skipped. Restart manually via [R] or MuMu GUI to apply.' -ForegroundColor DarkGray
