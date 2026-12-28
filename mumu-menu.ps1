@@ -1143,6 +1143,37 @@ $script:MenuRuPairs = @(
     @('no Windows offline installer link found on the release page', 'ссылка на офлайн-установщик Windows не найдена на странице релиза')
     @('no macOS .dmg link found on the release page', 'ссылка на macOS .dmg не найдена на странице релиза')
     @('this is the standalone APK, installable on a normal Android device or inside an emulator. To install it across all running emulator instances from the menu, use [APK] (requires a pinned MuMu instance). To just download it, use the URL above.', 'это отдельный APK, устанавливаемый на обычное Android-устройство или в эмулятор. Чтобы установить его во все запущенные инстансы эмулятора из меню, используйте [APK] (нужен закреплённый инстанс MuMu). Чтобы просто скачать, используйте ссылку выше.')
+    @('      A working bridge answers errcode 0; -202 means the VM is not ready.', '      Рабочий мост отвечает errcode 0; -202 означает, что ВМ не готова.')
+    @('      Fix: let the instance finish booting, or restart it ([3] shutdown, then', '      Исправление: дайте инстансу завершить загрузку или перезапустите его ([3] выключение, затем')
+    @('      Player is up, Android is still booting - logcat begins once it finishes.', '      Player запущен, Android ещё загружается - logcat начнётся после завершения.')
+    @('      Static log files [1] still work; launch it from the main menu with [2] Launch.', '      Статические лог-файлы [1] всё ещё работают; запустите из главного меню через [2] Запуск.')
+    @('      Static log files [1] still work; run [G] again once it shows RUNNING.', '      Статические лог-файлы [1] всё ещё работают; запустите [G] снова, когда покажет RUNNING.')
+    @('      The manager sh transport failed too, so the guest shell is unreachable.', '      Транспорт sh менеджера тоже не сработал, гостевая оболочка недоступна.')
+    @('      The player is started but its Android adb service does not answer, so', '      Player запущен, но служба adb Android не отвечает, поэтому')
+    @('      [0] Cancel', '      [0] Отмена')
+    @('      [1] Static log files (api.log, etc.)', '      [1] Статические лог-файлы (api.log и др.)')
+    @('      [2] adb logcat — snapshot (last 200 lines)', '      [2] adb logcat — снимок (последние 200 строк)')
+    @('      [2] launch) and re-open [G]. Verify with:', '      [2] запуск) и снова откройте [G]. Проверьте командой:')
+    @('      [3] adb logcat — live (Ctrl+C/Exit to stop)', '      [3] adb logcat — в реальном времени (Ctrl+C/Exit для остановки)')
+    @('      both snapshot and live logcat return empty output with exit code 0.', '      и снимок, и live logcat возвращают пустой вывод с кодом 0.')
+    @('      logcat needs a booted Android; static files still work and it can be started from here.', '      logcat нужен загруженный Android; статические файлы всё ещё работают, можно запустить отсюда.')
+    @('    Actions:', '    Действия:')
+    @('    Open full log in notepad? (y/N)', '    Открыть полный лог в блокноте? (y/N)')
+    @('    Opened in notepad.', '    Открыто в блокноте.')
+    @('    Select', '    Выбор')
+    @('    Starting emulator...', '    Запуск эмулятора...')
+    @('    ● Instance is starting - waiting for Android to finish booting.', '    ● Инстанс запускается - ожидание завершения загрузки Android.')
+    @('    ● Instance: ', '    ● Инстанс: ')
+    @('    ✗ Android did not finish booting - logcat needs a booted Android.', '    ✗ Android не завершил загрузку - logcat нужен загруженный Android.')
+    @('    ✗ Instance is stopped - logcat needs a booted Android. Start it now? (Y/n)', '    ✗ Инстанс остановлен - logcat нужен загруженный Android. Запустить сейчас? (Y/n)')
+    @('    ✗ adb bridge is not ready — logcat would stream nothing.', '    ✗ adb-мост не готов — logcat ничего не передаст.')
+    @('STARTING ◐', 'ЗАПУСК ◐')
+    @('MuMuManager returned no output', 'MuMuManager не вернул вывод')
+    @('Empty output — the adb bridge is not answering (verify: MuMuManager.exe adb --vmindex N --cmd connect) or nothing matches the filter.', 'Пустой вывод — adb-мост не отвечает (проверьте: MuMuManager.exe adb --vmindex N --cmd connect) или фильтру ничего не соответствует.')
+    @('Search substring (case-insensitive)', 'Подстрока для поиска (без учёта регистра)')
+    @('Enter tag or package name (regex supported)', 'Введите тег или имя пакета (поддерживается regex)')
+    @('Min level? (V/D/I/W/E, Enter=V)', 'Мин. уровень? (V/D/I/W/E, Enter=V)')
+    @('  y/N', '  д/Н')
 )
 foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
 
@@ -7805,7 +7836,7 @@ function Show-ProblemDiagnostics {
             $pick = $busy | Sort-Object Running -Descending | Select-Object -First 1
             Write-Host ''
             Write-Host ((T '  Switch to {0} now? (y/N)') -f $pick.Label) -ForegroundColor White
-            $resp = Read-Host '  y/N'
+            $resp = Read-Host (T '  y/N')
             if ($resp -match '^[yY]') {
                 $null = Switch-MuMuActiveInstall -ManagerPath $pick.Manager -BuildDate $pick.BuildDate
             }
@@ -13567,24 +13598,24 @@ function Show-Logs {
     Write-Host '  └─────────────────────────────────────────────┘' -ForegroundColor Cyan
     Write-Host ''
     if ($androidUp) {
-        Write-Host '    ● Instance: ' -NoNewline
+        Write-Host (T '    ● Instance: ') -NoNewline
         Write-Host 'RUNNING ✓' -ForegroundColor Green
     } elseif ($procUp) {
-        Write-Host '    ● Instance: ' -NoNewline
-        Write-Host 'STARTING ◐' -ForegroundColor Yellow
-        Write-Host '      Player is up, Android is still booting - logcat begins once it finishes.' -ForegroundColor DarkGray
+        Write-Host (T '    ● Instance: ') -NoNewline
+        Write-Host (T 'STARTING ◐') -ForegroundColor Yellow
+        Write-Host (T '      Player is up, Android is still booting - logcat begins once it finishes.') -ForegroundColor DarkGray
     } else {
-        Write-Host '    ● Instance: ' -NoNewline
+        Write-Host (T '    ● Instance: ') -NoNewline
         Write-Host 'STOPPED ○' -ForegroundColor DarkGray
-        Write-Host '      logcat needs a booted Android; static files still work and it can be started from here.' -ForegroundColor DarkGray
+        Write-Host (T '      logcat needs a booted Android; static files still work and it can be started from here.') -ForegroundColor DarkGray
     }
     Write-Host ''
-    Write-Host '    Actions:' -ForegroundColor DarkGray
-    Write-Host '      [1] Static log files (api.log, etc.)' -ForegroundColor White
-    Write-Host '      [2] adb logcat — snapshot (last 200 lines)' -ForegroundColor White
-    Write-Host '      [3] adb logcat — live (Ctrl+C/Exit to stop)' -ForegroundColor White
-    Write-Host '      [0] Cancel' -ForegroundColor DarkGray
-    $mode = Read-Host '    Select'
+    Write-Host (T '    Actions:') -ForegroundColor DarkGray
+    Write-Host (T '      [1] Static log files (api.log, etc.)') -ForegroundColor White
+    Write-Host (T '      [2] adb logcat — snapshot (last 200 lines)') -ForegroundColor White
+    Write-Host (T '      [3] adb logcat — live (Ctrl+C/Exit to stop)') -ForegroundColor White
+    Write-Host (T '      [0] Cancel') -ForegroundColor DarkGray
+    $mode = Read-Host (T '    Select')
 
     if ($mode -eq '0' -or $mode -eq '') { return }
 
@@ -13592,19 +13623,19 @@ function Show-Logs {
         Write-Host ''
         if ($procUp) {
             # Already booting: nothing to ask, just wait it out.
-            Write-Host '    ● Instance is starting - waiting for Android to finish booting.' -ForegroundColor Yellow
+            Write-Host (T '    ● Instance is starting - waiting for Android to finish booting.') -ForegroundColor Yellow
         } else {
-            $start = Read-Host '    ✗ Instance is stopped - logcat needs a booted Android. Start it now? (Y/n)'
+            $start = Read-Host (T '    ✗ Instance is stopped - logcat needs a booted Android. Start it now? (Y/n)')
             if ($start -eq 'n' -or $start -eq 'N') {
-                Write-Host '      Static log files [1] still work; launch it from the main menu with [2] Launch.' -ForegroundColor White
+                Write-Host (T '      Static log files [1] still work; launch it from the main menu with [2] Launch.') -ForegroundColor White
                 return
             }
-            Write-Host '    Starting emulator...' -ForegroundColor Cyan
+            Write-Host (T '    Starting emulator...') -ForegroundColor Cyan
             & $MumuPath control -v $index launch 2>&1 | Out-Null
         }
         if (-not (Wait-Boot -Index $index)) {
-            Write-Host '    ✗ Android did not finish booting - logcat needs a booted Android.' -ForegroundColor Red
-            Write-Host '      Static log files [1] still work; run [G] again once it shows RUNNING.' -ForegroundColor White
+            Write-Host (T '    ✗ Android did not finish booting - logcat needs a booted Android.') -ForegroundColor Red
+            Write-Host (T '      Static log files [1] still work; run [G] again once it shows RUNNING.') -ForegroundColor White
             return
         }
     }
@@ -13679,7 +13710,7 @@ function Show-Logs {
         }
 
         if ($found.Count -eq 0) {
-            Write-Host 'No log files found.' -ForegroundColor Yellow
+            Write-Host (T 'No log files found.') -ForegroundColor Yellow
             return
         }
 
@@ -13699,10 +13730,10 @@ function Show-Logs {
             Write-Host "Cannot read log: $($_.Exception.Message)" -ForegroundColor Red
         }
         Write-Host ''
-        $open = Read-Host '    Open full log in notepad? (y/N)'
+        $open = Read-Host (T '    Open full log in notepad? (y/N)')
         if ($open -eq 'y' -or $open -eq 'Y') {
             Start-Process notepad.exe -ArgumentList ('"{0}"' -f $pick)
-            Write-Host '    Opened in notepad.' -ForegroundColor DarkGray
+            Write-Host (T '    Opened in notepad.') -ForegroundColor DarkGray
         }
         return
     }
@@ -13733,22 +13764,22 @@ function Show-Logs {
             $result.detail = if ($connect) { $connect } else { $again }
             return $result
         }
-        $result.detail = if ($connect) { $connect } elseif ($again) { $again } else { 'MuMuManager returned no output' }
+        $result.detail = if ($connect) { $connect } elseif ($again) { $again } else { (T 'MuMuManager returned no output') }
         return $result
     }
 
     if ($mode -eq '2' -or $mode -eq '3') {
         $adbState = Resolve-LogcatTransport -Index $index
         if (-not $adbState.ok) {
-            Write-Host '    ✗ adb bridge is not ready — logcat would stream nothing.' -ForegroundColor Red
+            Write-Host (T '    ✗ adb bridge is not ready — logcat would stream nothing.') -ForegroundColor Red
             Write-Host "      MuMuManager: $($adbState.detail)" -ForegroundColor DarkGray
-            Write-Host '      The player is started but its Android adb service does not answer, so' -ForegroundColor White
-            Write-Host '      both snapshot and live logcat return empty output with exit code 0.' -ForegroundColor White
-            Write-Host '      Fix: let the instance finish booting, or restart it ([3] shutdown, then' -ForegroundColor White
-            Write-Host '      [2] launch) and re-open [G]. Verify with:' -ForegroundColor White
+            Write-Host (T '      The player is started but its Android adb service does not answer, so') -ForegroundColor White
+            Write-Host (T '      both snapshot and live logcat return empty output with exit code 0.') -ForegroundColor White
+            Write-Host (T '      Fix: let the instance finish booting, or restart it ([3] shutdown, then') -ForegroundColor White
+            Write-Host (T '      [2] launch) and re-open [G]. Verify with:') -ForegroundColor White
             Write-Host "        MuMuManager.exe adb --vmindex $index --cmd connect" -ForegroundColor DarkGray
-            Write-Host '      A working bridge answers errcode 0; -202 means the VM is not ready.' -ForegroundColor DarkGray
-            Write-Host '      The manager sh transport failed too, so the guest shell is unreachable.' -ForegroundColor DarkGray
+            Write-Host (T '      A working bridge answers errcode 0; -202 means the VM is not ready.') -ForegroundColor DarkGray
+            Write-Host (T '      The manager sh transport failed too, so the guest shell is unreachable.') -ForegroundColor DarkGray
             return
         }
         $transport = $adbState.transport
@@ -13783,9 +13814,9 @@ function Show-Logs {
             '3' { $filter = '*:W'; $filterDesc = 'warnings + errors (W)' }
             '5' { $filter = '*:*'; $filterDesc = 'quiet (known noise hidden)'; $quiet = $true }
             '6' {
-                $needle = Read-Host 'Search substring (case-insensitive)'
+                $needle = Read-Host (T 'Search substring (case-insensitive)')
                 if (-not $needle) {
-                    Write-Host 'Empty search - using no filter.' -ForegroundColor Yellow
+                    Write-Host (T 'Empty search - using no filter.') -ForegroundColor Yellow
                     $filter = '*:*'; $filterDesc = 'all'
                     break
                 }
@@ -13795,9 +13826,9 @@ function Show-Logs {
                 $searchNeedle = $needle
             }
             '4' {
-                $tag = Read-Host 'Enter tag or package name (regex supported)'
+                $tag = Read-Host (T 'Enter tag or package name (regex supported)')
                 if ($tag) {
-                    $level = Read-Host 'Min level? (V/D/I/W/E, Enter=V)'
+                    $level = Read-Host (T 'Min level? (V/D/I/W/E, Enter=V)')
                     if (-not $level) { $level = 'V' }
                     $filter = "${tag}:${level}"
                     $filterDesc = "tag=${tag} level=${level}"
@@ -13848,12 +13879,12 @@ function Show-Logs {
                         Write-Host "  [stack] collapsed $($gLogState.collapsed) stack line(s) - each error printed once" -ForegroundColor DarkGray
                     }
                 } else {
-                    Write-Host 'Empty output — the adb bridge is not answering (verify: MuMuManager.exe adb --vmindex N --cmd connect) or nothing matches the filter.' -ForegroundColor Yellow
+                    Write-Host (T 'Empty output — the adb bridge is not answering (verify: MuMuManager.exe adb --vmindex N --cmd connect) or nothing matches the filter.') -ForegroundColor Yellow
                 }
             } else {
                 Stop-Job $job -ErrorAction SilentlyContinue
                 Remove-Job $job -Force
-                Write-Host 'logcat timed out (30s). Emulator may still be booting or adb not authorized. Try live mode [3] or wait and retry.' -ForegroundColor Yellow
+                Write-Host (T 'logcat timed out (30s). Emulator may still be booting or adb not authorized. Try live mode [3] or wait and retry.') -ForegroundColor Yellow
             }
         } elseif ($mode -eq '3') {
             Write-Host ''
@@ -13935,7 +13966,7 @@ function Show-Logs {
 
                 if ($stoppedByCtrlC -and -not $stopMessagePrinted) {
                     Write-Host ''
-                    Write-Host 'logcat stopped (Ctrl+C).' -ForegroundColor DarkGray
+                    Write-Host (T 'logcat stopped (Ctrl+C).') -ForegroundColor DarkGray
                 }
                 # The interrupt already ended the screen, so [G] must land on
                 # the main menu instead of a "Press any key" pause.
@@ -13959,7 +13990,7 @@ function Show-Logs {
                 }
             } catch [System.Management.Automation.PipelineStoppedException] {
                 Write-Host ''
-                Write-Host 'logcat stopped (Ctrl+C).' -ForegroundColor DarkGray
+                Write-Host (T 'logcat stopped (Ctrl+C).') -ForegroundColor DarkGray
                 $stopMessagePrinted = $true
             } catch {
                 # Killing the child closes the pipe, so ReadLine can surface an
@@ -13967,7 +13998,7 @@ function Show-Logs {
                 $stoppedByCtrlC = ('MuMuMenuCtrlCGuard' -as [type]) -and [MuMuMenuCtrlCGuard]::StreamStopped
                 if ($stoppedByCtrlC -or $_.Exception -is [System.Management.Automation.PipelineStoppedException]) {
                     Write-Host ''
-                    Write-Host 'logcat stopped (Ctrl+C).' -ForegroundColor DarkGray
+                    Write-Host (T 'logcat stopped (Ctrl+C).') -ForegroundColor DarkGray
                     $stopMessagePrinted = $true
                 } else {
                     Write-Host "logcat interrupted or failed: $($_.Exception.Message)" -ForegroundColor Red
@@ -14590,7 +14621,7 @@ function Set-RootPermission {
         Write-Host 'ENABLED' -ForegroundColor Green -NoNewline
         Write-Host ' ✓' -ForegroundColor Green
         Write-Host ''
-        Write-Host '    Actions:' -ForegroundColor DarkGray
+        Write-Host (T '    Actions:') -ForegroundColor DarkGray
         Write-Host '      [Enter] Disable root' -ForegroundColor White
         Write-Host '      [R]     Refresh status' -ForegroundColor White
         Write-Host '      [Q]     Cancel' -ForegroundColor DarkGray
@@ -14604,7 +14635,7 @@ function Set-RootPermission {
         Write-Host 'DISABLED' -ForegroundColor DarkGray -NoNewline
         Write-Host ' ○' -ForegroundColor DarkGray
         Write-Host ''
-        Write-Host '    Actions:' -ForegroundColor DarkGray
+        Write-Host (T '    Actions:') -ForegroundColor DarkGray
         Write-Host '      [Enter] Enable root' -ForegroundColor White
         Write-Host '      [R]     Refresh status' -ForegroundColor White
         Write-Host '      [Q]     Cancel' -ForegroundColor DarkGray
