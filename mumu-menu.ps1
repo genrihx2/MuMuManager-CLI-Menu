@@ -36,142 +36,26 @@ param(
     [string]$Source = ''
 )
 $script:UpdateSourceParam = $Source
-# ── Interface language ───────────────────────────────────────────────
-# The console menu shares the language chosen in the WPF window settings
-# (mumu-ui.settings.json, Language 'ru'|'en'). Captions stay English in the
-# code; T maps them through the dictionary below when the menu runs in Russian.
-# Switch language in the window (or edit the file), then restart the menu.
-$script:MenuRu = @{
-    'Emulator Control' = 'Управление эмулятором'
-    'Show emulator info' = 'Информация об эмуляторе'
-    'Launch emulator' = 'Запустить эмулятор'
-    'Shutdown emulator' = 'Остановить эмулятор'
-    'Restart emulator' = 'Перезапустить эмулятор'
-    'Repair device (delete VM data + recreate)' = 'Починить устройство (удалить данные ВМ и создать заново)'
-    'Create new emulator (Android 12/15)' = 'Создать эмулятор (Android 12/15)'
-    'MuMu Manager window (WPF)' = 'Окно MuMu Manager (WPF)'
-    'Clone emulator' = 'Клонировать эмулятор'
-    'Delete emulator' = 'Удалить эмулятор'
-    'Rename emulator' = 'Переименовать эмулятор'
-    'Apps and Settings' = 'Приложения и настройки'
-    'List installed apps' = 'Список установленных приложений'
-    'Show settings' = 'Показать настройки'
-    'Compare instance settings' = 'Сравнить настройки инстансов'
-    'Enable / disable root (instance)' = 'Вкл/выкл root (инстанс)'
-    'Virtual environment (enable/disable/remove)' = 'Виртуальное окружение (вкл/выкл/удалить)'
-    'Set frame rate (30/60/90/120/144/240/uncapped)' = 'Частота кадров (30/60/90/120/144/240/без лимита)'
-    'Restore customer_config.json from .bak' = 'Восстановить customer_config.json из .bak'
-    'Install APK' = 'Установить APK'
-    'Install APKM (split bundle)' = 'Установить APKM (split-пакет)'
-    'Uninstall app' = 'Удалить приложение'
-    'View logs' = 'Просмотр логов'
-    'Batch' = 'Групповые действия'
-    'Launch all instances' = 'Запустить все инстансы'
-    'Shutdown all instances' = 'Остановить все инстансы'
-    'Restart all instances' = 'Перезапустить все инстансы'
-    'Install APK to all' = 'Установить APK во все'
-    'Window' = 'Окна'
-    'Show all windows' = 'Показать все окна'
-    'Hide all windows' = 'Скрыть все окна'
-    'Layout windows (grid, n per row)' = 'Расположить окна (сетка, n в ряд)'
-    'Tools' = 'Инструменты'
-    'Take screenshot' = 'Сделать скриншот'
-    'Run ADB command' = 'Выполнить команду ADB'
-    'ADB file transfer (push/pull/list)' = 'Передача файлов через ADB (push/pull/list)'
-    'ADB screen capture (screenshot/record)' = 'Захват экрана через ADB (скриншот/запись)'
-    'ADB interactive shell' = 'Интерактивная оболочка ADB'
-    'Clear app data' = 'Очистить данные приложения'
-    'Force stop app' = 'Принудительно остановить приложение'
-    'Start app' = 'Запустить приложение'
-    'Export emulator data' = 'Экспорт данных эмулятора'
-    'Backup instance data' = 'Резервная копия данных инстанса'
-    'Restore from backup' = 'Восстановить из копии'
-    'GitHub token manager' = 'Менеджер токена GitHub'
-    'Archil token manager (DPAPI)' = 'Менеджер токена Archil (DPAPI)'
-    'GitFlic token manager (DPAPI)' = 'Менеджер токена GitFlic (DPAPI)'
-    'GitLab token manager (DPAPI)' = 'Менеджер токена GitLab (DPAPI)'
-    'Set VirusTotal API key' = 'Задать API-ключ VirusTotal'
-    'Create/sign certificate' = 'Создать/подписать сертификат'
-    'Security audit (disabled)' = 'Аудит безопасности (отключён)'
-    'Tests' = 'Проверки'
-    'Connection test' = 'Проверка соединения'
-    'Network test' = 'Проверка сети'
-    'Network speed test' = 'Тест скорости сети'
-    'Dependencies test' = 'Проверка зависимостей'
-    'VirusTotal scan' = 'Проверка VirusTotal'
-    'VirusTotal Upload file' = 'Загрузить файл в VirusTotal'
-    'Fix Unicode / encoding' = 'Исправить Unicode / кодировку'
-    'Spoofing' = 'Подмена данных устройства'
-    'Spoof device model' = 'Подмена модели устройства'
-    'Change SIM operator / country (MCC/MNC)' = 'Сменить оператора/страну SIM (MCC/MNC)'
-    'View / clear auto-apply SIM config' = 'Показать/очистить авто-конфиг SIM'
-    'SIM check (all properties)' = 'Проверка SIM (все свойства)'
-    'Play certification check (Google Play sign-in blocked?)' = 'Проверка Play (блокируется ли вход в Google Play?)'
-    'Set Android ID' = 'Задать Android ID'
-    'Set MAC address' = 'Задать MAC-адрес'
-    'Random device IDs' = 'Случайные ID устройства'
-    'Backup spoof state' = 'Сохранить состояние подмены'
-    'Restore spoof state' = 'Восстановить состояние подмены'
-    'Info' = 'Сведения'
-    'Watch MuMu network + updater' = 'Наблюдение за сетью MuMu и обновлениями'
-    'Resource monitor (CPU/RAM, live)' = 'Монитор ресурсов (CPU/RAM, онлайн)'
-    'MuMu installation (choose active)' = 'Установка MuMu (выбрать активную)'
-    'Version info' = 'Информация о версии'
-    'MuMu emulator update check (read-only)' = 'Проверка обновлений MuMu (только чтение)'
-    'Offline installers (all versions, read-only)' = 'Офлайн-установщики (все версии, только чтение)'
-    'Check for updates' = 'Проверить обновления'
-    'Update plan (dry-run)' = 'План обновления (пробный запуск)'
-    'Update channel (stable/beta)' = 'Канал обновлений (stable/beta)'
-    'Verify installation (files vs release tag)' = 'Проверить установку (файлы против тега релиза)'
-    'Install status (read-only)' = 'Статус установки (только чтение)'
-    'Instance status (read-only)' = 'Статус инстанса (только чтение)'
-    'Update journal' = 'Журнал обновлений'
-    'Problem diagnostics' = 'Диагностика проблем'
-    'CEF window crash report (read-only)' = 'Отчёт о падении окна CEF (только чтение)'
-    'MuMu doctor (read-only)' = 'MuMu doctor (только чтение)'
-    'Rollback from backup' = 'Откат из резервной копии'
-    'Download repository' = 'Скачать репозиторий'
-    'Create release' = 'Создать релиз'
-    'Release list' = 'Список релизов'
-    'Fix release encoding' = 'Исправить кодировку релиза'
-    'Exit' = 'Выход'
-    '(Ctrl+C will not close this window - use 0 or q to exit)' = '(Ctrl+C не закроет окно - для выхода нажмите 0 или q)'
-    'Select option (0/q = Exit)' = 'Выберите пункт (0/q = выход)'
-    'Goodbye!' = 'До встречи!'
-    'Invalid option!' = 'Неверный пункт!'
-    'Press any key to continue...' = 'Нажмите любую клавишу...'
-    'No interactive input available - leaving the menu.' = 'Нет интерактивного ввода - выходим из меню.'
-    'running' = 'запущено'
-    'stopped' = 'остановлен'
-    'starting' = 'запускается'
-    'stopping' = 'останавливается'
-    'error' = 'ошибка'
-    'instance' = 'инстанс'
-    '{0}/{1} running' = '{0}/{1} запущено'
-}
-$script:MenuLang = 'ru'
-function Get-MenuLanguage {
-    # 'en' only when the window settings say so; Russian is the default.
-    param([string]$SettingsPath)
-    if (-not $SettingsPath) { $SettingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json' }
-    $lang = 'ru'
-    if (Test-Path -LiteralPath $SettingsPath -PathType Leaf) {
-        try {
-            $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ([string]$uiSettings.Language -eq 'en') { $lang = 'en' }
-        } catch { Write-Debug "menu language read failed: $($_.Exception.Message)" }
+# Every line the menu prints goes through this wrapper, which puts the text
+# through T. Screens that still hold English literals in code show Russian
+# when the menu runs in Russian; English mode passes the text unchanged.
+function Write-Host {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Translates console output through T; the real cmdlet is called by its module-qualified name.')]
+    param(
+        [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
+        [object]$Object,
+        [object]$ForegroundColor,
+        [object]$BackgroundColor,
+        [switch]$NoNewline,
+        [object]$Separator
+    )
+    if ($Object -is [string]) { $Object = T $Object }
+    $p = @{ Object = $Object; NoNewline = [bool]$NoNewline }
+    foreach ($k in @('ForegroundColor', 'BackgroundColor', 'Separator')) {
+        if ($PSBoundParameters.ContainsKey($k)) { $p[$k] = $PSBoundParameters[$k] }
     }
-    return $lang
+    Microsoft.PowerShell.Utility\Write-Host @p
 }
-function T {
-    # Translates one English caption to Russian when the menu runs in Russian;
-    # returns the original text for English and for strings with no entry.
-    param([string]$Text)
-    if ($script:MenuLang -ne 'ru') { return $Text }
-    if ($script:MenuRu.ContainsKey($Text)) { return $script:MenuRu[$Text] }
-    return $Text
-}
-$script:MenuLang = Get-MenuLanguage
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
 # License:  Open Source - MIT (see LICENSE)
@@ -207,6 +91,286 @@ $script:MenuLang = Get-MenuLanguage
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
 $scriptVer = '10.4.206'
+
+# ── Interface language ───────────────────────────────────────────────
+# The console menu shares the language chosen in the WPF window settings
+# (mumu-ui.settings.json, Language 'ru'|'en'). Captions stay English in the
+# code; T maps them through the dictionary below when the menu runs in Russian.
+# Switch language in the window (or edit the file), then restart the menu.
+$script:MenuRu = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+$script:MenuRuPairs = @(
+    @('Emulator Control', 'Управление эмулятором')
+    @('Show emulator info', 'Информация об эмуляторе')
+    @('Launch emulator', 'Запустить эмулятор')
+    @('Shutdown emulator', 'Остановить эмулятор')
+    @('Restart emulator', 'Перезапустить эмулятор')
+    @('Repair device (delete VM data + recreate)', 'Починить устройство (удалить данные ВМ и создать заново)')
+    @('Create new emulator (Android 12/15)', 'Создать эмулятор (Android 12/15)')
+    @('MuMu Manager window (WPF)', 'Окно MuMu Manager (WPF)')
+    @('Clone emulator', 'Клонировать эмулятор')
+    @('Delete emulator', 'Удалить эмулятор')
+    @('Rename emulator', 'Переименовать эмулятор')
+    @('Apps and Settings', 'Приложения и настройки')
+    @('List installed apps', 'Список установленных приложений')
+    @('Show settings', 'Показать настройки')
+    @('Compare instance settings', 'Сравнить настройки инстансов')
+    @('Enable / disable root (instance)', 'Вкл/выкл root (инстанс)')
+    @('Virtual environment (enable/disable/remove)', 'Виртуальное окружение (вкл/выкл/удалить)')
+    @('Set frame rate (30/60/90/120/144/240/uncapped)', 'Частота кадров (30/60/90/120/144/240/без лимита)')
+    @('Restore customer_config.json from .bak', 'Восстановить customer_config.json из .bak')
+    @('Install APK', 'Установить APK')
+    @('Install APKM (split bundle)', 'Установить APKM (split-пакет)')
+    @('Uninstall app', 'Удалить приложение')
+    @('View logs', 'Просмотр логов')
+    @('Batch', 'Групповые действия')
+    @('Launch all instances', 'Запустить все инстансы')
+    @('Shutdown all instances', 'Остановить все инстансы')
+    @('Restart all instances', 'Перезапустить все инстансы')
+    @('Install APK to all', 'Установить APK во все')
+    @('Window', 'Окна')
+    @('Show all windows', 'Показать все окна')
+    @('Hide all windows', 'Скрыть все окна')
+    @('Layout windows (grid, n per row)', 'Расположить окна (сетка, n в ряд)')
+    @('Tools', 'Инструменты')
+    @('Take screenshot', 'Сделать скриншот')
+    @('Run ADB command', 'Выполнить команду ADB')
+    @('ADB file transfer (push/pull/list)', 'Передача файлов через ADB (push/pull/list)')
+    @('ADB screen capture (screenshot/record)', 'Захват экрана через ADB (скриншот/запись)')
+    @('ADB interactive shell', 'Интерактивная оболочка ADB')
+    @('Clear app data', 'Очистить данные приложения')
+    @('Force stop app', 'Принудительно остановить приложение')
+    @('Start app', 'Запустить приложение')
+    @('Export emulator data', 'Экспорт данных эмулятора')
+    @('Backup instance data', 'Резервная копия данных инстанса')
+    @('Restore from backup', 'Восстановить из копии')
+    @('GitHub token manager', 'Менеджер токена GitHub')
+    @('Archil token manager (DPAPI)', 'Менеджер токена Archil (DPAPI)')
+    @('GitFlic token manager (DPAPI)', 'Менеджер токена GitFlic (DPAPI)')
+    @('GitLab token manager (DPAPI)', 'Менеджер токена GitLab (DPAPI)')
+    @('Set VirusTotal API key', 'Задать API-ключ VirusTotal')
+    @('Create/sign certificate', 'Создать/подписать сертификат')
+    @('Security audit (disabled)', 'Аудит безопасности (отключён)')
+    @('Tests', 'Проверки')
+    @('Connection test', 'Проверка соединения')
+    @('Network test', 'Проверка сети')
+    @('Network speed test', 'Тест скорости сети')
+    @('Dependencies test', 'Проверка зависимостей')
+    @('VirusTotal scan', 'Проверка VirusTotal')
+    @('VirusTotal Upload file', 'Загрузить файл в VirusTotal')
+    @('Fix Unicode / encoding', 'Исправить Unicode / кодировку')
+    @('Spoofing', 'Подмена данных устройства')
+    @('Spoof device model', 'Подмена модели устройства')
+    @('Change SIM operator / country (MCC/MNC)', 'Сменить оператора/страну SIM (MCC/MNC)')
+    @('View / clear auto-apply SIM config', 'Показать/очистить авто-конфиг SIM')
+    @('SIM check (all properties)', 'Проверка SIM (все свойства)')
+    @('Play certification check (Google Play sign-in blocked?)', 'Проверка Play (блокируется ли вход в Google Play?)')
+    @('Set Android ID', 'Задать Android ID')
+    @('Set MAC address', 'Задать MAC-адрес')
+    @('Random device IDs', 'Случайные ID устройства')
+    @('Backup spoof state', 'Сохранить состояние подмены')
+    @('Restore spoof state', 'Восстановить состояние подмены')
+    @('Info', 'Сведения')
+    @('Watch MuMu network + updater', 'Наблюдение за сетью MuMu и обновлениями')
+    @('Resource monitor (CPU/RAM, live)', 'Монитор ресурсов (CPU/RAM, онлайн)')
+    @('MuMu installation (choose active)', 'Установка MuMu (выбрать активную)')
+    @('Version info', 'Информация о версии')
+    @('MuMu emulator update check (read-only)', 'Проверка обновлений MuMu (только чтение)')
+    @('Offline installers (all versions, read-only)', 'Офлайн-установщики (все версии, только чтение)')
+    @('Check for updates', 'Проверить обновления')
+    @('Update plan (dry-run)', 'План обновления (пробный запуск)')
+    @('Update channel (stable/beta)', 'Канал обновлений (stable/beta)')
+    @('Verify installation (files vs release tag)', 'Проверить установку (файлы против тега релиза)')
+    @('Install status (read-only)', 'Статус установки (только чтение)')
+    @('Instance status (read-only)', 'Статус инстанса (только чтение)')
+    @('Update journal', 'Журнал обновлений')
+    @('Problem diagnostics', 'Диагностика проблем')
+    @('CEF window crash report (read-only)', 'Отчёт о падении окна CEF (только чтение)')
+    @('MuMu doctor (read-only)', 'MuMu doctor (только чтение)')
+    @('Rollback from backup', 'Откат из резервной копии')
+    @('Download repository', 'Скачать репозиторий')
+    @('Create release', 'Создать релиз')
+    @('Release list', 'Список релизов')
+    @('Fix release encoding', 'Исправить кодировку релиза')
+    @('Exit', 'Выход')
+    @('(Ctrl+C will not close this window - use 0 or q to exit)', '(Ctrl+C не закроет окно - для выхода нажмите 0 или q)')
+    @('Select option (0/q = Exit)', 'Выберите пункт (0/q = выход)')
+    @('Goodbye!', 'До встречи!')
+    @('Invalid option!', 'Неверный пункт!')
+    @('Press any key to continue...', 'Нажмите любую клавишу...')
+    @('No interactive input available - leaving the menu.', 'Нет интерактивного ввода - выходим из меню.')
+    @('running', 'запущено')
+    @('stopped', 'остановлен')
+    @('starting', 'запускается')
+    @('stopping', 'останавливается')
+    @('error', 'ошибка')
+    @('instance', 'инстанс')
+    @('{0}/{1} running', '{0}/{1} запущено')
+    @('Available instances:', 'Доступные инстансы:')
+    @('MuMuManager.exe not found - pick a valid install with [IN] or set $MumuPath.', 'MuMuManager.exe не найден - выберите установку в [IN] или задайте $MumuPath.')
+    @('Enter an instance number ({0}) or q to cancel.', 'Введите номер инстанса ({0}) или q для отмены.')
+    @('Instance {0} not found! Try again.', 'Инстанс {0} не найден! Попробуйте снова.')
+    @('Enter instance index', 'Введите номер инстанса')
+    @('Select instance', 'Выберите инстанс')
+    @('Select instance to launch', 'Выберите инстанс для запуска')
+    @('Select instance to shutdown', 'Выберите инстанс для остановки')
+    @('Select instance to restart', 'Выберите инстанс для перезапуска')
+    @('Select instance to clone', 'Выберите инстанс для клонирования')
+    @('Select instance to DELETE', 'Выберите инстанс для УДАЛЕНИЯ')
+    @('Select instance to rename', 'Выберите инстанс для переименования')
+    @('Select instance to restore customer_config.json', 'Выберите инстанс для восстановления customer_config.json')
+    @('Instance {0}', 'Инстанс {0}')
+    @('Instance info', 'Информация об инстансе')
+    @('Fetching info for instance {0}...', 'Читаю данные инстанса {0}...')
+    @('No readable fields - the manager returned nothing.', 'Нет читаемых полей - менеджер ничего не вернул.')
+    @('Details', 'Основное')
+    @('Other fields', 'Остальные поля')
+    @('Index', 'Индекс')
+    @('Name', 'Имя')
+    @('State', 'Состояние')
+    @('Process', 'Процесс')
+    @('Android', 'Android')
+    @('Android version', 'Версия Android')
+    @('Resolution', 'Разрешение')
+    @('ADB version', 'Версия ADB')
+    @('ADB host', 'Хост ADB')
+    @('ADB port', 'Порт ADB')
+    @('Path', 'Путь')
+    @('Config', 'Конфиг')
+    @('Disk size', 'Размер диска')
+    @('Memory', 'Память')
+    @('CPU', 'CPU')
+    @('Root', 'Root')
+    @('booted', 'загружен')
+    @('not booted', 'не загружен')
+    @('yes', 'да')
+    @('no', 'нет')
+    @('Emulator is running! (booted in ~{0}s)', 'Эмулятор запущен! (загрузка ~{0} с)')
+    @('  [{0}] {1}% [{2} s] state: {3}', '  [{0}] {1}% [{2} с] состояние: {3}')
+    @('Checking...', 'Проверка...')
+    @('Timed out after {0} s', 'Превышено время ожидания: {0} с')
+    @('Launch emulator:', 'Запуск эмулятора:')
+    @('ALREADY RUNNING ✓', 'УЖЕ ЗАПУЩЕН ✓')
+    @('nothing to do', 'делать нечего')
+    @('The instance is up - no launch needed.', 'Инстанс уже работает - запуск не нужен.')
+    @('Reconnect helpers: [A] adb connect, [F] verify.', 'Переподключение: [A] adb connect, [F] проверка.')
+    @('STOPPED ○', 'ОСТАНОВЛЕН ○')
+    @('launching...', 'запускаю...')
+    @('The VM did not start - MuMu rejected its runtime environment.', 'ВМ не запустилась - MuMu отклонил среду выполнения.')
+    @('Waiting for Android boot (up to 120 s)...', 'Ожидание загрузки Android (до 120 с)...')
+    @('Boot did not complete - check [1] instance info.', 'Загрузка не завершилась - проверьте [1] информацию об инстансе.')
+    @('Instance is running', 'Инстанс работает')
+    @('The guest reported an unresponsive app right after boot.', 'После загрузки приложение в гостевой системе не отвечает.')
+    @('Next: [6] apps, [7] settings, [S] screenshot, [RT] root.', 'Далее: [6] приложения, [7] настройки, [S] скриншот, [RT] root.')
+    @('Shutdown emulator:', 'Остановка эмулятора:')
+    @('ALREADY STOPPED ○', 'УЖЕ ОСТАНОВЛЕН ○')
+    @('The instance is down - no shutdown needed.', 'Инстанс уже остановлен - остановка не нужна.')
+    @('RUNNING ✓', 'РАБОТАЕТ ✓')
+    @('shutting down...', 'останавливаю...')
+    @('control shutdown failed - trying the api fallback...', 'control shutdown не сработал - пробую через api...')
+    @('Instance is shut down', 'Инстанс остановлен')
+    @('Instance still reports running - check [1] info.', 'Инстанс всё ещё числится запущенным - проверьте [1].')
+    @('Restart emulator:', 'Перезапуск эмулятора:')
+    @('restarting...', 'перезапускаю...')
+    @('starting...', 'запускаю...')
+    @('Shutting down...', 'Останавливаю...')
+    @('Waiting for the main service...', 'Ожидание основной службы...')
+    @('Launching...', 'Запускаю...')
+    @('Android version:', 'Версия Android:')
+    @('[1] Auto (recommended)', '[1] Авто (рекомендуется)')
+    @('Select version [1-3, Enter = 1]', 'Выберите версию [1-3, Enter = 1]')
+    @('Auto (recommended)', 'Авто (рекомендуется)')
+    @('Create emulator: {0}', 'Создание эмулятора: {0}')
+    @('● Creating instance...', '● Создаю инстанс...')
+    @('✓ Instance {0} created', '✓ Инстанс {0} создан')
+    @('✗ No new instance appeared - check the output above.', '✗ Новый инстанс не появился - смотрите вывод выше.')
+    @('Current instances:', 'Текущие инстансы:')
+    @('<-- new', '<-- новый')
+    @('Next: [2] launch it, or [R] delete if unwanted.', 'Далее: [2] запустить или [R] удалить, если не нужен.')
+    @('Cloning instance {0}...', 'Клонирую инстанс {0}...')
+    @('Source: [{0}] {1}', 'Источник: [{0}] {1}')
+    @('Clone completed!', 'Клонирование завершено!')
+    @('<-- source', '<-- источник')
+    @('Clone failed: {0}', 'Ошибка клонирования: {0}')
+    @('WARNING: This will permanently delete instance {0}!', 'ВНИМАНИЕ: инстанс {0} будет удалён навсегда!')
+    @('Type YES to confirm', 'Введите YES для подтверждения')
+    @('Cancelled.', 'Отменено.')
+    @('Deleting instance {0}...', 'Удаляю инстанс {0}...')
+    @('Instance deleted!', 'Инстанс удалён!')
+    @('Delete failed: {0}', 'Ошибка удаления: {0}')
+    @('Current name: {0}', 'Текущее имя: {0}')
+    @('Enter new name', 'Введите новое имя')
+    @('Renaming to ''''{0}''''...', 'Переименование в ''''{0}''''...')
+    @('Renamed to ''''{0}''''!', 'Переименовано в ''''{0}''''!')
+    @('Rename failed: {0}', 'Ошибка переименования: {0}')
+    @('Renamed.', 'Переименовано.')
+    @('Rename timed out (emulator service did not respond).', 'Переименование не ответило вовремя (служба эмулятора не отвечает).')
+    @('Rename error: {0}', 'Ошибка переименования: {0}')
+    @('Emulator is not running. Start it now? (Y/n)', 'Эмулятор не запущен. Запустить сейчас? (Y/n)')
+    @('Starting emulator...', 'Запускаю эмулятор...')
+    @('Emulator did not boot in time. Try again later.', 'Эмулятор не загрузился вовремя. Попробуйте позже.')
+    @('Fetching installed apps...', 'Читаю установленные приложения...')
+    @('Timed out (30s) — ADB is slow or emulator is not responding.', 'Таймаут (30 с) — ADB медленный или эмулятор не отвечает.')
+    @('Try restarting the emulator.', 'Попробуйте перезапустить эмулятор.')
+    @('ADB could not read the package list.', 'ADB не смог прочитать список пакетов.')
+    @('Details: {0}', 'Подробности: {0}')
+    @('Try restarting the emulator and waiting for full boot.', 'Перезапустите эмулятор и дождитесь полной загрузки.')
+    @('Timed out (30s) — could not list system packages.', 'Таймаут (30 с) — не удалось получить список системных пакетов.')
+    @('Third-party apps: none. Only system packages found ({0}).', 'Сторонних приложений нет. Найдены только системные пакеты ({0}).')
+    @('Show all system packages? (y/N)', 'Показать все системные пакеты? (y/N)')
+    @('System packages', 'Системные пакеты')
+    @('All system packages', 'Все системные пакеты')
+    @('ADB returned no package list.', 'ADB не вернул список пакетов.')
+    @('Wait for full boot or restart the emulator.', 'Дождитесь полной загрузки или перезапустите эмулятор.')
+    @('Installed apps', 'Установленные приложения')
+    @('Third-party apps', 'Сторонние приложения')
+    @('instance {0} | {1} third-party package(s)', 'инстанс {0} | сторонних пакетов: {1}')
+    @('instance {0} | {1} package(s)', 'инстанс {0} | пакетов: {1}')
+    @('instance {0}', 'инстанс {0}')
+    @('Emulator is not running! Start it first with [2].', 'Эмулятор не запущен! Сначала запустите его через [2].')
+    @('Fetching settings for instance {0}...', 'Читаю настройки инстанса {0}...')
+    @('Settings', 'Настройки')
+    @('Could not read settings: {0}', 'Не удалось прочитать настройки: {0}')
+    @('Try the MuMu settings UI instead.', 'Попробуйте окно настроек MuMu.')
+    @('instance {0} | {1} writable key(s)', 'инстанс {0} | ключей для записи: {1}')
+    @('Writable settings', 'Настройки для записи')
+    @('Instance #{0} directory not found.', 'Папка инстанса #{0} не найдена.')
+    @('No backup found: {0}', 'Резервная копия не найдена: {0}')
+    @('Restored customer_config.json from backup.', 'customer_config.json восстановлен из резервной копии.')
+    @('  [{0}] 100% Emulator is running! (booted in ~{1}s)', '  [{0}] 100% Эмулятор запущен! (загрузка ~{1} с)')
+    @('  Checking... [{0} s]', '  Проверка... [{0} с]')
+)
+foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
+
+$script:MenuLang = 'ru'
+function Get-MenuLanguage {
+    # 'en' only when the window settings say so; Russian is the default.
+    param([string]$SettingsPath)
+    if (-not $SettingsPath) { $SettingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json' }
+    $lang = 'ru'
+    if (Test-Path -LiteralPath $SettingsPath -PathType Leaf) {
+        try {
+            $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ([string]$uiSettings.Language -eq 'en') { $lang = 'en' }
+        } catch { Write-Debug "menu language read failed: $($_.Exception.Message)" }
+    }
+    return $lang
+}
+function T {
+    # Translates one English caption to Russian when the menu runs in Russian;
+    # returns the original text for English and for strings with no entry.
+    # Leading and trailing spaces are kept, so indented Write-Host lines match
+    # the dictionary entry written without indentation.
+    param([string]$Text)
+    if ($script:MenuLang -ne 'ru') { return $Text }
+    if ($script:MenuRu.ContainsKey($Text)) { return $script:MenuRu[$Text] }
+    $m = [regex]::Match($Text, '^(\s*)(.*?)(\s*)$')
+    $core = $m.Groups[2].Value
+    if ($core -and $script:MenuRu.ContainsKey($core)) {
+        return ($m.Groups[1].Value + $script:MenuRu[$core] + $m.Groups[3].Value)
+    }
+    return $Text
+}
+$script:MenuLang = Get-MenuLanguage
 
 function Repair-DesktopModulePath {
     # Fixes PowerShell/PowerShell#18530: when Windows PowerShell 5.1 (Desktop)
@@ -7544,6 +7708,7 @@ function Write-ScreenFrame {
         [string]$Context = '',
         [int]$Width = 56
     )
+    $Title = T $Title
     $inner = $Width
     foreach ($line in @($Title, $Context)) {
         if ($line -and ($line.Length + 4) -gt $inner) { $inner = $line.Length + 4 }
@@ -7574,6 +7739,8 @@ function Write-KeyValue {
         [int]$Width = 60,
         [string]$ValueColor = 'White'
     )
+    $Key = T $Key
+    $Value = T $Value
     $k = $Key
     if ($k.Length -gt ($KeyWidth - 2)) { $k = $k.Substring(0, [Math]::Max(1, $KeyWidth - 5)) + '...' }
     $max = $Width - 4 - $KeyWidth
@@ -7629,6 +7796,8 @@ function Write-ScreenStatus {
         [string]$Tone = 'White',
         [string]$Detail = ''
     )
+    $State = T $State
+    $Detail = T $Detail
     Write-Host '  ● ' -ForegroundColor $Tone -NoNewline
     Write-Host $State -ForegroundColor $Tone -NoNewline
     if ($Detail) { Write-Host "  $Detail" -ForegroundColor DarkGray -NoNewline }
@@ -7638,6 +7807,7 @@ function Write-ScreenStatus {
 function Write-ScreenStep {
     # Progress line shared by the action screens: '  › Shutting down...'
     param([string]$Text)
+    $Text = T $Text
     Write-Host '  › ' -ForegroundColor DarkCyan -NoNewline
     Write-Host $Text -ForegroundColor Cyan
 }
@@ -7649,6 +7819,7 @@ function Write-ScreenNote {
         [string]$Text,
         [string]$Tone = 'White'
     )
+    $Text = T $Text
     $mark = switch ($Tone) {
         'Green' { '✓' }
         'Red' { '✗' }
@@ -8021,7 +8192,11 @@ function Get-InstanceIndex {
 
     do {
         $validRange = ($instances | ForEach-Object { $_.Index }) -join '/'
-        $index = (Read-Host "$Prompt ($validRange, q=cancel)").Trim()
+        # Inline lookup (not T) so tests that dot-source this function alone keep
+        # working: with no language loaded the English prompt is used.
+        $promptLabel = $Prompt
+        if ($script:MenuLang -eq 'ru' -and $script:MenuRu -and $script:MenuRu.ContainsKey($Prompt)) { $promptLabel = $script:MenuRu[$Prompt] }
+        $index = (Read-Host "$promptLabel ($validRange, q=cancel)").Trim()
         if ($index -eq 'q' -or $index -eq 'Q') { return $null }
 
         if (-not $index -and $instances.Count -gt 0) { $index = $instances[0].Index }
@@ -8029,7 +8204,9 @@ function Get-InstanceIndex {
         # Non-numeric input (a stray '-' or a typo) is not a missing instance:
         # re-ask with the valid range instead of "Instance - not found!".
         if ($index -notmatch '^\d+$') {
-            Write-Host "Enter an instance number ($validRange) or q to cancel." -ForegroundColor Yellow
+            # Inline lookup (not T): tests dot-source this function alone.
+            $badNum = if ($script:MenuLang -eq 'ru' -and $script:MenuRu -and $script:MenuRu.ContainsKey('Enter an instance number ({0}) or q to cancel.')) { $script:MenuRu['Enter an instance number ({0}) or q to cancel.'] } else { 'Enter an instance number ({0}) or q to cancel.' }
+            Write-Host ($badNum -f $validRange) -ForegroundColor Yellow
             continue
         }
 
@@ -8037,7 +8214,8 @@ function Get-InstanceIndex {
         if ($exists) {
             return $index
         } else {
-            Write-Host "Instance $index not found! Try again." -ForegroundColor Red
+            $notFound = if ($script:MenuLang -eq 'ru' -and $script:MenuRu -and $script:MenuRu.ContainsKey('Instance {0} not found! Try again.')) { $script:MenuRu['Instance {0} not found! Try again.'] } else { 'Instance {0} not found! Try again.' }
+            Write-Host ($notFound -f $index) -ForegroundColor Red
         }
     } while ($true)
 }
@@ -8069,7 +8247,7 @@ function Wait-Boot {
             if ($status.is_android_started -eq $true) {
                 $bar = '#' * $barWidth
                 Write-Host ''
-                Write-Host "  [$bar] 100% Emulator is running! (booted in ~$($elapsed)s)" -ForegroundColor Green
+                Write-Host ((T '  [{0}] 100% Emulator is running! (booted in ~{1}s)') -f $bar, $elapsed) -ForegroundColor Green
                 return $true
             }
             $state = $status.player_state
@@ -8078,16 +8256,16 @@ function Wait-Boot {
             $filled = [int]($pct / 100 * $barWidth)
             $empty = $barWidth - $filled
             $bar = ('#' * $filled) + ('-' * $empty)
-            $line = "  [$bar] $pct% [$elapsed s] state: $state"
+            $line = (T '  [{0}] {1}% [{2} s] state: {3}') -f $bar, $pct, $elapsed, $state
             Write-Host "
 $line                                        " -NoNewline
         } catch {
+            $chk = (T '  Checking... [{0} s]') -f $elapsed
             Write-Host "
-  Checking... [$elapsed s]                                " -NoNewline
+$chk                                        " -NoNewline
         }
     }
-    Write-Host "
-  Timed out after $maxWait s" -ForegroundColor Red
+    Write-Host ("`n  " + ((T 'Timed out after {0} s') -f $maxWait)) -ForegroundColor Red
     return $false
 }
 
@@ -8183,7 +8361,7 @@ function Show-InstanceInfo {
     if (-not $index) { return }
 
     Write-Host ''
-    Write-Host "  Fetching info for instance $index..." -ForegroundColor Cyan
+    Write-Host ('  ' + ((T 'Fetching info for instance {0}...') -f $index)) -ForegroundColor Cyan
 
     $raw = & $MumuPath info -v $index 2>$null
     $info = $null
@@ -8196,8 +8374,8 @@ function Show-InstanceInfo {
     }
 
     $rows = @(ConvertTo-InfoRows -Info $info)
-    $context = "instance $index"
-    if ($info -and $info.name) { $context = "$($info.name) | instance $index" }
+    $context = (T 'instance {0}') -f $index
+    if ($info -and $info.name) { $context = "$($info.name) | " + ((T 'instance {0}') -f $index) }
     $width = Write-ScreenFrame -Title 'Instance info' -Context $context
 
     if ($rows.Count -eq 0) {
@@ -8216,7 +8394,7 @@ function Show-InstanceInfo {
     foreach ($section in @('Details', 'Other fields')) {
         $sectionRows = @($rows | Where-Object { $_.Section -eq $section })
         if ($sectionRows.Count -eq 0) { continue }
-        Write-MenuGroup -Title $section -Width $width
+        Write-MenuGroup -Title (T $section) -Width $width
         foreach ($row in $sectionRows) {
             Write-KeyValue -Key $row.Key -Value $row.Value -Width $width -KeyWidth $keyWidth -ValueColor $row.Tone
         }
@@ -8239,7 +8417,7 @@ function Start-Emulator {
     } catch { Write-Debug "pre-launch info read failed: $($_.Exception.Message)" }
 
     # 'Name | instance N' once the name is known, plain 'instance N' otherwise.
-    $context = if ($instName -like 'Instance *') { "instance $index" } else { "$instName | instance $index" }
+    $context = if ($instName -like 'Instance *') { (T 'instance {0}') -f $index } else { "$instName | " + ((T 'instance {0}') -f $index) }
     $null = Write-ScreenFrame -Title 'Launch emulator:' -Context $context
 
     if ($running) {
@@ -8304,7 +8482,7 @@ function Stop-Emulator {
         if ($info.is_android_started -eq $true -or $info.is_process_started -eq $true) { $running = $true }
     } catch { Write-Debug "pre-shutdown info read failed: $($_.Exception.Message)" }
 
-    $context = if ($instName -like 'Instance *') { "instance $index" } else { "$instName | instance $index" }
+    $context = if ($instName -like 'Instance *') { (T 'instance {0}') -f $index } else { "$instName | " + ((T 'instance {0}') -f $index) }
     $null = Write-ScreenFrame -Title 'Shutdown emulator:' -Context $context
 
     if (-not $running) {
@@ -8359,7 +8537,7 @@ function Restart-Emulator {
         if ($info.is_android_started -eq $true -or $info.is_process_started -eq $true) { $running = $true }
     } catch { Write-Debug "pre-restart info read failed: $($_.Exception.Message)" }
 
-    $context = if ($instName -like 'Instance *') { "instance $index" } else { "$instName | instance $index" }
+    $context = if ($instName -like 'Instance *') { (T 'instance {0}') -f $index } else { "$instName | " + ((T 'instance {0}') -f $index) }
     $null = Write-ScreenFrame -Title 'Restart emulator:' -Context $context
 
     if ($running) {
@@ -8842,13 +9020,13 @@ function New-Emulator {
     Write-Host '  [1] Auto (recommended)' -ForegroundColor Yellow
     Write-Host '  [2] Android 12' -ForegroundColor Yellow
     Write-Host '  [3] Android 15' -ForegroundColor Yellow
-    $choice = Read-Host 'Select version [1-3, Enter = 1]'
+    $choice = Read-Host (T 'Select version [1-3, Enter = 1]')
     $ver = switch ($choice) {
         '2' { '12' }
         '3' { '15' }
         default { 'auto' }
     }
-    $verLabel = if ($ver -eq 'auto') { 'Auto (recommended)' } else { "Android $ver" }
+    $verLabel = if ($ver -eq 'auto') { T 'Auto (recommended)' } else { "Android $ver" }
 
     # --- instance snapshot before create: the new index is detected by diff, not by blind success ---
     $before = @()
@@ -8859,7 +9037,7 @@ function New-Emulator {
 
     Write-Host ''
     Write-Host '  ┌─────────────────────────────────────────────┐' -ForegroundColor Cyan
-    Write-Host ("  │  Create emulator: {0,-25}│" -f $verLabel) -ForegroundColor Cyan
+    Write-Host ('  │  ' + (((T 'Create emulator: {0}') -f $verLabel).PadRight(25)) + '│') -ForegroundColor Cyan
     Write-Host '  └─────────────────────────────────────────────┘' -ForegroundColor Cyan
     Write-Host ''
 
@@ -8876,7 +9054,7 @@ function New-Emulator {
 
     Write-Host ''
     if ($newIndexes.Count -gt 0) {
-        Write-Host ("    ✓ Instance {0} created" -f ($newIndexes -join ', ')) -ForegroundColor Green
+        Write-Host ('    ' + ((T '✓ Instance {0} created') -f ($newIndexes -join ', '))) -ForegroundColor Green
     } else {
         Write-Host '    ✗ No new instance appeared - check the output above.' -ForegroundColor Red
         return
@@ -8887,8 +9065,8 @@ function New-Emulator {
     foreach ($key in $allInfo.PSObject.Properties.Name) {
         $inst = $allInfo.$key
         $state = Get-PlayerStateLabel ([string]$inst.player_state)
-        $marker = if ($newIndexes -contains $key) { ' <-- new' } else { '' }
-        Write-Host "      [$key] $($inst.name) - $state$marker" -ForegroundColor White
+        $marker = if ($newIndexes -contains $key) { ' ' + (T '<-- new') } else { '' }
+        Write-Host ("      [{0}] {1} - {2}{3}" -f $key, $inst.name, (T $state), $marker) -ForegroundColor White
     }
     Write-Host ''
     Write-Host '    Next: [2] launch it, or [R] delete if unwanted.' -ForegroundColor DarkGray
@@ -8898,11 +9076,11 @@ function Copy-Emulator {
     $index = Get-InstanceIndex 'Select instance to clone'
     if (-not $index) { return }
     Write-Host ''
-    Write-Host "Cloning instance $index..." -ForegroundColor Cyan
+    Write-Host ((T 'Cloning instance {0}...') -f $index) -ForegroundColor Cyan
 
     $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
     $name = $info.name
-    Write-Host "Source: [$index] $name" -ForegroundColor DarkGray
+    Write-Host ((T 'Source: [{0}] {1}') -f $index, $name) -ForegroundColor DarkGray
 
     try {
         $output = & $MumuPath clone -v $index 2>&1
@@ -8915,11 +9093,11 @@ function Copy-Emulator {
         foreach ($key in $allInfo.PSObject.Properties.Name) {
             $inst = $allInfo.$key
             $state = Get-PlayerStateLabel ([string]$inst.player_state)
-            $marker = if ($key -eq $index) { ' <-- source' } else { '' }
-            Write-Host "  [$key] $($inst.name) - $state$marker" -ForegroundColor White
+            $marker = if ($key -eq $index) { ' ' + (T '<-- source') } else { '' }
+            Write-Host ("  [{0}] {1} - {2}{3}" -f $key, $inst.name, (T $state), $marker) -ForegroundColor White
         }
     } catch {
-        Write-Host "Clone failed: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host ((T 'Clone failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
     }
 }
 
@@ -8927,13 +9105,13 @@ function Remove-Emulator {
     $index = Get-InstanceIndex 'Select instance to DELETE'
     if (-not $index) { return }
     Write-Host ''
-    Write-Host "WARNING: This will permanently delete instance $index!" -ForegroundColor Red
-    $confirm = Read-Host 'Type YES to confirm'
+    Write-Host ((T 'WARNING: This will permanently delete instance {0}!') -f $index) -ForegroundColor Red
+    $confirm = Read-Host (T 'Type YES to confirm')
     if ($confirm -ne 'YES') {
         Write-Host 'Cancelled.' -ForegroundColor Yellow
         return
     }
-    Write-Host "Deleting instance $index..." -ForegroundColor Cyan
+    Write-Host ((T 'Deleting instance {0}...') -f $index) -ForegroundColor Cyan
     try {
         # Shutdown first if running
         & $MumuPath control -v $index shutdown 2>&1 | Out-Null
@@ -8941,7 +9119,7 @@ function Remove-Emulator {
         & $MumuPath delete -v $index 2>&1 | Out-Null
         Write-Host 'Instance deleted!' -ForegroundColor Green
     } catch {
-        Write-Host "Delete failed: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host ((T 'Delete failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
     }
 }
 
@@ -8951,13 +9129,13 @@ function Rename-Emulator {
     Write-Host ''
     $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
     $oldName = $info.name
-    Write-Host "Current name: $oldName" -ForegroundColor DarkGray
-    $newName = (Read-Host 'Enter new name').Trim()
+    Write-Host ((T 'Current name: {0}') -f $oldName) -ForegroundColor DarkGray
+    $newName = (Read-Host (T 'Enter new name')).Trim()
     if (-not $newName) {
         Write-Host 'Cancelled.' -ForegroundColor Yellow
         return
     }
-    Write-Host "Renaming to '$newName'..." -ForegroundColor Cyan
+    Write-Host ((T "Renaming to '{0}'...") -f $newName) -ForegroundColor Cyan
 
     $job = Start-Job -ScriptBlock {
         param($mp, $idx, $nm)
@@ -8969,14 +9147,14 @@ function Rename-Emulator {
         if (Wait-Job $job -Timeout 15) {
             $result = [string](Receive-Job $job)
             if ($result -match '"errcode"\s*:\s*0') {
-                Write-Host "Renamed to '$newName'!" -ForegroundColor Green
+                Write-Host ((T "Renamed to '{0}'!") -f $newName) -ForegroundColor Green
             } elseif ($result.Trim()) {
                 $msg = ($result -replace 'EXIT:-?\d+', '').Trim()
                 try {
                     $parsed = $msg | ConvertFrom-Json
                     if ($parsed.errmsg) { $msg = $parsed.errmsg }
                 } catch {
-                    Write-Host "Rename failed: $msg" -ForegroundColor Red
+                    Write-Host ((T 'Rename failed: {0}') -f $msg) -ForegroundColor Red
                 }
             } else {
                 Write-Host 'Renamed.' -ForegroundColor Green
@@ -8987,7 +9165,7 @@ function Rename-Emulator {
             Write-Host 'Rename timed out (emulator service did not respond).' -ForegroundColor Red
         }
     } catch {
-        Write-Host "Rename error: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host ((T 'Rename error: {0}') -f $_.Exception.Message) -ForegroundColor Red
     } finally {
         Remove-Job $job -Force -ErrorAction SilentlyContinue
     }
@@ -13178,7 +13356,7 @@ function Show-Apps {
     # Check if running, offer to start
     $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
     if (-not $info.is_process_started) {
-        $st = Read-Host 'Emulator is not running. Start it now? (Y/n)'
+        $st = Read-Host (T 'Emulator is not running. Start it now? (Y/n)')
         if ($st -eq 'n' -or $st -eq 'N') { return }
         Write-Host 'Starting emulator...' -ForegroundColor Cyan
         & $MumuPath control -v $index launch 2>&1 | Out-Null
@@ -13218,7 +13396,7 @@ function Show-Apps {
     if ($packages.Count -eq 0) {
         if ($text -match 'offline|unauthorized|not found|no devices|error') {
             Write-Host 'ADB could not read the package list.' -ForegroundColor Red
-            Write-Host "Details: $($text.Trim())" -ForegroundColor DarkGray
+            Write-Host ((T 'Details: {0}') -f $text.Trim()) -ForegroundColor DarkGray
             Write-Host 'Try restarting the emulator and waiting for full boot.' -ForegroundColor Yellow
             return
         }
@@ -13241,11 +13419,11 @@ function Show-Apps {
             ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
 
         if ($all.Count -gt 0) {
-            Write-Host "Third-party apps: none. Only system packages found ($($all.Count))." -ForegroundColor Yellow
-            $show = Read-Host 'Show all system packages? (y/N)'
+            Write-Host ((T 'Third-party apps: none. Only system packages found ({0}).') -f $all.Count) -ForegroundColor Yellow
+            $show = Read-Host (T 'Show all system packages? (y/N)')
             if ($show -eq 'y' -or $show -eq 'Y') {
-                $width = Write-ScreenFrame -Title 'System packages' -Context "instance $index | $($all.Count) package(s)"
-                Write-MenuGroup -Title 'All system packages' -Width $width
+                $width = Write-ScreenFrame -Title 'System packages' -Context ((T 'instance {0} | {1} package(s)') -f $index, $all.Count)
+                Write-MenuGroup -Title (T 'All system packages') -Width $width
                 foreach ($line in @(Format-Columns -Items @($all) -Width $width)) {
                     Write-Host ('  ' + $line) -ForegroundColor White
                 }
@@ -13258,8 +13436,8 @@ function Show-Apps {
         return
     }
 
-    $width = Write-ScreenFrame -Title 'Installed apps' -Context "instance $index | $($packages.Count) third-party package(s)"
-    Write-MenuGroup -Title 'Third-party apps' -Width $width
+    $width = Write-ScreenFrame -Title 'Installed apps' -Context ((T 'instance {0} | {1} third-party package(s)') -f $index, $packages.Count)
+    Write-MenuGroup -Title (T 'Third-party apps') -Width $width
     foreach ($line in @(Format-Columns -Items @($packages) -Width $width)) {
         Write-Host ('  ' + $line) -ForegroundColor White
     }
@@ -13284,18 +13462,18 @@ function Show-Settings {
         return
     }
 
-    Write-Host "  Fetching settings for instance $index..." -ForegroundColor Cyan
+    Write-Host ('  ' + ((T 'Fetching settings for instance {0}...') -f $index)) -ForegroundColor Cyan
     $res = Get-InstanceWritableSettings -Index $index
     if (-not $res.ok) {
-        $null = Write-ScreenFrame -Title 'Settings' -Context "instance $index"
-        Write-Host "  Could not read settings: $($res.error)" -ForegroundColor Yellow
+        $null = Write-ScreenFrame -Title 'Settings' -Context ((T 'instance {0}') -f $index)
+        Write-Host ('  ' + ((T 'Could not read settings: {0}') -f $res.error)) -ForegroundColor Yellow
         Write-Host '  Try the MuMu settings UI instead.' -ForegroundColor DarkGray
         Write-Host ''
         return
     }
 
     $keys = @($res.settings.Keys | Sort-Object)
-    $width = Write-ScreenFrame -Title 'Settings' -Context "instance $index | $($keys.Count) writable key(s)"
+    $width = Write-ScreenFrame -Title 'Settings' -Context ((T 'instance {0} | {1} writable key(s)') -f $index, $keys.Count)
 
     $keyWidth = 26
     foreach ($key in $keys) {
@@ -13303,7 +13481,7 @@ function Show-Settings {
     }
     if ($keyWidth -gt 34) { $keyWidth = 34 }
 
-    Write-MenuGroup -Title 'Writable settings' -Width $width
+    Write-MenuGroup -Title (T 'Writable settings') -Width $width
     foreach ($key in $keys) {
         Write-KeyValue -Key $key -Value $res.settings[$key] -Width $width -KeyWidth $keyWidth
     }
@@ -13853,12 +14031,12 @@ function Restore-CustomerConfigBackupMenu {
     $dirs = @(Get-MuMuInstanceDir -Index $index -VmsRoot $vmsRoot)
     $instDir = if ($dirs.Count) { $dirs[0] } else { '' }
     if (-not $instDir) {
-        Write-Host "  Instance #$index directory not found." -ForegroundColor Red
+        Write-Host ('  ' + ((T 'Instance #{0} directory not found.') -f $index)) -ForegroundColor Red
         return
     }
     $cfgPath = Join-Path (Join-Path $instDir 'configs') 'customer_config.json'
     if (-not (Test-Path -LiteralPath ($cfgPath + '.bak'))) {
-        Write-Host "  No backup found: $cfgPath.bak" -ForegroundColor Yellow
+        Write-Host ('  ' + ((T 'No backup found: {0}') -f ($cfgPath + '.bak'))) -ForegroundColor Yellow
         return
     }
     Restore-CustomerConfigBackup -InstanceDir $instDir

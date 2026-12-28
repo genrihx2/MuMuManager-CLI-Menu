@@ -21,13 +21,13 @@ Describe 'mumu-menu.ps1 language layer' {
             if (-not $fn) { throw "$fname function not found" }
             . ([scriptblock]::Create($fn.Extent.Text))
         }
-        $m = [regex]::Match($script:src, '(?ms)^\$script:MenuRu = @\{(.*?)^\}')
-        if (-not $m.Success) { throw 'MenuRu dictionary not found' }
-        $script:MenuRu = @{}
-        foreach ($p in [regex]::Matches($m.Groups[1].Value, "(?m)^\s*'((?:[^']|'')*)'\s*=\s*'((?:[^']|'')*)'\s*$")) {
+        $m = [regex]::Match($script:src, '(?ms)^\$script:MenuRuPairs = @\((.*?)^\)')
+        if (-not $m.Success) { throw 'MenuRuPairs list not found' }
+        $script:MenuRu = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+        foreach ($p in [regex]::Matches($m.Groups[1].Value, "(?m)^\s*@\('((?:[^']|'')*)', '((?:[^']|'')*)'\)\s*$")) {
             $script:MenuRu[$p.Groups[1].Value.Replace("''", "'")] = $p.Groups[2].Value.Replace("''", "'")
         }
-        if ($script:MenuRu.Count -lt 50) { throw 'MenuRu dictionary is too small' }
+        if ($script:MenuRu.Count -lt 200) { throw 'MenuRu dictionary is too small' }
 
         $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) "menu-lang-$([guid]::NewGuid())"
         New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
@@ -60,6 +60,38 @@ Describe 'mumu-menu.ps1 language layer' {
         $script:MenuLang = 'en'
         T 'Emulator Control' | Should -Be 'Emulator Control'
         $script:MenuLang = 'ru'
+    }
+
+    It 'T keeps leading and trailing spaces and the original for unknown text' {
+        $script:MenuLang = 'ru'
+        T "    ● Creating instance..." | Should -Be '    ● Создаю инстанс...'
+        T '  Some unknown line  ' | Should -Be '  Some unknown line  '
+        ((T 'instance {0}') -f 2) | Should -Be 'инстанс 2'
+        ((T 'Instance {0}') -f 2) | Should -Be 'Инстанс 2'
+        $script:MenuLang = 'ru'
+    }
+
+    It 'screens for launch, apps, settings, restore and backups have Russian captions' {
+        $script:MenuLang = 'ru'
+        T 'Launch emulator:' | Should -Be 'Запуск эмулятора:'
+        T 'ALREADY RUNNING ✓' | Should -Be 'УЖЕ ЗАПУЩЕН ✓'
+        T 'ALREADY STOPPED ○' | Should -Be 'УЖЕ ОСТАНОВЛЕН ○'
+        T 'Emulator is not running. Start it now? (Y/n)' | Should -Be 'Эмулятор не запущен. Запустить сейчас? (Y/n)'
+        T 'Installed apps' | Should -Be 'Установленные приложения'
+        T 'Writable settings' | Should -Be 'Настройки для записи'
+        T 'Restored customer_config.json from backup.' | Should -Be 'customer_config.json восстановлен из резервной копии.'
+        T 'Auto (recommended)' | Should -Be 'Авто (рекомендуется)'
+        T 'Yes' | Should -Be 'Yes'
+    }
+
+    It 'Write-Host wrapper exists, delegates to the real cmdlet and translates through T' {
+        $ast2 = [System.Management.Automation.Language.Parser]::ParseInput($script:src, [ref]$null, [ref]$null)
+        $fn = $ast2.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Write-Host' }, $true) | Select-Object -First 1
+        $fn | Should -Not -BeNullOrEmpty
+        $fn.Extent.Text | Should -Match 'Microsoft\.PowerShell\.Utility\\Write-Host'
+        $fn.Extent.Text | Should -Match 'T \$Object'
+        $script:MenuLang = 'ru'
+        T 'Shutdown emulator:' | Should -Be 'Остановка эмулятора:'
     }
 
     It 'every main menu item and group title has a Russian caption' {
