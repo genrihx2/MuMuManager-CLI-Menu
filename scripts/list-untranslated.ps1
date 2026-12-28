@@ -20,9 +20,9 @@ $ErrorActionPreference = 'Stop'
 $text = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
 
 $pattern = '(?m)(?:Write-Host|Read-Host)\s+"([^"]*\$[^"]*)"'
-$matches = [regex]::Matches($text, $pattern)
+$found = [regex]::Matches($text, $pattern)
 
-$items = $matches |
+$items = $found |
     ForEach-Object { $_.Groups[1].Value } |
     Sort-Object -Unique
 
