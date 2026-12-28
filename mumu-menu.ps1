@@ -1258,6 +1258,7 @@ $script:MenuRuPairs = @(
     @('No tokens stored.', 'Токены не сохранены.')
     @('  [{0}] {1}  {2} MB  {3}{4}', '  [{0}] {1}  {2} МБ  {3}{4}')
     @('Select backup to restore (number)', 'Выберите резервную копию для восстановления (номер)')
+    @('https://www.mumuplayer.com/update', 'https://www.mumuplayer.com/update')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -6627,12 +6628,12 @@ function Show-MuMuInstalls {
     # -Choice makes the screen scriptable/testable.
     param([string]$Choice = '', [switch]$NoQuery)
     Write-Host ''
-    Write-Host '=== MuMu installations ===' -ForegroundColor Cyan
+    Write-Host (T '=== MuMu installations ===') -ForegroundColor Cyan
     # Full discovery (incl. the drive sweep in Get-MumuInstallRoots) is
     # affordable here: this screen is opened by hand, not on every start.
     $installs = @(Get-MuMuInstalls -ExtraRoots @(Get-MumuInstallRoots) -QueryVersion:(-not $NoQuery))
     if (-not $installs.Count) {
-        Write-Host '  No MuMu installation found (no MuMuManager.exe in any known location).' -ForegroundColor Yellow
+        Write-Host (T '  No MuMu installation found (no MuMuManager.exe in any known location).') -ForegroundColor Yellow
         return
     }
     $n = 0
@@ -6659,7 +6660,7 @@ function Show-MuMuInstalls {
     }
     $target = $installs[$idx - 1]
     if ($target.IsActive) {
-        Write-Host '  That install is already active.' -ForegroundColor DarkGray
+        Write-Host (T '  That install is already active.') -ForegroundColor DarkGray
         return
     }
     $null = Switch-MuMuActiveInstall -ManagerPath $target.Manager -BuildDate $target.BuildDate
@@ -6677,7 +6678,7 @@ try {
             Write-Host ''
             Write-Host ((T 'WARNING: MuMu version {0} is too old!') -f $InstalledVersion) -ForegroundColor Red
             Write-Host ((T 'Minimum required: {0}') -f $MinVersion) -ForegroundColor Yellow
-            Write-Host 'Some commands may not work. Please update MuMu.' -ForegroundColor Yellow
+            Write-Host (T 'Some commands may not work. Please update MuMu.') -ForegroundColor Yellow
             Write-Host ''
             Start-Sleep -Seconds 3
         } else {
@@ -6690,7 +6691,7 @@ try {
             # Keep the output on screen until the user is ready; otherwise
             # the main menu's Clear-Host wipes it immediately.
             Write-Host ''
-            Write-Host 'Press any key to continue to the menu...' -ForegroundColor DarkGray
+            Write-Host (T 'Press any key to continue to the menu...') -ForegroundColor DarkGray
             $stdinRedirected = $false
             try { $stdinRedirected = [Console]::IsInputRedirected } catch { $stdinRedirected = $true }
             if (-not $stdinRedirected) {
@@ -6701,7 +6702,7 @@ try {
         # available on demand via menu option [V] (Show-VersionInfo).
     }
 } catch {
-    if (-not $Action) { Write-Host 'Could not check MuMu version' -ForegroundColor Yellow }
+    if (-not $Action) { Write-Host (T 'Could not check MuMu version') -ForegroundColor Yellow }
 }
 
 $script:QuickStatusCache = $null
@@ -15864,7 +15865,7 @@ function Show-VersionInfo {
         $certColor = if ($daysLeft -lt 30) { 'Yellow' } else { 'Green' }
         Write-Host ((T 'Certificate: valid ({0}, expires in {1} days)') -f $cert.Subject, $daysLeft) -ForegroundColor $certColor
     } else {
-        Write-Host 'Certificate: not created ([CRT] to create)' -ForegroundColor DarkGray
+        Write-Host (T 'Certificate: not created ([CRT] to create)') -ForegroundColor DarkGray
     }
 
     Write-Host ''
@@ -18499,7 +18500,7 @@ function Get-InstanceState {
 function Show-InstanceStatus {
     # Read-only table of every instance: index, name, player state,
     # Android started flag, process started flag.
-    Write-Host '  Instance status (read-only)' -ForegroundColor Cyan
+    Write-Host (T '  Instance status (read-only)') -ForegroundColor Cyan
     $rows = @()
     foreach ($idx in $Indices) {
         $st = Get-InstanceState -Index $idx
@@ -18512,7 +18513,7 @@ function Show-InstanceStatus {
         }
     }
     if ($rows.Count -eq 0) {
-        Write-Host '  No instances configured.' -ForegroundColor DarkGray
+        Write-Host (T '  No instances configured.') -ForegroundColor DarkGray
         return
     }
     $rows | Format-Table -AutoSize | Out-Host
