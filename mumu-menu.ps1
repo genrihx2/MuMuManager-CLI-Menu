@@ -1174,6 +1174,7 @@ $script:MenuRuPairs = @(
     @('Enter tag or package name (regex supported)', 'Введите тег или имя пакета (поддерживается regex)')
     @('Min level? (V/D/I/W/E, Enter=V)', 'Мин. уровень? (V/D/I/W/E, Enter=V)')
     @('  y/N', '  д/Н')
+    @('  What changed in this release:', '  Что изменилось в этом релизе:')
 )
 foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
 
@@ -5543,6 +5544,20 @@ function Update-FromGitHub {
                     Write-Host "  Local version is newer than remote" -ForegroundColor Yellow
                 }
             } catch { Write-Debug "Version comparison failed: $($_.Exception.Message)" }
+        }
+
+        # Small 'what changed' summary so the value of updating is visible
+        # without reading the full release notes.
+        if ($remoteBody) {
+            $summaryLines = @($remoteBody -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 5)
+            if ($summaryLines.Count -gt 0) {
+                Write-Host (T '  What changed in this release:') -ForegroundColor Cyan
+                foreach ($sl in $summaryLines) {
+                    $st = $sl.Trim()
+                    if ($st.Length -gt 90) { $st = $st.Substring(0, 87) + '...' }
+                    Write-Host ("    {0}" -f $st) -ForegroundColor White
+                }
+            }
         }
 
         if ($Passive) {
