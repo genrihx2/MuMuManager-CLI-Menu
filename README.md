@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.209 (28.12.2026)
+
+- feat(i18n): translate dynamic strings in token management screens
+
+**EN summary (v10.4.209):** feat(i18n): translate dynamic strings in token management screens
+
 ### v10.4.208 (28.12.2026)
 
 - Show a short what-changed summary on the update screen
@@ -1823,6 +1829,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.209 | 28.12.2026 | feat(i18n): translate dynamic strings in token management screens |
 | v10.4.208 | 28.12.2026 | Show a short what-changed summary on the update screen |
 | v10.4.207 | 28.12.2026 | Translate console menu screens to Russian and fix update failure messaging tests |
 | v10.4.206 | 27.12.2026 | New: [SI] instance status table and [DOC] MuMu doctor read-only screen |
