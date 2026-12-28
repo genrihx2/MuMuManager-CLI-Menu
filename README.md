@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.211 (28.12.2026)
+
+- Fix PSScriptAnalyzer warning: rename automatic $matches variable in list-untranslated.ps1
+
+**EN summary (v10.4.211):** Fix PSScriptAnalyzer warning: rename automatic $matches variable in list-untranslated.ps1
+
 ### v10.4.210 (28.12.2026)
 
 - feat(i18n): complete WPF window localization
@@ -1835,6 +1841,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.211 | 28.12.2026 | Fix PSScriptAnalyzer warning: rename automatic $matches variable in list-untranslated.ps1 |
 | v10.4.210 | 28.12.2026 | feat(i18n): complete WPF window localization |
 | v10.4.209 | 28.12.2026 | feat(i18n): translate dynamic strings in token management screens |
 | v10.4.208 | 28.12.2026 | Show a short what-changed summary on the update screen |
