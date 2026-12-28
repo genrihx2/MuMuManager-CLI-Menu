@@ -5237,9 +5237,9 @@ function Update-FromGitHub {
                 Write-Host '  Token quota (5000/hour) exhausted or invalid - re-save via [K].' -ForegroundColor Yellow
             }
         } elseif ($Reason.Kind -eq 'api') {
-            Write-Host ((T '  GitHub API: {0}') -f $Reason.Message) -ForegroundColor Yellow
+            Write-Host "  GitHub API: $($Reason.Message)" -ForegroundColor Yellow
         } else {
-            Write-Host ((T '  Update check failed: {0}') -f $Reason.Message) -ForegroundColor Yellow
+            Write-Host "  Update check failed: $($Reason.Message)" -ForegroundColor Yellow
         }
     }
 
