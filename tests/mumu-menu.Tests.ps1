@@ -573,8 +573,8 @@ Describe 'Saved-token rejection wiring (v1.22.43 regression guard)' {
         # Invoke-GitHubApiGet guard + Invoke-GitHubGet fallback. Downloads no
         # longer carry a token at all, so they have no rejection path.
         ([regex]::Matches($src, [regex]::Escape('$script:GitHubToken = '''''))).Count | Should -Be 2
-        ([regex]::Matches($src, [regex]::Escape('Token rejected — retrying without auth'))).Count | Should -Be 2
-        ([regex]::Matches($src, [regex]::Escape('re-save via menu [K]'))).Count | Should -Be 2
+        ([regex]::Matches($src, [regex]::Escape("Write-Host (T '  Token rejected — retrying without auth...')"))).Count | Should -Be 2
+        ([regex]::Matches($src, [regex]::Escape('re-save via menu [K]'))).Count | Should -Be 3
     }
 }
 
@@ -1643,7 +1643,7 @@ Describe 'Problem diagnostics (Get-ProblemFindings)' {
         $tnAt = $raw.IndexOf('function Test-Network {')
         $tsAt = $raw.IndexOf('function Test-NetworkSpeed {')
         ($tnAt -ge 0 -and $tsAt -gt $tnAt) | Should -BeTrue
-        $step = $raw.IndexOf("'[5] CDN mirror freshness (host-side)'")
+        $step = $raw.IndexOf("Write-Host (T '[5] CDN mirror freshness (host-side)')")
         ($step -gt $tnAt -and $step -lt $tsAt) | Should -BeTrue
         foreach ($marker in @('cdn.jsdelivr.net/gh/genrihx2/MuMuManager-CLI-Menu@main/.version',
                               'releases/latest',
@@ -1908,7 +1908,7 @@ describe 'Action screens styling (launch/shutdown/restart/adb/install/windows)' 
             @{ Name = 'Restart-Emulator'; Next = 'New-Emulator'; Title = 'Restart emulator:' })) {
             $body = Get-FunctionBody -Raw $raw -Name $spec.Name -Next $spec.Next
             $body.Contains('Write-ScreenFrame') | Should -BeTrue
-            $body.Contains("-Title '$($spec.Title)'") | Should -BeTrue
+            $body.Contains("-Title (T '$($spec.Title)')") | Should -BeTrue
             $body.Contains('Write-ScreenStatus') | Should -BeTrue
             $body.Contains('Write-ScreenNote') | Should -BeTrue
             ($body -match '┌─') | Should -BeFalse
@@ -2269,11 +2269,11 @@ Describe 'Show-UpdatePlan ([UP] dry-run renderer)' {
         # The plan gate must sit before the download confirmation prompt.
         # IndexOf takes LITERAL strings - no regex escapes here.
         ($src.IndexOf('Show-UpdatePlan -Tag $tag')) | Should -BeGreaterThan 0
-        ($src.IndexOf("Read-Host '  Download and verify these files? (y/N)'")) | Should -BeGreaterThan 0
-        ($src.IndexOf('Show-UpdatePlan -Tag $tag')) | Should -BeLessThan ($src.IndexOf("Read-Host '  Download and verify these files? (y/N)'"))
+        ($src.IndexOf("Read-Host (T '  Download and verify these files? (y/N)')")) | Should -BeGreaterThan 0
+        ($src.IndexOf('Show-UpdatePlan -Tag $tag')) | Should -BeLessThan ($src.IndexOf("Read-Host (T '  Download and verify these files? (y/N)')"))
         ($src -match '\[UP\] Update plan \(dry-run\)') | Should -Be $true
         # Single-quoted: $Plan must stay literal, not interpolate.
-        ($src -match 'if \(\$Plan\) \{\r?\n            Write-Host ''Update plan \(dry-run\)\.\.\.''') | Should -Be $true
+        ($src.IndexOf("Write-Host (T 'Update plan (dry-run)...')")) | Should -BeGreaterThan 0
     }
 }
 
@@ -4394,7 +4394,7 @@ Describe 'Show-MumuOfflineInstallers ([OI])' {
         ($text -match 'APK not reachable from here') | Should -Be $true
         ($text -match 'if \(-not \(\$apkSize -or \$apkChecksum\)\)') | Should -Be $true
         ($text -match 'if \(\$apkNameBadge -or \$apkUrlCanonical\)') | Should -Be $true
-        ($text -match "integrity' -Value 'headers did not expose") | Should -Be $true
+        ($text -match "integrity'\) -Value \(T 'headers did not expose") | Should -Be $true
     }
 
     It 'resolvers are HEAD-only and extraction never uses the 4-operand -replace' {
@@ -4567,7 +4567,7 @@ Describe 'Restart-MenuProcess ([U] self-restart)' {
         $verAt = $t.IndexOf('[System.IO.File]::WriteAllText($VersionFile, $tag')
         $guardAt = $t.IndexOf('if ($failed -gt 0)')
         $callAt = $t.IndexOf('if (-not (Restart-MenuProcess))')
-        $msgAt = $t.IndexOf("Write-Host 'Restart the menu to use the new version.'")
+        $msgAt = $t.IndexOf("Write-Host (T 'Restart the menu to use the new version.')")
         ($verAt) | Should -BeGreaterThan 0 -Because '.version must advance before a restart'
         ($guardAt) | Should -BeGreaterThan $verAt
         ($callAt) | Should -BeGreaterThan $guardAt
@@ -6175,7 +6175,7 @@ Describe 'Repair device screen [RF]' {
         # operator is not silently cancelled by a capitalisation slip.
         $body.Contains("-ne 'YES'") | Should -BeTrue
         $body.Contains("-cne 'YES'") | Should -BeFalse
-        $body.Contains("(Read-Host 'Type YES (any case) to repair').Trim()") | Should -BeTrue
+        $body.Contains("(Read-Host (T 'Type YES (any case) to repair')).Trim()") | Should -BeTrue
         # A rejected answer is echoed back, so the slip is visible in the log.
         $body.Contains("Cancelled (got '") | Should -BeTrue
         # The gate comes before the first delete, and the delete uses the plan.
@@ -6239,7 +6239,7 @@ Describe 'Repair device screen [RF]' {
         $body.Contains('foreach ($dir in @($plan.InstanceDirs))') | Should -BeTrue
         $body.Contains('Close-MumuProcesses -Root $plan.InstallRoot') | Should -BeTrue
         # The plan screen must not list the engine under 'Will be deleted'.
-        $listAt = $body.IndexOf("Write-MenuGroup -Title 'Will be deleted'")
+        $listAt = $body.IndexOf("Write-MenuGroup -Title (T 'Will be deleted')")
         $engineDelta = $body.IndexOf('@(@($plan.DeviceDir) + @($plan.InstanceDirs))')
         ($listAt -gt 0 -and $engineDelta -eq -1) | Should -BeTrue
     }

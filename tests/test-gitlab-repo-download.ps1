@@ -18,6 +18,7 @@ Describe 'mumu-menu.ps1 GitLab repository download' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:menuPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-menu.ps1 has syntax errors: $($errs[0].Message)" }
 
+        function global:T { param($s) $s }
         foreach ($fname in @('Get-GitLabRepoDownloadSettings', 'Get-GitLabGitAuthEnv', 'Download-Repository')) {
             $fn = $ast.FindAll({
                     param($node)
@@ -98,6 +99,7 @@ Describe 'Download-Repository [DL] git clone source L with a fake git' {
         $errs = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:menuPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-menu.ps1 has syntax errors: $($errs[0].Message)" }
+        function global:T { param($s) $s }
         foreach ($fname in @('Get-GitLabRepoDownloadSettings', 'Get-GitLabGitAuthEnv', 'Download-Repository')) {
             $fn = $ast.FindAll({
                     param($node)
