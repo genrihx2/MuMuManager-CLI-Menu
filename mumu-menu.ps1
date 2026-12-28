@@ -108,7 +108,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.211'
+$scriptVer = '10.4.212'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -1822,7 +1822,12 @@ $script:MenuRuPairs = @(
     @('Token is valid for user: {0}', 'Токен действителен для пользователя: {0}')
     @('Unknown choice ''{0}''.', 'Неизвестный выбор «{0}».')
 )
-foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
+# MenuRuPairs is a flat array (English, Russian, English, Russian, ...):
+# PowerShell's @(...) array subexpression flattens nested arrays, so pairs
+# are rebuilt two elements at a time instead of indexing into a sub-array.
+for ($i = 0; $i + 1 -lt $script:MenuRuPairs.Count; $i += 2) {
+    $script:MenuRu[$script:MenuRuPairs[$i]] = $script:MenuRuPairs[$i + 1]
+}
 
 $script:MenuLang = 'ru'
 function Get-MenuLanguage {
@@ -4505,7 +4510,11 @@ if ($script:NoCtrlCHandler) {
 trap {
     Write-Host ''
     Write-Host ("Error (the menu stays open): {0}" -f $_.Exception.Message) -ForegroundColor Red
-    Write-Host (T '  Pick a menu option to continue, or 0/q to exit.') -ForegroundColor DarkGray
+    $trapMsg = '  Pick a menu option to continue, or 0/q to exit.'
+    if (Get-Command T -ErrorAction SilentlyContinue) {
+        try { $trapMsg = T $trapMsg } catch { }
+    }
+    Write-Host $trapMsg -ForegroundColor DarkGray
     continue
 }
 
