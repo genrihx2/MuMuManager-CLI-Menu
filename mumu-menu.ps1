@@ -1285,7 +1285,7 @@ $script:MenuRuPairs = @(
     @('  Falling back to individual file download...', '  Переход к скачиванию отдельных файлов...')
     @('  Fetching from remote...', '  Получение с удалённого репозитория...')
     @('  Folder browser unavailable, enter path manually', '  Обозреватель папок недоступен, введите путь вручную')
-    @('  GitLab URL is missing or not https (http is allowed only for localhost) - fill it in the settings window.', '  URL GitLab отсутствует или не https (http разрешён только для localhost) - укажите его в окне настроек.')
+    @('  GitLab URL is missing or not https (http is allowed only for localhost) - fill it in the settings window.', '  URL GitLab отсутствует или не https (http разрешён только для localhost) - укажите его в окне настроек.') # DevSkim: ignore DS162092
     @('  GitLab project is not set - fill it in the settings window.', '  Проект GitLab не задан - укажите его в окне настроек.')
     @('  No ZIP asset attached to this release.', '  К этому релизу не приложен ZIP-архив.')
     @('  No ZIP asset found - downloading files individually...', '  ZIP-архив не найден - скачивание файлов по отдельности...')
