@@ -888,6 +888,7 @@ $script:LangStrings = @{
     RestoreConfig = 'Восстановить customer_config'
     RestoreConfigDone = 'customer_config.json восстановлен из .bak'
     RestoreConfigMissing = 'Резервная копия .bak не найдена'
+    RestoreConfigFailed = 'Не удалось восстановить customer_config.json из .bak'
     UpdateSourceGithubHint = 'Обновление с GitHub (запасной источник)'
     UpdateSourceCdnHint = 'Обновление через CDN jsDelivr (быстрее при блокировках)'
     UpdateSourceGitflicHint = 'Обновление через gitflic.ru (зеркало)'
@@ -1147,6 +1148,7 @@ $script:LangStrings = @{
     RestoreConfig = 'Restore customer_config'
     RestoreConfigDone = 'customer_config.json restored from .bak'
     RestoreConfigMissing = 'No .bak backup found'
+    RestoreConfigFailed = 'Could not restore customer_config.json from .bak'
     UpdateSourceGithubHint = 'Update from GitHub (fallback source)'
     UpdateSourceCdnHint = 'Update via jsDelivr CDN (faster when blocked)'
     UpdateSourceGitflicHint = 'Update via gitflic.ru (mirror)'
@@ -4229,17 +4231,18 @@ function Restore-CustomerConfigBackup {
     param([string]$Index = $script:SettingsIndex, [switch]$DryRun)
     try {
         $folder = Get-InstanceFolder -Index $Index -Thumb ''
-        if (-not $folder) { return }
+        if (-not $folder) { return $false }
         $cfgPath = Join-Path $folder 'configs\customer_config.json'
-        if (-not (Test-Path -LiteralPath $cfgPath)) { return }
+        if (-not (Test-Path -LiteralPath $cfgPath)) { return $false }
         $backupPath = $cfgPath + '.bak'
-        if (-not (Test-Path -LiteralPath $backupPath)) { return }
+        if (-not (Test-Path -LiteralPath $backupPath)) { return $false }
         if ($DryRun -or -not $PSCmdlet.ShouldProcess($cfgPath, 'Restore customer_config.json from backup')) {
             if ($DryRun) { Write-Host ("Dry run: would restore {0} from {1}" -f $cfgPath, $backupPath) }
-            return
+            return $true
         }
         Copy-Item -LiteralPath $backupPath -Destination $cfgPath -Force
-    } catch { Write-UiError "customer_config restore failed: $($_.Exception.Message)" }
+        return $true
+    } catch { Write-UiError "customer_config restore failed: $($_.Exception.Message)"; return $false }
 }
 
 function Test-SettingValueMatch {
@@ -4911,14 +4914,21 @@ function Show-SettingsWindow {
     if ($restoreCfgBtn) {
         $restoreCfgBtn.Content = (L 'RestoreConfig')
         $restoreCfgBtn.Add_Click({
-            $folder = Get-InstanceFolder -Index $script:SettingsIndex -Thumb ''
+            $i = $script:SettingsIndex
+            $folder = Get-InstanceFolder -Index $i -Thumb ''
             $cfgPath = if ($folder) { Join-Path $folder 'configs\customer_config.json' } else { '' }
             if (-not ($cfgPath -and (Test-Path -LiteralPath ($cfgPath + '.bak')))) {
                 Set-SettingsStatus (L 'RestoreConfigMissing') '#E0B34C'
                 return
             }
-            Restore-CustomerConfigBackup -Index $script:SettingsIndex
-            Set-SettingsStatus (L 'RestoreConfigDone') '#5BE39B'
+            if (Restore-CustomerConfigBackup -Index $i) {
+                # The restored file can differ from what the rows show, so
+                # rebuild the section before reporting success.
+                if ($script:SettingsRefresh) { & $script:SettingsRefresh }
+                Set-SettingsStatus (L 'RestoreConfigDone') '#5BE39B'
+            } else {
+                Set-SettingsStatus (L 'RestoreConfigFailed') '#FF8A8A'
+            }
         })
     }
 

@@ -317,7 +317,7 @@ if ($args -contains 'setting') {
 
         $script:Mgr = $script:fakeMgr
         $script:SettingsIndex = '1'
-        Restore-CustomerConfigBackup
+        Restore-CustomerConfigBackup | Should -BeTrue
 
         (Get-Content -LiteralPath $cfgPath -Raw).Trim() | Should -Be $original.Trim()
     }
@@ -332,7 +332,21 @@ if ($args -contains 'setting') {
         $script:Mgr = $script:fakeMgr
         $script:SettingsIndex = '2'
         { Restore-CustomerConfigBackup } | Should -Not -Throw
+        Restore-CustomerConfigBackup | Should -BeFalse
         (Get-Content -LiteralPath $cfgPath -Raw).Trim() | Should -Be '{"customer":{"network_bridge_opened":"true"}}'
+    }
+
+    It 'Restore-CustomerConfigBackup returns false for a missing instance folder' {
+        $script:Mgr = $script:fakeMgr
+        $script:SettingsIndex = '999'
+        Restore-CustomerConfigBackup | Should -BeFalse
+    }
+
+    It 'settings window refreshes after a successful restore and reports failure' {
+        $src = Get-Content -LiteralPath $script:uiPath -Raw
+        ($src -match 'if \(Restore-CustomerConfigBackup -Index \$i\) \{') | Should -BeTrue
+        ($src -match 'if \(\$script:SettingsRefresh\) \{ & \$script:SettingsRefresh \}') | Should -BeTrue
+        ($src -match 'RestoreConfigFailed') | Should -BeTrue
     }
 
     It 'Test-BridgeIpAutomatic is true only for dhcp mode' {
