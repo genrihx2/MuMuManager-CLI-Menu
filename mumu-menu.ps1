@@ -1269,6 +1269,10 @@ $script:MenuRuPairs = @(
     @('Select option', 'Выберите пункт')
     @('Token format is valid. Live proof: npm run check:archil', 'Формат токена верен. Проверка: npm run check:archil')
     @('Token is valid.', 'Токен действителен.')
+    @('  ---------------------', '  ---------------------')
+    @('  ----------------------------------------', '  ----------------------------------------')
+    @('  Download and verify these files? (y/N)', '  Скачать и проверить эти файлы? (y/N)')
+    @('  Restart now to use the new version? (y/N)', '  Перезапустить сейчас для использования новой версии? (y/N)')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -5414,12 +5418,12 @@ function Update-FromGitHub {
     if (-not $Passive) {
         Write-Host ''
         if ($Plan) {
-            Write-Host 'Update plan (dry-run)...' -ForegroundColor Cyan
+            Write-Host (T 'Update plan (dry-run)...') -ForegroundColor Cyan
         } else {
-            Write-Host 'Checking for updates...' -ForegroundColor Cyan
+            Write-Host (T 'Checking for updates...') -ForegroundColor Cyan
         }
     } else {
-        Write-Host 'Update check (read-only)...' -ForegroundColor DarkGray
+        Write-Host (T 'Update check (read-only)...') -ForegroundColor DarkGray
     }
 
     # Build headers with token if available
@@ -5480,14 +5484,14 @@ function Update-FromGitHub {
     function Show-ReleaseFetchFailure {
         param($Reason)
         if ($Reason.Kind -eq 'no-release') {
-            Write-Host '  No releases found on remote' -ForegroundColor Yellow
+            Write-Host (T '  No releases found on remote') -ForegroundColor Yellow
         } elseif ($Reason.Kind -eq 'rate-limit' -or $Reason.Message -match '403|rate limit') {
-            Write-Host '  GitHub API rate limit exceeded.' -ForegroundColor Yellow
+            Write-Host (T '  GitHub API rate limit exceeded.') -ForegroundColor Yellow
             if (-not $GitHubToken) {
-                Write-Host '  Without a token the limit is 60 requests/hour per IP.' -ForegroundColor Yellow
-                Write-Host '  Add a token: menu [K] Update GitHub token (stored DPAPI-encrypted).' -ForegroundColor Yellow
+                Write-Host (T '  Without a token the limit is 60 requests/hour per IP.') -ForegroundColor Yellow
+                Write-Host (T '  Add a token: menu [K] Update GitHub token (stored DPAPI-encrypted).') -ForegroundColor Yellow
             } else {
-                Write-Host '  Token quota (5000/hour) exhausted or invalid - re-save via [K].' -ForegroundColor Yellow
+                Write-Host (T '  Token quota (5000/hour) exhausted or invalid - re-save via [K].') -ForegroundColor Yellow
             }
         } elseif ($Reason.Kind -eq 'api') {
             Write-Host "  GitHub API: $($Reason.Message)" -ForegroundColor Yellow
@@ -5558,13 +5562,13 @@ function Update-FromGitHub {
         if ($repairing) {
             if (-not $Passive) {
                 Write-Host ((T '  Version marker says {0}, but {1} file(s) are missing: {2}') -f $tag, $missingReleaseFiles.Count, ($missingReleaseFiles -join ', ')) -ForegroundColor Yellow
-                Write-Host '  Repairing: downloading the release file set (hash-verified).' -ForegroundColor Yellow
+                Write-Host (T '  Repairing: downloading the release file set (hash-verified).') -ForegroundColor Yellow
             }
         } elseif ($localTag -eq $tag -and -not $RetryFailed) {
             if (-not $Passive) {
                 if ($Plan) {
                     Write-Host ((T '  Up to date ({0}).') -f $tag) -ForegroundColor Green
-                    Write-Host '  Plan: nothing to do. [F] re-verifies the local files against the tag.' -ForegroundColor DarkGray
+                    Write-Host (T '  Plan: nothing to do. [F] re-verifies the local files against the tag.') -ForegroundColor DarkGray
                 } else {
                     Write-Host ((T '  Up to date ({0})') -f $tag) -ForegroundColor DarkGray
                 }
@@ -5611,7 +5615,7 @@ function Update-FromGitHub {
                         if (-not $Passive -and -not $RetryFailed) {
                             Write-Host ((T '  Up to date ({0})') -f $tag) -ForegroundColor DarkGray
                             if ($Plan) {
-                                Write-Host '  (.version marker healed to match the already-present content; see [J])' -ForegroundColor DarkGray
+                                Write-Host (T '  (.version marker healed to match the already-present content; see [J])') -ForegroundColor DarkGray
                             }
                         }
                         $healed = $true
@@ -5658,8 +5662,8 @@ function Update-FromGitHub {
         }
 
         if ($Passive) {
-            Write-Host '  Nothing was downloaded. Select [U] Check for updates' -ForegroundColor DarkGray
-            Write-Host '  in the menu to review and install it manually.' -ForegroundColor DarkGray
+            Write-Host (T '  Nothing was downloaded. Select [U] Check for updates') -ForegroundColor DarkGray
+            Write-Host (T '  in the menu to review and install it manually.') -ForegroundColor DarkGray
             return
         }
         if ($Plan) {
@@ -5709,7 +5713,7 @@ function Update-FromGitHub {
         } catch { Write-Debug "Release checksums fetch failed: $($_.Exception.Message)" }
         if ($expectedHashes.Count -gt 0) {
             Write-Host ''
-            Write-Host '  Expected SHA-256 (pinned release commit):' -ForegroundColor Cyan
+            Write-Host (T '  Expected SHA-256 (pinned release commit):') -ForegroundColor Cyan
             foreach ($f in $files) {
                 if ($expectedHashes.ContainsKey($f)) {
                     Write-Host ("    {0,-22} {1}" -f $f, $expectedHashes[$f]) -ForegroundColor DarkGray
@@ -5721,9 +5725,9 @@ function Update-FromGitHub {
 
         # --- Release info panel ---
         Write-Host ''
-        Write-Host '  ============================================' -ForegroundColor Cyan
-        Write-Host '    RELEASE  $tag' -ForegroundColor White
-        Write-Host '  ============================================' -ForegroundColor Cyan
+        Write-Host (T '  ============================================') -ForegroundColor Cyan
+        Write-Host (T '    RELEASE  $tag') -ForegroundColor White
+        Write-Host (T '  ============================================') -ForegroundColor Cyan
         # Tag info
         Write-Host ((T '  Tag:        {0}') -f $tag) -ForegroundColor White
         if ($release.target_commitish) {
@@ -5733,7 +5737,7 @@ function Update-FromGitHub {
             Write-Host ((T '  Author:     {0}') -f $release.author.login) -ForegroundColor DarkGray
         }
         if ($release.prerelease) {
-            Write-Host '  Status:     Pre-release' -ForegroundColor Yellow
+            Write-Host (T '  Status:     Pre-release') -ForegroundColor Yellow
         }
         if ($remoteDate) {
             $published = try { [datetime]::Parse($remoteDate).ToString('yyyy-MM-dd HH:mm') } catch { $remoteDate }
@@ -5762,7 +5766,7 @@ function Update-FromGitHub {
             Write-Host ((T '  Current:    {0}') -f $localTag) -ForegroundColor DarkGray
             Write-Host ((T '  New:        {0}') -f $tag) -ForegroundColor Green
         }
-        Write-Host '  ============================================' -ForegroundColor Cyan
+        Write-Host (T '  ============================================') -ForegroundColor Cyan
 
         # --- Releases list (all available releases) ---
         try {
@@ -5771,9 +5775,9 @@ function Update-FromGitHub {
             $releasesList = $releasesJson | ConvertFrom-Json
             if ($releasesList -and $releasesList.Count -gt 0) {
                 Write-Host ''
-                Write-Host '  ============================================' -ForegroundColor Cyan
-                Write-Host '    RELEASES' -ForegroundColor White
-                Write-Host '  ============================================' -ForegroundColor Cyan
+                Write-Host (T '  ============================================') -ForegroundColor Cyan
+                Write-Host (T '    RELEASES') -ForegroundColor White
+                Write-Host (T '  ============================================') -ForegroundColor Cyan
                 foreach ($rel in $releasesList) {
                     $rTag = $rel.tag_name
                     $rTitle = if ($rel.name) { $rel.name } else { $rTag }
@@ -5798,7 +5802,7 @@ function Update-FromGitHub {
                     elseif ($rTag -eq $tag) { $marker = ' <-- latest' }
                     # Header
                     Write-Host ''
-                    Write-Host '  ----------------------------------------' -ForegroundColor DarkGray
+                    Write-Host (T '  ----------------------------------------') -ForegroundColor DarkGray
                     Write-Host "  $rTitle" -ForegroundColor White -NoNewline
                     if ($badge) { Write-Host $badge -ForegroundColor $badgeColor -NoNewline }
                     if ($marker) { Write-Host $marker -ForegroundColor Yellow -NoNewline }
@@ -5825,7 +5829,7 @@ function Update-FromGitHub {
                         $rShown = 0
                         foreach ($rLine in $rLines) {
                             if ($rShown -ge 6) {
-                                Write-Host '    ... (more in GitHub releases)' -ForegroundColor DarkGray
+                                Write-Host (T '    ... (more in GitHub releases)') -ForegroundColor DarkGray
                                 break
                             }
                             if ($rLine.Trim()) {
@@ -5844,7 +5848,7 @@ function Update-FromGitHub {
                     Write-Host "    $rUrl" -ForegroundColor DarkGray
                 }
                 Write-Host ''
-                Write-Host '  ============================================' -ForegroundColor Cyan
+                Write-Host (T '  ============================================') -ForegroundColor Cyan
             }
         } catch {
             Write-Debug "Releases list fetch failed: $($_.Exception.Message)"
@@ -5857,9 +5861,9 @@ function Update-FromGitHub {
             $tagsList = $tagsJson | ConvertFrom-Json
             if ($tagsList -and $tagsList.Count -gt 0) {
                 Write-Host ''
-                Write-Host '  ============================================' -ForegroundColor Cyan
-                Write-Host '    TAGS' -ForegroundColor White
-                Write-Host '  ============================================' -ForegroundColor Cyan
+                Write-Host (T '  ============================================') -ForegroundColor Cyan
+                Write-Host (T '    TAGS') -ForegroundColor White
+                Write-Host (T '  ============================================') -ForegroundColor Cyan
                 foreach ($t in $tagsList) {
                     $tName = $t.name
                     $tCommit = ''
@@ -5876,9 +5880,9 @@ function Update-FromGitHub {
                     if ($tMarker) { Write-Host $tMarker -ForegroundColor Yellow -NoNewline }
                     Write-Host ''
                 }
-                Write-Host '  ----------------------------------------' -ForegroundColor DarkGray
+                Write-Host (T '  ----------------------------------------') -ForegroundColor DarkGray
                 Write-Host ''
-                Write-Host '  ============================================' -ForegroundColor Cyan
+                Write-Host (T '  ============================================') -ForegroundColor Cyan
             }
         } catch {
             Write-Debug "Tags fetch failed: $($_.Exception.Message)"
@@ -5887,12 +5891,12 @@ function Update-FromGitHub {
         # Show changelog
         if ($remoteBody) {
             Write-Host ''
-            Write-Host '  --- Release notes ---' -ForegroundColor Cyan
+            Write-Host (T '  --- Release notes ---') -ForegroundColor Cyan
             $lines = $remoteBody -split "`n"
             $shown = 0
             foreach ($line in $lines) {
                 if ($shown -ge 30) {
-                    Write-Host '  ... (more in GitHub releases)' -ForegroundColor DarkGray
+                    Write-Host (T '  ... (more in GitHub releases)') -ForegroundColor DarkGray
                     break
                 }
                 if ($line.Trim()) {
@@ -5907,19 +5911,19 @@ function Update-FromGitHub {
                     $shown++
                 }
             }
-            Write-Host '  ---------------------' -ForegroundColor Cyan
+            Write-Host (T '  ---------------------') -ForegroundColor Cyan
         }
 
         # Check available disk space (need ~50KB for ZIP)
         $drive = (Get-Item $ScriptDir).PSDrive
         if ($drive -and $drive.Free -and $drive.Free -lt 100KB) {
-            Write-Host '  Not enough disk space for update!' -ForegroundColor Red
+            Write-Host (T '  Not enough disk space for update!') -ForegroundColor Red
             return
         }
 
-        $confirm = if ($Update) { 'y' } else { Read-Host '  Download and verify these files? (y/N)' }
+        $confirm = if ($Update) { 'y' } else { Read-Host (T '  Download and verify these files? (y/N)') }
         if ($confirm -ne 'y' -and $confirm -ne 'Y') {
-            Write-Host '  Skipped.' -ForegroundColor DarkGray
+            Write-Host (T '  Skipped.') -ForegroundColor DarkGray
             return
         }
 
@@ -6043,7 +6047,7 @@ function Update-FromGitHub {
                 # strip it so the CDN path is canonical.
                 $pathPart = $pathPart -replace '(^|/)\./', '$1'
                 $cdnUrl = "https://cdn.jsdelivr.net/gh/$ghRepo@$refPart/$pathPart"
-                Write-Host '    api.github.com failed - retrying via cdn.jsdelivr.net mirror...' -ForegroundColor DarkGray
+                Write-Host (T '    api.github.com failed - retrying via cdn.jsdelivr.net mirror...') -ForegroundColor DarkGray
                 $cdnArgs = $baseArgs + @($cdnUrl)
                 & curl.exe @cdnArgs 2>$null
             }
@@ -6052,14 +6056,14 @@ function Update-FromGitHub {
             # Transport only - the SHA-256 gate below still checks every byte.
             if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $mirrorUrl) {
                 $rawMirrorUrl = "https://raw.githubusercontent.com/$mRepo/$mRef/$mPath"
-                Write-Host '    mirror refused this file - retrying via raw.githubusercontent.com...' -ForegroundColor DarkGray
+                Write-Host (T '    mirror refused this file - retrying via raw.githubusercontent.com...') -ForegroundColor DarkGray
                 & curl.exe @($baseArgs + @($rawMirrorUrl)) 2>$null
             }
             # Last resort: the saved token. Anonymous stays the default, so a
             # rejected token can no longer break an update; a valid one still
             # rescues an IP whose 60/hour anon quota is exhausted.
             if ((-not (Test-Path $Out) -or (Get-Item $Out -ErrorAction SilentlyContinue).Length -eq 0) -and $GitHubToken -and -not $NoAuth) {
-                Write-Host '    anonymous download failed - retrying with the saved token...' -ForegroundColor DarkGray
+                Write-Host (T '    anonymous download failed - retrying with the saved token...') -ForegroundColor DarkGray
                 & curl.exe @($baseArgs + @('-H', "Authorization: token $GitHubToken", $Url)) 2>$null
             }
         }
@@ -6090,7 +6094,7 @@ function Update-FromGitHub {
                 # A raw script can contain the words 'rate limit exceeded' in
                 # its own code: only a JSON body is a real API answer.
                 if ($text.TrimStart().StartsWith('{') -and $text -match 'rate limit exceeded') {
-                    Write-Host '    GitHub API rate limit (60/hr anonymous) - the next file goes to the CDN mirror.' -ForegroundColor Yellow
+                    Write-Host (T '    GitHub API rate limit (60/hr anonymous) - the next file goes to the CDN mirror.') -ForegroundColor Yellow
                 }
                 # Validate response is raw content, not JSON metadata.
                 # Checks apply only when the body starts with '{': raw files may
@@ -6146,7 +6150,7 @@ function Update-FromGitHub {
         # not advanced and the failure is journaled.
         if ($expectedHashes.Count -gt 0) {
             Write-Host ''
-            Write-Host '  Verifying downloaded files:' -ForegroundColor Cyan
+            Write-Host (T '  Verifying downloaded files:') -ForegroundColor Cyan
             foreach ($f in $files) {
                 if (-not ($downloadedOk.Contains($f)) -or -not $expectedHashes.ContainsKey($f)) { continue }
                 $checkPath = if ($f -eq 'mumu-menu.ps1') { Join-Path $ScriptDir 'mumu-menu.ps1.new' } else { Join-Path $ScriptDir $f }
@@ -6201,7 +6205,7 @@ function Update-FromGitHub {
                 Write-UpdateJournal -EventType 'update-fail' -From $localTag -To $tag -Detail ("repair incomplete: {0} still missing ({1})" -f $stillMissing.Count, ($stillMissing -join ', '))
                 Write-Host ''
                 Write-Host ((T 'Repair failed - {0} file(s) are still missing: {1}') -f $stillMissing.Count, ($stillMissing -join ', ')) -ForegroundColor Red
-                Write-Host '  The version marker was NOT advanced. Check the network and the [K] token, or reinstall from the release ZIP.' -ForegroundColor Yellow
+                Write-Host (T '  The version marker was NOT advanced. Check the network and the [K] token, or reinstall from the release ZIP.') -ForegroundColor Yellow
                 exit 1
             }
             # Successful run: remove the retry sidecar.
@@ -6234,7 +6238,7 @@ function Update-FromGitHub {
                 $restored = @($missingReleaseFiles | Where-Object { Test-Path -LiteralPath (Join-Path $ScriptDir $_) -PathType Leaf })
                 Write-Host ((T 'Repaired {0} missing file(s), {1} downloaded, up to date ({2})') -f $restored.Count, $okFiles, $tag) -ForegroundColor Green
             } else {
-                Write-Host 'Update complete!' -ForegroundColor Green
+                Write-Host (T 'Update complete!') -ForegroundColor Green
             }
         }
         Start-Sleep -Seconds 2
@@ -6244,23 +6248,23 @@ function Update-FromGitHub {
             exit $(if ($failed -gt 0) { 1 } else { 0 })
         }
         if ($failed -gt 0) {
-            Write-Host 'Update finished with errors - see the journal above.' -ForegroundColor Red
+            Write-Host (T 'Update finished with errors - see the journal above.') -ForegroundColor Red
             return
         }
         # Let the user decide whether to restart instead of closing the menu
         # automatically. Show the recent journal so they can review what
         # changed before restarting.
         Write-Host ''
-        Write-Host 'Update complete. Recent journal entries:' -ForegroundColor Cyan
+        Write-Host (T 'Update complete. Recent journal entries:') -ForegroundColor Cyan
         try { Show-UpdateJournal } catch { Write-Debug "Journal show failed: $($_.Exception.Message)" }
-        $restartAnswer = Read-Host '  Restart now to use the new version? (y/N)'
+        $restartAnswer = Read-Host (T '  Restart now to use the new version? (y/N)')
         if ($restartAnswer -eq 'y' -or $restartAnswer -eq 'Y') {
             if (-not (Restart-MenuProcess)) {
-                Write-Host 'Restart the menu to use the new version.' -ForegroundColor Green
+                Write-Host (T 'Restart the menu to use the new version.') -ForegroundColor Green
             }
             return
         }
-        Write-Host 'Continuing without restart. Restart later to use the new version.' -ForegroundColor Yellow
+        Write-Host (T 'Continuing without restart. Restart later to use the new version.') -ForegroundColor Yellow
         return
         } finally {
             # Release in finally: covers normal exit, update-fail paths and
@@ -6272,18 +6276,18 @@ function Update-FromGitHub {
         $msg = $_.Exception.Message
         if ($msg -match '404|Not Found') {
             if (-not $GitHubToken) {
-                Write-Host '  Private repo detected. Run the menu and select' -ForegroundColor Yellow
-                Write-Host '  [K] Update GitHub token (stored DPAPI-encrypted).' -ForegroundColor Yellow
+                Write-Host (T '  Private repo detected. Run the menu and select') -ForegroundColor Yellow
+                Write-Host (T '  [K] Update GitHub token (stored DPAPI-encrypted).') -ForegroundColor Yellow
             } else {
-                Write-Host '  Repository or file not found.' -ForegroundColor Yellow
+                Write-Host (T '  Repository or file not found.') -ForegroundColor Yellow
             }
         } elseif ($msg -match '403|rate limit') {
-            Write-Host '  GitHub API rate limit exceeded.' -ForegroundColor Yellow
+            Write-Host (T '  GitHub API rate limit exceeded.') -ForegroundColor Yellow
             if (-not $GitHubToken) {
-                Write-Host '  Without a token the limit is 60 requests/hour per IP - shared networks exhaust it fast.' -ForegroundColor Yellow
-                Write-Host '  Fix: [K] Update GitHub token (stored DPAPI-encrypted), or wait for the hourly reset.' -ForegroundColor Yellow
+                Write-Host (T '  Without a token the limit is 60 requests/hour per IP - shared networks exhaust it fast.') -ForegroundColor Yellow
+                Write-Host (T '  Fix: [K] Update GitHub token (stored DPAPI-encrypted), or wait for the hourly reset.') -ForegroundColor Yellow
             } else {
-                Write-Host '  The token quota (5000/hour) is exhausted or the token is invalid - re-save via [K].' -ForegroundColor Yellow
+                Write-Host (T '  The token quota (5000/hour) is exhausted or the token is invalid - re-save via [K].') -ForegroundColor Yellow
             }
         } else {
             Write-Host ((T '  Update check failed: {0}') -f $msg) -ForegroundColor Yellow
@@ -6326,7 +6330,7 @@ try {
                 try { [System.IO.File]::WriteAllText($VersionFile, ("v" + $newVer), (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Debug "self-apply marker write failed: $($_.Exception.Message)" }
             }
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'self-apply' -To 'mumu-menu.ps1' -Detail 'applied pending .new file from previous update (atomic swap)' }
-            Write-Host '  Applied pending update from .new file' -ForegroundColor Green
+            Write-Host (T '  Applied pending update from .new file') -ForegroundColor Green
         } else {
             # Apply failed: revert .version to the active script's version so
             # the two sources agree until the .new can be applied.
@@ -6359,7 +6363,7 @@ try {
         }
         if ($upApplied) {
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'updater-refresh' -To 'bootstrap-update.ps1' -Detail 'applied pending .new file from previous update (atomic swap)' }
-            Write-Host '  Applied pending updater update from .new file' -ForegroundColor Green
+            Write-Host (T '  Applied pending updater update from .new file') -ForegroundColor Green
         }
     }
 } catch {
@@ -6396,7 +6400,7 @@ if ($Update) {
             & $bs
             exit $LASTEXITCODE
         }
-        Write-Host 'Update check skipped: api.github.com is unreachable.' -ForegroundColor DarkGray
+        Write-Host (T 'Update check skipped: api.github.com is unreachable.') -ForegroundColor DarkGray
         exit 1
     }
     Update-FromGitHub
@@ -6414,7 +6418,7 @@ if (-not $Action) {
     try { $stdinRedirected = [Console]::IsInputRedirected } catch { $stdinRedirected = $true }
     if (-not $stdinRedirected) {
         Write-Host ''
-        Write-Host 'Press any key to run the startup update check and Version info (or skip) ...' -ForegroundColor DarkGray
+        Write-Host (T 'Press any key to run the startup update check and Version info (or skip) ...') -ForegroundColor DarkGray
     }
     $script:RunStartupChecks = $false
     if (-not $stdinRedirected) {
@@ -6424,7 +6428,7 @@ if (-not $Action) {
             if ($script:GitHubApiQuick) {
             try { Update-FromGitHub -Passive } catch { Write-Debug "Startup update check failed: $($_.Exception.Message)" }
         } else {
-            Write-Host 'Update check skipped: api.github.com is unreachable.' -ForegroundColor DarkGray
+            Write-Host (T 'Update check skipped: api.github.com is unreachable.') -ForegroundColor DarkGray
         }
     }
 }
