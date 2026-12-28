@@ -1416,6 +1416,395 @@ $script:MenuRuPairs = @(
     @('Script already signed Valid with this certificate — no re-sign needed.', 'Скрипт уже подписан этим сертификатом (Valid) — повторная подпись не нужна.')
     @('Select base tag (number)', 'Выберите базовый тег (номер)')
     @('Select previous tag for release notes:', 'Выберите предыдущий тег для примечаний к релизу:')
+    @('      [Enter] Disable root', '      [Enter] Отключить root')
+    @('      [Enter] Enable root', '      [Enter] Включить root')
+    @('      [Q]     Cancel', '      [Q]     Отмена')
+    @('      [R]     Refresh status', '      [R]     Обновить статус')
+    @('      → Stop the instance first, then retry.', '      → Сначала остановите экземпляр, затем повторите.')
+    @('    Applying...', '    Применение...')
+    @('    Current instances:', '    Текущие экземпляры:')
+    @('    GitHub Token Manager (DPAPI)', '    Менеджер токенов GitHub (DPAPI)')
+    @('    Next: [2] launch it, or [R] delete if unwanted.', '    Далее: [2] запустить или [R] удалить, если не нужен.')
+    @('    Waiting for settle...', '    Ожидание стабилизации...')
+    @('    Your choice', '    Ваш выбор')
+    @('    [1] 30    [2] 60    [3] 90    [4] 120   [5] 144   [6] 240', '    [1] 30    [2] 60    [3] 90    [4] 120   [5] 144   [6] 240')
+    @('    [7] 12    [8] 20    [9] 15    [C] Custom value', '    [7] 12    [8] 20    [9] 15    [C] Своё значение')
+    @('    [U] Uncapped (999)    [0] Cancel', '    [U] Без ограничения (999)    [0] Отмена')
+    @('    ● Creating instance...', '    ● Создаю инстанс...')
+    @('    ● Root: ', '    ● Root: ')
+    @('    ⚠ Could not read root_permission (emulator running?)', '    ⚠ Не удалось прочитать root_permission (эмулятор запущен?)')
+    @('    ⚠ Player reverted the change', '    ⚠ Плеер отменил изменение')
+    @('    ✗ No new instance appeared - check the output above.', '    ✗ Новый экземпляр не появился - проверьте вывод выше.')
+    @('  (Tip: drag and drop a file into this window)', '  (Подсказка: перетащите файл в это окно)')
+    @('  (missing tool in the Android image, not a network failure)', '  (отсутствует инструмент в образе Android, а не сбой сети)')
+    @('  .gitignore: Token NOT excluded', '  .gitignore: токен НЕ исключён')
+    @('  .gitignore: Token excluded', '  .gitignore: токен исключён')
+    @('  API key may be invalid or expired.', '  Ключ API может быть недействителен или истёк.')
+    @('  Android ID cleared.', '  Android ID очищен.')
+    @('  Android ID set to: {0}', '  Android ID установлен: {0}')
+    @('  Android ID: {0}', '  Android ID: {0}')
+    @('  Another update is already breaking a stale lock.', '  Другое обновление уже снимает устаревшую блокировку.')
+    @('  Another update is already running:', '  Другое обновление уже выполняется:')
+    @('  Another update started while the stale lock was being broken.', '  Пока снималась устаревшая блокировка, запустилось другое обновление.')
+    @('  Available', '  Доступно')
+    @('  BOM on .ps1 files is intentional (PowerShell 5.1 ANSI fallback) - do not strip.', '  BOM в файлах .ps1 намеренный (резерв ANSI PowerShell 5.1) - не удаляйте.')
+    @('  BOM: None', '  BOM: нет')
+    @('  BOM: UTF-16 BE BOM', '  BOM: UTF-16 BE BOM')
+    @('  BOM: UTF-16 LE BOM', '  BOM: UTF-16 LE BOM')
+    @('  BOM: UTF-8 BOM', '  BOM: UTF-8 BOM')
+    @('  Brand: {0}', '  Бренд: {0}')
+    @('  Cancelled - nothing written.', '  Отменено - ничего не записано.')
+    @('  Cannot test ADB connection on stopped instance.', '  Невозможно проверить ADB-соединение на остановленном экземпляре.')
+    @('  Checking GitHub API rate limit...', '  Проверка лимита GitHub API...')
+    @('  Code:  {0}', '  Код:  {0}')
+    @('  Content: {0}', '  Содержимое: {0}')
+    @('  Could not check emulator', '  Не удалось проверить эмулятор')
+    @('  Could not open the window: {0}', '  Не удалось открыть окно: {0}')
+    @('  Current: not set', '  Текущий: не задан')
+    @('  Done. Re-run option 1 to confirm every .ps1 now reports the BOM as required.', '  Готово. Повторно запустите пункт 1, чтобы убедиться, что все .ps1 сообщают о BOM как требуется.')
+    @('  Emulator is not running! Start it first with [2].', '  Эмулятор не запущен! Сначала запустите его через [2].')
+    @('  Encoding verified: Cyrillic OK', '  Кодировка проверена: кириллица OK')
+    @('  Encoding: MOJIBAKE DETECTED', '  Кодировка: обнаружена каша (mojibake)')
+    @('  Encoding: No Cyrillic in body', '  Кодировка: кириллицы в теле нет')
+    @('  Encoding: OK (valid Cyrillic detected)', '  Кодировка: OK (обнаружена корректная кириллица)')
+    @('  Enter VT API key', '  Введите ключ API VirusTotal')
+    @('  Enter custom FPS (1-999)', '  Введите своё значение FPS (1-999)')
+    @('  Enter key to test', '  Введите ключ для проверки')
+    @('  Enter the file path to upload:', '  Введите путь к файлу для загрузки:')
+    @('  Extracting contents list...', '  Извлечение списка содержимого...')
+    @('  Failed to save update channel.', '  Не удалось сохранить канал обновлений.')
+    @('  Failed to set phone_imei via setting: {0}', '  Не удалось задать phone_imei через setting: {0}')
+    @('  Failed to set {0} via simulation: {1}', '  Не удалось задать {0} через симуляцию: {1}')
+    @('  Fetching installed apps...', '  Получение установленных приложений...')
+    @('  File path', '  Путь к файлу')
+    @('  Fix: menu [7] Show settings / [FPS] / [RT] / [DM], or', '  Исправление: меню [7] Показать настройки / [FPS] / [RT] / [DM], или')
+    @('  Generated: {0}', '  Сгенерировано: {0}')
+    @('  Get free key at: https://www.virustotal.com/gui/my-apikey', '  Получить бесплатный ключ: https://www.virustotal.com/gui/my-apikey')
+    @('  Git tracking: Not tracked', '  Git-отслеживание: не отслеживается')
+    @('  Git tracking: TOKEN TRACKED (BAD!)', '  Git-отслеживание: ТОКЕН ОТСЛЕЖИВАЕТСЯ (ПЛОХО!)')
+    @('  Hardcoded token: FOUND (BAD!)', '  Зашитый токен: НАЙДЕН (ПЛОХО!)')
+    @('  Hardcoded token: None', '  Зашитый токен: нет')
+    @('  Hidden: NO (should be hidden)', '  Скрыт: НЕТ (должен быть скрыт)')
+    @('  Hidden: YES', '  Скрыт: ДА')
+    @('  Hyper-V: Disabled', '  Hyper-V: отключён')
+    @('  Hyper-V: Enabled', '  Hyper-V: включён')
+    @('  IMEI -> {0}  (setting)', '  IMEI -> {0}  (setting)')
+    @('  IMEI:       {0}', '  IMEI:       {0}')
+    @('  Installer, sign in again. See menu [PC].', '  Установщик, войдите снова. См. меню [PC].')
+    @('  Invalid format. Must be 16 hex characters.', '  Неверный формат. Должно быть 16 hex-символов.')
+    @('  Invalid format. Must be 17 hex characters with colons (e.g. 02:1A:2B:3C:4D:5E).', '  Неверный формат. Должно быть 17 hex-символов с двоеточиями (напр. 02:1A:2B:3C:4D:5E).')
+    @('  Invalid key or API error.', '  Неверный ключ или ошибка API.')
+    @('  Invalid value.', '  Неверное значение.')
+    @('  Loaded: NO (public repo OK, private needs token)', '  Загружено: НЕТ (публичный репозиторий OK, приватному нужен токен)')
+    @('  Loaded: YES', '  Загружено: ДА')
+    @('  MAC cleared.', '  MAC очищен.')
+    @('  MAC set to: {0}', '  MAC установлен: {0}')
+    @('  MAC:        {0}', '  MAC:        {0}')
+    @('  Model: {0}', '  Модель: {0}')
+    @('  N/A: mirror and API are unreachable - freshness unknown', '  Н/Д: зеркало и API недоступны - свежесть неизвестна')
+    @('  N/A: no curl/wget/busybox in guest - HTTP test skipped', '  Н/Д: в госте нет curl/wget/busybox - HTTP-тест пропущен')
+    @('  N/A: no nslookup/getent in guest - DNS test skipped', '  Н/Д: в госте нет nslookup/getent - DNS-тест пропущен')
+    @('  N/A: ping not available in guest - ping test skipped', '  Н/Д: в госте нет ping - ping-тест пропущен')
+    @('  NOT FOUND', '  НЕ НАЙДЕНО')
+    @('  NOT FOUND (backup archiving will use Compress-Archive)', '  НЕ НАЙДЕНО (архивация резервных копий будет использовать Compress-Archive)')
+    @('  NOT FOUND (backup/restore will use Copy-Item)', '  НЕ НАЙДЕНО (резервное копирование/восстановление будет использовать Copy-Item)')
+    @('  NOT FOUND (optional for ADB-based features)', '  НЕ НАЙДЕНО (необязательно для функций на базе ADB)')
+    @('  NOT FOUND (optional)', '  НЕ НАЙДЕНО (необязательно)')
+    @('  NOT FOUND (public repo - OK)', '  НЕ НАЙДЕНО (публичный репозиторий - OK)')
+    @('  NOT FOUND (updates will not work)', '  НЕ НАЙДЕНО (обновления работать не будут)')
+    @('  NOTE: .ps1 files are skipped - they need their BOM (PowerShell 5.1', '  ПРИМЕЧАНИЕ: файлы .ps1 пропускаются - им нужен BOM (PowerShell 5.1')
+    @('  No API key configured.', '  Ключ API не настроен.')
+    @('  No key to delete.', '  Нет ключа для удаления.')
+    @('  No key.', '  Нет ключа.')
+    @('  No readable fields - the manager returned nothing.', '  Нет читаемых полей - менеджер ничего не вернул.')
+    @('  No repairable .ps1 files found (all have a BOM, UTF-16, or pure ASCII).', '  Не найдено .ps1 файлов для исправления (все имеют BOM, UTF-16 или чистый ASCII).')
+    @('  No script files found.', '  Файлы скриптов не найдены.')
+    @('  Pick a menu option to continue, or 0/q to exit.', '  Выберите пункт меню для продолжения или 0/q для выхода.')
+    @('  Ping: FAILED (0 received)', '  Ping: СБОЙ (получено 0)')
+    @('  Ping: N/A (ping not available in guest)', '  Ping: Н/Д (ping недоступен в госте)')
+    @('  Presets:', '  Предустановки:')
+    @('  Rate limit exceeded. Wait and try again.', '  Превышен лимит запросов. Подождите и повторите.')
+    @('  Re-encode anyway? (y/N)', '  Перекодировать всё равно? (y/N)')
+    @('  Re-save via menu option [K] to encrypt it with DPAPI.', '  Повторно сохраните через пункт меню [K], чтобы зашифровать через DPAPI.')
+    @('  Removed a stale update lock (leftover of a crashed updater).', '  Удалена устаревшая блокировка обновления (остаток упавшего обновлятора).')
+    @('  Running: NO', '  Запущен: НЕТ')
+    @('  Running: YES', '  Запущен: ДА')
+    @('  STATUS: ALL DEPENDENCIES OK', '  СТАТУС: ВСЕ ЗАВИСИМОСТИ OK')
+    @('  STATUS: ISSUES FOUND', '  СТАТУС: НАЙДЕНЫ ПРОБЛЕМЫ')
+    @('  STATUS: SECURE', '  СТАТУС: БЕЗОПАСНО')
+    @('  STATUS: SOME DEPENDENCIES MISSING', '  СТАТУС: НЕКОТОРЫЕ ЗАВИСИМОСТИ ОТСУТСТВУЮТ')
+    @('  Safety backup complete.', '  Резервная копия безопасности создана.')
+    @('  Saved ENCRYPTED via DPAPI (.vt-apikey.dpapi)', '  Сохранено ЗАШИФРОВАННО через DPAPI (.vt-apikey.dpapi)')
+    @('  Saved token disabled for this session - re-save via menu [K].', '  Сохранённый токен отключён для этой сессии - сохраните снова через меню [K].')
+    @('  Scanning files...', '  Сканирование файлов...')
+    @('  Scans a folder for .ps1 files WITHOUT a BOM that contain non-ASCII', '  Сканирует папку на .ps1 файлы БЕЗ BOM, содержащие не-ASCII')
+    @('  Scopes: none (limited access)', '  Области: нет (ограниченный доступ)')
+    @('  Select FPS', '  Выберите FPS')
+    @('  Select [2] to save your key, or [4] to open VT in browser.', '  Выберите [2] для сохранения ключа или [4] для открытия VT в браузере.')
+    @('  Select [VK] to save your key, or [VT][4] to open VT in browser.', '  Выберите [VK] для сохранения ключа или [VT][4] для открытия VT в браузере.')
+    @('  Setting IMEI: {0}', '  Установка IMEI: {0}')
+    @('  Settings are identical.', '  Настройки идентичны.')
+    @('  Shell: OK', '  Shell: OK')
+    @('  Starting instance...', '  Запуск экземпляра...')
+    @('  Stopping instance...', '  Остановка экземпляра...')
+    @('  Storage: N/A (df not supported via MuMuManager ADB)', '  Хранилище: Н/Д (df не поддерживается через MuMuManager ADB)')
+    @('  Storage: unable to parse df output', '  Хранилище: не удалось разобрать вывод df')
+    @('  Store: ENCRYPTED (.github-token.dpapi, DPAPI CurrentUser)', '  Хранилище: ЗАШИФРОВАНО (.github-token.dpapi, DPAPI CurrentUser)')
+    @('  Store: PLAINTEXT (legacy .github-token)', '  Хранилище: ОТКРЫТЫЙ ТЕКСТ (устаревший .github-token)')
+    @('  Timed out. Some instances may still be booting.', '  Время ожидания истекло. Некоторые экземпляры могут ещё загружаться.')
+    @('  Token migrated to encrypted storage (.github-token.dpapi); plaintext file wiped and removed.', '  Токен перенесён в зашифрованное хранилище (.github-token.dpapi); открытый файл стёрт и удалён.')
+    @('  Token rejected — retrying without auth...', '  Токен отклонён — повторная попытка без авторизации...')
+    @('  Token will be lost when menu exits (not saved to disk).', '  Токен будет потерян при выходе из меню (не сохранён на диск).')
+    @('  Token:   exists but cannot read', '  Токен:   существует, но не читается')
+    @('  Try the MuMu settings UI instead.', '  Попробуйте интерфейс настроек MuMu.')
+    @('  Uploading to VirusTotal...', '  Загрузка в VirusTotal...')
+    @('  VT API key deleted.', '  Ключ API VirusTotal удалён.')
+    @('  VT key migrated to encrypted storage (.vt-apikey.dpapi)', '  Ключ VT перенесён в зашифрованное хранилище (.vt-apikey.dpapi)')
+    @('  VT: Disabled', '  VT: отключён')
+    @('  VT: Enabled', '  VT: включён')
+    @('  Valid: NO (token expired or invalid)', '  Действителен: НЕТ (токен истёк или недействителен)')
+    @('  Valid: UNKNOWN (token could not be loaded/decrypted)', '  Действителен: НЕИЗВЕСТНО (токен не удалось загрузить/расшифровать)')
+    @('  Verified: Android ID = {0}', '  Проверено: Android ID = {0}')
+    @('  Verified: Android ID is now {0}', '  Проверено: Android ID теперь {0}')
+    @('  Verified: MAC = {0}', '  Проверено: MAC = {0}')
+    @('  Verified: MAC is now {0}', '  Проверено: MAC теперь {0}')
+    @('  Verified: key decrypted successfully', '  Проверено: ключ успешно расшифрован')
+    @('  Wait for analysis results? (y/N)', '  Ждать результатов анализа? (y/N)')
+    @('  Waiting for analysis...', '  Ожидание анализа...')
+    @('  Warning: No Cyrillic detected in updated body', '  Предупреждение: кириллица не обнаружена в обновлённом теле')
+    @('  Warning: expected {0}, got {1}', '  Предупреждение: ожидалось {0}, получено {1}')
+    @('  Warning: key verification failed', '  Предупреждение: проверка ключа не удалась')
+    @('  Will reset to default.', '  Будет сброшено по умолчанию.')
+    @('  [ C] Custom brand / model', '  [ C] Свой бренд / модель')
+    @('  [1] Add token', '  [1] Добавить токен')
+    @('  [1] Auto (recommended)', '  [1] Авто (рекомендуется)')
+    @('  [1] IMEI', '  [1] IMEI')
+    @('  [1] Random (16 hex chars)', '  [1] Случайный (16 hex-символов)')
+    @('  [1] Random (locally administered unicast)', '  [1] Случайный (локально администрируемый unicast)')
+    @('  [1] Save new key', '  [1] Сохранить новый ключ')
+    @('  [1] Scan files', '  [1] Сканировать файлы')
+    @('  [1] Scan files for encoding issues', '  [1] Сканировать файлы на проблемы кодировки')
+    @('  [2] Android 12', '  [2] Android 12')
+    @('  [2] Android ID', '  [2] Android ID')
+    @('  [2] Custom value', '  [2] Своё значение')
+    @('  [2] Custom value (17 hex chars with colons, e.g. 02:1A:2B:3C:4D:5E)', '  [2] Своё значение (17 hex-символов с двоеточиями, напр. 02:1A:2B:3C:4D:5E)')
+    @('  [2] Delete key', '  [2] Удалить ключ')
+    @('  [2] Fix file encoding (convert to UTF-8)', '  [2] Исправить кодировку файла (конвертировать в UTF-8)')
+    @('  [2] Save API key', '  [2] Сохранить ключ API')
+    @('  [3] Android 15', '  [3] Android 15')
+    @('  [3] Clear (reset to default)', '  [3] Очистить (сброс по умолчанию)')
+    @('  [3] Clear (reset to default/factory)', '  [3] Очистить (сброс по умолчанию/заводским)')
+    @('  [3] Delete API key', '  [3] Удалить ключ API')
+    @('  [3] Fix mojibake (garbled Cyrillic/Unicode)', '  [3] Исправить кашу (искажённая кириллица/Unicode)')
+    @('  [3] MAC address', '  [3] MAC-адрес')
+    @('  [3] Test key', '  [3] Проверить ключ')
+    @('  [4] All of the above', '  [4] Всё вышеперечисленное')
+    @('  [4] Open VT in browser', '  [4] Открыть VT в браузере')
+    @('  [4] Show file encoding info', '  [4] Показать информацию о кодировке файла')
+    @('  [5] Add missing BOM to .ps1 files (PowerShell 5.1 repair)', '  [5] Добавить отсутствующий BOM в файлы .ps1 (исправление PowerShell 5.1)')
+    @('  [R] Restart emulator now', '  [R] Перезапустить эмулятор сейчас')
+    @('  [R] Restart instance now, [S] Skip', '  [R] Перезапустить экземпляр сейчас, [S] Пропустить')
+    @('  [S] Skip restart (apply later via [R] or MuMu GUI)', '  [S] Пропустить перезапуск (применить позже через [R] или GUI MuMu)')
+    @('  characters - those garble under PowerShell 5.1 (ANSI fallback).', '  символы - они искажаются под PowerShell 5.1 (резерв ANSI).')
+    @('  d = full drift check, Enter = back', '  d = полная проверка дрейфа, Enter = назад')
+    @('  reads BOM-less scripts in the system ANSI codepage and garbles non-ASCII).', '  читает скрипты без BOM в системной ANSI-кодировке и искажает не-ASCII).')
+    @('  restart fully, reinstall the Google suite with the Google', '  перезапустите полностью, переустановите набор Google с Google')
+    @('  uploading...', '  загрузка...')
+    @('  {0} -> {1}  (simulation)', '  {0} -> {1}  (симуляция)')
+    @('  › ', '  › ')
+    @('  ● ', '  ● ')
+    @('  ✗ ', '  ✗ ')
+    @(' FAILED', ' СБОЙ')
+    @(' done (analyzing...)', ' готово (анализ...)')
+    @(' done!', ' готово!')
+    @(' ○', ' ○')
+    @(' ✓', ' ✓')
+    @('=== Emulator Connection Test ===', '=== Тест соединения эмулятора ===')
+    @('=== Fix Release Encoding ===', '=== Исправление кодировки релиза ===')
+    @('=== Fix Unicode / Encoding ===', '=== Исправление Unicode / кодировки ===')
+    @('=== Network Speed Test ===', '=== Тест скорости сети ===')
+    @('=== Network Test ===', '=== Тест сети ===')
+    @('=== Script Dependencies Test ===', '=== Тест зависимостей скрипта ===')
+    @('=== Security Audit ===', '=== Аудит безопасности ===')
+    @('=== Summary ===', '=== Сводка ===')
+    @('=== VirusTotal ===', '=== VirusTotal ===')
+    @('=== VirusTotal API Key ===', '=== Ключ API VirusTotal ===')
+    @('=== VirusTotal Upload File ===', '=== Загрузка файла в VirusTotal ===')
+    @('Added certificate to Trusted Root (CurrentUser)', 'Сертификат добавлен в доверенные корневые (CurrentUser)')
+    @('Added certificate to Trusted Root (Local Machine)', 'Сертификат добавлен в доверенные корневые (Local Machine)')
+    @('All data in the target folder will be OVERWRITTEN.', 'Все данные в целевой папке будут ПЕРЕЗАПИСАНЫ.')
+    @('All instances launched. Polling boot status...', 'Все экземпляры запущены. Опрос статуса загрузки...')
+    @('All instances shut down!', 'Все экземпляры остановлены!')
+    @('App uninstalled!', 'Приложение удалено!')
+    @('Arranging every emulator window (MuMu layout)...', 'Расстановка всех окон эмулятора (раскладка MuMu)...')
+    @('Available backups:', 'Доступные резервные копии:')
+    @('Brand (e.g. Samsung)', 'Бренд (напр. Samsung)')
+    @('Cancelled - no file given.', 'Отменено - файл не указан.')
+    @('Cannot get ADB port', 'Не удалось получить ADB-порт')
+    @('Certificate Name cannot be empty.', 'Имя сертификата не может быть пустым.')
+    @('Closing the emulator...', 'Закрытие эмулятора...')
+    @('Compare instance settings (READ-ONLY)', 'Сравнение настроек экземпляра (ТОЛЬКО ЧТЕНИЕ)')
+    @('Create compressed archive? (y/N)', 'Создать сжатый архив? (y/N)')
+    @('Create safety backup of current data first? (Y/n)', 'Создать резервную копию текущих данных сначала? (Y/n)')
+    @('DISABLED', 'ОТКЛЮЧЕНО')
+    @('Delete uncompressed folder to free space? (Y/n)', 'Удалить несжатую папку для освобождения места? (Y/n)')
+    @('Deleting the device...', 'Удаление устройства...')
+    @('Done!', 'Готово!')
+    @('Duration in seconds (max 180, Enter=30)', 'Длительность в секундах (макс. 180, Enter=30)')
+    @('ENABLED', 'ВКЛЮЧЕНО')
+    @('Emulator is not running!', 'Эмулятор не запущен!')
+    @('Enter ADB command', 'Введите команду ADB')
+    @('Enter APK file path', 'Введите путь к APK-файлу')
+    @('Enter APKM/APKS/XAPK file path', 'Введите путь к APKM/APKS/XAPK-файлу')
+    @('Enter Android ID (16 hex chars)', 'Введите Android ID (16 hex-символов)')
+    @('Enter MAC address (17 hex chars with colons)', 'Введите MAC-адрес (17 hex-символов с двоеточиями)')
+    @('Enter a number from 2 to 6, or a for the built-in auto-arrange.', 'Введите число от 2 до 6 или a для встроенной авто-расстановки.')
+    @('Enter export directory (or press Enter for current)', 'Введите папку экспорта (или Enter для текущей)')
+    @('Enter file path', 'Введите путь к файлу')
+    @('Enter file path (or folder)', 'Введите путь к файлу (или папке)')
+    @('Enter folder (Enter = install dir)', 'Введите папку (Enter = папка установки)')
+    @('Enter folder path manually', 'Введите путь к папке вручную')
+    @('Enter new release notes (empty line to finish):', 'Введите новые примечания к релизу (пустая строка для завершения):')
+    @('Enter new token (input hidden):', 'Введите новый токен (ввод скрыт):')
+    @('Enter package name', 'Введите имя пакета')
+    @('Enter target folder path', 'Введите путь к целевой папке')
+    @('Export completed!', 'Экспорт завершён!')
+    @('Export expects a DIRECTORY, not a file.', 'Экспорт ожидает ПАПКУ, а не файл.')
+    @('Failed to save screenshot', 'Не удалось сохранить скриншот')
+    @('Fix mojibake (garbled Cyrillic/Unicode)...', 'Исправление каши (искажённая кириллица/Unicode)...')
+    @('For zipped folder backups use option [BA] instead.', 'Для резервных копий папок в ZIP используйте пункт [BA].')
+    @('GitHub token is required.', 'Требуется токен GitHub.')
+    @('Install APK to all:', 'Установить APK на все:')
+    @('Install APK:', 'Установить APK:')
+    @('Install APKM:', 'Установить APKM:')
+    @('Instance did not stop. Restore cancelled.', 'Экземпляр не остановился. Восстановление отменено.')
+    @('Instance is not running.', 'Экземпляр не запущен.')
+    @('Instance shut down.', 'Экземпляр остановлен.')
+    @('Instance started.', 'Экземпляр запущен.')
+    @('Its vms folder is already gone - the stale entry is removed and the device rebuilt.', 'Его папка vms уже удалена - устаревшая запись удалена, устройство пересобрано.')
+    @('Layout windows:', 'Окна раскладки:')
+    @('Local file path', 'Локальный путь к файлу')
+    @('Local save directory (Enter=current)', 'Локальная папка сохранения (Enter=текущая)')
+    @('Model code (e.g. SM-A546E)', 'Код модели (напр. SM-A546E)')
+    @('Model name (e.g. Galaxy A54)', 'Название модели (напр. Galaxy A54)')
+    @('MuMu network + updater watcher (READ-ONLY)', 'Сетевой и обновляющий наблюдатель MuMu (ТОЛЬКО ЧТЕНИЕ)')
+    @('MuMuManager.exe not found - pick a valid install with [IN].', 'MuMuManager.exe не найден - выберите корректную установку через [IN].')
+    @('Multiple data folders found:', 'Найдено несколько папок данных:')
+    @('Native export creates a single .mumudata archive inside the directory.', 'Нативный экспорт создаёт один архив .mumudata внутри папки.')
+    @('Next: [2] Launch it and check that Android boots.', 'Далее: [2] Запустите его и проверьте, что Android загружается.')
+    @('No .apk files found inside the bundle.', 'Внутри пакета не найдено .apk файлов.')
+    @('No admin rights for Local Machine store, using CurrentUser...', 'Нет прав администратора для хранилища Local Machine, используется CurrentUser...')
+    @('No backup folders found.', 'Папки резервных копий не найдены.')
+    @('No backups found.', 'Резервные копии не найдены.')
+    @('No emulator window could be measured - use [W] Show all windows and try again.', 'Не удалось измерить окно эмулятора - используйте [W] Показать все окна и повторите.')
+    @('No instances found.', 'Экземпляры не найдены.')
+    @('No new instance appeared - the device was not recreated.', 'Новый экземпляр не появился - устройство не было пересоздано.')
+    @('No notes entered. Cancelled.', 'Примечания не введены. Отменено.')
+    @('No token configured.', 'Токен не настроен.')
+    @('Note: a valid token is NOT invalidated by a failed check. Try again later.', 'Примечание: действительный токен НЕ аннулируется неудачной проверкой. Повторите позже.')
+    @('Nothing to close.', 'Нечего закрывать.')
+    @('Nothing was deleted - the device is exactly as it was.', 'Ничего не удалено - устройство точно такое же, как было.')
+    @('Options:', 'Опции:')
+    @('Path not found.', 'Путь не найден.')
+    @('Path to list (Enter=/sdcard/)', 'Путь для вывода (Enter=/sdcard/)')
+    @('Press Enter to use this folder, or type a different path', 'Нажмите Enter для использования этой папки или введите другой путь')
+    @('Pushing {0} ({1}) to {2}...', 'Отправка {0} ({1}) в {2}...')
+    @('Release updated successfully!', 'Релиз успешно обновлён!')
+    @('Releases:', 'Релизы:')
+    @('Remote file path (e.g. /sdcard/Download/file.txt)', 'Удалённый путь к файлу (напр. /sdcard/Download/file.txt)')
+    @('Remote path on emulator (e.g. /sdcard/Download/)', 'Удалённый путь на эмуляторе (напр. /sdcard/Download/)')
+    @('Removing the device folders instead...', 'Удаление папок устройства вместо этого...')
+    @('Renamed to ''{0}''!', 'Переименовано в ''{0}''!')
+    @('Renaming to ''{0}''...', 'Переименование в ''{0}''...')
+    @('Repair device:', 'Ремонт устройства:')
+    @('Restart now?', 'Перезапустить сейчас?')
+    @('Restart now? (y/N)', 'Перезапустить сейчас? (y/N)')
+    @('Restore cancelled.', 'Восстановление отменено.')
+    @('Restore on the MuMu error screen does not fix this (checked), so the device data is deleted.', 'Восстановление на экране ошибки MuMu это не чинит (проверено), поэтому данные устройства удаляются.')
+    @('Save to directory (Enter=current)', 'Сохранить в папку (Enter=текущая)')
+    @('Saved ENCRYPTED via DPAPI (.github-token.dpapi)', 'Сохранено ЗАШИФРОВАННО через DPAPI (.github-token.dpapi)')
+    @('Scanning files...', 'Сканирование файлов...')
+    @('Script signed successfully!', 'Скрипт успешно подписан!')
+    @('Select (1/2/3)', 'Выберите (1/2/3)')
+    @('Select (1/2/3/4)', 'Выберите (1/2/3/4)')
+    @('Select device', 'Выберите устройство')
+    @('Select folder (number)', 'Выберите папку (номер)')
+    @('Select option (1/2/3/4/5)', 'Выберите опцию (1/2/3/4/5)')
+    @('Select release to fix (number, or Enter to cancel)', 'Выберите релиз для исправления (номер или Enter для отмены)')
+    @('Select target folder (number)', 'Выберите целевую папку (номер)')
+    @('Shutdown instance before backup? (Y/n)', 'Остановить экземпляр перед резервным копированием? (Y/n)')
+    @('Shutdown instance before restore? (Y/n)', 'Остановить экземпляр перед восстановлением? (Y/n)')
+    @('Some instances are still running - close them from the player window and re-run.', 'Некоторые экземпляры всё ещё запущены - закройте их из окна плеера и повторите.')
+    @('Speed test complete.', 'Тест скорости завершён.')
+    @('Start instance now? (y/N)', 'Запустить экземпляр сейчас? (y/N)')
+    @('Starting instance...', 'Запуск экземпляра...')
+    @('Test complete.', 'Тест завершён.')
+    @('The instance is still running - nothing was deleted.', 'Экземпляр всё ещё запущен - ничего не удалено.')
+    @('Token check failed: GitHub did not respond (network problem). Nothing was saved.', 'Проверка токена не удалась: GitHub не ответил (проблема сети). Ничего не сохранено.')
+    @('Token rejected by GitHub (Bad credentials) - the token is wrong or revoked. Nothing was saved.', 'Токен отклонён GitHub (Bad credentials) - токен неверный или отозван. Ничего не сохранено.')
+    @('Token rejected by GitHub.', 'Токен отклонён GitHub.')
+    @('Token removed! Auto-update works without token for public repos.', 'Токен удалён! Автообновление работает без токена для публичных репозиториев.')
+    @('Token validation failed: unexpected response from GitHub (see above). Nothing was saved.', 'Проверка токена не удалась: неожиданный ответ GitHub (см. выше). Ничего не сохранено.')
+    @('Type YES (any case) to repair', 'Введите YES (в любом регистре) для ремонта')
+    @('Type YES to confirm restore', 'Введите YES для подтверждения восстановления')
+    @('Type YES to confirm uninstall', 'Введите YES для подтверждения удаления')
+    @('Uninstalling app...', 'Удаление приложения...')
+    @('Updating release notes...', 'Обновление примечаний к релизу...')
+    @('Use compressed format? (y/N)', 'Использовать сжатый формат? (y/N)')
+    @('WARNING: instance is running. Restore may be inconsistent or fail.', 'ВНИМАНИЕ: экземпляр запущен. Восстановление может быть некорректным или не удастся.')
+    @('Waiting for main services...', 'Ожидание основных служб...')
+    @('Will be deleted', 'Будет удалено')
+    @('Windows arranged.', 'Окна расставлены.')
+    @('[1] Instance status', '[1] Статус экземпляра')
+    @('[1] MuMuManager.exe', '[1] MuMuManager.exe')
+    @('[1] Ping test', '[1] Тест ping')
+    @('[1] Token storage', '[1] Хранилище токена')
+    @('[2] ADB', '[2] ADB')
+    @('[2] ADB shell', '[2] Оболочка ADB')
+    @('[2] DNS resolution', '[2] Разрешение DNS')
+    @('[2] Git protection', '[2] Защита Git')
+    @('[3] Device properties', '[3] Свойства устройства')
+    @('[3] HTTP test', '[3] Тест HTTP')
+    @('[3] Java', '[3] Java')
+    @('[3] Script security', '[3] Безопасность скрипта')
+    @('[4] Emulator security', '[4] Безопасность эмулятора')
+    @('[4] Internet test', '[4] Тест интернета')
+    @('[4] WiFi info', '[4] Информация о WiFi')
+    @('[4] tar.exe', '[4] tar.exe')
+    @('[5] CDN mirror freshness (host-side)', '[5] Свежесть CDN-зеркала (на стороне хоста)')
+    @('[5] Memory', '[5] Память')
+    @('[5] robocopy', '[5] robocopy')
+    @('[6] Storage', '[6] Хранилище')
+    @('[6] curl.exe', '[6] curl.exe')
+    @('[7] GitHub CLI (gh)', '[7] GitHub CLI (gh)')
+    @('[8] GitHub token', '[8] Токен GitHub')
+    @('`r    ✗ Setting failed: {0}', '`r    ✗ Ошибка установки: {0}')
+    @('adb>', 'adb>')
+    @('', '')
+    @('  Analysis complete!', '  Анализ завершён!')
+    @('  Cannot detect encoding - file may not contain Cyrillic', '  Не удалось определить кодировку - файл может не содержать кириллицу')
+    @('  Converted to: UTF-8', '  Конвертировано в: UTF-8')
+    @('  FAILED (JSON metadata returned)', '  СБОЙ (возвращены JSON-метаданные)')
+    @('  File is already valid UTF-8 with Cyrillic', '  Файл уже корректный UTF-8 с кириллицей')
+    @('  Ping: FAILED', '  Ping: СБОЙ')
+    @('  Repairable .ps1 files (BOM-less, contains non-ASCII):', '  Исправляемые .ps1 файлы (без BOM, содержат не-ASCII):')
+    @('  Restored customer_config.json from backup.', '  customer_config.json восстановлен из резервной копии.')
+    @('  [0] (none - write notes manually)', '  [0] (нет - ввести примечания вручную)')
+    @('  [0] Enter file path manually', '  [0] Ввести путь к файлу вручную')
+    @('  [B] Browse for folder...', '  [B] Обзор папки...')
+    @('  [D] Desktop\MuMuManager-CLI-Menu', '  [D] Рабочий стол\MuMuManager-CLI-Menu')
+    @('  [W] Downloads\MuMuManager-CLI-Menu', '  [W] Загрузки\MuMuManager-CLI-Menu')
+    @('  simulation.json not found or IMEI mismatch - values may not persist after reboot', '  simulation.json не найден или несовпадение IMEI - значения могут не сохраниться после перезагрузки')
+    @('Branch (Enter=main)', 'Ветка (Enter=main)')
+    @('Empty input. Nothing stored.', 'Пустой ввод. Ничего не сохранено.')
+    @('Release creation failed!', 'Создание релиза не удалось!')
+    @('Remove it first with [3], then store again.', 'Сначала удалите через [3], затем сохраните снова.')
+    @('Remove it first with [D], then store again.', 'Сначала удалите через [D], затем сохраните снова.')
+    @('Run with -Force to overwrite it.', 'Запустите с -Force для перезаписи.')
+    @('Signature status: Valid', 'Статус подписи: Valid')
+    @('Signing...', 'Подписание...')
+    @('`r                                  ', '`r                                  ')
+    @('`r    ✓ CLI accepted the change              ', '`r    ✓ CLI принял изменение              ')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -2163,7 +2552,7 @@ function Store-ArchilToken {
     $existing = (Load-ArchilTokenStore)[$Type]
     if ($null -ne $existing -and -not $Force) {
         Write-Host "A $($script:ArchilTokenMetadata[$Type].Label) is already stored."
-        Write-Host "Run with -Force to overwrite it."
+        Write-Host (T 'Run with -Force to overwrite it.')
         return
     }
 
@@ -2175,7 +2564,7 @@ function Store-ArchilToken {
     $value = Read-Host "Paste the $label (it will be encrypted immediately)"
 
     if ([string]::IsNullOrWhiteSpace($value)) {
-        Write-Host "Empty input. Nothing stored."
+        Write-Host (T 'Empty input. Nothing stored.')
         return
     }
 
@@ -2366,11 +2755,11 @@ function Show-ArchilTokenMenu {
         & { Show-ArchilTokenMenu }
     #>
     while ($true) {
-        Write-Host ""
+        Write-Host (T '')
         Write-Host (T "======================================") -ForegroundColor Cyan
         Write-Host (T "    Archil Token Manager (DPAPI)") -ForegroundColor Cyan
         Write-Host (T "======================================") -ForegroundColor Cyan
-        Write-Host ""
+        Write-Host (T '')
         $store = Load-ArchilTokenStore
         $plain = $null
         $activeType = ''
@@ -2401,17 +2790,17 @@ function Show-ArchilTokenMenu {
             Write-Host (T "No tokens stored.") -ForegroundColor Yellow
         }
         if ($store.Count -gt 0) {
-            Write-Host ""
+            Write-Host (T '')
             foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
         }
-        Write-Host ""
+        Write-Host (T '')
         Write-Host (T "  [1] Update token") -ForegroundColor Yellow
         Write-Host (T "  [2] Test token") -ForegroundColor Yellow
         Write-Host (T "  [3] Remove token (public repo)") -ForegroundColor Yellow
         Write-Host (T "  [S] Show stored token") -ForegroundColor Yellow
         Write-Host (T "  [E] Use token for this session only (not saved)") -ForegroundColor DarkCyan
         Write-Host (T "  [0] Cancel") -ForegroundColor Yellow
-        Write-Host ""
+        Write-Host (T '')
         $choice = (Read-Host (T "Select option")).Trim().ToLowerInvariant()
         switch ($choice) {
             '1' {
@@ -2536,14 +2925,14 @@ function Store-GitFlicToken {
     $existing = (Load-GitFlicTokenStore)[$Type]
     if ($null -ne $existing -and -not $Force) {
         Write-Host "A $($script:GitFlicTokenMetadata[$Type].Label) is already stored."
-        Write-Host "Remove it first with [D], then store again."
+        Write-Host (T 'Remove it first with [D], then store again.')
         return
     }
     Write-Host "Storing $($script:GitFlicTokenMetadata[$Type].Label)."
     Write-Host "  Hint: $($script:GitFlicTokenMetadata[$Type].Hint)"
     $label = $script:GitFlicTokenMetadata[$Type].Label
     $value = Read-Host "Paste the $label (it will be encrypted immediately)"
-    if ([string]::IsNullOrWhiteSpace($value)) { Write-Host "Empty input. Nothing stored."; return }
+    if ([string]::IsNullOrWhiteSpace($value)) { Write-Host (T 'Empty input. Nothing stored.'); return }
     $cipher = Protect-GitFlicBytes -Data ([System.Text.Encoding]::UTF8.GetBytes($value))
     $store = Load-GitFlicTokenStore
     $store[$Type] = @{ Label = $label; Cipher = $cipher }
@@ -2654,11 +3043,11 @@ function Set-GitFlicEphemeralToken {
 
 function Show-GitFlicTokenMenu {
     while ($true) {
-        Write-Host ""
+        Write-Host (T '')
         Write-Host (T "======================================") -ForegroundColor Cyan
         Write-Host (T "    GitFlic Token Manager (DPAPI)") -ForegroundColor Cyan
         Write-Host (T "======================================") -ForegroundColor Cyan
-        Write-Host ""
+        Write-Host (T '')
         $store = Load-GitFlicTokenStore
         $user = $null
         $plain = $null
@@ -2700,17 +3089,17 @@ function Show-GitFlicTokenMenu {
             Write-Host (T "No tokens stored.") -ForegroundColor Yellow
         }
         if ($store.Count -gt 0) {
-            Write-Host ""
+            Write-Host (T '')
             foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
         }
-        Write-Host ""
+        Write-Host (T '')
         Write-Host (T "  [1] Update token") -ForegroundColor Yellow
         Write-Host (T "  [2] Test token") -ForegroundColor Yellow
         Write-Host (T "  [3] Remove token (public repo)") -ForegroundColor Yellow
         Write-Host (T "  [S] Show stored token") -ForegroundColor Yellow
         Write-Host (T "  [E] Use token for this session only (not saved)") -ForegroundColor DarkCyan
         Write-Host (T "  [0] Cancel") -ForegroundColor Yellow
-        Write-Host ""
+        Write-Host (T '')
         $choice = (Read-Host (T "Select option")).Trim().ToLowerInvariant()
         switch ($choice) {
             '1' {
@@ -2832,14 +3221,14 @@ function Store-GitLabToken {
     $existing = (Load-GitLabTokenStore)[$Type]
     if ($null -ne $existing -and -not $Force) {
         Write-Host "A $($script:GitLabTokenMetadata[$Type].Label) is already stored."
-        Write-Host "Remove it first with [3], then store again."
+        Write-Host (T 'Remove it first with [3], then store again.')
         return
     }
     Write-Host "Storing $($script:GitLabTokenMetadata[$Type].Label)."
     Write-Host "  Hint: $($script:GitLabTokenMetadata[$Type].Hint)"
     $label = $script:GitLabTokenMetadata[$Type].Label
     $value = Read-Host "Paste the $label (it will be encrypted immediately)"
-    if ([string]::IsNullOrWhiteSpace($value)) { Write-Host "Empty input. Nothing stored."; return }
+    if ([string]::IsNullOrWhiteSpace($value)) { Write-Host (T 'Empty input. Nothing stored.'); return }
     $cipher = Protect-GitLabBytes -Data ([System.Text.Encoding]::UTF8.GetBytes($value))
     $store = Load-GitLabTokenStore
     $store[$Type] = @{ Label = $label; Cipher = $cipher }
@@ -2952,11 +3341,11 @@ function Set-GitLabEphemeralToken {
 
 function Show-GitLabTokenMenu {
     while ($true) {
-        Write-Host ""
+        Write-Host (T '')
         Write-Host (T "======================================") -ForegroundColor Cyan
         Write-Host (T "    GitLab Token Manager (DPAPI)") -ForegroundColor Cyan
         Write-Host (T "======================================") -ForegroundColor Cyan
-        Write-Host ""
+        Write-Host (T '')
         $store = Load-GitLabTokenStore
         $user = $null
         $plain = $null
@@ -2981,17 +3370,17 @@ function Show-GitLabTokenMenu {
             Write-Host (T "No tokens stored.") -ForegroundColor Yellow
         }
         if ($store.Count -gt 0) {
-            Write-Host ""
+            Write-Host (T '')
             foreach ($k in $store.Keys | Sort-Object) { Write-Host "  [$($k.ToUpper())] $($store[$k].Label) (encrypted)" }
         }
-        Write-Host ""
+        Write-Host (T '')
         Write-Host (T "  [1] Update token") -ForegroundColor Yellow
         Write-Host (T "  [2] Test token") -ForegroundColor Yellow
         Write-Host (T "  [3] Remove token (public repo)") -ForegroundColor Yellow
         Write-Host (T "  [S] Show stored token") -ForegroundColor Yellow
         Write-Host (T "  [E] Use token for this session only (not saved)") -ForegroundColor DarkCyan
         Write-Host (T "  [0] Cancel") -ForegroundColor Yellow
-        Write-Host ""
+        Write-Host (T '')
         $choice = (Read-Host (T "Select option")).Trim().ToLowerInvariant()
         switch ($choice) {
             '1' { Store-GitLabToken -Type 'api-token' -Force }
@@ -3092,7 +3481,7 @@ function Initialize-TokenStorage {
             }
             Remove-Item -LiteralPath $TokenFile -Force -ErrorAction SilentlyContinue
         }
-        Write-Host '  Token migrated to encrypted storage (.github-token.dpapi); plaintext file wiped and removed.' -ForegroundColor DarkGray
+        Write-Host (T '  Token migrated to encrypted storage (.github-token.dpapi); plaintext file wiped and removed.') -ForegroundColor DarkGray
     } catch {
         Write-Warning "Could not migrate token to encrypted storage: $($_.Exception.Message)"
         Write-Warning 'The plaintext .github-token file was left untouched. Re-save via menu option [K].'
@@ -3367,9 +3756,9 @@ function Invoke-GitHubApiGet {
     # IS the answer, and the session token must stay untouched.
     if (-not $PSBoundParameters.ContainsKey('Token') -and $script:GitHubToken -and
         $resp -match '"message"\s*:\s*"Bad credentials"') {
-        Write-Host '  Token rejected — retrying without auth...' -ForegroundColor Yellow
+        Write-Host (T '  Token rejected — retrying without auth...') -ForegroundColor Yellow
         $script:GitHubToken = ''
-        Write-Host '  Saved token disabled for this session - re-save via menu [K].' -ForegroundColor DarkGray
+        Write-Host (T '  Saved token disabled for this session - re-save via menu [K].') -ForegroundColor DarkGray
         $curlArgs = Get-CurlGitHubArgs -ExtraArgs $ExtraArgs
         $resp = Invoke-CurlUtf8 -CurlArgs $curlArgs -Url $Url
     }
@@ -3511,7 +3900,7 @@ function Invoke-GitHubGet {
     $resp = $r1.Body
     if ($null -ne $resp) {
         if ($GitHubToken -and $resp -match '"message"\s*:\s*"Bad credentials"') {
-            Write-Host '  Token rejected — retrying without auth...' -ForegroundColor Yellow
+            Write-Host (T '  Token rejected — retrying without auth...') -ForegroundColor Yellow
             # One-time session-wide disable: without it EVERY later request
             # repeats the attach-reject-fallback round-trip (v1.22.43 field
             # report: a line of "Token rejected" per fetched file). A plain
@@ -3519,7 +3908,7 @@ function Invoke-GitHubGet {
             # the script scope explicitly. Public repo: anonymous access is
             # always enough; re-save via [K] to restore.
             $script:GitHubToken = ''
-            Write-Host '  Saved token disabled for this session - re-save via menu [K].' -ForegroundColor DarkGray
+            Write-Host (T '  Saved token disabled for this session - re-save via menu [K].') -ForegroundColor DarkGray
             $r2 = _Fetch -UseToken $false -UrlToUse $pinnedUrl -Etag $etag
             if ($r2.NotModified) { return $script:EtagCache[$pinnedUrl] }
             $resp = $r2.Body
@@ -4103,7 +4492,7 @@ if ($script:NoCtrlCHandler) {
 trap {
     Write-Host ''
     Write-Host ("Error (the menu stays open): {0}" -f $_.Exception.Message) -ForegroundColor Red
-    Write-Host '  Pick a menu option to continue, or 0/q to exit.' -ForegroundColor DarkGray
+    Write-Host (T '  Pick a menu option to continue, or 0/q to exit.') -ForegroundColor DarkGray
     continue
 }
 
@@ -4589,7 +4978,7 @@ function New-UpdateLock {
     } catch [System.IO.IOException] {
         if (-not (Test-UpdateLockStale -LockPath $lockPath)) {
             Write-Host ''
-            Write-Host '  Another update is already running:' -ForegroundColor Yellow
+            Write-Host (T '  Another update is already running:') -ForegroundColor Yellow
             Write-Host ("  " + (Get-UpdateLockMessage -LockPath $lockPath)) -ForegroundColor Yellow
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'update-skipped' -Detail '.update-lock held by another process' }
             return $false
@@ -4604,14 +4993,14 @@ function New-UpdateLock {
             $cw.Write("stale-break by PID $PID")
             $cw.Flush(); $cw.Dispose(); $c.Dispose()
         } catch {
-            Write-Host '  Another update is already breaking a stale lock.' -ForegroundColor Yellow
+            Write-Host (T '  Another update is already breaking a stale lock.') -ForegroundColor Yellow
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'update-skipped' -Detail '.update-lock stale-break race lost' }
             return $false
         }
         try {
             Remove-Item -LiteralPath $lockPath -Force
             Remove-Item -LiteralPath $claimPath -Force -ErrorAction SilentlyContinue
-            Write-Host '  Removed a stale update lock (leftover of a crashed updater).' -ForegroundColor DarkGray
+            Write-Host (T '  Removed a stale update lock (leftover of a crashed updater).') -ForegroundColor DarkGray
             $s2 = [System.IO.File]::Open($lockPath, 'CreateNew', 'Write', 'None')
             $w2 = [System.IO.StreamWriter]::new($s2)
             $w2.Write($payload)
@@ -4619,7 +5008,7 @@ function New-UpdateLock {
             return $true
         } catch {
             Remove-Item -LiteralPath $claimPath -Force -ErrorAction SilentlyContinue
-            Write-Host '  Another update started while the stale lock was being broken.' -ForegroundColor Yellow
+            Write-Host (T '  Another update started while the stale lock was being broken.') -ForegroundColor Yellow
             if ($script:JournalFile) { Write-UpdateJournal -EventType 'update-skipped' -Detail '.update-lock lost stale-break race' }
             return $false
         }
@@ -4993,7 +5382,7 @@ function Repair-Installation {
     # Whitelist: repair never writes a file the release itself ships.
     $bad = @($BadFiles | Where-Object { $_ -match '^(mumu-menu\.ps1|SKILL\.md|README\.md|bootstrap-update\.ps1|Watch-MumuConnections\.ps1|Test-MumuTunnelAB\.ps1|Diag-MumuNx\.ps1|mmor-run\.ps1|mumu-token-manager\.ps1|\.version)$' })
     if (-not $Tag -or $bad.Count -eq 0) {
-        Write-Host '  Repair: nothing to repair (no recognized files requested).' -ForegroundColor DarkGray
+        Write-Host (T '  Repair: nothing to repair (no recognized files requested).') -ForegroundColor DarkGray
         return $false
     }
     # Pin the tag to its commit SHA - repairs must read the same immutable
@@ -5075,7 +5464,7 @@ function Repair-Installation {
                     if ($cdnRef) {
                         $cdnPath = $cdnPath -replace '(^|/)\./', '$1'
                         $cdnUrl = "https://cdn.jsdelivr.net/gh/$cdnRepo@$cdnRef/$cdnPath"
-                        Write-Host '    api.github.com failed - retrying via cdn.jsdelivr.net mirror...' -ForegroundColor DarkGray
+                        Write-Host (T '    api.github.com failed - retrying via cdn.jsdelivr.net mirror...') -ForegroundColor DarkGray
                         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
                         $cdnArgs = @('-sS', '--fail', '--retry', '1', '--retry-delay', '1', '--connect-timeout', '10', '--max-time', '30', '-L', '-H', 'Accept: application/vnd.github.v3.raw', '-o', $tmp, $cdnUrl)
                         & curl.exe @cdnArgs
@@ -5103,13 +5492,13 @@ function Repair-Installation {
                     if ($actual -ne $expected[$f]) { throw "hash mismatch (expected $($expected[$f].Substring(0, 16))..., got $($actual.Substring(0, 16))...)" }
                     Write-Host ((T '    hash OK ({0}...)') -f $actual.Substring(0, 16)) -ForegroundColor Green
                 } else {
-                    Write-Host '    hash unverified (expected fingerprint unavailable)' -ForegroundColor Yellow
+                    Write-Host (T '    hash unverified (expected fingerprint unavailable)') -ForegroundColor Yellow
                 }
                 # The running script cannot overwrite itself - stage .new,
                 # applied at the next menu start (same as [U]).
                 if ($f -eq 'mumu-menu.ps1') {
                     Write-AtomicBytes -Path ($dest + '.new') -Bytes $bytes
-                    Write-Host '    saved as mumu-menu.ps1.new (applied on next menu start)' -ForegroundColor Green
+                    Write-Host (T '    saved as mumu-menu.ps1.new (applied on next menu start)') -ForegroundColor Green
                 } else {
                     Write-AtomicBytes -Path $dest -Bytes $bytes
                     Write-Host ((T '    {0} restored') -f $f) -ForegroundColor Green
@@ -5774,7 +6163,7 @@ function Update-FromGitHub {
         } }
         if ($healed -and -not $RetryFailed) { return }
 
-        Write-Host "  Update available!" -ForegroundColor $(if ($Passive) { 'DarkGray' } else { 'Yellow' })
+        Write-Host (T '  Update available!') -ForegroundColor $(if ($Passive) { 'DarkGray' } else { 'Yellow' })
 
         # Show version gap information
         if ($localTag -and $tag) {
@@ -5785,7 +6174,7 @@ function Update-FromGitHub {
                 if ($gap -gt 0) {
                     Write-Host ((T '  Version gap: {0} release(s) behind ({1} -> {2})') -f $gap, $localTag, $tag) -ForegroundColor Yellow
                 } elseif ($gap -lt 0) {
-                    Write-Host "  Local version is newer than remote" -ForegroundColor Yellow
+                    Write-Host (T '  Local version is newer than remote') -ForegroundColor Yellow
                 }
             } catch { Write-Debug "Version comparison failed: $($_.Exception.Message)" }
         }
@@ -6754,7 +7143,7 @@ function Switch-MuMuActiveInstall {
     if (Save-MuMuInstallChoice -ManagerPath $ManagerPath) {
         if (-not $Quiet) { Write-Host ((T '  Choice pinned in {0}') -f (Get-MuMuInstallChoicePath)) -ForegroundColor DarkGray }
     } elseif (-not $Quiet) {
-        Write-Host '  Could not pin the choice (.mumu-install) - it lasts for this session only.' -ForegroundColor Yellow
+        Write-Host (T '  Could not pin the choice (.mumu-install) - it lasts for this session only.') -ForegroundColor Yellow
     }
     Write-UpdateJournal -EventType 'install-switch' -From $previous -To $ManagerPath -Detail $(if ($BuildDate) { "build {0}" -f $BuildDate } else { '' })
     $stateArgs = @{ ManagerPath = $ManagerPath }
@@ -6770,9 +7159,9 @@ function Switch-MuMuActiveInstall {
                 Write-Host ((T '  WARNING: MuMu {0} is older than the required {1} - some commands will fail.') -f $state.version, $MinVersion) -ForegroundColor Yellow
             }
         } else {
-            Write-Host '  This MuMuManager.exe did not answer - switching anyway, but most commands will fail.' -ForegroundColor Yellow
+            Write-Host (T '  This MuMuManager.exe did not answer - switching anyway, but most commands will fail.') -ForegroundColor Yellow
         }
-        Write-Host '  No restart needed: every menu command uses this install from now on.' -ForegroundColor DarkGray
+        Write-Host (T '  No restart needed: every menu command uses this install from now on.') -ForegroundColor DarkGray
     }
     return $state
 }
@@ -7179,11 +7568,11 @@ function Export-UpdateJournal {
             $all = @(Get-Content -LiteralPath $file -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_.Trim() })
             if ($all.Count -eq 0) { return (T 'journal is empty') }
             if (-not $Range) {
-                Write-Host '  Range:' -ForegroundColor White
-                Write-Host '  [1] Last 20 events (default)' -ForegroundColor White
-                Write-Host '  [2] Full journal' -ForegroundColor White
-                Write-Host '  [3] Errors and partial failures only' -ForegroundColor White
-                $Range = Read-Host 'Select'
+                Write-Host (T '  Range:') -ForegroundColor White
+                Write-Host (T '  [1] Last 20 events (default)') -ForegroundColor White
+                Write-Host (T '  [2] Full journal') -ForegroundColor White
+                Write-Host (T '  [3] Errors and partial failures only') -ForegroundColor White
+                $Range = Read-Host (T 'Select')
             }
             $sel = switch ($Range) {
                 '2' { $all }
@@ -7193,11 +7582,11 @@ function Export-UpdateJournal {
             if ($sel.Count -eq 0) { return (T 'nothing to export for this range') }
         }
         if (-not $Format) {
-            Write-Host '  Format:' -ForegroundColor White
-            Write-Host '  [1] Markdown (ready for issues)' -ForegroundColor White
-            Write-Host '  [2] CSV' -ForegroundColor White
-            Write-Host '  [3] JSON' -ForegroundColor White
-            $Format = Read-Host 'Select'
+            Write-Host (T '  Format:') -ForegroundColor White
+            Write-Host (T '  [1] Markdown (ready for issues)') -ForegroundColor White
+            Write-Host (T '  [2] CSV') -ForegroundColor White
+            Write-Host (T '  [3] JSON') -ForegroundColor White
+            $Format = Read-Host (T 'Select')
         }
         $fmtKey = switch -Regex ($Format) {
             '^(1|md|markdown)$' { 'md' }
@@ -8896,7 +9285,7 @@ function Write-ScreenStatus {
     )
     $State = T $State
     $Detail = T $Detail
-    Write-Host '  ● ' -ForegroundColor $Tone -NoNewline
+    Write-Host (T '  ● ') -ForegroundColor $Tone -NoNewline
     Write-Host $State -ForegroundColor $Tone -NoNewline
     if ($Detail) { Write-Host "  $Detail" -ForegroundColor DarkGray -NoNewline }
     Write-Host ''
@@ -8906,7 +9295,7 @@ function Write-ScreenStep {
     # Progress line shared by the action screens: '  › Shutting down...'
     param([string]$Text)
     $Text = T $Text
-    Write-Host '  › ' -ForegroundColor DarkCyan -NoNewline
+    Write-Host (T '  › ') -ForegroundColor DarkCyan -NoNewline
     Write-Host $Text -ForegroundColor Cyan
 }
 
@@ -9264,7 +9653,7 @@ function Get-InstanceIndex {
     $manager = Get-MuMuActiveManagerPath
     if (-not ($manager -and (Test-Path -LiteralPath $manager -PathType Leaf))) {
         Write-Host ''
-        Write-Host 'MuMuManager.exe not found - pick a valid install with [IN] or set $MumuPath.' -ForegroundColor Red
+        Write-Host (T 'MuMuManager.exe not found - pick a valid install with [IN] or set $MumuPath.') -ForegroundColor Red
         Write-Host ''
         return $null
     }
@@ -9281,7 +9670,7 @@ function Get-InstanceIndex {
     }
 
     Write-Host ''
-    Write-Host 'Available instances:' -ForegroundColor Green
+    Write-Host (T 'Available instances:') -ForegroundColor Green
     foreach ($inst in $instances) {
         $state = Get-PlayerStateLabel ([string]$inst.State)
         Write-Host "  [$($inst.Index)] $($inst.Name) - $state" -ForegroundColor White
@@ -9323,7 +9712,7 @@ function Invoke-Mumu {
     # Same guard as Get-InstanceIndex: never let a stale/empty path reach '&'.
     $manager = Get-MuMuActiveManagerPath
     if (-not ($manager -and (Test-Path -LiteralPath $manager -PathType Leaf))) {
-        Write-Host 'MuMuManager.exe not found - pick a valid install with [IN] or set $MumuPath.' -ForegroundColor Red
+        Write-Host (T 'MuMuManager.exe not found - pick a valid install with [IN] or set $MumuPath.') -ForegroundColor Red
         return
     }
     & $MumuPath @MumuArgs
@@ -9516,13 +9905,13 @@ function Start-Emulator {
 
     # 'Name | instance N' once the name is known, plain 'instance N' otherwise.
     $context = if ($instName -like 'Instance *') { (T 'instance {0}') -f $index } else { "$instName | " + ((T 'instance {0}') -f $index) }
-    $null = Write-ScreenFrame -Title 'Launch emulator:' -Context $context
+    $null = Write-ScreenFrame -Title (T 'Launch emulator:') -Context $context
 
     if ($running) {
         Write-ScreenStatus -State 'ALREADY RUNNING ✓' -Tone Green -Detail 'nothing to do'
         Write-Host ''
-        Write-ScreenNote -Text 'The instance is up - no launch needed.' -Tone DarkGray
-        Write-ScreenNote -Text 'Reconnect helpers: [A] adb connect, [F] verify.' -Tone DarkGray
+        Write-ScreenNote -Text (T 'The instance is up - no launch needed.') -Tone DarkGray
+        Write-ScreenNote -Text (T 'Reconnect helpers: [A] adb connect, [F] verify.') -Tone DarkGray
         Write-Host ''
         return
     }
@@ -9537,33 +9926,33 @@ function Start-Emulator {
     $launchOut | ForEach-Object { Write-Host "    $_" }
 
     if (Test-MumuRuntimeFailure -Text $launchText) {
-        Write-ScreenNote -Text 'The VM did not start - MuMu rejected its runtime environment.' -Tone Red
+        Write-ScreenNote -Text (T 'The VM did not start - MuMu rejected its runtime environment.') -Tone Red
         Write-MumuLaunchFailureHint -Text $launchText
         Write-Host ''
         return
     }
 
-    Write-ScreenStep -Text 'Waiting for Android boot (up to 120 s)...'
+    Write-ScreenStep -Text (T 'Waiting for Android boot (up to 120 s)...')
     $ok = Wait-Boot -Index $index
     if (-not $ok) {
-        Write-ScreenNote -Text 'Boot did not complete - check [1] instance info.' -Tone Red
+        Write-ScreenNote -Text (T 'Boot did not complete - check [1] instance info.') -Tone Red
         Write-MumuLaunchFailureHint -Text $launchText
         Write-Host ''
         return
     }
-    Write-ScreenNote -Text 'Instance is running' -Tone Green
+    Write-ScreenNote -Text (T 'Instance is running') -Tone Green
     # A booted Android can still be showing 'System UI isn't responding': the
     # manager's reply carries no guest lines, so the guest log is read once.
     # Only real ANR text produces the hint - silence is the normal outcome.
     $anrHints = @(Get-MumuGuestAnrHint -Text $launchText)
     if ($anrHints.Count -eq 0) { $anrHints = @(Get-MumuGuestAnrFromLogcat -Index $index) }
     if ($anrHints.Count -gt 0) {
-        Write-ScreenNote -Text 'The guest reported an unresponsive app right after boot.' -Tone Red
+        Write-ScreenNote -Text (T 'The guest reported an unresponsive app right after boot.') -Tone Red
         foreach ($line in $anrHints) { Write-ScreenNote -Text $line -Tone Yellow }
     }
     Apply-SavedSim -Index $index
     Write-Host ''
-    Write-ScreenNote -Text 'Next: [6] apps, [7] settings, [S] screenshot, [RT] root.' -Tone DarkGray
+    Write-ScreenNote -Text (T 'Next: [6] apps, [7] settings, [S] screenshot, [RT] root.') -Tone DarkGray
 }
 
 function Stop-Emulator {
@@ -9581,12 +9970,12 @@ function Stop-Emulator {
     } catch { Write-Debug "pre-shutdown info read failed: $($_.Exception.Message)" }
 
     $context = if ($instName -like 'Instance *') { (T 'instance {0}') -f $index } else { "$instName | " + ((T 'instance {0}') -f $index) }
-    $null = Write-ScreenFrame -Title 'Shutdown emulator:' -Context $context
+    $null = Write-ScreenFrame -Title (T 'Shutdown emulator:') -Context $context
 
     if (-not $running) {
         Write-ScreenStatus -State 'ALREADY STOPPED ○' -Tone DarkGray -Detail 'nothing to do'
         Write-Host ''
-        Write-ScreenNote -Text 'The instance is down - no shutdown needed.' -Tone DarkGray
+        Write-ScreenNote -Text (T 'The instance is down - no shutdown needed.') -Tone DarkGray
         Write-Host ''
         return
     }
@@ -9597,7 +9986,7 @@ function Stop-Emulator {
     $output = & $MumuPath control -v $index shutdown 2>&1
     $outputStr = $output | Out-String
     if ($outputStr -match 'errcode') {
-        Write-ScreenNote -Text 'control shutdown failed - trying the api fallback...' -Tone Yellow
+        Write-ScreenNote -Text (T 'control shutdown failed - trying the api fallback...') -Tone Yellow
         & $MumuPath api -v $index shutdown_player 2>&1 | ForEach-Object { Write-Host "    $_" }
     } else {
         $output | ForEach-Object { Write-Host "    $_" }
@@ -9614,9 +10003,9 @@ function Stop-Emulator {
     } catch { Write-Debug "post-shutdown info read failed: $($_.Exception.Message)" }
 
     if ($stopped) {
-        Write-ScreenNote -Text 'Instance is shut down' -Tone Green
+        Write-ScreenNote -Text (T 'Instance is shut down') -Tone Green
     } else {
-        Write-ScreenNote -Text 'Instance still reports running - check [1] info.' -Tone Red
+        Write-ScreenNote -Text (T 'Instance still reports running - check [1] info.') -Tone Red
     }
     Write-Host ''
 }
@@ -9636,7 +10025,7 @@ function Restart-Emulator {
     } catch { Write-Debug "pre-restart info read failed: $($_.Exception.Message)" }
 
     $context = if ($instName -like 'Instance *') { (T 'instance {0}') -f $index } else { "$instName | " + ((T 'instance {0}') -f $index) }
-    $null = Write-ScreenFrame -Title 'Restart emulator:' -Context $context
+    $null = Write-ScreenFrame -Title (T 'Restart emulator:') -Context $context
 
     if ($running) {
         Write-ScreenStatus -State 'RUNNING ✓' -Tone Green -Detail 'restarting...'
@@ -9645,44 +10034,44 @@ function Restart-Emulator {
     }
     Write-Host ''
 
-    Write-ScreenStep -Text 'Shutting down...'
+    Write-ScreenStep -Text (T 'Shutting down...')
     & $MumuPath api -v $index shutdown_player 2>&1 | Out-Null
-    Write-ScreenStep -Text 'Waiting for the main service...'
+    Write-ScreenStep -Text (T 'Waiting for the main service...')
     Start-Sleep -Seconds 5
 
-    Write-ScreenStep -Text 'Launching...'
+    Write-ScreenStep -Text (T 'Launching...')
     $launchOut = @(& $MumuPath api -v $index launch_player 2>&1)
     $launchText = $launchOut -join "`n"
     $launchOut | ForEach-Object { Write-Host "    $_" }
 
     if (Test-MumuRuntimeFailure -Text $launchText) {
-        Write-ScreenNote -Text 'The VM did not start - MuMu rejected its runtime environment.' -Tone Red
+        Write-ScreenNote -Text (T 'The VM did not start - MuMu rejected its runtime environment.') -Tone Red
         Write-MumuLaunchFailureHint -Text $launchText
         Write-Host ''
         return
     }
 
-    Write-ScreenStep -Text 'Waiting for Android boot (up to 120 s)...'
+    Write-ScreenStep -Text (T 'Waiting for Android boot (up to 120 s)...')
     $ok = Wait-Boot -Index $index
     if (-not $ok) {
-        Write-ScreenNote -Text 'Boot did not complete - check [1] instance info.' -Tone Red
+        Write-ScreenNote -Text (T 'Boot did not complete - check [1] instance info.') -Tone Red
         Write-MumuLaunchFailureHint -Text $launchText
         Write-Host ''
         return
     }
-    Write-ScreenNote -Text 'Instance is running' -Tone Green
+    Write-ScreenNote -Text (T 'Instance is running') -Tone Green
     # A booted Android can still be showing 'System UI isn't responding': the
     # manager's reply carries no guest lines, so the guest log is read once.
     # Only real ANR text produces the hint - silence is the normal outcome.
     $anrHints = @(Get-MumuGuestAnrHint -Text $launchText)
     if ($anrHints.Count -eq 0) { $anrHints = @(Get-MumuGuestAnrFromLogcat -Index $index) }
     if ($anrHints.Count -gt 0) {
-        Write-ScreenNote -Text 'The guest reported an unresponsive app right after boot.' -Tone Red
+        Write-ScreenNote -Text (T 'The guest reported an unresponsive app right after boot.') -Tone Red
         foreach ($line in $anrHints) { Write-ScreenNote -Text $line -Tone Yellow }
     }
     Apply-SavedSim -Index $index
     Write-Host ''
-    Write-ScreenNote -Text 'Next: [6] apps, [7] settings, [S] screenshot, [RT] root.' -Tone DarkGray
+    Write-ScreenNote -Text (T 'Next: [6] apps, [7] settings, [S] screenshot, [RT] root.') -Tone DarkGray
 }
 
 function Get-PathSizeMb {
@@ -9920,7 +10309,7 @@ function Repair-MumuDevice {
     # listed, only after an explicit YES, and reports which stage failed.
     $manager = Get-MuMuActiveManagerPath
     if (-not ($manager -and (Test-Path -LiteralPath $manager -PathType Leaf))) {
-        Write-Host 'MuMuManager.exe not found - pick a valid install with [IN].' -ForegroundColor Red
+        Write-Host (T 'MuMuManager.exe not found - pick a valid install with [IN].') -ForegroundColor Red
         return
     }
 
@@ -9937,7 +10326,7 @@ function Repair-MumuDevice {
     # made [RF] refuse a device that was right there in the list).
     if ($knownIndexes -notcontains [string]$index) { $knownIndexes += [string]$index }
     $plan = Get-MumuDeviceRepairPlan -Index $index -ManagerPath $manager -KnownIndexes $knownIndexes
-    $body = Write-ScreenFrame -Title 'Repair device:' -Context "instance $index"
+    $body = Write-ScreenFrame -Title (T 'Repair device:') -Context "instance $index"
     if (-not $plan.Ok) {
         Write-ScreenNote -Text $plan.Reason -Tone Red
         Write-Host ''
@@ -9952,13 +10341,13 @@ function Repair-MumuDevice {
     } catch { Write-Debug "repair info read failed: $($_.Exception.Message)" }
 
     Write-ScreenNote -Text "Rebuilds the VM of '$name' the way that fixes MuMu's runtime-environment refusal." -Tone Yellow
-    Write-MenuGroup -Title 'Will be deleted' -Width $body
+    Write-MenuGroup -Title (T 'Will be deleted') -Width $body
     if (-not $plan.HasData) {
-        Write-ScreenNote -Text 'Its vms folder is already gone - the stale entry is removed and the device rebuilt.' -Tone DarkGray
+        Write-ScreenNote -Text (T 'Its vms folder is already gone - the stale entry is removed and the device rebuilt.') -Tone DarkGray
     }
     foreach ($dir in @($plan.InstanceDirs)) {
         if (-not $dir) { continue }
-        Write-Host '  ✗ ' -ForegroundColor Red -NoNewline
+        Write-Host (T '  ✗ ') -ForegroundColor Red -NoNewline
         Write-Host ("{0}  ({1} MB)" -f $dir, (Get-PathSizeMb -Path $dir)) -ForegroundColor Gray
     }
     # The engine folder is NOT device data: nx_device\<ver> is the Android
@@ -9968,13 +10357,13 @@ function Repair-MumuDevice {
     # reinstalled (seen live on 15.0, 3.0 GB).
     Write-Host ''
     Write-ScreenNote -Text ("Then a new Android {0} device is created with MuMuManager create." -f $plan.CreateVer) -Tone DarkGray
-    Write-ScreenNote -Text 'Restore on the MuMu error screen does not fix this (checked), so the device data is deleted.' -Tone Yellow
+    Write-ScreenNote -Text (T 'Restore on the MuMu error screen does not fix this (checked), so the device data is deleted.') -Tone Yellow
     Write-Host ''
 
     # Case-insensitive on purpose: the gate exists to force a deliberate
     # confirmation, not to punish someone who typed 'yes' (observed live: a
     # lowercase 'yes' silently cancelled a repair the user had asked for).
-    $confirm = (Read-Host 'Type YES (any case) to repair').Trim()
+    $confirm = (Read-Host (T 'Type YES (any case) to repair')).Trim()
     if ($confirm -ne 'YES') {
         Write-ScreenNote -Text ("Cancelled (got '{0}', expected YES) - nothing was deleted." -f $confirm) -Tone Yellow
         Write-Host ''
@@ -9982,7 +10371,7 @@ function Repair-MumuDevice {
     }
 
     # --- stage 1: close the emulator, verify it is really down ---
-    Write-ScreenStep -Text 'Closing the emulator...'
+    Write-ScreenStep -Text (T 'Closing the emulator...')
     & $MumuPath control -v $index shutdown 2>&1 | Out-Null
     Start-Sleep -Seconds 3
     $running = $false
@@ -9992,7 +10381,7 @@ function Repair-MumuDevice {
         if ($after.is_android_started -eq $true -or $after.is_process_started -eq $true) { $running = $true }
     } catch { Write-Debug "post-shutdown info read failed: $($_.Exception.Message)" }
     if ($running) {
-        Write-ScreenNote -Text 'The instance is still running - nothing was deleted.' -Tone Red
+        Write-ScreenNote -Text (T 'The instance is still running - nothing was deleted.') -Tone Red
         foreach ($hint in @(Get-MumuRepairFailureHint -Step 'stop')) { Write-ScreenNote -Text $hint -Tone Yellow }
         Write-Host ''
         return
@@ -10003,7 +10392,7 @@ function Repair-MumuDevice {
     # Deleting folders by hand left a ghost the manager kept listing and MuMu
     # rendered as an endless spinner (seen live: 'test' stayed in the device
     # list while vms\MuMuPlayerGlobal-15.0-2 no longer existed).
-    Write-ScreenStep -Text 'Deleting the device...'
+    Write-ScreenStep -Text (T 'Deleting the device...')
     $deleteError = ''
     $deletedDirs = @()
     $deleteOut = @(& $MumuPath delete -v $index 2>&1)
@@ -10024,7 +10413,7 @@ function Repair-MumuDevice {
     # Android runtime shared by every instance of that version.
     $targets = @()
     if ($stillListed) {
-        Write-ScreenStep -Text 'Removing the device folders instead...'
+        Write-ScreenStep -Text (T 'Removing the device folders instead...')
         $targets = @($plan.InstanceDirs | Where-Object { $_ })
         if ($targets.Count -eq 0) {
             $deleteError = "MuMuManager delete did not remove instance $index and there is no vms folder left to delete."
@@ -10072,7 +10461,7 @@ function Repair-MumuDevice {
         Write-Host ''
         foreach ($dir in $remaining) { Write-ScreenNote -Text "Still there: $dir" -Tone Yellow }
         if ($deletedDirs.Count -eq 0) {
-            Write-ScreenNote -Text 'Nothing was deleted - the device is exactly as it was.' -Tone Yellow
+            Write-ScreenNote -Text (T 'Nothing was deleted - the device is exactly as it was.') -Tone Yellow
         } else {
             Write-ScreenNote -Text ("{0} of {1} folder(s) are gone - the device is incomplete until create succeeds." -f $deletedDirs.Count, $targets.Count) -Tone Red
         }
@@ -10103,21 +10492,21 @@ function Repair-MumuDevice {
     Write-Host ''
     if ($newIndexes.Count -gt 0) {
         Write-ScreenNote -Text ("Device recreated as instance {0}." -f ($newIndexes -join ', ')) -Tone Green
-        Write-ScreenNote -Text 'Next: [2] Launch it and check that Android boots.' -Tone DarkGray
+        Write-ScreenNote -Text (T 'Next: [2] Launch it and check that Android boots.') -Tone DarkGray
         Write-Host ''
         return
     }
-    Write-ScreenNote -Text 'No new instance appeared - the device was not recreated.' -Tone Red
+    Write-ScreenNote -Text (T 'No new instance appeared - the device was not recreated.') -Tone Red
     foreach ($hint in @(Get-MumuRepairFailureHint -Step 'create' -Text $createText)) { Write-ScreenNote -Text $hint -Tone Yellow }
     Write-Host ''
 }
 
 function New-Emulator {
     Write-Host ''
-    Write-Host 'Android version:' -ForegroundColor White
-    Write-Host '  [1] Auto (recommended)' -ForegroundColor Yellow
-    Write-Host '  [2] Android 12' -ForegroundColor Yellow
-    Write-Host '  [3] Android 15' -ForegroundColor Yellow
+    Write-Host (T 'Android version:') -ForegroundColor White
+    Write-Host (T '  [1] Auto (recommended)') -ForegroundColor Yellow
+    Write-Host (T '  [2] Android 12') -ForegroundColor Yellow
+    Write-Host (T '  [3] Android 15') -ForegroundColor Yellow
     $choice = Read-Host (T 'Select version [1-3, Enter = 1]')
     $ver = switch ($choice) {
         '2' { '12' }
@@ -10134,12 +10523,12 @@ function New-Emulator {
     } catch { Write-Debug "pre-create info read failed: $($_.Exception.Message)" }
 
     Write-Host ''
-    Write-Host '  ┌─────────────────────────────────────────────┐' -ForegroundColor Cyan
+    Write-Host (T '  ┌─────────────────────────────────────────────┐') -ForegroundColor Cyan
     Write-Host ('  │  ' + (((T 'Create emulator: {0}') -f $verLabel).PadRight(25)) + '│') -ForegroundColor Cyan
-    Write-Host '  └─────────────────────────────────────────────┘' -ForegroundColor Cyan
+    Write-Host (T '  └─────────────────────────────────────────────┘') -ForegroundColor Cyan
     Write-Host ''
 
-    Write-Host '    ● Creating instance...' -ForegroundColor White
+    Write-Host (T '    ● Creating instance...') -ForegroundColor White
     & $MumuPath create -ver $ver 2>&1 | ForEach-Object { Write-Host "      $_" }
 
     # --- honest outcome: re-read and diff against the snapshot ---
@@ -10154,12 +10543,12 @@ function New-Emulator {
     if ($newIndexes.Count -gt 0) {
         Write-Host ('    ' + ((T '✓ Instance {0} created') -f ($newIndexes -join ', '))) -ForegroundColor Green
     } else {
-        Write-Host '    ✗ No new instance appeared - check the output above.' -ForegroundColor Red
+        Write-Host (T '    ✗ No new instance appeared - check the output above.') -ForegroundColor Red
         return
     }
 
     Write-Host ''
-    Write-Host '    Current instances:' -ForegroundColor Yellow
+    Write-Host (T '    Current instances:') -ForegroundColor Yellow
     foreach ($key in $allInfo.PSObject.Properties.Name) {
         $inst = $allInfo.$key
         $state = Get-PlayerStateLabel ([string]$inst.player_state)
@@ -10167,7 +10556,7 @@ function New-Emulator {
         Write-Host ("      [{0}] {1} - {2}{3}" -f $key, $inst.name, (T $state), $marker) -ForegroundColor White
     }
     Write-Host ''
-    Write-Host '    Next: [2] launch it, or [R] delete if unwanted.' -ForegroundColor DarkGray
+    Write-Host (T '    Next: [2] launch it, or [R] delete if unwanted.') -ForegroundColor DarkGray
 }
 
 function Copy-Emulator {
@@ -10184,9 +10573,9 @@ function Copy-Emulator {
         $output = & $MumuPath clone -v $index 2>&1
         Write-Host $output
         Write-Host ''
-        Write-Host 'Clone completed!' -ForegroundColor Green
+        Write-Host (T 'Clone completed!') -ForegroundColor Green
         Write-Host ''
-        Write-Host 'Current instances:' -ForegroundColor Yellow
+        Write-Host (T 'Current instances:') -ForegroundColor Yellow
         $allInfo = & $MumuPath info -v all 2>$null | ConvertFrom-Json
         foreach ($key in $allInfo.PSObject.Properties.Name) {
             $inst = $allInfo.$key
@@ -10206,7 +10595,7 @@ function Remove-Emulator {
     Write-Host ((T 'WARNING: This will permanently delete instance {0}!') -f $index) -ForegroundColor Red
     $confirm = Read-Host (T 'Type YES to confirm')
     if ($confirm -ne 'YES') {
-        Write-Host 'Cancelled.' -ForegroundColor Yellow
+        Write-Host (T 'Cancelled.') -ForegroundColor Yellow
         return
     }
     Write-Host ((T 'Deleting instance {0}...') -f $index) -ForegroundColor Cyan
@@ -10215,7 +10604,7 @@ function Remove-Emulator {
         & $MumuPath control -v $index shutdown 2>&1 | Out-Null
         Start-Sleep -Seconds 2
         & $MumuPath delete -v $index 2>&1 | Out-Null
-        Write-Host 'Instance deleted!' -ForegroundColor Green
+        Write-Host (T 'Instance deleted!') -ForegroundColor Green
     } catch {
         Write-Host ((T 'Delete failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
     }
@@ -10230,7 +10619,7 @@ function Rename-Emulator {
     Write-Host ((T 'Current name: {0}') -f $oldName) -ForegroundColor DarkGray
     $newName = (Read-Host (T 'Enter new name')).Trim()
     if (-not $newName) {
-        Write-Host 'Cancelled.' -ForegroundColor Yellow
+        Write-Host (T 'Cancelled.') -ForegroundColor Yellow
         return
     }
     Write-Host ((T "Renaming to '{0}'...") -f $newName) -ForegroundColor Cyan
@@ -10255,12 +10644,12 @@ function Rename-Emulator {
                     Write-Host ((T 'Rename failed: {0}') -f $msg) -ForegroundColor Red
                 }
             } else {
-                Write-Host 'Renamed.' -ForegroundColor Green
+                Write-Host (T 'Renamed.') -ForegroundColor Green
             }
         } else {
             Stop-Job $job
             & taskkill /IM MuMuManager.exe /F 2>&1 | Out-Null
-            Write-Host 'Rename timed out (emulator service did not respond).' -ForegroundColor Red
+            Write-Host (T 'Rename timed out (emulator service did not respond).') -ForegroundColor Red
         }
     } catch {
         Write-Host ((T 'Rename error: {0}') -f $_.Exception.Message) -ForegroundColor Red
@@ -10273,36 +10662,36 @@ function Clear-AppData {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     Write-Host ''
-    $package = (Read-Host 'Enter package name').Trim()
-    if (-not $package) { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    $package = (Read-Host (T 'Enter package name')).Trim()
+    if (-not $package) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     Write-Host "This will erase ALL data of '$package' on instance $index (app resets to first launch)." -ForegroundColor Yellow
-    $confirm = Read-Host 'Type YES to confirm'
-    if ($confirm -cne 'YES') { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    $confirm = Read-Host (T 'Type YES to confirm')
+    if ($confirm -cne 'YES') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     Write-Host "Clearing data for $package..." -ForegroundColor Cyan
     & $MumuPath adb --vmindex $index --cmd "shell pm clear $package" 2>&1 | Out-Null
-    Write-Host 'Done!' -ForegroundColor Green
+    Write-Host (T 'Done!') -ForegroundColor Green
 }
 
 function Stop-App {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     Write-Host ''
-    $package = (Read-Host 'Enter package name').Trim()
-    if (-not $package) { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    $package = (Read-Host (T 'Enter package name')).Trim()
+    if (-not $package) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     Write-Host "Force stopping $package..." -ForegroundColor Cyan
     & $MumuPath adb --vmindex $index --cmd "shell am force-stop $package" 2>&1 | Out-Null
-    Write-Host 'Done!' -ForegroundColor Green
+    Write-Host (T 'Done!') -ForegroundColor Green
 }
 
 function Start-App {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     Write-Host ''
-    $package = (Read-Host 'Enter package name').Trim()
-    if (-not $package) { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    $package = (Read-Host (T 'Enter package name')).Trim()
+    if (-not $package) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     Write-Host "Starting $package..." -ForegroundColor Cyan
     & $MumuPath adb --vmindex $index --cmd "shell monkey -p $package -c android.intent.category.LAUNCHER 1" 2>&1 | Out-Null
-    Write-Host 'Done!' -ForegroundColor Green
+    Write-Host (T 'Done!') -ForegroundColor Green
 }
 
 function Backup-EmulatorData {
@@ -10322,17 +10711,17 @@ function Backup-EmulatorData {
         }
         $src = $candidates[0]
         if ($candidates.Count -gt 1) {
-            $sel = Read-Host 'Select folder (number)'
+            $sel = Read-Host (T 'Select folder (number)')
             if ($sel -match '^\d+$' -and [int]$sel -ge 1 -and [int]$sel -le $candidates.Count) {
                 $src = $candidates[[int]$sel - 1]
             }
         }
     } else {
         Write-Host ((T '  Not found under {0}') -f $vmsRoot) -ForegroundColor Yellow
-        $src = (Read-Host 'Enter folder path manually').Trim()
+        $src = (Read-Host (T 'Enter folder path manually')).Trim()
     }
 
-    $custom = (Read-Host 'Press Enter to use this folder, or type a different path').Trim()
+    $custom = (Read-Host (T 'Press Enter to use this folder, or type a different path')).Trim()
     if ($custom) { $src = $custom }
 
     if (-not ($src -and (Test-Path -LiteralPath $src))) {
@@ -10347,9 +10736,9 @@ function Backup-EmulatorData {
     if ($info.is_process_started) {
         Write-Host ''
         Write-Host (T 'WARNING: instance is running. Backup may be inconsistent.') -ForegroundColor Yellow
-        $ans = Read-Host 'Shutdown instance before backup? (Y/n)'
+        $ans = Read-Host (T 'Shutdown instance before backup? (Y/n)')
         if ($ans -ne 'n' -and $ans -ne 'N') {
-            Write-Host 'Shutting down...' -ForegroundColor Cyan
+            Write-Host (T 'Shutting down...') -ForegroundColor Cyan
             & $MumuPath control -v $index shutdown 2>&1 | Out-Null
             $tries = 0
             do {
@@ -10385,7 +10774,7 @@ function Backup-EmulatorData {
     Write-Host ("Backup complete! {0:N2} GB copied in {1:mm\:ss}" -f ($copied / 1GB), $sw.Elapsed) -ForegroundColor Green
     Write-Host ((T 'Location: {0}') -f $dest) -ForegroundColor DarkGray
 
-    $ans = Read-Host 'Create compressed archive? (y/N)'
+    $ans = Read-Host (T 'Create compressed archive? (y/N)')
     if ($ans -ne 'y' -and $ans -ne 'Y') { return }
 
     $archive = "$dest.zip"
@@ -10423,7 +10812,7 @@ function Backup-EmulatorData {
     Write-Host ((T 'Archive: {0}') -f $archive) -ForegroundColor Green
     Write-Host ("  Size: {0:N2} GB ({1:N0}% of original), took {2:mm\:ss}" -f ($azip / 1GB), (($azip / $copied) * 100), $sw2.Elapsed)
 
-    $del = Read-Host 'Delete uncompressed folder to free space? (Y/n)'
+    $del = Read-Host (T 'Delete uncompressed folder to free space? (Y/n)')
     if ($del -ne 'n' -and $del -ne 'N') {
         Remove-Item -LiteralPath $dest -Recurse -Force
         Write-Host (T 'Folder removed, archive kept.') -ForegroundColor DarkGray
@@ -10740,14 +11129,14 @@ function Export-Emulator {
     $index = Get-InstanceIndex 'Select instance to export'
     if (-not $index) { return }
     Write-Host ''
-    $exportDir = (Read-Host 'Enter export directory (or press Enter for current)').Trim()
+    $exportDir = (Read-Host (T 'Enter export directory (or press Enter for current)')).Trim()
     $exportDir = $exportDir.Trim('"').Trim()
     if (-not $exportDir) { $exportDir = $PWD.Path }
 
     if ($exportDir -match '\.(zip|mumudata|rar|7z)$') {
-        Write-Host 'Export expects a DIRECTORY, not a file.' -ForegroundColor Yellow
-        Write-Host 'Native export creates a single .mumudata archive inside the directory.' -ForegroundColor Yellow
-        Write-Host 'For zipped folder backups use option [BA] instead.' -ForegroundColor Yellow
+        Write-Host (T 'Export expects a DIRECTORY, not a file.') -ForegroundColor Yellow
+        Write-Host (T 'Native export creates a single .mumudata archive inside the directory.') -ForegroundColor Yellow
+        Write-Host (T 'For zipped folder backups use option [BA] instead.') -ForegroundColor Yellow
         return
     }
 
@@ -10760,7 +11149,7 @@ function Export-Emulator {
         }
     }
 
-    $comp = Read-Host 'Use compressed format? (y/N)'
+    $comp = Read-Host (T 'Use compressed format? (y/N)')
     Write-Host "Exporting instance $index..." -ForegroundColor Cyan
 
     $result = if ($comp -eq 'y' -or $comp -eq 'Y') {
@@ -10770,7 +11159,7 @@ function Export-Emulator {
     }
 
     if ($result -match '"errcode"\s*:\s*0' -or ($result -notmatch '"errcode"' -and $result.Trim())) {
-        Write-Host 'Export completed!' -ForegroundColor Green
+        Write-Host (T 'Export completed!') -ForegroundColor Green
         $files = Get-ChildItem -LiteralPath $exportDir -Filter '*.mumudata*' -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 3
         foreach ($f in $files) {
@@ -10946,7 +11335,7 @@ function Test-EmulatorConnection {
     $index = Get-InstanceIndex 'Select instance to test'
     if (-not $index) { return }
     Write-Host ''
-    Write-Host '=== Emulator Connection Test ===' -ForegroundColor Cyan
+    Write-Host (T '=== Emulator Connection Test ===') -ForegroundColor Cyan
     Write-Host ''
 
     # Helper: run ADB shell command through MuMuManager (targets specific instance).
@@ -10962,29 +11351,29 @@ function Test-EmulatorConnection {
     }
 
     # 1. Instance status
-    Write-Host '[1] Instance status' -ForegroundColor Yellow
+    Write-Host (T '[1] Instance status') -ForegroundColor Yellow
     $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
     if ($info.is_process_started) {
-        Write-Host '  Running: YES' -ForegroundColor Green
+        Write-Host (T '  Running: YES') -ForegroundColor Green
     } else {
-        Write-Host '  Running: NO' -ForegroundColor Red
-        Write-Host '  Cannot test ADB connection on stopped instance.' -ForegroundColor Yellow
+        Write-Host (T '  Running: NO') -ForegroundColor Red
+        Write-Host (T '  Cannot test ADB connection on stopped instance.') -ForegroundColor Yellow
         return
     }
 
     # 2. MuMuManager ADB shell test
     Write-Host ''
-    Write-Host '[2] ADB shell' -ForegroundColor Yellow
+    Write-Host (T '[2] ADB shell') -ForegroundColor Yellow
     $shellResult = & $run 'echo ok'
     if ($shellResult.Trim() -eq 'ok') {
-        Write-Host '  Shell: OK' -ForegroundColor Green
+        Write-Host (T '  Shell: OK') -ForegroundColor Green
     } else {
         Write-Host "  Shell: FAILED ($($shellResult.Trim()))" -ForegroundColor Red
     }
 
     # 3. ADB properties
     Write-Host ''
-    Write-Host '[3] Device properties' -ForegroundColor Yellow
+    Write-Host (T '[3] Device properties') -ForegroundColor Yellow
     $props = @('ro.build.display.id', 'ro.product.model', 'ro.build.version.sdk', 'ro.product.cpu.abi', 'ro.build.version.release')
     foreach ($p in $props) {
         $val = (& $run "getprop $p").Trim()
@@ -10996,7 +11385,7 @@ function Test-EmulatorConnection {
 
     # 4. Internet connectivity
     Write-Host ''
-    Write-Host '[4] Internet test' -ForegroundColor Yellow
+    Write-Host (T '[4] Internet test') -ForegroundColor Yellow
     $hasPing = (& $run 'command -v ping 2>/dev/null || which ping 2>/dev/null').Trim() -match '^/'
     if ($hasPing) {
         $netResult = & $run 'ping -c 2 -W 5 8.8.8.8'
@@ -11007,18 +11396,18 @@ function Test-EmulatorConnection {
                 $loss = (($sent - $recv) / $sent) * 100
                 Write-Host "  Ping: OK (sent=$sent recv=$recv loss=$loss%)" -ForegroundColor Green
             } else {
-                Write-Host '  Ping: FAILED (0 received)' -ForegroundColor Red
+                Write-Host (T '  Ping: FAILED (0 received)') -ForegroundColor Red
             }
         } else {
-            Write-Host "  Ping: FAILED" -ForegroundColor Red
+            Write-Host (T '  Ping: FAILED') -ForegroundColor Red
         }
     } else {
-        Write-Host '  Ping: N/A (ping not available in guest)' -ForegroundColor DarkGray
+        Write-Host (T '  Ping: N/A (ping not available in guest)') -ForegroundColor DarkGray
     }
 
     # 5. Memory
     Write-Host ''
-    Write-Host '[5] Memory' -ForegroundColor Yellow
+    Write-Host (T '[5] Memory') -ForegroundColor Yellow
     $memInfo = & $run 'cat /proc/meminfo'
     if ($memInfo -match 'MemTotal:\s+(\d+)') {
         $totalMB = [int]$Matches[1] / 1024
@@ -11033,7 +11422,7 @@ function Test-EmulatorConnection {
 
     # 6. Storage
     Write-Host ''
-    Write-Host '[6] Storage' -ForegroundColor Yellow
+    Write-Host (T '[6] Storage') -ForegroundColor Yellow
     $storage = & $run 'df -h /data'
     if (-not $storage -or $storage.Trim() -eq '') {
         $storage = & $run 'df /data'
@@ -11047,26 +11436,26 @@ function Test-EmulatorConnection {
             $availGB = [int]$parts[3] / 1048576
             Write-Host ("  /data: {0:N1} GB / {1:N1} GB used ({2:N1} GB free)" -f $usedGB, $totalGB, $availGB) -ForegroundColor White
         } else {
-            Write-Host '  Storage: unable to parse df output' -ForegroundColor Yellow
+            Write-Host (T '  Storage: unable to parse df output') -ForegroundColor Yellow
         }
     } else {
-        Write-Host '  Storage: N/A (df not supported via MuMuManager ADB)' -ForegroundColor DarkGray
+        Write-Host (T '  Storage: N/A (df not supported via MuMuManager ADB)') -ForegroundColor DarkGray
     }
 
     Write-Host ''
-    Write-Host 'Test complete.' -ForegroundColor Green
+    Write-Host (T 'Test complete.') -ForegroundColor Green
 }
 
 function Test-Network {
     $index = Get-InstanceIndex 'Select instance to test'
     if (-not $index) { return }
     Write-Host ''
-    Write-Host '=== Network Test ===' -ForegroundColor Cyan
+    Write-Host (T '=== Network Test ===') -ForegroundColor Cyan
     Write-Host ''
 
     $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
     if (-not $info.is_process_started) {
-        Write-Host 'Instance is not running.' -ForegroundColor Red
+        Write-Host (T 'Instance is not running.') -ForegroundColor Red
         return
     }
 
@@ -11097,7 +11486,7 @@ function Test-Network {
     else { '' }
 
     # Ping test
-    Write-Host '[1] Ping test' -ForegroundColor Yellow
+    Write-Host (T '[1] Ping test') -ForegroundColor Yellow
     $targets = @('8.8.8.8', '1.1.1.1', '223.5.5.5', 'google.com', 'github.com')
     if ($hasPing) {
         foreach ($t in $targets) {
@@ -11115,12 +11504,12 @@ function Test-Network {
             }
         }
     } else {
-        Write-Host '  N/A: ping not available in guest - ping test skipped' -ForegroundColor DarkGray
+        Write-Host (T '  N/A: ping not available in guest - ping test skipped') -ForegroundColor DarkGray
     }
 
     # DNS resolution
     Write-Host ''
-    Write-Host '[2] DNS resolution' -ForegroundColor Yellow
+    Write-Host (T '[2] DNS resolution') -ForegroundColor Yellow
     $dnsTargets = @('google.com', 'github.com', 'baidu.com')
     if ($dnsCmd) {
         foreach ($d in $dnsTargets) {
@@ -11143,12 +11532,12 @@ function Test-Network {
             }
         }
     } else {
-        Write-Host '  N/A: no nslookup/getent in guest - DNS test skipped' -ForegroundColor DarkGray
+        Write-Host (T '  N/A: no nslookup/getent in guest - DNS test skipped') -ForegroundColor DarkGray
     }
 
     # HTTP test
     Write-Host ''
-    Write-Host '[3] HTTP test' -ForegroundColor Yellow
+    Write-Host (T '[3] HTTP test') -ForegroundColor Yellow
     $httpTargets = @(
         @{ Url = 'http://connectivitycheck.gstatic.com/generate_204'; Name = 'Google' }, # DevSkim: ignore DS137138 - connectivity probe by design (captive-portal check endpoint)
         @{ Url = 'http://www.baidu.com'; Name = 'Baidu' }, # DevSkim: ignore DS137138 - plain-connectivity probe by design, documented in SECURITY.md
@@ -11174,13 +11563,13 @@ function Test-Network {
             }
         }
     } else {
-        Write-Host '  N/A: no curl/wget/busybox in guest - HTTP test skipped' -ForegroundColor DarkGray
-        Write-Host '  (missing tool in the Android image, not a network failure)' -ForegroundColor DarkGray
+        Write-Host (T '  N/A: no curl/wget/busybox in guest - HTTP test skipped') -ForegroundColor DarkGray
+        Write-Host (T '  (missing tool in the Android image, not a network failure)') -ForegroundColor DarkGray
     }
 
     # WiFi info
     Write-Host ''
-    Write-Host '[4] WiFi info' -ForegroundColor Yellow
+    Write-Host (T '[4] WiFi info') -ForegroundColor Yellow
     $wifi = & $run 'dumpsys wifi | grep "mWifiInfo"'
     if ($wifi) {
         if ($wifi -match 'SSID:\s*"([^"]+)"') {
@@ -11206,7 +11595,7 @@ function Test-Network {
     #                       the mirror itself is current.
     # Both endpoints unreachable -> honest N/A, not a failure.
     Write-Host ''
-    Write-Host '[5] CDN mirror freshness (host-side)' -ForegroundColor Yellow
+    Write-Host (T '[5] CDN mirror freshness (host-side)') -ForegroundColor Yellow
     $cdnVer = ''
     try { $cdnVer = ("$(Get-WebText -Uri 'https://cdn.jsdelivr.net/gh/genrihx2/MuMuManager-CLI-Menu@main/.version' -TimeoutSec 10)").Trim() } catch { Write-Debug "CDN .version fetch failed: $($_.Exception.Message)" }
     $apiVer = ''
@@ -11218,7 +11607,7 @@ function Test-Network {
     try { if ($cdnVer) { $cdnN = [version]($cdnVer -replace '^v', '') } } catch { Write-Debug "CDN version unparseable: '$cdnVer'" }
     try { if ($apiVer) { $apiN = [version]($apiVer -replace '^v', '') } } catch { Write-Debug "release version unparseable: '$apiVer'" }
     if (-not $cdnVer -and -not $apiVer) {
-        Write-Host '  N/A: mirror and API are unreachable - freshness unknown' -ForegroundColor DarkGray
+        Write-Host (T '  N/A: mirror and API are unreachable - freshness unknown') -ForegroundColor DarkGray
     } elseif (-not $cdnN -and -not $apiN) {
         Write-Host "  Mirror: '$cdnVer' / release: '$apiVer' - could not parse as versions" -ForegroundColor Yellow
     } elseif ($cdnN -eq $apiN) {
@@ -11232,14 +11621,14 @@ function Test-Network {
     }
 
     Write-Host ''
-    Write-Host 'Test complete.' -ForegroundColor Green
+    Write-Host (T 'Test complete.') -ForegroundColor Green
 }
 
 function Test-NetworkSpeed {
     # Host-side network speed test: measures download throughput to GitHub API
     # and CDN endpoints. Helps diagnose slow updates and rate limit issues.
     Write-Host ''
-    Write-Host '=== Network Speed Test ===' -ForegroundColor Cyan
+    Write-Host (T '=== Network Speed Test ===') -ForegroundColor Cyan
     Write-Host ''
 
     # Test targets: API vs CDN
@@ -11268,7 +11657,7 @@ function Test-NetworkSpeed {
 
     # Rate limit check
     Write-Host ''
-    Write-Host '  Checking GitHub API rate limit...' -ForegroundColor Yellow
+    Write-Host (T '  Checking GitHub API rate limit...') -ForegroundColor Yellow
     try {
         $rateUrl = 'https://api.github.com/rate_limit'
         $rateResponse = Invoke-WebRequest -Uri $rateUrl -UseBasicParsing -TimeoutSec 10 -ErrorAction Stop
@@ -11282,12 +11671,12 @@ function Test-NetworkSpeed {
     }
 
     Write-Host ''
-    Write-Host 'Speed test complete.' -ForegroundColor Green
+    Write-Host (T 'Speed test complete.') -ForegroundColor Green
 }
 
 function Set-VTApiKeyMenu {
     Write-Host ''
-    Write-Host '=== VirusTotal API Key ===' -ForegroundColor Cyan
+    Write-Host (T '=== VirusTotal API Key ===') -ForegroundColor Cyan
     Write-Host ''
 
     $dpapiFile = Join-Path $ScriptDir '.vt-apikey.dpapi'
@@ -11301,56 +11690,56 @@ function Set-VTApiKeyMenu {
         $store = if ($encrypted) { 'DPAPI-encrypted' } else { 'plaintext' }
         Write-Host "  Current: $masked ($store)" -ForegroundColor Green
     } else {
-        Write-Host '  Current: not set' -ForegroundColor Yellow
+        Write-Host (T '  Current: not set') -ForegroundColor Yellow
     }
     Write-Host ''
-    Write-Host '  Get free key at: https://www.virustotal.com/gui/my-apikey' -ForegroundColor DarkGray
+    Write-Host (T '  Get free key at: https://www.virustotal.com/gui/my-apikey') -ForegroundColor DarkGray
     Write-Host ''
 
-    Write-Host '  [1] Save new key' -ForegroundColor Yellow
-    Write-Host '  [2] Delete key' -ForegroundColor Yellow
-    Write-Host '  [3] Test key' -ForegroundColor Yellow
+    Write-Host (T '  [1] Save new key') -ForegroundColor Yellow
+    Write-Host (T '  [2] Delete key') -ForegroundColor Yellow
+    Write-Host (T '  [3] Test key') -ForegroundColor Yellow
     Write-Host ''
-    $action = Read-Host 'Select (1/2/3)'
+    $action = Read-Host (T 'Select (1/2/3)')
 
     switch ($action) {
         '1' {
-            $newKey = (Read-Host '  Enter VT API key').Trim()
-            if (-not $newKey) { Write-Host '  Cancelled.' -ForegroundColor Yellow; return }
+            $newKey = (Read-Host (T '  Enter VT API key')).Trim()
+            if (-not $newKey) { Write-Host (T '  Cancelled.') -ForegroundColor Yellow; return }
             if (Save-VTApiKey $newKey) {
-                Write-Host '  Saved ENCRYPTED via DPAPI (.vt-apikey.dpapi)' -ForegroundColor Green
+                Write-Host (T '  Saved ENCRYPTED via DPAPI (.vt-apikey.dpapi)') -ForegroundColor Green
                 # Verify
                 $verify = Get-VTApiKey
                 if ($verify -eq $newKey) {
-                    Write-Host '  Verified: key decrypted successfully' -ForegroundColor Green
+                    Write-Host (T '  Verified: key decrypted successfully') -ForegroundColor Green
                 } else {
-                    Write-Host '  Warning: key verification failed' -ForegroundColor Yellow
+                    Write-Host (T '  Warning: key verification failed') -ForegroundColor Yellow
                 }
             }
         }
         '2' {
             if (Remove-VTApiKey) {
-                Write-Host '  VT API key deleted.' -ForegroundColor Green
+                Write-Host (T '  VT API key deleted.') -ForegroundColor Green
             } else {
-                Write-Host '  No key to delete.' -ForegroundColor DarkGray
+                Write-Host (T '  No key to delete.') -ForegroundColor DarkGray
             }
         }
         '3' {
             $testKey = if ($currentKey) { $currentKey } else { $null }
             if (-not $testKey) {
-                $testKey = (Read-Host '  Enter key to test').Trim()
+                $testKey = (Read-Host (T '  Enter key to test')).Trim()
             }
-            if (-not $testKey) { Write-Host '  No key.' -ForegroundColor Yellow; return }
+            if (-not $testKey) { Write-Host (T '  No key.') -ForegroundColor Yellow; return }
             try {
                 $result = Invoke-RestMethod -Uri 'https://www.virustotal.com/api/v3/users/me' -Headers @{ 'x-apikey' = $testKey } -ErrorAction Stop
                 $name = $result.data.attributes.username
                 $quota = $result.data.attributes.reputation
                 Write-Host "  Valid! User: $name" -ForegroundColor Green
             } catch {
-                Write-Host '  Invalid key or API error.' -ForegroundColor Red
+                Write-Host (T '  Invalid key or API error.') -ForegroundColor Red
             }
         }
-        default { Write-Host '  Invalid selection.' -ForegroundColor Red }
+        default { Write-Host (T '  Invalid selection.') -ForegroundColor Red }
     }
 }
 
@@ -11381,7 +11770,7 @@ function Get-VTApiKey {
                 $sec = ConvertTo-SecureString $key -AsPlainText -Force
                 ConvertFrom-SecureString -SecureString $sec | Set-Content -Path $dpapiFile -NoNewline -Encoding UTF8
                 Remove-Item -LiteralPath $plainFile -Force -ErrorAction SilentlyContinue
-                Write-Host '  VT key migrated to encrypted storage (.vt-apikey.dpapi)' -ForegroundColor DarkGray
+                Write-Host (T '  VT key migrated to encrypted storage (.vt-apikey.dpapi)') -ForegroundColor DarkGray
             }
         } catch { Write-Debug "VT key migration failed: $($_.Exception.Message)" }
     }
@@ -11425,18 +11814,18 @@ function Remove-VTApiKey {
 
 function Scan-VirusTotal {
     Write-Host ''
-    Write-Host '=== VirusTotal ===' -ForegroundColor Cyan
+    Write-Host (T '=== VirusTotal ===') -ForegroundColor Cyan
     Write-Host ''
 
     $apiKey = Get-VTApiKey
 
     # Sub-menu
-    Write-Host '  [1] Scan files' -ForegroundColor Yellow
-    Write-Host '  [2] Save API key' -ForegroundColor Yellow
-    Write-Host '  [3] Delete API key' -ForegroundColor Yellow
-    Write-Host '  [4] Open VT in browser' -ForegroundColor Yellow
+    Write-Host (T '  [1] Scan files') -ForegroundColor Yellow
+    Write-Host (T '  [2] Save API key') -ForegroundColor Yellow
+    Write-Host (T '  [3] Delete API key') -ForegroundColor Yellow
+    Write-Host (T '  [4] Open VT in browser') -ForegroundColor Yellow
     Write-Host ''
-    $action = Read-Host 'Select (1/2/3/4)'
+    $action = Read-Host (T 'Select (1/2/3/4)')
 
     switch ($action) {
         '2' {
@@ -11445,19 +11834,19 @@ function Scan-VirusTotal {
                 $masked = $apiKey.Substring(0, [Math]::Min(4, $apiKey.Length)) + '****'
                 Write-Host "  Current key: $masked" -ForegroundColor DarkGray
             }
-            $newKey = (Read-Host '  Enter VT API key').Trim()
-            if (-not $newKey) { Write-Host '  Cancelled.' -ForegroundColor Yellow; return }
+            $newKey = (Read-Host (T '  Enter VT API key')).Trim()
+            if (-not $newKey) { Write-Host (T '  Cancelled.') -ForegroundColor Yellow; return }
             if (Save-VTApiKey $newKey) {
-                Write-Host '  Saved ENCRYPTED via DPAPI (.vt-apikey.dpapi)' -ForegroundColor Green
+                Write-Host (T '  Saved ENCRYPTED via DPAPI (.vt-apikey.dpapi)') -ForegroundColor Green
                 $apiKey = $newKey
             }
             break
         }
         '3' {
             if (Remove-VTApiKey) {
-                Write-Host '  VT API key deleted.' -ForegroundColor Green
+                Write-Host (T '  VT API key deleted.') -ForegroundColor Green
             } else {
-                Write-Host '  No key to delete.' -ForegroundColor DarkGray
+                Write-Host (T '  No key to delete.') -ForegroundColor DarkGray
             }
             return
         }
@@ -11466,15 +11855,15 @@ function Scan-VirusTotal {
             return
         }
         { $_ -ne '1' } {
-            Write-Host '  Invalid selection.' -ForegroundColor Red
+            Write-Host (T '  Invalid selection.') -ForegroundColor Red
             return
         }
     }
 
     if (-not $apiKey) {
         Write-Host ''
-        Write-Host '  No API key configured.' -ForegroundColor Yellow
-        Write-Host '  Select [2] to save your key, or [4] to open VT in browser.' -ForegroundColor DarkGray
+        Write-Host (T '  No API key configured.') -ForegroundColor Yellow
+        Write-Host (T '  Select [2] to save your key, or [4] to open VT in browser.') -ForegroundColor DarkGray
         return
     }
 
@@ -11486,12 +11875,12 @@ function Scan-VirusTotal {
     if (Test-Path -LiteralPath $bootPath) { $files += @{ Name = 'bootstrap-update.ps1'; Path = $bootPath } }
 
     if ($files.Count -eq 0) {
-        Write-Host '  No script files found.' -ForegroundColor Yellow
+        Write-Host (T '  No script files found.') -ForegroundColor Yellow
         return
     }
 
     Write-Host ''
-    Write-Host '  Scanning files...' -ForegroundColor Cyan
+    Write-Host (T '  Scanning files...') -ForegroundColor Cyan
     Write-Host ''
 
     $clean = 0
@@ -11519,7 +11908,7 @@ function Scan-VirusTotal {
             Write-Host "    https://www.virustotal.com/gui/file/$hash" -ForegroundColor DarkGray
         } catch {
             # Not on VT yet - upload
-            Write-Host '  uploading...' -ForegroundColor Yellow -NoNewline
+            Write-Host (T '  uploading...') -ForegroundColor Yellow -NoNewline
             try {
                 # Multipart upload via curl.exe (see SIGMA note in header: the
                 # hand-built MIME header tripped the NTFS ADS scriptblock rule).
@@ -11529,13 +11918,13 @@ function Scan-VirusTotal {
                 $curlRc = $LASTEXITCODE
                 Remove-Item -LiteralPath $curlCfg -Force -ErrorAction SilentlyContinue
                 if ($curlRc -eq 0) {
-                    Write-Host ' done (analyzing...)' -ForegroundColor Green
+                    Write-Host (T ' done (analyzing...)') -ForegroundColor Green
                     Write-Host "    https://www.virustotal.com/gui/file/$hash" -ForegroundColor DarkGray
                 } else {
                     Write-Host " FAILED (curl exit $curlRc)" -ForegroundColor Red
                 }
             } catch {
-                Write-Host " FAILED" -ForegroundColor Red
+                Write-Host (T ' FAILED') -ForegroundColor Red
                 Write-Host "    Error: $($_.Exception.Message)" -ForegroundColor Red
             }
         }
@@ -11551,22 +11940,22 @@ function Scan-VirusTotal {
 
 function Upload-VirusTotal {
     Write-Host ''
-    Write-Host '=== VirusTotal Upload File ===' -ForegroundColor Cyan
+    Write-Host (T '=== VirusTotal Upload File ===') -ForegroundColor Cyan
     Write-Host ''
 
     $apiKey = Get-VTApiKey
     if (-not $apiKey) {
-        Write-Host '  No API key configured.' -ForegroundColor Yellow
-        Write-Host '  Select [VK] to save your key, or [VT][4] to open VT in browser.' -ForegroundColor DarkGray
+        Write-Host (T '  No API key configured.') -ForegroundColor Yellow
+        Write-Host (T '  Select [VK] to save your key, or [VT][4] to open VT in browser.') -ForegroundColor DarkGray
         return
     }
 
     # Prompt for file path
-    Write-Host '  Enter the file path to upload:' -ForegroundColor Yellow
-    Write-Host '  (Tip: drag and drop a file into this window)' -ForegroundColor DarkGray
-    $filePath = (Read-Host '  File path').Trim()
+    Write-Host (T '  Enter the file path to upload:') -ForegroundColor Yellow
+    Write-Host (T '  (Tip: drag and drop a file into this window)') -ForegroundColor DarkGray
+    $filePath = (Read-Host (T '  File path')).Trim()
     if (-not $filePath) {
-        Write-Host '  Cancelled.' -ForegroundColor DarkGray
+        Write-Host (T '  Cancelled.') -ForegroundColor DarkGray
         return
     }
 
@@ -11625,7 +12014,7 @@ function Upload-VirusTotal {
 
     # Upload
     Write-Host ''
-    Write-Host '  Uploading to VirusTotal...' -ForegroundColor Cyan -NoNewline
+    Write-Host (T '  Uploading to VirusTotal...') -ForegroundColor Cyan -NoNewline
     try {
         # Multipart upload via curl.exe (see SIGMA note in header: the
         # hand-built MIME header tripped the NTFS ADS scriptblock rule).
@@ -11638,17 +12027,17 @@ function Upload-VirusTotal {
         $uploadResult = $respText | ConvertFrom-Json
         $analysisId = $uploadResult.data.id
         if (-not $analysisId) { throw 'VT upload failed: no analysis id in response' }
-        Write-Host ' done!' -ForegroundColor Green
+        Write-Host (T ' done!') -ForegroundColor Green
         Write-Host ''
         Write-Host "  Analysis ID: $analysisId" -ForegroundColor White
         Write-Host "  File URL:    https://www.virustotal.com/gui/file/$hash" -ForegroundColor DarkGray
         Write-Host ''
 
         # Ask to poll for results
-        $poll = Read-Host '  Wait for analysis results? (y/N)'
+        $poll = Read-Host (T '  Wait for analysis results? (y/N)')
         if ($poll -eq 'y' -or $poll -eq 'Y') {
             Write-Host ''
-            Write-Host '  Waiting for analysis...' -ForegroundColor Cyan
+            Write-Host (T '  Waiting for analysis...') -ForegroundColor Cyan
             $maxWait = 120
             $elapsed = 0
             while ($elapsed -lt $maxWait) {
@@ -11663,7 +12052,7 @@ function Upload-VirusTotal {
                         $rm = $rStats.malicious; $rs = $rStats.suspicious; $ru = $rStats.undetected; $rh = $rStats.harmless
                         $rt = $rm + $rs + $ru + $rh
                         Write-Host ''
-                        Write-Host "  Analysis complete!" -ForegroundColor Green
+                        Write-Host (T '  Analysis complete!') -ForegroundColor Green
                         Write-Host ''
                         if ($rm -gt 0 -or $rs -gt 0) {
                             Write-Host "  DETECTED: $rm malicious, $rs suspicious / $rt engines" -ForegroundColor Red
@@ -11684,12 +12073,12 @@ function Upload-VirusTotal {
             }
         }
     } catch {
-        Write-Host ' FAILED' -ForegroundColor Red
+        Write-Host (T ' FAILED') -ForegroundColor Red
         $errMsg = $_.Exception.Message
         if ($errMsg -match 'Forbidden') {
-            Write-Host '  API key may be invalid or expired.' -ForegroundColor Yellow
+            Write-Host (T '  API key may be invalid or expired.') -ForegroundColor Yellow
         } elseif ($errMsg -match '429|rate') {
-            Write-Host '  Rate limit exceeded. Wait and try again.' -ForegroundColor Yellow
+            Write-Host (T '  Rate limit exceeded. Wait and try again.') -ForegroundColor Yellow
         } else {
             Write-Host "  Error: $errMsg" -ForegroundColor Red
         }
@@ -11883,7 +12272,7 @@ function Fix-Unicode {
             [System.IO.File]::WriteAllBytes($path, $fixed)
             Write-Host "  Fixed: $path" -ForegroundColor Green
             Write-Host "  Detected: CP1251 ($([math]::Round($cyrillicPct, 1))% Cyrillic)" -ForegroundColor DarkGray
-            Write-Host "  Converted to: UTF-8" -ForegroundColor DarkGray
+            Write-Host (T '  Converted to: UTF-8') -ForegroundColor DarkGray
         } else {
             # Try UTF-8
             $utf8Decoded = $utf8.GetString($bytes)
@@ -11893,9 +12282,9 @@ function Fix-Unicode {
                 if ($cp -ge 0x0400 -and $cp -le 0x04FF) { $hasCyrillic = $true; break }
             }
             if ($hasCyrillic) {
-                Write-Host "  File is already valid UTF-8 with Cyrillic" -ForegroundColor Green
+                Write-Host (T '  File is already valid UTF-8 with Cyrillic') -ForegroundColor Green
             } else {
-                Write-Host "  Cannot detect encoding - file may not contain Cyrillic" -ForegroundColor Yellow
+                Write-Host (T '  Cannot detect encoding - file may not contain Cyrillic') -ForegroundColor Yellow
             }
         }
 
@@ -11996,7 +12385,7 @@ function Fix-Unicode {
             Write-Host (T '  No repairable .ps1 files found (all have a BOM, UTF-16, or pure ASCII).') -ForegroundColor Green
             return
         }
-        Write-Host "  Repairable .ps1 files (BOM-less, contains non-ASCII):" -ForegroundColor Yellow
+        Write-Host (T '  Repairable .ps1 files (BOM-less, contains non-ASCII):') -ForegroundColor Yellow
         foreach ($f in $candidates) { Write-Host "    $($f.FullName.Substring($path.Length).TrimStart('\'))" -ForegroundColor Yellow }
         $resp = Read-Host "  Prepend UTF-8 BOM to $($candidates.Count) file(s)? (y/N)"
         if ($resp -ne 'y' -and $resp -ne 'Y') {
@@ -12023,14 +12412,14 @@ function Fix-Unicode {
 
 function Test-ScriptDependencies {
     Write-Host ''
-    Write-Host '=== Script Dependencies Test ===' -ForegroundColor Cyan
+    Write-Host (T '=== Script Dependencies Test ===') -ForegroundColor Cyan
     Write-Host ''
 
     $ok = 0
     $fail = 0
 
     # 1. MuMuManager.exe
-    Write-Host '[1] MuMuManager.exe' -ForegroundColor Yellow
+    Write-Host (T '[1] MuMuManager.exe') -ForegroundColor Yellow
     if (Test-Path -LiteralPath $MumuPath) {
         Write-Host "  Path: $MumuPath" -ForegroundColor DarkGray
         $ver = & $MumuPath version 2>&1 | Out-String
@@ -12043,7 +12432,7 @@ function Test-ScriptDependencies {
 
     # 2. ADB
     Write-Host ''
-    Write-Host '[2] ADB' -ForegroundColor Yellow
+    Write-Host (T '[2] ADB') -ForegroundColor Yellow
     $adb = Join-Path (Split-Path $MumuPath -Parent) 'shell\adb.exe'
     if (Test-Path $adb) {
         $adbVer = & $adb version 2>&1 | Out-String
@@ -12056,87 +12445,87 @@ function Test-ScriptDependencies {
             Write-Host "  System ADB: $($sysAdb.Source)" -ForegroundColor Green
             $ok++
         } else {
-            Write-Host '  NOT FOUND' -ForegroundColor Red
+            Write-Host (T '  NOT FOUND') -ForegroundColor Red
             $fail++
         }
     }
 
     # 3. Java
     Write-Host ''
-    Write-Host '[3] Java' -ForegroundColor Yellow
+    Write-Host (T '[3] Java') -ForegroundColor Yellow
     $java = Get-Command java.exe -ErrorAction SilentlyContinue
     if ($java) {
         $javaVer = & java.exe -version 2>&1 | Out-String
         Write-Host "  $($javaVer.Trim().Split("`n")[0])" -ForegroundColor Green
         $ok++
     } else {
-        Write-Host '  NOT FOUND (optional for ADB-based features)' -ForegroundColor DarkGray
+        Write-Host (T '  NOT FOUND (optional for ADB-based features)') -ForegroundColor DarkGray
     }
 
     # 4. tar.exe
     Write-Host ''
-    Write-Host '[4] tar.exe' -ForegroundColor Yellow
+    Write-Host (T '[4] tar.exe') -ForegroundColor Yellow
     $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
     if (Test-Path $tar) {
-        Write-Host '  Available' -ForegroundColor Green
+        Write-Host (T '  Available') -ForegroundColor Green
         $ok++
     } else {
-        Write-Host '  NOT FOUND (backup archiving will use Compress-Archive)' -ForegroundColor DarkGray
+        Write-Host (T '  NOT FOUND (backup archiving will use Compress-Archive)') -ForegroundColor DarkGray
     }
 
     # 5. robocopy
     Write-Host ''
-    Write-Host '[5] robocopy' -ForegroundColor Yellow
+    Write-Host (T '[5] robocopy') -ForegroundColor Yellow
     $robocopy = Get-Command robocopy.exe -ErrorAction SilentlyContinue
     if ($robocopy) {
-        Write-Host '  Available' -ForegroundColor Green
+        Write-Host (T '  Available') -ForegroundColor Green
         $ok++
     } else {
-        Write-Host '  NOT FOUND (backup/restore will use Copy-Item)' -ForegroundColor Red
+        Write-Host (T '  NOT FOUND (backup/restore will use Copy-Item)') -ForegroundColor Red
         $fail++
     }
 
     # 6. curl.exe
     Write-Host ''
-    Write-Host '[6] curl.exe' -ForegroundColor Yellow
+    Write-Host (T '[6] curl.exe') -ForegroundColor Yellow
     $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
     if ($curl) {
-        Write-Host '  Available' -ForegroundColor Green
+        Write-Host (T '  Available') -ForegroundColor Green
         $ok++
     } else {
-        Write-Host '  NOT FOUND (updates will not work)' -ForegroundColor Red
+        Write-Host (T '  NOT FOUND (updates will not work)') -ForegroundColor Red
         $fail++
     }
 
     # 7. gh CLI
     Write-Host ''
-    Write-Host '[7] GitHub CLI (gh)' -ForegroundColor Yellow
+    Write-Host (T '[7] GitHub CLI (gh)') -ForegroundColor Yellow
     $gh = Get-Command gh.exe -ErrorAction SilentlyContinue
     if ($gh) {
-        Write-Host '  Available' -ForegroundColor Green
+        Write-Host (T '  Available') -ForegroundColor Green
         $ok++
     } else {
-        Write-Host '  NOT FOUND (optional)' -ForegroundColor DarkGray
+        Write-Host (T '  NOT FOUND (optional)') -ForegroundColor DarkGray
     }
 
     # 8. GitHub token
     Write-Host ''
-    Write-Host '[8] GitHub token' -ForegroundColor Yellow
+    Write-Host (T '[8] GitHub token') -ForegroundColor Yellow
     if ($GitHubToken) {
-        Write-Host '  Loaded: YES' -ForegroundColor Green
+        Write-Host (T '  Loaded: YES') -ForegroundColor Green
         $ok++
     } else {
-        Write-Host '  Loaded: NO (public repo OK, private needs token)' -ForegroundColor DarkGray
+        Write-Host (T '  Loaded: NO (public repo OK, private needs token)') -ForegroundColor DarkGray
     }
 
     # Summary
     Write-Host ''
-    Write-Host '=== Summary ===' -ForegroundColor Cyan
+    Write-Host (T '=== Summary ===') -ForegroundColor Cyan
     Write-Host "  OK: $ok  |  Failed: $fail" -ForegroundColor $(if ($fail -gt 0) { 'Yellow' } else { 'Green' })
     if ($fail -eq 0) {
-        Write-Host '  STATUS: ALL DEPENDENCIES OK' -ForegroundColor Green
+        Write-Host (T '  STATUS: ALL DEPENDENCIES OK') -ForegroundColor Green
     } else {
-        Write-Host '  STATUS: SOME DEPENDENCIES MISSING' -ForegroundColor Yellow
+        Write-Host (T '  STATUS: SOME DEPENDENCIES MISSING') -ForegroundColor Yellow
     }
     Write-Host ''
 }
@@ -12145,11 +12534,11 @@ function Set-EphemeralToken {
     # Read a token via SecureString, validate it, and set it for
     # the current session only — nothing written to disk.
     Write-Host ''
-    Write-Host 'Enter token (session only, not saved):' -ForegroundColor DarkCyan
+    Write-Host (T 'Enter token (session only, not saved):') -ForegroundColor DarkCyan
     $sec = Read-Host -AsSecureString
     if (ConvertFrom-SecureToken $sec) {
         $plain = ConvertFrom-SecureToken $sec
-        Write-Host 'Testing...' -ForegroundColor Yellow
+        Write-Host (T 'Testing...') -ForegroundColor Yellow
         $rawStr = Invoke-GitHubApiGet -Url 'https://api.github.com/user' -Token $plain
         $user = $rawStr | ConvertFrom-Json
         if ($user.login) {
@@ -12159,12 +12548,12 @@ function Set-EphemeralToken {
             } else { '****' }
             Write-Host "  Ephemeral token active: $masked" -ForegroundColor DarkCyan
             Write-Host "  User: $($user.login)" -ForegroundColor DarkCyan
-            Write-Host '  Token will be lost when menu exits (not saved to disk).' -ForegroundColor DarkCyan
+            Write-Host (T '  Token will be lost when menu exits (not saved to disk).') -ForegroundColor DarkCyan
         } else {
-            Write-Host 'Token rejected by GitHub.' -ForegroundColor Red
+            Write-Host (T 'Token rejected by GitHub.') -ForegroundColor Red
         }
     } else {
-        Write-Host 'Cancelled (empty input).' -ForegroundColor Yellow
+        Write-Host (T 'Cancelled (empty input).') -ForegroundColor Yellow
     }
 }
 
@@ -12381,10 +12770,10 @@ function Download-Repository {
         param([string]$Prompt = 'Target directory')
         Write-Host ''
         Write-Host (T 'Quick paths:') -ForegroundColor DarkGray
-        Write-Host "  [D] Desktop\MuMuManager-CLI-Menu" -ForegroundColor White
-        Write-Host "  [W] Downloads\MuMuManager-CLI-Menu" -ForegroundColor White
+        Write-Host (T '  [D] Desktop\MuMuManager-CLI-Menu') -ForegroundColor White
+        Write-Host (T '  [W] Downloads\MuMuManager-CLI-Menu') -ForegroundColor White
         Write-Host "  [C] Current folder ($PWD.Path)" -ForegroundColor White
-        Write-Host "  [B] Browse for folder..." -ForegroundColor White
+        Write-Host (T '  [B] Browse for folder...') -ForegroundColor White
         Write-Host ''
         $userInput = (Read-Host "$Prompt (D/W/C/B or path)").Trim()
         $userInput = $userInput.Trim('"').Trim()
@@ -12483,7 +12872,7 @@ function Download-Repository {
                 Write-Host "    $($b.name)$marker" -ForegroundColor White
             }
         }
-        $branch = (Read-Host "Branch (Enter=main)").Trim()
+        $branch = (Read-Host (T 'Branch (Enter=main)')).Trim()
         if (-not $branch) { $branch = 'main' }
 
         $repoName = if ($useGitLab) { ($repoSettings.Project -split '/')[-1] } else { ($GitHubRepo -split '/')[-1] }
@@ -12609,7 +12998,7 @@ function Download-Repository {
                     $fContent = Get-Content -LiteralPath $fDest -Raw -ErrorAction SilentlyContinue
                     if ($fContent -and $fContent.TrimStart().StartsWith('{') -and $fContent -match '"name"|"_links"|"encoding"') {
                         Remove-Item -LiteralPath $fDest -Force
-                        Write-Host "  FAILED (JSON metadata returned)" -ForegroundColor Red
+                        Write-Host (T '  FAILED (JSON metadata returned)') -ForegroundColor Red
                         $fail++
                     } else {
                         $sz = '{0:N0}' -f ((Get-Item -LiteralPath $fDest).Length / 1KB)
@@ -12618,7 +13007,7 @@ function Download-Repository {
                     }
                 } else {
                     if (Test-Path -LiteralPath $fDest) { Remove-Item -LiteralPath $fDest -Force -ErrorAction SilentlyContinue }
-                    Write-Host "  FAILED" -ForegroundColor Red
+                    Write-Host (T '  FAILED') -ForegroundColor Red
                     $fail++
                 }
             }
@@ -12726,7 +13115,7 @@ function Download-Repository {
                     $fContent = Get-Content -LiteralPath $fDest -Raw -ErrorAction SilentlyContinue
                     if ($fContent -and $fContent.TrimStart().StartsWith('{') -and $fContent -match '"name"|"_links"|"encoding"') {
                         Remove-Item -LiteralPath $fDest -Force
-                        Write-Host "  FAILED (JSON metadata returned)" -ForegroundColor Red
+                        Write-Host (T '  FAILED (JSON metadata returned)') -ForegroundColor Red
                         $fail++
                     } else {
                         $sz = '{0:N0}' -f ((Get-Item -LiteralPath $fDest).Length / 1KB)
@@ -12735,7 +13124,7 @@ function Download-Repository {
                     }
                 } else {
                     if (Test-Path -LiteralPath $fDest) { Remove-Item -LiteralPath $fDest -Force -ErrorAction SilentlyContinue }
-                    Write-Host "  FAILED" -ForegroundColor Red
+                    Write-Host (T '  FAILED') -ForegroundColor Red
                     $fail++
                 }
             }
@@ -13151,7 +13540,7 @@ function Download-Repository {
 
         # Also allow manual path entry
         Write-Host ''
-        Write-Host "  [0] Enter file path manually" -ForegroundColor DarkGray
+        Write-Host (T '  [0] Enter file path manually') -ForegroundColor DarkGray
         Write-Host ''
         $fSel = Read-Host "Select file (1-$($fileList.Count) or 0 for manual path)"
 
@@ -13210,26 +13599,26 @@ function Download-Repository {
 function Fix-ReleaseEncoding {
     if (-not $GitHubToken) {
         Write-Host ''
-        Write-Host 'GitHub token is required.' -ForegroundColor Red
+        Write-Host (T 'GitHub token is required.') -ForegroundColor Red
         return
     }
 
     Write-Host ''
-    Write-Host '=== Fix Release Encoding ===' -ForegroundColor Cyan
+    Write-Host (T '=== Fix Release Encoding ===') -ForegroundColor Cyan
     Write-Host ''
 
     # Fetch releases
-    Write-Host 'Fetching releases...' -ForegroundColor DarkGray
+    Write-Host (T 'Fetching releases...') -ForegroundColor DarkGray
     $relJson = Invoke-GitHubApiGet -Url "https://api.github.com/repos/$GitHubRepo/releases" -ExtraArgs @('-H', 'Accept: application/vnd.github.v3+json')
     try { $releases = $relJson | ConvertFrom-Json } catch { $releases = @() }
 
     if (-not $releases -or $releases.Count -eq 0) {
-        Write-Host 'No releases found.' -ForegroundColor Yellow
+        Write-Host (T 'No releases found.') -ForegroundColor Yellow
         return
     }
 
     Write-Host ''
-    Write-Host 'Releases:' -ForegroundColor Cyan
+    Write-Host (T 'Releases:') -ForegroundColor Cyan
     Write-Host ''
     for ($i = 0; $i -lt $releases.Count; $i++) {
         $r = $releases[$i]
@@ -13247,7 +13636,7 @@ function Fix-ReleaseEncoding {
     }
 
     Write-Host ''
-    $sel = Read-Host 'Select release to fix (number, or Enter to cancel)'
+    $sel = Read-Host (T 'Select release to fix (number, or Enter to cancel)')
     if (-not ($sel -match '^\d+$' -and [int]$sel -ge 1 -and [int]$sel -le $releases.Count)) {
         return
     }
@@ -13268,27 +13657,27 @@ function Fix-ReleaseEncoding {
     }
 
     if ($hasCyrillic -and -not $hasMojibake) {
-        Write-Host '  Encoding: OK (valid Cyrillic detected)' -ForegroundColor Green
-        $fix = Read-Host '  Re-encode anyway? (y/N)'
+        Write-Host (T '  Encoding: OK (valid Cyrillic detected)') -ForegroundColor Green
+        $fix = Read-Host (T '  Re-encode anyway? (y/N)')
         if ($fix -ne 'y' -and $fix -ne 'Y') { return }
     } elseif ($hasMojibake) {
-        Write-Host '  Encoding: MOJIBAKE DETECTED' -ForegroundColor Red
+        Write-Host (T '  Encoding: MOJIBAKE DETECTED') -ForegroundColor Red
     } else {
-        Write-Host '  Encoding: No Cyrillic in body' -ForegroundColor Yellow
+        Write-Host (T '  Encoding: No Cyrillic in body') -ForegroundColor Yellow
     }
 
     # New notes
     Write-Host ''
-    Write-Host 'Enter new release notes (empty line to finish):' -ForegroundColor Yellow
+    Write-Host (T 'Enter new release notes (empty line to finish):') -ForegroundColor Yellow
     $newNotes = ''
     while ($true) {
-        $line = Read-Host '> '
+        $line = Read-Host (T '> ')
         if (-not $line) { break }
         $newNotes += "$line`n"
     }
 
     if (-not $newNotes) {
-        Write-Host 'No notes entered. Cancelled.' -ForegroundColor Yellow
+        Write-Host (T 'No notes entered. Cancelled.') -ForegroundColor Yellow
         return
     }
 
@@ -13306,7 +13695,7 @@ function Fix-ReleaseEncoding {
     [System.IO.File]::WriteAllText($jsonFile, $jsonStr, $utf8NoBom)
 
     Write-Host ''
-    Write-Host 'Updating release notes...' -ForegroundColor Cyan
+    Write-Host (T 'Updating release notes...') -ForegroundColor Cyan
     $patchArgs = @('-s', '--connect-timeout', '30', '--max-time', '30', '-X', 'PATCH', '-H', "Authorization: token $GitHubToken", '-H', 'Accept: application/vnd.github.v3+json', '-H', 'Content-Type: application/json; charset=utf-8', '-d', "@$jsonFile", "https://api.github.com/repos/$GitHubRepo/releases/$($chosen.id)")
     $result = & curl.exe @patchArgs 2>$null | Out-String
 
@@ -13317,7 +13706,7 @@ function Fix-ReleaseEncoding {
         $updated = $result | ConvertFrom-Json
         if ($updated.html_url) {
             Write-Host ''
-            Write-Host 'Release updated successfully!' -ForegroundColor Green
+            Write-Host (T 'Release updated successfully!') -ForegroundColor Green
             Write-Host "  URL: $($updated.html_url)" -ForegroundColor Cyan
 
             # Verify encoding
@@ -13328,9 +13717,9 @@ function Fix-ReleaseEncoding {
                 if ($cp -ge 0x0400 -and $cp -le 0x04FF) { $verifyCyrillic = $true; break }
             }
             if ($verifyCyrillic) {
-                Write-Host '  Encoding verified: Cyrillic OK' -ForegroundColor Green
+                Write-Host (T '  Encoding verified: Cyrillic OK') -ForegroundColor Green
             } else {
-                Write-Host '  Warning: No Cyrillic detected in updated body' -ForegroundColor Yellow
+                Write-Host (T '  Warning: No Cyrillic detected in updated body') -ForegroundColor Yellow
             }
         } else {
             Write-Host "Error: $($updated.message)" -ForegroundColor Red
@@ -13406,7 +13795,7 @@ function Create-GitHubRelease {
         Write-Host ''
         Write-Host (T 'Select previous tag for release notes:') -ForegroundColor Cyan
         Write-Host ''
-        Write-Host "  [0] (none - write notes manually)" -ForegroundColor DarkGray
+        Write-Host (T '  [0] (none - write notes manually)') -ForegroundColor DarkGray
         for ($i = 0; $i -lt [Math]::Min($tags.Count, 10); $i++) {
             $t = $tags[$i]
             $marker = if ($i -eq 0) { ' <-- latest' } else { '' }
@@ -13570,7 +13959,7 @@ function Create-GitHubRelease {
                 Write-Host "  Asset: $(Split-Path $zipPath -Leaf) will be uploaded" -ForegroundColor Green
             }
         } else {
-            Write-Host "Release creation failed!" -ForegroundColor Red
+            Write-Host (T 'Release creation failed!') -ForegroundColor Red
             if ($resultObj -and $resultObj.message) {
                 Write-Host "  $($resultObj.message)" -ForegroundColor Red
             } else {
@@ -13761,19 +14150,19 @@ function Add-CertToTrustedRoot {
         $rootStore.Open('ReadWrite')
         if (-not ($rootStore.Certificates | Where-Object { $_.Thumbprint -eq $cert.Thumbprint })) {
             $rootStore.Add($cert)
-            Write-Host 'Added certificate to Trusted Root (Local Machine)' -ForegroundColor Green
+            Write-Host (T 'Added certificate to Trusted Root (Local Machine)') -ForegroundColor Green
         }
         $rootStore.Close()
         $added = $true
     } catch {
-        Write-Host 'No admin rights for Local Machine store, using CurrentUser...' -ForegroundColor DarkGray
+        Write-Host (T 'No admin rights for Local Machine store, using CurrentUser...') -ForegroundColor DarkGray
     }
     if (-not $added) {
         $rootStore = New-Object System.Security.Cryptography.X509Certificates.X509Store 'Root', 'CurrentUser'
         $rootStore.Open('ReadWrite')
         if (-not ($rootStore.Certificates | Where-Object { $_.Thumbprint -eq $cert.Thumbprint })) {
             $rootStore.Add($cert)
-            Write-Host 'Added certificate to Trusted Root (CurrentUser)' -ForegroundColor Green
+            Write-Host (T 'Added certificate to Trusted Root (CurrentUser)') -ForegroundColor Green
         }
         $rootStore.Close()
     }
@@ -13784,7 +14173,7 @@ function New-Certificate {
         [string]$CertName = '',
         [string]$CertEmail = ''
     )
-    if (-not $CertName) { Write-Host 'Certificate Name cannot be empty.' -ForegroundColor Red; return $null }
+    if (-not $CertName) { Write-Host (T 'Certificate Name cannot be empty.') -ForegroundColor Red; return $null }
     try {
         $extensions = @("2.5.29.37={text}1.3.6.1.5.5.7.3.3")
         if ($CertEmail) {
@@ -13816,11 +14205,11 @@ function Sign-Script {
     $tmpPath = Join-Path $env:TEMP "mumu-menu_sign.ps1"
     try {
         Copy-Item -LiteralPath $scriptPath -Destination $tmpPath -Force
-        Write-Host "Signing..." -ForegroundColor Cyan
+        Write-Host (T 'Signing...') -ForegroundColor Cyan
         $result = Set-AuthenticodeSignature -FilePath $tmpPath -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com' # DevSkim: ignore DS197836,DS137138 - SHA256 is the signature hash; RFC 3161 TSA URLs are http by convention
         if ($result.Status -eq 'Valid') {
-            Write-Host "Signature status: Valid" -ForegroundColor Green
-            Write-Host 'Script signed successfully!' -ForegroundColor Green
+            Write-Host (T 'Signature status: Valid') -ForegroundColor Green
+            Write-Host (T 'Script signed successfully!') -ForegroundColor Green
         } else {
             Write-Host "Signing failed: $($result.StatusMessage)" -ForegroundColor Red
         }
@@ -14304,7 +14693,7 @@ function Start-All {
     }
 
     Write-Host ''
-    Write-Host 'All instances launched. Polling boot status...' -ForegroundColor Cyan
+    Write-Host (T 'All instances launched. Polling boot status...') -ForegroundColor Cyan
     Write-Host ''
 
     $maxWait = 120
@@ -14324,7 +14713,7 @@ function Start-All {
         }
         Write-Host "  [$elapsed s] still booting..." -ForegroundColor DarkGray
     }
-    Write-Host '  Timed out. Some instances may still be booting.' -ForegroundColor Yellow
+    Write-Host (T '  Timed out. Some instances may still be booting.') -ForegroundColor Yellow
 }
 
 function Stop-All {
@@ -14347,7 +14736,7 @@ function Stop-All {
             Write-Host "  [$idx] $($names[[string]$idx]) - already stopped" -ForegroundColor DarkGray
         }
         Write-Host ''
-        Write-Host 'Nothing to close.' -ForegroundColor Yellow
+        Write-Host (T 'Nothing to close.') -ForegroundColor Yellow
         return
     }
 
@@ -14381,26 +14770,26 @@ function Stop-All {
     }
     Write-Host ''
     if ($pending.Count -eq 0) {
-        Write-Host 'All instances shut down!' -ForegroundColor Green
+        Write-Host (T 'All instances shut down!') -ForegroundColor Green
     } else {
-        Write-Host 'Some instances are still running - close them from the player window and re-run.' -ForegroundColor Yellow
+        Write-Host (T 'Some instances are still running - close them from the player window and re-run.') -ForegroundColor Yellow
     }
 }
 
 function Restart-All {
     Stop-All
     Write-Host ''
-    Write-Host 'Waiting for main services...' -ForegroundColor Yellow
+    Write-Host (T 'Waiting for main services...') -ForegroundColor Yellow
     Start-Sleep -Seconds 5
     Write-Host ''
     Start-All
 }
 
 function Install-APK-All {
-    $null = Write-ScreenFrame -Title 'Install APK to all:' -Context 'every visible instance'
-    $apkPath = (Read-Host 'Enter APK file path').Trim()
+    $null = Write-ScreenFrame -Title (T 'Install APK to all:') -Context 'every visible instance'
+    $apkPath = (Read-Host (T 'Enter APK file path')).Trim()
     if (-not $apkPath) {
-        Write-ScreenNote -Text 'Cancelled - no file given.' -Tone Yellow
+        Write-ScreenNote -Text (T 'Cancelled - no file given.') -Tone Yellow
         Write-Host ''
         return
     }
@@ -14663,7 +15052,7 @@ function Compare-InstanceSettings {
     param([string]$IndexA = '', [string]$IndexB = '')
 
     Write-Host ''
-    Write-Host 'Compare instance settings (READ-ONLY)' -ForegroundColor Cyan
+    Write-Host (T 'Compare instance settings (READ-ONLY)') -ForegroundColor Cyan
 
     if (-not $IndexA) { $IndexA = Get-InstanceIndex 'Select instance A' }
     if (-not $IndexA) { return }
@@ -14686,7 +15075,7 @@ function Compare-InstanceSettings {
     Write-Host ''
 
     if ($cmp.DiffCount -eq 0) {
-        Write-Host '  Settings are identical.' -ForegroundColor Green
+        Write-Host (T '  Settings are identical.') -ForegroundColor Green
         return
     }
 
@@ -14697,7 +15086,7 @@ function Compare-InstanceSettings {
 
     Write-Host ''
     Write-Host ('  + {0} identical key(s) not listed.' -f $cmp.SameCount) -ForegroundColor DarkGray
-    Write-Host '  Fix: menu [7] Show settings / [FPS] / [RT] / [DM], or' -ForegroundColor DarkGray
+    Write-Host (T '  Fix: menu [7] Show settings / [FPS] / [RT] / [DM], or') -ForegroundColor DarkGray
     Write-Host ('  MuMuManager.exe setting -v N --key <key> --value <value>  (N = {0} or {1})' -f $IndexA, $IndexB) -ForegroundColor DarkGray
 }
 
@@ -14921,7 +15310,7 @@ function Set-RootPermission {
         Write-Host ((T "`r    ✗ Setting failed: {0}") -f $result.Trim()) -ForegroundColor Red
         return
     }
-    Write-Host "`r    ✓ CLI accepted the change              " -ForegroundColor Green
+    Write-Host (T '`r    ✓ CLI accepted the change              ') -ForegroundColor Green
 
     # --- settle + re-read (running player can revert) ---
     Write-Host (T '    Waiting for settle...') -NoNewline -ForegroundColor DarkGray
@@ -14933,7 +15322,7 @@ function Set-RootPermission {
         if ($null -ne $reParsed.root_permission) { $final = [string]$reParsed.root_permission }
     } catch { Write-Debug "root_permission re-read failed: $($_.Exception.Message)" }
 
-    Write-Host "`r                                  " -NoNewline
+    Write-Host (T '`r                                  ') -NoNewline
 
     if ($final -eq $newValue) {
         $icon = if ($newValue -eq 'true') { '●' } else { '○' }
@@ -15021,13 +15410,13 @@ function Set-FrameRate {
 
     Write-Host ((T '  Current FPS: {0}') -f $curFps) -ForegroundColor Cyan
     Write-Host ''
-    Write-Host '  Presets:' -ForegroundColor Green
-    Write-Host '    [1] 30    [2] 60    [3] 90    [4] 120   [5] 144   [6] 240' -ForegroundColor White
-    Write-Host '    [7] 12    [8] 20    [9] 15    [C] Custom value' -ForegroundColor White
-    Write-Host '    [U] Uncapped (999)    [0] Cancel' -ForegroundColor White
+    Write-Host (T '  Presets:') -ForegroundColor Green
+    Write-Host (T '    [1] 30    [2] 60    [3] 90    [4] 120   [5] 144   [6] 240') -ForegroundColor White
+    Write-Host (T '    [7] 12    [8] 20    [9] 15    [C] Custom value') -ForegroundColor White
+    Write-Host (T '    [U] Uncapped (999)    [0] Cancel') -ForegroundColor White
     Write-Host ''
 
-    $pick = (Read-Host '  Select FPS').Trim().ToLower()
+    $pick = (Read-Host (T '  Select FPS')).Trim().ToLower()
 
     $newFps = $null
     switch ($pick) {
@@ -15042,11 +15431,11 @@ function Set-FrameRate {
         '9' { $newFps = 15 }
         'u' { $newFps = 999 }
         'c' {
-            $raw = (Read-Host '  Enter custom FPS (1-999)').Trim()
+            $raw = (Read-Host (T '  Enter custom FPS (1-999)')).Trim()
             if ($raw -match '^\d+$' -and [int]$raw -ge 1 -and [int]$raw -le 999) {
                 $newFps = [int]$raw
             } else {
-                Write-Host '  Invalid value.' -ForegroundColor Red
+                Write-Host (T '  Invalid value.') -ForegroundColor Red
                 return
             }
         }
@@ -15054,7 +15443,7 @@ function Set-FrameRate {
             if ($pick -match '^\d+$' -and [int]$pick -ge 1 -and [int]$pick -le 999) {
                 $newFps = [int]$pick
             } else {
-                Write-Host '  Cancelled.' -ForegroundColor DarkGray
+                Write-Host (T '  Cancelled.') -ForegroundColor DarkGray
                 return
             }
         }
@@ -15083,27 +15472,27 @@ function Set-FrameRate {
         $verify = (Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json).setting.frame_setting.desired_framerate
         if ([string]$verify -ne [string]$newFps) {
             Write-Host ((T '  WARNING: player reverted FPS to {0} (instance may be running).') -f $verify) -ForegroundColor Yellow
-            Write-Host '  Stop the instance, change FPS, then launch again.' -ForegroundColor Yellow
+            Write-Host (T '  Stop the instance, change FPS, then launch again.') -ForegroundColor Yellow
             return
         }
     } catch { Write-Debug "re-read failed: $($_.Exception.Message)" }
 
     Write-Host ''
     Write-Host ((T '  FPS changed: {0} -> {1}') -f $curFps, $newFps) -ForegroundColor Green
-    Write-Host '  Change takes effect on next emulator start.' -ForegroundColor Yellow
+    Write-Host (T '  Change takes effect on next emulator start.') -ForegroundColor Yellow
 
     # --- offer restart ---
     Write-Host ''
-    $restart = Read-Host '  [R] Restart instance now, [S] Skip'
+    $restart = Read-Host (T '  [R] Restart instance now, [S] Skip')
     if ($restart -eq 'r' -or $restart -eq 'R') {
-        Write-Host '  Stopping instance...' -ForegroundColor Cyan
+        Write-Host (T '  Stopping instance...') -ForegroundColor Cyan
         try { & $MumuPath control -v $index stop 2>&1 | Out-Null } catch { Write-Debug "stop failed: $_" }
         Start-Sleep -Seconds 3
-        Write-Host '  Starting instance...' -ForegroundColor Cyan
+        Write-Host (T '  Starting instance...') -ForegroundColor Cyan
         try { & $MumuPath control -v $index launch 2>&1 | Out-Null } catch { Write-Debug "launch failed: $_" }
         Write-Host ((T '  Instance restarted. FPS = {0} will be active after boot.') -f $newFps) -ForegroundColor Green
     } else {
-        Write-Host '  Restart manually for FPS to take effect.' -ForegroundColor DarkGray
+        Write-Host (T '  Restart manually for FPS to take effect.') -ForegroundColor DarkGray
     }
 }
 
@@ -15138,17 +15527,17 @@ function Restore-CustomerConfigBackupMenu {
         return
     }
     Restore-CustomerConfigBackup -InstanceDir $instDir
-    Write-Host "  Restored customer_config.json from backup." -ForegroundColor Green
+    Write-Host (T '  Restored customer_config.json from backup.') -ForegroundColor Green
 }
 
 function Install-APK {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
-    $null = Write-ScreenFrame -Title 'Install APK:' -Context "instance $index"
-    $apkPath = (Read-Host 'Enter APK file path').Trim()
+    $null = Write-ScreenFrame -Title (T 'Install APK:') -Context "instance $index"
+    $apkPath = (Read-Host (T 'Enter APK file path')).Trim()
 
     if (-not $apkPath) {
-        Write-ScreenNote -Text 'Cancelled - no file given.' -Tone Yellow
+        Write-ScreenNote -Text (T 'Cancelled - no file given.') -Tone Yellow
         Write-Host ''
         return
     }
@@ -15192,11 +15581,11 @@ function Install-APK {
 function Install-APKM {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
-    $null = Write-ScreenFrame -Title 'Install APKM:' -Context "instance $index"
-    $apkPath = (Read-Host 'Enter APKM/APKS/XAPK file path').Trim()
+    $null = Write-ScreenFrame -Title (T 'Install APKM:') -Context "instance $index"
+    $apkPath = (Read-Host (T 'Enter APKM/APKS/XAPK file path')).Trim()
 
     if (-not $apkPath) {
-        Write-ScreenNote -Text 'Cancelled - no file given.' -Tone Yellow
+        Write-ScreenNote -Text (T 'Cancelled - no file given.') -Tone Yellow
         Write-Host ''
         return
     }
@@ -15217,7 +15606,7 @@ function Install-APKM {
         [System.IO.Compression.ZipFile]::ExtractToDirectory($apkPath, $temp)
         $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
         if ($apkFiles.Count -eq 0) {
-            Write-ScreenNote -Text 'No .apk files found inside the bundle.' -Tone Red
+            Write-ScreenNote -Text (T 'No .apk files found inside the bundle.') -Tone Red
             Write-Host ''
             return
         }
@@ -15248,9 +15637,9 @@ function Install-APKM {
 
 function Install-APKM-All {
     $instances = Get-AllIndices
-    if (-not $instances -or $instances.Count -eq 0) { Write-ScreenNote -Text 'No instances found.' -Tone Yellow; Write-Host ''; return }
-    $apkPath = (Read-Host 'Enter APKM/APKS/XAPK file path').Trim()
-    if (-not $apkPath) { Write-ScreenNote -Text 'Cancelled - no file given.' -Tone Yellow; Write-Host ''; return }
+    if (-not $instances -or $instances.Count -eq 0) { Write-ScreenNote -Text (T 'No instances found.') -Tone Yellow; Write-Host ''; return }
+    $apkPath = (Read-Host (T 'Enter APKM/APKS/XAPK file path')).Trim()
+    if (-not $apkPath) { Write-ScreenNote -Text (T 'Cancelled - no file given.') -Tone Yellow; Write-Host ''; return }
     if (-not (Test-Path -LiteralPath $apkPath)) { Write-ScreenNote -Text "File not found: $apkPath" -Tone Red; Write-Host ''; return }
     $apkName = Split-Path $apkPath -Leaf
     $temp = Join-Path $env:TEMP ("mumu-apkm-" + [guid]::NewGuid().ToString('N'))
@@ -15259,7 +15648,7 @@ function Install-APKM-All {
         Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
         [System.IO.Compression.ZipFile]::ExtractToDirectory($apkPath, $temp)
         $apkFiles = @(Get-ChildItem -LiteralPath $temp -Recurse -File | Where-Object { $_.Extension -ieq '.apk' } | Sort-Object FullName)
-        if ($apkFiles.Count -eq 0) { Write-ScreenNote -Text 'No .apk files found inside the bundle.' -Tone Red; Write-Host ''; return }
+        if ($apkFiles.Count -eq 0) { Write-ScreenNote -Text (T 'No .apk files found inside the bundle.') -Tone Red; Write-Host ''; return }
         $quoted = @($apkFiles | ForEach-Object { '"' + $_.FullName + '"' })
         $cmd = 'install-multiple ' + ($quoted -join ' ')
         foreach ($idx in $instances) {
@@ -15281,21 +15670,21 @@ function Uninstall-App {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     Write-Host ''
-    $package = (Read-Host 'Enter package name').Trim()
+    $package = (Read-Host (T 'Enter package name')).Trim()
 
     if (-not $package) {
-        Write-Host 'Cancelled.' -ForegroundColor Yellow
+        Write-Host (T 'Cancelled.') -ForegroundColor Yellow
         return
     }
 
     Write-Host "This will remove '$package' and ALL its data from instance $index." -ForegroundColor Yellow
-    $confirm = Read-Host 'Type YES to confirm uninstall'
-    if ($confirm -cne 'YES') { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+    $confirm = Read-Host (T 'Type YES to confirm uninstall')
+    if ($confirm -cne 'YES') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
 
-    Write-Host 'Uninstalling app...' -ForegroundColor Cyan
+    Write-Host (T 'Uninstalling app...') -ForegroundColor Cyan
     $result = & $MumuPath control -v $index app uninstall -pkg $package 2>&1 | Out-String
     if ($result -match '"errcode"\s*:\s*0') {
-        Write-Host 'App uninstalled!' -ForegroundColor Green
+        Write-Host (T 'App uninstalled!') -ForegroundColor Green
     } else {
         Write-Host "Uninstall failed: $($result.Trim())" -ForegroundColor Red
     }
@@ -15777,8 +16166,8 @@ function Show-MumuUpdateCheck {
     #>
     $page = 'https://www.mumuplayer.com/update/'
 
-    $width = Write-ScreenFrame -Title 'MuMu emulator update check (read-only)' -Context $page
-    Write-KeyValue -Key 'Source' -Value $page -KeyWidth 12 -Width $width -ValueColor DarkGray
+    $width = Write-ScreenFrame -Title (T 'MuMu emulator update check (read-only)') -Context $page
+    Write-KeyValue -Key (T 'Source') -Value $page -KeyWidth 12 -Width $width -ValueColor DarkGray
 
     # Installed version - same source as the startup health check and [V].
     $local = $null
@@ -15792,14 +16181,14 @@ function Show-MumuUpdateCheck {
     } catch { $local = $null }
 
     if ($local) {
-        Write-KeyValue -Key 'Installed' -Value $localRaw -KeyWidth 12 -Width $width -ValueColor Green
+        Write-KeyValue -Key (T 'Installed') -Value $localRaw -KeyWidth 12 -Width $width -ValueColor Green
     } elseif ($localRaw) {
-        Write-KeyValue -Key 'Installed' -Value ((T '{0} (not parseable as a version)') -f $localRaw) -KeyWidth 12 -Width $width -ValueColor Yellow
+        Write-KeyValue -Key (T 'Installed') -Value ((T '{0} (not parseable as a version)') -f $localRaw) -KeyWidth 12 -Width $width -ValueColor Yellow
     } else {
-        Write-KeyValue -Key 'Installed' -Value 'unknown (MuMuManager.exe not reachable)' -KeyWidth 12 -Width $width -ValueColor Yellow
+        Write-KeyValue -Key (T 'Installed') -Value (T 'unknown (MuMuManager.exe not reachable)') -KeyWidth 12 -Width $width -ValueColor Yellow
     }
     if ($MinVersion) {
-        Write-KeyValue -Key 'Min' -Value $MinVersion -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Min') -Value $MinVersion -KeyWidth 12 -Width $width -ValueColor DarkGray
     }
 
     # Latest official version - first Vx.y.z on the release-notes page
@@ -15818,20 +16207,20 @@ function Show-MumuUpdateCheck {
     }
 
     if (-not $latest) {
-        Write-KeyValue -Key 'Latest' -Value 'cannot check (offline or page layout changed)' -KeyWidth 12 -Width $width -ValueColor DarkGray
-        Write-KeyValue -Key 'Manual' -Value $page -KeyWidth 12 -Width $width -ValueColor Cyan
+        Write-KeyValue -Key (T 'Latest') -Value (T 'cannot check (offline or page layout changed)') -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Manual') -Value $page -KeyWidth 12 -Width $width -ValueColor Cyan
         return
     }
-    Write-KeyValue -Key 'Latest' -Value $latest -KeyWidth 12 -Width $width -ValueColor Green
+    Write-KeyValue -Key (T 'Latest') -Value $latest -KeyWidth 12 -Width $width -ValueColor Green
 
     if ($null -eq $local) {
-        Write-KeyValue -Key 'Compare' -Value 'installed version unknown' -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Compare') -Value (T 'installed version unknown') -KeyWidth 12 -Width $width -ValueColor DarkGray
     } elseif ($local -lt $latest) {
-        Write-KeyValue -Key 'Compare' -Value "$local -> $latest" -KeyWidth 12 -Width $width -ValueColor Yellow
-        Write-KeyValue -Key 'Hint' -Value 'upgrade through the built-in MuMu updater (Settings -> About -> Check for updates)' -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Compare') -Value "$local -> $latest" -KeyWidth 12 -Width $width -ValueColor Yellow
+        Write-KeyValue -Key (T 'Hint') -Value (T 'upgrade through the built-in MuMu updater (Settings -> About -> Check for updates)') -KeyWidth 12 -Width $width -ValueColor DarkGray
     } elseif ($local -gt $latest) {
-        Write-KeyValue -Key 'Compare' -Value 'installed ahead of the public release' -KeyWidth 12 -Width $width -ValueColor DarkGray
-        Write-KeyValue -Key 'Hint' -Value 'local/beta build, or a different release channel than the global page' -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Compare') -Value (T 'installed ahead of the public release') -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Hint') -Value (T 'local/beta build, or a different release channel than the global page') -KeyWidth 12 -Width $width -ValueColor DarkGray
     } else {
         Write-KeyValue -Key (T 'Compare') -Value (T 'up to date') -KeyWidth 12 -Width $width -ValueColor Green
     }
@@ -16264,7 +16653,7 @@ function Get-WindowBaseSize {
 }
 
 function Set-WindowLayout {
-    $null = Write-ScreenFrame -Title 'Layout windows:' -Context 'grid of running instances'
+    $null = Write-ScreenFrame -Title (T 'Layout windows:') -Context 'grid of running instances'
 
     try {
         Initialize-WindowGrid
@@ -16293,10 +16682,10 @@ function Set-WindowLayout {
         $answer = (Read-Host "  Windows per row (2-6, Enter = $cols, a = MuMu auto-arrange)").Trim()
         if (-not $answer) { break }
         if ($answer -eq 'a') {
-            Write-ScreenStep -Text 'Arranging every emulator window (MuMu layout)...'
+            Write-ScreenStep -Text (T 'Arranging every emulator window (MuMu layout)...')
             $output = & $MumuPath control -v all layout_window 2>&1 | Out-String
             if ($output -match 'height') {
-                Write-ScreenNote -Text 'Windows arranged.' -Tone Green
+                Write-ScreenNote -Text (T 'Windows arranged.') -Tone Green
             } elseif ($output -match 'not running') {
                 Write-ScreenNote -Text (T 'No running emulators found.') -Tone Yellow
             } else {
@@ -16306,7 +16695,7 @@ function Set-WindowLayout {
             return
         }
         if ($answer -match '^\d+$' -and [int]$answer -ge 2 -and [int]$answer -le 6) { $cols = [int]$answer; break }
-        Write-ScreenNote -Text 'Enter a number from 2 to 6, or a for the built-in auto-arrange.' -Tone Yellow
+        Write-ScreenNote -Text (T 'Enter a number from 2 to 6, or a for the built-in auto-arrange.') -Tone Yellow
     }
 
     $map = Get-InstanceWindowMap -Indices $running
@@ -16335,7 +16724,7 @@ function Set-WindowLayout {
     }
 
     if ($windows.Count -eq 0) {
-        Write-ScreenNote -Text 'No emulator window could be measured - use [W] Show all windows and try again.' -Tone Yellow
+        Write-ScreenNote -Text (T 'No emulator window could be measured - use [W] Show all windows and try again.') -Tone Yellow
         Write-Host ''
         return
     }
@@ -16423,13 +16812,13 @@ function Save-Screenshot {
     # Get ADB port for this instance
     $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
     if (-not $info.is_process_started) {
-        Write-Host 'Emulator is not running!' -ForegroundColor Red
+        Write-Host (T 'Emulator is not running!') -ForegroundColor Red
         return
     }
 
     $adbPort = $info.adb_port
     if (-not $adbPort) {
-        Write-Host 'Cannot get ADB port' -ForegroundColor Red
+        Write-Host (T 'Cannot get ADB port') -ForegroundColor Red
         return
     }
 
@@ -16461,7 +16850,7 @@ function Save-Screenshot {
         Write-Host "Screenshot saved: $destPath" -ForegroundColor Green
         Write-Host "Size: $([math]::Round($size, 1)) KB" -ForegroundColor DarkGray
     } else {
-        Write-Host 'Failed to save screenshot' -ForegroundColor Red
+        Write-Host (T 'Failed to save screenshot') -ForegroundColor Red
     }
 }
 
@@ -16469,8 +16858,8 @@ function Invoke-ADBCommand {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     if (-not (Confirm-AdbConsent)) { return }
-    $null = Write-ScreenFrame -Title 'ADB shell:' -Context "instance $index | one command"
-    $cmd = (Read-Host 'Enter ADB command').Trim()
+    $null = Write-ScreenFrame -Title (T 'ADB shell:') -Context "instance $index | one command"
+    $cmd = (Read-Host (T 'Enter ADB command')).Trim()
     if (-not $cmd) {
         Write-ScreenNote -Text (T 'Cancelled - no command given.') -Tone Yellow
         Write-Host ''
@@ -16487,24 +16876,24 @@ function ADB-FileTransfer {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     if (-not (Confirm-AdbConsent)) { return }
-    $width = Write-ScreenFrame -Title 'ADB file transfer:' -Context "instance $index"
-    Write-MenuGroup -Title 'Mode' -Width $width
+    $width = Write-ScreenFrame -Title (T 'ADB file transfer:') -Context "instance $index"
+    Write-MenuGroup -Title (T 'Mode') -Width $width
     Write-ScreenChoices -Items @(
         '[1] Push file TO emulator'
         '[2] Pull file FROM emulator'
         '[3] List files on emulator'
     )
     Write-Host ''
-    $mode = Read-Host 'Select (1/2/3)'
+    $mode = Read-Host (T 'Select (1/2/3)')
 
     if ($mode -eq '1') {
         # Push
-        $localPath = (Read-Host 'Local file path').Trim().Trim('"')
+        $localPath = (Read-Host (T 'Local file path')).Trim().Trim('"')
         if (-not $localPath -or -not (Test-Path -LiteralPath $localPath)) {
             Write-Host (T 'File not found.') -ForegroundColor Red
             return
         }
-        $remotePath = (Read-Host 'Remote path on emulator (e.g. /sdcard/Download/)').Trim()
+        $remotePath = (Read-Host (T 'Remote path on emulator (e.g. /sdcard/Download/)')).Trim()
         if (-not $remotePath) { $remotePath = '/sdcard/Download/' }
         $size = '{0:N1} KB' -f ((Get-Item -LiteralPath $localPath).Length / 1KB)
         Write-ScreenStep -Text ((T 'Pushing {0} ({1}) to {2}...') -f (Split-Path $localPath -Leaf), $size, $remotePath)
@@ -16516,9 +16905,9 @@ function ADB-FileTransfer {
         }
     } elseif ($mode -eq '2') {
         # Pull
-        $remotePath = (Read-Host 'Remote file path (e.g. /sdcard/Download/file.txt)').Trim()
-        if (-not $remotePath) { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
-        $localDir = (Read-Host 'Local save directory (Enter=current)').Trim().Trim('"')
+        $remotePath = (Read-Host (T 'Remote file path (e.g. /sdcard/Download/file.txt)')).Trim()
+        if (-not $remotePath) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
+        $localDir = (Read-Host (T 'Local save directory (Enter=current)')).Trim().Trim('"')
         if (-not $localDir) { $localDir = $PWD.Path }
         if (-not (Test-Path -LiteralPath $localDir)) {
             New-Item -ItemType Directory -Path $localDir -Force | Out-Null
@@ -16532,7 +16921,7 @@ function ADB-FileTransfer {
         }
     } elseif ($mode -eq '3') {
         # List
-        $path = (Read-Host 'Path to list (Enter=/sdcard/)').Trim()
+        $path = (Read-Host (T 'Path to list (Enter=/sdcard/)')).Trim()
         if (-not $path) { $path = '/sdcard/' }
         Write-ScreenStep -Text ((T 'Listing {0}...') -f $path)
         Write-Host ''
@@ -16545,19 +16934,19 @@ function ADB-ScreenCapture {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     if (-not (Confirm-AdbConsent)) { return }
-    $width = Write-ScreenFrame -Title 'ADB screen capture:' -Context "instance $index"
-    Write-MenuGroup -Title 'Mode' -Width $width
+    $width = Write-ScreenFrame -Title (T 'ADB screen capture:') -Context "instance $index"
+    Write-MenuGroup -Title (T 'Mode') -Width $width
     Write-ScreenChoices -Items @(
         '[1] Take screenshot'
         '[2] Record screen (max 180s)'
     )
     Write-Host ''
-    $mode = Read-Host 'Select (1/2)'
+    $mode = Read-Host (T 'Select (1/2)')
 
     if ($mode -eq '1') {
         # Screenshot
         $remotePath = '/sdcard/screenshot.png'
-        $localDir = (Read-Host 'Save to directory (Enter=current)').Trim().Trim('"')
+        $localDir = (Read-Host (T 'Save to directory (Enter=current)')).Trim().Trim('"')
         if (-not $localDir) { $localDir = $PWD.Path }
         Write-ScreenStep -Text (T 'Taking screenshot...')
         & $MumuPath adb --vmindex $index --cmd "shell screencap -p $remotePath" 2>&1 | Out-Null
@@ -16572,11 +16961,11 @@ function ADB-ScreenCapture {
         }
     } elseif ($mode -eq '2') {
         # Screen record
-        $duration = (Read-Host 'Duration in seconds (max 180, Enter=30)').Trim()
+        $duration = (Read-Host (T 'Duration in seconds (max 180, Enter=30)')).Trim()
         if (-not $duration -or -not ($duration -match '^\d+$')) { $duration = 30 }
         $duration = [Math]::Min([int]$duration, 180)
         $remotePath = '/sdcard/recording.mp4'
-        $localDir = (Read-Host 'Save to directory (Enter=current)').Trim().Trim('"')
+        $localDir = (Read-Host (T 'Save to directory (Enter=current)')).Trim().Trim('"')
         if (-not $localDir) { $localDir = $PWD.Path }
         Write-ScreenStep -Text ((T 'Recording screen for {0}s... (Ctrl+C to stop early)') -f $duration)
         try {
@@ -16598,11 +16987,11 @@ function ADB-InteractiveShell {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
     if (-not (Confirm-AdbConsent)) { return }
-    $null = Write-ScreenFrame -Title 'ADB interactive shell:' -Context "instance $index"
-    Write-ScreenNote -Text 'Type commands directly - "exit" returns to the menu.' -Tone DarkGray
+    $null = Write-ScreenFrame -Title (T 'ADB interactive shell:') -Context "instance $index"
+    Write-ScreenNote -Text (T 'Type commands directly - "exit" returns to the menu.') -Tone DarkGray
     Write-Host ''
     while ($true) {
-        $cmd = (Read-Host 'adb>').Trim()
+        $cmd = (Read-Host (T 'adb>')).Trim()
         if (-not $cmd -or $cmd -eq 'exit' -or $cmd -eq 'quit') { break }
         $result = & $MumuPath adb --vmindex $index --cmd "shell $cmd" 2>&1
         foreach ($line in @($result)) { Write-Host "  $line" -ForegroundColor White }
@@ -16632,7 +17021,7 @@ function Confirm-SpoofConsent {
     Write-Host (T '  privacy protection and application testing only.') -ForegroundColor White
     Write-Host (T '  Do not use them to impersonate devices you do not own or') -ForegroundColor White
     Write-Host (T '  for any unlawful purpose.') -ForegroundColor White
-    $ans = Read-Host '  Type OK or yes to continue (anything else cancels)'
+    $ans = Read-Host (T '  Type OK or yes to continue (anything else cancels)')
     if (Test-ConsentAnswer $ans) {
         $script:SpoofConsentAccepted = $true
         return $true
@@ -16652,7 +17041,7 @@ function Confirm-AdbConsent {
     Write-Host (T '  Commands are executed inside YOUR OWN local emulator VM') -ForegroundColor White
     Write-Host (T '  (isolated Android device). They cannot affect the host OS.') -ForegroundColor White
     Write-Host (T '  Destructive shell commands may erase data inside that VM.') -ForegroundColor White
-    $ans = Read-Host '  Type OK or yes to continue (anything else cancels)'
+    $ans = Read-Host (T '  Type OK or yes to continue (anything else cancels)')
     if (Test-ConsentAnswer $ans) {
         $script:AdbConsentAccepted = $true
         return $true
@@ -16672,7 +17061,7 @@ function Set-DeviceModel {
 
     try {
         $info = & $MumuPath setting -v $index -k phone_brand -k phone_model -k phone_miit 2>$null | ConvertFrom-Json
-        Write-Host 'Current device model:' -ForegroundColor DarkGray
+        Write-Host (T 'Current device model:') -ForegroundColor DarkGray
         Write-Host ((T '  Brand: {0}') -f $info.phone_brand) -ForegroundColor White
         Write-Host ((T '  Model: {0}') -f $info.phone_model) -ForegroundColor White
         Write-Host ((T '  Code:  {0}') -f $info.phone_miit) -ForegroundColor White
@@ -16701,27 +17090,27 @@ function Set-DeviceModel {
         @{ Brand = 'Asus';    Model = 'ROG Phone 8';       Code = 'AI2401' }
     )
 
-    Write-Host 'Device presets:' -ForegroundColor Cyan
+    Write-Host (T 'Device presets:') -ForegroundColor Cyan
     for ($i = 0; $i -lt $presets.Count; $i++) {
         $suffix = if ($i -eq 0) { '  <- Default (MuMu): undo spoof / Play certification fix' } else { '' }
         Write-Host ("  [{0,2}] {1} {2} ({3}){4}" -f ($i + 1), $presets[$i].Brand, $presets[$i].Model, $presets[$i].Code, $suffix) -ForegroundColor White
     }
-    Write-Host '  [ C] Custom brand / model' -ForegroundColor White
-    Write-Host '  [ 0] Cancel' -ForegroundColor Yellow
+    Write-Host (T '  [ C] Custom brand / model') -ForegroundColor White
+    Write-Host (T '  [ 0] Cancel') -ForegroundColor Yellow
 
-    $choice = Read-Host 'Select device'
+    $choice = Read-Host (T 'Select device')
 
     if ($choice -eq '0') {
-        Write-Host 'Cancelled.' -ForegroundColor Yellow
+        Write-Host (T 'Cancelled.') -ForegroundColor Yellow
         return
     }
 
     if ($choice -eq 'c' -or $choice -eq 'C') {
-        $brand = Read-Host 'Brand (e.g. Samsung)'
-        $model = Read-Host 'Model name (e.g. Galaxy A54)'
-        $code  = Read-Host 'Model code (e.g. SM-A546E)'
+        $brand = Read-Host (T 'Brand (e.g. Samsung)')
+        $model = Read-Host (T 'Model name (e.g. Galaxy A54)')
+        $code  = Read-Host (T 'Model code (e.g. SM-A546E)')
         if (-not $brand -or -not $model) {
-            Write-Host 'Cancelled.' -ForegroundColor Yellow
+            Write-Host (T 'Cancelled.') -ForegroundColor Yellow
             continue
         }
         if (-not $code) { $code = $model }
@@ -16731,7 +17120,7 @@ function Set-DeviceModel {
         $model = $p.Model
         $code  = $p.Code
     } else {
-        Write-Host 'Invalid option!' -ForegroundColor Red
+        Write-Host (T 'Invalid option!') -ForegroundColor Red
         return
     }
 
@@ -16749,16 +17138,16 @@ function Set-DeviceModel {
             if ($info.is_android_started) {
                 $escaped = $display -replace ' ', '\ '
                 & $MumuPath adb --vmindex $index --cmd "shell settings put global device_name $escaped" 2>&1 | Out-Null
-                Write-Host 'Device name updated live.' -ForegroundColor DarkGray
+                Write-Host (T 'Device name updated live.') -ForegroundColor DarkGray
             }
         } catch {
             Write-Warning "Live device name update failed: $($_.Exception.Message)"
         }
-        Write-Host 'Restart the emulator to fully apply build properties.' -ForegroundColor Yellow
+        Write-Host (T 'Restart the emulator to fully apply build properties.') -ForegroundColor Yellow
         if ($isDefaultDevice) {
-            Write-Host 'Default (MuMu) restored. For the Play certification banner:' -ForegroundColor DarkGray
-            Write-Host '  restart fully, reinstall the Google suite with the Google' -ForegroundColor DarkGray
-            Write-Host '  Installer, sign in again. See menu [PC].' -ForegroundColor DarkGray
+            Write-Host (T 'Default (MuMu) restored. For the Play certification banner:') -ForegroundColor DarkGray
+            Write-Host (T '  restart fully, reinstall the Google suite with the Google') -ForegroundColor DarkGray
+            Write-Host (T '  Installer, sign in again. See menu [PC].') -ForegroundColor DarkGray
         }
     } catch {
         Write-Host ((T 'Failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
@@ -17466,34 +17855,34 @@ function Set-AndroidId {
     # Show current values
     try {
         $sim = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
-        Write-Host 'Current values:' -ForegroundColor DarkGray
+        Write-Host (T 'Current values:') -ForegroundColor DarkGray
         Write-Host ((T '  Android ID: {0}') -f $(if ($sim.android_id) { $sim.android_id } else { '(not set)' })) -ForegroundColor White
         Write-Host ((T '  IMEI:       {0}') -f $(if ($sim.imei) { $sim.imei } else { '(not set)' })) -ForegroundColor DarkGray
         Write-Host ((T '  MAC:        {0}') -f $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })) -ForegroundColor DarkGray
     } catch {
-        Write-Host 'Could not read simulation properties.' -ForegroundColor Yellow
+        Write-Host (T 'Could not read simulation properties.') -ForegroundColor Yellow
     }
     Write-Host ''
-    Write-Host 'Set Android ID:' -ForegroundColor Cyan
-    Write-Host '  [1] Random (16 hex chars)' -ForegroundColor White
-    Write-Host '  [2] Custom value' -ForegroundColor White
-    Write-Host '  [3] Clear (reset to default)' -ForegroundColor White
-    Write-Host '  [0] Cancel' -ForegroundColor Yellow
-    $choice = (Read-Host 'Select option').Trim()
+    Write-Host (T 'Set Android ID:') -ForegroundColor Cyan
+    Write-Host (T '  [1] Random (16 hex chars)') -ForegroundColor White
+    Write-Host (T '  [2] Custom value') -ForegroundColor White
+    Write-Host (T '  [3] Clear (reset to default)') -ForegroundColor White
+    Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+    $choice = (Read-Host (T 'Select option')).Trim()
 
     $newId = $null
     switch ($choice) {
         '1' { $newId = New-RandomAndroidId; Write-Host ((T '  Generated: {0}') -f $newId) -ForegroundColor Green }
         '2' {
-            $userInput = (Read-Host 'Enter Android ID (16 hex chars)').Trim()
+            $userInput = (Read-Host (T 'Enter Android ID (16 hex chars)')).Trim()
             if (-not $userInput -or $userInput.Length -ne 16 -or $userInput -notmatch '^[0-9a-fA-F]+$') {
-                Write-Host '  Invalid format. Must be 16 hex characters.' -ForegroundColor Red
+                Write-Host (T '  Invalid format. Must be 16 hex characters.') -ForegroundColor Red
                 return
             }
             $newId = $userInput.ToLower()
         }
-        '3' { $newId = '__null__'; Write-Host '  Will reset to default.' -ForegroundColor Yellow }
-        default { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+        '3' { $newId = '__null__'; Write-Host (T '  Will reset to default.') -ForegroundColor Yellow }
+        default { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     }
 
     if (-not $newId) { return }
@@ -17503,7 +17892,7 @@ function Set-AndroidId {
         if ($newId -ne '__null__') {
             Write-Host ((T '  Android ID set to: {0}') -f $newId) -ForegroundColor Green
         } else {
-            Write-Host '  Android ID cleared.' -ForegroundColor Green
+            Write-Host (T '  Android ID cleared.') -ForegroundColor Green
         }
     } catch {
         Write-Host ((T '  Failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
@@ -17526,13 +17915,13 @@ function Set-AndroidId {
     }
 
     Write-Host ''
-    Write-Host 'NOTE: Changes only take effect after emulator restart.' -ForegroundColor Yellow
-    $restart = Read-Host 'Restart now? (y/N)'
+    Write-Host (T 'NOTE: Changes only take effect after emulator restart.') -ForegroundColor Yellow
+    $restart = Read-Host (T 'Restart now? (y/N)')
     if ($restart -eq 'y' -or $restart -eq 'Y') {
-        Write-Host 'Restarting emulator...' -ForegroundColor Cyan
+        Write-Host (T 'Restarting emulator...') -ForegroundColor Cyan
         try {
             & $MumuPath control -v $index restart 2>&1 | Out-Null
-            Write-Host 'Emulator restarting. Android ID will be active after boot.' -ForegroundColor Green
+            Write-Host (T 'Emulator restarting. Android ID will be active after boot.') -ForegroundColor Green
         } catch {
             Write-Host ((T 'Restart failed: {0}. Please restart manually.') -f $_.Exception.Message) -ForegroundColor Red
         }
@@ -17551,34 +17940,34 @@ function Set-MacAddress {
     # Show current values
     try {
         $sim = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
-        Write-Host 'Current values:' -ForegroundColor DarkGray
+        Write-Host (T 'Current values:') -ForegroundColor DarkGray
         Write-Host ((T '  MAC:        {0}') -f $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })) -ForegroundColor White
     } catch {
-        Write-Host 'Could not read simulation properties.' -ForegroundColor Yellow
+        Write-Host (T 'Could not read simulation properties.') -ForegroundColor Yellow
     }
     Write-Host ''
 
-    Write-Host 'Set MAC address:' -ForegroundColor Cyan
-    Write-Host '  [1] Random (locally administered unicast)' -ForegroundColor White
-    Write-Host '  [2] Custom value (17 hex chars with colons, e.g. 02:1A:2B:3C:4D:5E)' -ForegroundColor White
-    Write-Host '  [3] Clear (reset to default/factory)' -ForegroundColor White
-    Write-Host '  [0] Cancel' -ForegroundColor Yellow
-    $choice = (Read-Host 'Select option').Trim()
+    Write-Host (T 'Set MAC address:') -ForegroundColor Cyan
+    Write-Host (T '  [1] Random (locally administered unicast)') -ForegroundColor White
+    Write-Host (T '  [2] Custom value (17 hex chars with colons, e.g. 02:1A:2B:3C:4D:5E)') -ForegroundColor White
+    Write-Host (T '  [3] Clear (reset to default/factory)') -ForegroundColor White
+    Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+    $choice = (Read-Host (T 'Select option')).Trim()
 
     $newMac = $null
     switch ($choice) {
         '1' { $newMac = New-RandomMac; Write-Host ((T '  Generated: {0}') -f $newMac) -ForegroundColor Green }
         '2' {
-            $userInput = (Read-Host 'Enter MAC address (17 hex chars with colons)').Trim()
+            $userInput = (Read-Host (T 'Enter MAC address (17 hex chars with colons)')).Trim()
             if ($userInput -notmatch '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$') {
-                Write-Host '  Invalid format. Must be 17 hex characters with colons (e.g. 02:1A:2B:3C:4D:5E).' -ForegroundColor Red
+                Write-Host (T '  Invalid format. Must be 17 hex characters with colons (e.g. 02:1A:2B:3C:4D:5E).') -ForegroundColor Red
                 return
             }
             $newMac = $userInput.ToLower()
         }
         # '__null__' is MuMuManager's documented reset sentinel; do not replace with ''.
-        '3' { $newMac = '__null__'; Write-Host '  Will reset to default.' -ForegroundColor Yellow }
-        default { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+        '3' { $newMac = '__null__'; Write-Host (T '  Will reset to default.') -ForegroundColor Yellow }
+        default { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     }
 
     if (-not $newMac) { return }
@@ -17588,7 +17977,7 @@ function Set-MacAddress {
         if ($newMac -ne '__null__') {
             Write-Host ((T '  MAC set to: {0}') -f $newMac) -ForegroundColor Green
         } else {
-            Write-Host '  MAC cleared.' -ForegroundColor Green
+            Write-Host (T '  MAC cleared.') -ForegroundColor Green
         }
     } catch {
         Write-Host ((T '  Failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
@@ -17611,13 +18000,13 @@ function Set-MacAddress {
     }
 
     Write-Host ''
-    Write-Host 'NOTE: Changes only take effect after emulator restart.' -ForegroundColor Yellow
-    $restart = Read-Host 'Restart now? (y/N)'
+    Write-Host (T 'NOTE: Changes only take effect after emulator restart.') -ForegroundColor Yellow
+    $restart = Read-Host (T 'Restart now? (y/N)')
     if ($restart -ieq 'y') {
-        Write-Host 'Restarting emulator...' -ForegroundColor Cyan
+        Write-Host (T 'Restarting emulator...') -ForegroundColor Cyan
         try {
             & $MumuPath control -v $index restart 2>&1 | Out-Null
-            Write-Host 'Emulator restarting. MAC will be active after boot.' -ForegroundColor Green
+            Write-Host (T 'Emulator restarting. MAC will be active after boot.') -ForegroundColor Green
         } catch {
             Write-Host ((T 'Restart failed: {0}. Please restart manually.') -f $_.Exception.Message) -ForegroundColor Red
         }
@@ -17653,12 +18042,12 @@ function Set-RandomDeviceIds {
     # Show current values
     try {
         $sim = & $MumuPath simulation -v $index 2>$null | ConvertFrom-Json
-        Write-Host 'Current simulation values:' -ForegroundColor DarkGray
+        Write-Host (T 'Current simulation values:') -ForegroundColor DarkGray
         Write-Host ((T '  IMEI:       {0}') -f $(if ($sim.imei) { $sim.imei } else { '(not set)' })) -ForegroundColor White
         Write-Host ((T '  Android ID: {0}') -f $(if ($sim.android_id) { $sim.android_id } else { '(not set)' })) -ForegroundColor White
         Write-Host ((T '  MAC:        {0}') -f $(if ($sim.mac_address) { $sim.mac_address } else { '(not set)' })) -ForegroundColor White
     } catch {
-        Write-Host 'Could not read simulation properties.' -ForegroundColor Yellow
+        Write-Host (T 'Could not read simulation properties.') -ForegroundColor Yellow
     }
     try {
         $set = & $MumuPath setting -v $index -k phone_imei 2>$null | ConvertFrom-Json
@@ -17669,19 +18058,19 @@ function Set-RandomDeviceIds {
     Write-Host ''
 
     if (-not $Mode) {
-        Write-Host 'Randomize:' -ForegroundColor Cyan
-        Write-Host '  [1] IMEI' -ForegroundColor White
-        Write-Host '  [2] Android ID' -ForegroundColor White
-        Write-Host '  [3] MAC address' -ForegroundColor White
-        Write-Host '  [4] All of the above' -ForegroundColor White
-        Write-Host '  [0] Cancel' -ForegroundColor Yellow
-        $choice = Read-Host 'Select option'
+        Write-Host (T 'Randomize:') -ForegroundColor Cyan
+        Write-Host (T '  [1] IMEI') -ForegroundColor White
+        Write-Host (T '  [2] Android ID') -ForegroundColor White
+        Write-Host (T '  [3] MAC address') -ForegroundColor White
+        Write-Host (T '  [4] All of the above') -ForegroundColor White
+        Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+        $choice = Read-Host (T 'Select option')
         switch ($choice) {
             '1' { $Mode = 'imei' }
             '2' { $Mode = 'android_id' }
             '3' { $Mode = 'mac_address' }
             '4' { $Mode = 'all' }
-            default { Write-Host 'Cancelled.' -ForegroundColor Yellow; return }
+            default { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
         }
     }
 
@@ -17727,7 +18116,7 @@ function Set-RandomDeviceIds {
     try {
         $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
         Write-Host ''
-        Write-Host 'Verifying simulation.json...' -ForegroundColor DarkGray
+        Write-Host (T 'Verifying simulation.json...') -ForegroundColor DarkGray
 
         # Find the VMS directory by scanning for matching simulation.json.
         # Every folder is scanned (not just the resolved one): after a
@@ -17749,26 +18138,26 @@ function Set-RandomDeviceIds {
                 }
             }
             if (-not $found) {
-                Write-Host "  simulation.json not found or IMEI mismatch - values may not persist after reboot" -ForegroundColor Yellow
+                Write-Host (T '  simulation.json not found or IMEI mismatch - values may not persist after reboot') -ForegroundColor Yellow
             }
         }
     } catch { Write-Verbose "simulation.json verification failed: $($_.Exception.Message)" }
 
     Write-Host ''
-    Write-Host 'IMPORTANT: Changes only take effect after emulator restart!' -ForegroundColor Yellow
-    Write-Host '  [R] Restart emulator now' -ForegroundColor White
-    Write-Host '  [S] Skip restart (apply later via [R] or MuMu GUI)' -ForegroundColor White
-    $restart = Read-Host 'Restart now?'
+    Write-Host (T 'IMPORTANT: Changes only take effect after emulator restart!') -ForegroundColor Yellow
+    Write-Host (T '  [R] Restart emulator now') -ForegroundColor White
+    Write-Host (T '  [S] Skip restart (apply later via [R] or MuMu GUI)') -ForegroundColor White
+    $restart = Read-Host (T 'Restart now?')
     if ($restart -eq 'r' -or $restart -eq 'R') {
-        Write-Host 'Restarting emulator...' -ForegroundColor Cyan
+        Write-Host (T 'Restarting emulator...') -ForegroundColor Cyan
         try {
             & $MumuPath control -v $index restart 2>&1 | Out-Null
-            Write-Host 'Emulator restarting. Values will be active after boot completes.' -ForegroundColor Green
+            Write-Host (T 'Emulator restarting. Values will be active after boot completes.') -ForegroundColor Green
         } catch {
             Write-Host ((T 'Restart failed: {0}. Please restart manually.') -f $_.Exception.Message) -ForegroundColor Red
         }
     } else {
-        Write-Host 'Skipped. Restart manually via [R] or MuMu GUI to apply.' -ForegroundColor DarkGray
+        Write-Host (T 'Skipped. Restart manually via [R] or MuMu GUI to apply.') -ForegroundColor DarkGray
     }
 }
 
@@ -17999,7 +18388,7 @@ function Watcher-Tick {
 function Start-MumuWatcher {
     # [WN] entry point: read-only watcher loop, 5 s cadence, Ctrl+C-safe.
     Write-Host ''
-    Write-Host 'MuMu network + updater watcher (READ-ONLY)' -ForegroundColor Cyan
+    Write-Host (T 'MuMu network + updater watcher (READ-ONLY)') -ForegroundColor Cyan
     Write-Host ('  Processes watched : MuMuPlayer*, MuMuNxMain*, MuMuNxUpdater* (MuMu* wildcard)')
     Write-Host ('  TCP scope         : external connections (any port), LISTENING/TIME_WAIT skipped, dedup 5-tuple')
     Write-Host ('  Updater tracking  : launches, EXE FileVersion/ProductVersion/LastWriteTime, remote IPs')
@@ -18950,13 +19339,13 @@ do {
                 if (Set-UpdateChannelSetting -Channel $next) {
                     Write-Host ("  Update channel set to {0}." -f $next) -ForegroundColor Green
                 } else {
-                    Write-Host '  Failed to save update channel.' -ForegroundColor Red
+                    Write-Host (T '  Failed to save update channel.') -ForegroundColor Red
                 }
             }
         }
         'f' { Show-InstallVerify }
         'j' { Show-UpdateJournal }
-        'st' { Show-InstallStatus; $resp = Read-Host '  d = full drift check, Enter = back'; if ($resp -eq 'd') { Show-InstallStatus -Deep } }
+        'st' { Show-InstallStatus; $resp = Read-Host (T '  d = full drift check, Enter = back'); if ($resp -eq 'd') { Show-InstallStatus -Deep } }
         'si' { Show-InstanceStatus }
         'diag' { Show-ProblemDiagnostics }
         'cef' { Show-CefCrashReport }
