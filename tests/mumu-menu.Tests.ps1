@@ -53,7 +53,7 @@ BeforeAll {
                         'Get-MumuDeviceRepairPlan', 'Get-MumuRepairFailureHint', 'Get-PathSizeMb',
                         'New-RandomMac', 'New-RandomAndroidId', 'New-RandomImei',
                         'Get-UpdateSourceSetting', 'Get-UpdateChannelSetting', 'Set-UpdateChannelSetting', 'Test-MirrorFirst', 'Get-PlayerStateLabel',
-                        'ConvertTo-CefLogStamp', 'Get-CefLogSummary', 'Get-CefCrashFolders', 'Get-GpuDriverHealth', 'Show-CefCrashReport')) {
+                        'ConvertTo-CefLogStamp', 'Get-CefLogSummary', 'Get-CefCrashFolders', 'Get-GpuDriverHealth', 'Show-CefCrashReport', 'T')) {
         $f = $script:ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -4532,7 +4532,7 @@ Describe 'Show-ReleaseList ([RL] releases screen)' {
         $src = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\mumu-menu.ps1'))
         # Single quotes left the literal '$GitHubRepo' on screen.
         ($src -match "Write-ScreenNote -Text 'Source: https://github\.com/\`$GitHubRepo/releases'") | Should -BeFalse
-        ($src -match 'Write-ScreenNote -Text "Source: https://github\.com/\$GitHubRepo/releases"') | Should -BeTrue
+        ($src.Contains("(T 'Source: https://github.com/{0}/releases') -f `$GitHubRepo")) | Should -BeTrue
     }
 }
 
@@ -4696,7 +4696,8 @@ Describe 'Repair-Installation ([F] auto-repair, v10.2.0)' {
         # The report is kept (not discarded) and parsed for DRIFT/MISSING.
         ($v -match 'Test-InstallationIntegrity -Tag \$resolvedTag') | Should -Be $true
         ($v -match '\(DRIFT\|MISSING\)') | Should -Be $true
-        ($v.IndexOf('Repair from release $resolvedTag now? (y/N)')) | Should -BeGreaterThan 0
+        ($v -match "T '  Repair from release \{0\} now\? \(y/N\)'") | Should -BeTrue
+        ($v -match "-f \`$resolvedTag\)") | Should -BeTrue
         ($v -match '\$null = Repair-Installation -Tag \$resolvedTag -BadFiles \$badFiles') | Should -Be $true
     }
 

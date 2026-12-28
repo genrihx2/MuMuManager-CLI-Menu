@@ -56,6 +56,24 @@ function Write-Host {
     }
     Microsoft.PowerShell.Utility\Write-Host @p
 }
+# Same idea for prompts: the literal stays English in the code, T swaps it
+# before the real cmdlet shows the question in Russian mode.
+function Read-Host {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Translates the prompt through T; the real cmdlet is called by its module-qualified name.')]
+    param(
+        [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
+        [object]$Prompt,
+        [switch]$AsSecureString,
+        [switch]$MaskInput
+    )
+    if ($Prompt -is [string]) { $Prompt = T $Prompt }
+    $p = @{}
+    if ($PSBoundParameters.ContainsKey('Prompt')) { $p['Prompt'] = $Prompt }
+    foreach ($k in @('AsSecureString', 'MaskInput')) {
+        if ($PSBoundParameters.ContainsKey($k)) { $p[$k] = $PSBoundParameters[$k] }
+    }
+    Microsoft.PowerShell.Utility\Read-Host @p
+}
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
 # License:  Open Source - MIT (see LICENSE)
@@ -338,6 +356,185 @@ $script:MenuRuPairs = @(
     @('Restored customer_config.json from backup.', 'customer_config.json восстановлен из резервной копии.')
     @('  [{0}] 100% Emulator is running! (booted in ~{1}s)', '  [{0}] 100% Эмулятор запущен! (загрузка ~{1} с)')
     @('  Checking... [{0} s]', '  Проверка... [{0} с]')
+    @('Verifying installation against the current release tag...', 'Проверка установки против текущего тега релиза...')
+    @('  Cannot determine current release: {0}', '  Не удалось определить текущий релиз: {0}')
+    @('  Drifted or missing: {0}', '  Отличаются или отсутствуют: {0}')
+    @('  Repair from release {0} now? (y/N)', '  Исправить из релиза {0} сейчас? (y/N)')
+    @('  Verify a downloaded release ZIP? (y/N)', '  Проверить скачанный ZIP релиза? (y/N)')
+    @('  ZIP path (Enter = .{0})', '  Путь к ZIP (Enter = .{0})')
+    @('  No ZIP found at {0} - nothing to verify. (Download MuMuManager-CLI-Menu-{1}.zip from the release page first, or correct the path.)', '  ZIP не найден по пути {0} - проверять нечего. (Сначала скачайте MuMuManager-CLI-Menu-{1}.zip со страницы релиза или исправьте путь.)')
+    @('ZIP: OK ({0} files, sha256 match) - safe to install', 'ZIP: OK ({0} файл(ов), sha256 совпадает) - можно устанавливать')
+    @('ZIP: FAILED - do not install from this archive', 'ZIP: ОШИБКА - не устанавливайте из этого архива')
+    @('  Repair: nothing to repair (no recognized files requested).', '  Исправление: исправлять нечего (подходящие файлы не запрошены).')
+    @('  Repair pinned to commit {0}', '  Исправление привязано к коммиту {0}')
+    @('  Backup saved: backup\{0}', '  Резервная копия сохранена: backup\{0}')
+    @('  Repairing {0}...', '  Исправляю {0}...')
+    @('    api.github.com failed - retrying via cdn.jsdelivr.net mirror...', '    api.github.com не ответил - повтор через зеркало cdn.jsdelivr.net...')
+    @('    hash OK ({0}...)', '    хеш OK ({0}...)')
+    @('    hash unverified (expected fingerprint unavailable)', '    хеш не проверен (ожидаемый отпечаток недоступен)')
+    @('    saved as mumu-menu.ps1.new (applied on next menu start)', '    сохранён как mumu-menu.ps1.new (применится при следующем запуске меню)')
+    @('    {0} restored', '    {0} восстановлен')
+    @('    Failed: {0}', '    Ошибка: {0}')
+    @('  Repair finished with {0} failed file(s).', '  Исправление завершено с ошибкой в {0} файл(ах).')
+    @('  Repair complete ({0} file(s) restored from {1}).', '  Исправление завершено ({0} файл(ов) восстановлено из {1}).')
+    @('    UPDATE PLAN (dry-run - nothing was replaced)', '    ПЛАН ОБНОВЛЕНИЯ (пробный запуск - ничего не заменено)')
+    @('  Action:    update {0} -> {1}', '  Действие:  обновить {0} -> {1}')
+    @('  Target:    {0}', '  Папка:     {0}')
+    @('  Files:     {0}', '  Файлы:     {0}')
+    @('  Scope:     {0}', '  Объём:     {0}')
+    @('  Disk:      {0}', '  Диск:      {0}')
+    @('  Sources:   GitHub contents API (fallback: cdn.jsdelivr.net mirror, same pinned SHA); SHA-256 of every downloaded file is verified against that commit content', '  Источники: GitHub contents API (резерв: зеркало cdn.jsdelivr.net, тот же закреплённый SHA); SHA-256 каждого скачанного файла сверяется с содержимым того коммита')
+    @('  Backup:    existing files would be copied to backup\<timestamp> (last 5 kept)', '  Копия:     существующие файлы будут скопированы в backup\<timestamp> (хранятся последние 5)')
+    @('  .version:  would be set to {0} (only if every file is replaced and verified)', '  .version:  будет установлен в {0} (только если все файлы заменены и проверены)')
+    @('  Lock:      a single-flight lock guards the run - parallel updaters wait or refuse', '  Блокировка: одна блокировка на запуск - параллельные обновления ждут или отказываются')
+    @('  Journal:   one update-ok / update-fail event is appended to update-journal.log', '  Журнал:    событие update-ok / update-fail добавляется в update-journal.log')
+    @('  API:       {0}', '  API:       {0}')
+    @('  Preview only - select [U] Check for updates and confirm (y) to apply.', '  Только предпросмотр - выберите [U] Проверить обновления и подтвердите (y), чтобы применить.')
+    @('no existing files (fresh install)', 'нет существующих файлов (чистая установка)')
+    @('replaces {0} existing file(s), ~{1} KB touched', 'заменит {0} существующих файл(ов), ~{1} КБ затронуто')
+    @('{0} MB free on {1}:', 'свободно {0} МБ на {1}:')
+    @('authenticated (5000 req/hr)', 'с токеном (5000 запросов/ч)')
+    @('unauthenticated - the check uses a few requests of the 60 req/hr budget', 'без токена - проверка тратит несколько запросов из 60 в час')
+    @('Releases', 'Релизы')
+    @('published GitHub releases for this menu | read-only', 'опубликованные релизы GitHub для этого меню | только чтение')
+    @('Source: https://github.com/{0}/releases', 'Источник: https://github.com/{0}/releases')
+    @('cannot list releases - {0}', 'не удалось получить список релизов - {0}')
+    @('  (total: {0} release(s) - {1} stable, {2} pre-release)', '  (всего: {0} релиз(ов) - {1} стабильных, {2} предрелизов)')
+    @('Stable', 'Стабильные')
+    @('Pre-release', 'Предрелизы')
+    @('Tag', 'Тег')
+    @('Date', 'Дата')
+    @('Author', 'Автор')
+    @('Status', 'Статус')
+    @('Files', 'Файлы')
+    @('pre-release', 'предрелиз')
+    @('stable', 'стабильный')
+    @('What''s new', 'Что нового')
+    @('  [0] Back', '  [0] Назад')
+    @('Select', 'Выберите')
+    @('Select backup to restore', 'Выберите копию для восстановления')
+    @('{0} more line(s) - full notes: https://github.com/{1}/releases/tag/{2}', '{0} строк(и) ещё - полные заметки: https://github.com/{1}/releases/tag/{2}')
+    @('=== Rollback from backup ===', '=== Откат из резервной копии ===')
+    @('  No backup folders found - nothing to roll back to.', '  Резервные копии не найдены - откатываться не к чему.')
+    @('  Backups are created automatically before every update (backup\YYYYMMDD_HHMMSS).', '  Копии создаются автоматически перед каждым обновлением (backup\YYYYMMDD_HHMMSS).')
+    @('  Available backups (newest first):', '  Доступные копии (сначала новые):')
+    @('  (incomplete - no mumu-menu.ps1)', '  (неполная - нет mumu-menu.ps1)')
+    @('  [0] Cancel', '  [0] Отмена')
+    @('  Cancelled.', '  Отменено.')
+    @('  Invalid selection.', '  Неверный выбор.')
+    @('  Cannot roll back: {0}', '  Нельзя откатить: {0}')
+    @('  Will restore {0} file(s) from {1}:', '  Будет восстановлено файлов: {0} из {1}:')
+    @('  Marker will be re-aligned to {0} (the restored content''s own scriptVer).', '  Маркер будет выровнен по {0} (собственный scriptVer восстановленного содержимого).')
+    @('  The restored content claims no version - the marker will be left unchanged.', '  Восстановленное содержимое не указывает версию - маркер останется прежним.')
+    @('  Note: the current (newer) files are not backed up by this operation.', '  Примечание: текущие (более новые) файлы эта операция не копирует.')
+    @('Type ROLLBACK to confirm', 'Введите ROLLBACK для подтверждения')
+    @('  Rollback complete. Restart the menu to run the restored version.', '  Откат завершён. Перезапустите меню для запуска восстановленной версии.')
+    @('Rollback complete. Restart the menu to run the restored version.', 'Откат завершён. Перезапустите меню для запуска восстановленной версии.')
+    @('Rollback failed - no usable backup found or restore error.', 'Откат не удался - нет подходящей копии или ошибка восстановления.')
+    @('  Run [F] verify installation now? (y/N)', '  Запустить [F] проверку установки сейчас? (y/N)')
+    @('  Rollback FAILED - see the journal for details.', '  ОТКАТ НЕ УДАЛСЯ - подробности в журнале.')
+    @('Integrity OK: {0}', 'Целостность OK: {0}')
+    @('Integrity FAILED: {0}', 'ЦЕЛОСТНОСТЬ НАРУШЕНА: {0}')
+    @('  === Problem diagnostics ===', '  === Диагностика проблем ===')
+    @('  [ERROR] {0}', '  [ОШИБКА] {0}')
+    @('  [WARN ] {0}', '  [ПРЕДУПР] {0}')
+    @('  [info ] {0}', '  [инфо  ] {0}')
+    @('  No problems detected - install, lock, journal and MuMu environment are healthy.', '  Проблем не найдено - установка, блокировка, журнал и среда MuMu в порядке.')
+    @('  Problems found: 0', '  Найдено проблем: 0')
+    @('Status: healthy', 'Статус: всё в порядке')
+    @('Problems found: {0} error(s), {1} warning(s)', 'Найдено проблем: {0} ошибок, {1} предупреждений')
+    @(', {0} info', ', инфо: {0}')
+    @('Problems found: {0} error(s), {1} warning(s) - details: [DIAG]', 'Найдено проблем: {0} ошибок, {1} предупреждений - подробности: [DIAG]')
+    @('  {0} ({1} info note(s) - nothing to fix)', '  {0} ({1} инфо-заметок - исправлять нечего)')
+    @('Problems found: {0} ({1} error(s), {2} warning(s), {3} info)', 'Найдено проблем: {0} ({1} ошибок, {2} предупреждений, {3} инфо)')
+    @('  install: {0}', '  установка: {0}')
+    @('  MuMu installations:', '  Установки MuMu:')
+    @('state unknown', 'состояние неизвестно')
+    @('unknown', 'неизвестно')
+    @('  {0} {1} - {2}{3}, updater build {4}', '  {0} {1} - {2}{3}, сборка апдейтера {4}')
+    @('      signer: {0}', '      подпись: {0}')
+    @('  (* = the install this menu drives; switch with [IN])', '  (* = установка, которой управляет меню; переключение через [IN])')
+    @('  Switch to {0} now? (y/N)', '  Переключиться на {0} сейчас? (y/N)')
+    @('  Instance folders in vms not used by the active install:', '  Папки инстансов в vms, не используемые активной установкой:')
+    @('old android {0} folder of live index {1}', 'старая папка android {0} для активного индекса {1}')
+    @('index {0} is not listed by the manager', 'индекс {0} не указан менеджером')
+    @('unrecognized folder name', 'нераспознанное имя папки')
+    @('idx {0}', 'инд {0}')
+    @('    {0}  {1}  {2}  {3:yyyy-MM-dd}  {4} MB  ({5})', '    {0}  {1}  {2}  {3:yyyy-MM-dd}  {4} МБ  ({5})')
+    @('  Read-only scan - nothing was deleted; removing a folder is a manual decision.', '  Скан только для чтения - ничего не удалено; удаление папки - ручное решение.')
+    @('  Every vms instance folder is in use by the active install. ({0})', '  Все папки инстансов в vms используются активной установкой. ({0})')
+    @('  Orphan folder scan skipped: {0}', '  Скан забытых папок пропущен: {0}')
+    @('  [auto-diag] {0}', '  [авто-диаг] {0}')
+    @('  === MuMu doctor (read-only) ===', '  === MuMu doctor (только чтение) ===')
+    @('  MuMuManager.exe : OK ({0})', '  MuMuManager.exe : OK ({0})')
+    @('  MuMuManager.exe : MISSING ({0})', '  MuMuManager.exe : ОТСУТСТВУЕТ ({0})')
+    @('    -> run [IN] to choose the active MuMu installation.', '    -> выберите [IN] активную установку MuMu.')
+    @('  Active install   : {0}', '  Активная среда  : {0}')
+    @('  Active install   : none', '  Активная среда  : нет')
+    @('  Active install   : error ({0})', '  Активная среда  : ошибка ({0})')
+    @('  GPU driver       : error ({0})', '  Драйвер GPU     : ошибка ({0})')
+    @('  GPU adapter      : {0} (driver {1}, status {2})', '  Видеоадаптер    : {0} (драйвер {1}, статус {2})')
+    @('  TDR events       : read error', '  События TDR     : ошибка чтения')
+    @('  TDR events       : none in last {0} days', '  События TDR     : нет за последние {0} дн.')
+    @('  TDR events       : {0} in last {1} days (GPU restarts)', '  События TDR     : {0} за последние {1} дн. (перезапуски GPU)')
+    @('    -> update the GPU driver; repeated TDRs cause CEF crashes.', '    -> обновите драйвер GPU; повторные TDR вызывают падения CEF.')
+    @('  adb              : {0}', '  adb             : {0}')
+    @('  adb              : not on PATH (optional)', '  adb             : нет в PATH (необязательно)')
+    @('  Overall: OK', '  Итог: OK')
+    @('  Overall: issues found (see above)', '  Итог: найдены проблемы (см. выше)')
+    @('  === CEF window crash report ===', '  === Отчёт о падении окна CEF ===')
+    @('  Read-only: logs and the event log are only read.', '  Только чтение: логи и журнал событий не изменяются.')
+    @('  cef-crash-files folder not found under any MuMu install.', '  Папка cef-crash-files не найдена ни в одной установке MuMu.')
+    @('  MuMu writes these logs only after the main window has started.', '  MuMu пишет эти логи только после запуска главного окна.')
+    @('  Folder: {0} ({1} log(s))', '  Папка: {0} ({1} лог(ов))')
+    @('    no log files', '    файлов логов нет')
+    @('    {0}: cannot read ({1})', '    {0}: не читается ({1})')
+    @('    [CRASH] {0}  (written {1})', '    [ПАДЕНИЕ] {0}  (записан {1})')
+    @(', last launch {0}', ', последний запуск {0}')
+    @('    [ok]    {0}  (written {1}) - normal GPU restart x{2}{3}, no crash markers', '    [ok]    {0}  (записан {1}) - обычный перезапуск GPU x{2}{3}, признаков падения нет')
+    @('    ... {0} older log(s) not shown', '    ... ещё {0} старых лог(ов) не показано')
+    @('  Verdict: {0} log(s) with a real GPU/CEF crash, {1} log(s) with only the normal restart.', '  Итог: {0} лог(ов) с реальным падением GPU/CEF, {1} лог(ов) только с обычным перезапуском.')
+    @('  A crash has "GPU process exited unexpectedly"; a normal restart does not.', '  При падении есть "GPU process exited unexpectedly"; при обычном перезапуске его нет.')
+    @('  Verdict: no real CEF GPU crash in {0} log(s); normal restart only.', '  Итог: реальных падений CEF GPU нет в {0} лог(ах); только обычный перезапуск.')
+    @('  Normal restart: "GPU process launched" about 2 min after start, no error lines.', '  Обычный перезапуск: "GPU process launched" примерно через 2 мин после старта, без строк ошибок.')
+    @('  === GPU driver health ===', '  === Состояние драйвера GPU ===')
+    @('  No video adapter data{0}.', '  Нет данных о видеоадаптере{0}.')
+    @('  {0}: driver {1}{2}, status {3}, problem code {4}', '  {0}: драйвер {1}{2}, статус {3}, код проблемы {4}')
+    @('  TDR events (Display 4101/4102, last {0} day(s)): none in the System log', '  События TDR (Display 4101/4102, за {0} дн.): в журнале System нет')
+    @('  TDR events (Display 4101/4102, last {0} day(s)): {1}', '  События TDR (Display 4101/4102, за {0} дн.): {1}')
+    @('  A TDR event means the driver reset the GPU. Check the NVIDIA driver.', '  Событие TDR значит, что драйвер сбросил GPU. Проверьте драйвер NVIDIA.')
+    @('  TDR events: could not read the System log{0}', '  События TDR: не удалось прочитать журнал System{0}')
+    @('=== MuMu Diagnose ===', '=== Диагностика MuMu ===')
+    @('Platform: {0} ({1})', 'Платформа: {0} ({1})')
+    @('Platform: {0}', 'Платформа: {0}')
+    @('MuMu directory: {0}', 'Папка MuMu: {0}')
+    @('CLI path: {0}', 'Путь к CLI: {0}')
+    @('adb: {0}', 'adb: {0}')
+    @('not found', 'не найден')
+    @('Version: {0}', 'Версия: {0}')
+    @('Instances and ports:', 'Инстансы и порты:')
+    @('  (no instances reported)', '  (инстансов не обнаружено)')
+    @('  [{0}] {1} - {2}, adb port {3}', '  [{0}] {1} - {2}, порт adb {3}')
+    @('ADB devices:', 'Устройства ADB:')
+    @('  adb not found', '  adb не найден')
+    @('  failed: {0}', '  ошибка: {0}')
+    @('  === Install status ===', '  === Статус установки ===')
+    @('  ETag cache:                {0}', '  Кэш ETag:                  {0}')
+    @('from session cache, age {0} min (re-check on next menu restart or marker change)', 'из кэша сессии, возраст {0} мин (перепроверка при следующем запуске меню или смене маркера)')
+    @('unknown (no network in fast mode; press d for full check)', 'неизвестно (в быстром режиме нет сети; нажмите d для полной проверки)')
+    @('  Script version:            {0}', '  Версия скрипта:            {0}')
+    @('  Local marker:              {0}', '  Локальный маркер:          {0}')
+    @('none yet', 'ещё нет')
+    @('  Latest release:            {0}', '  Последний релиз:           {0}')
+    @('marker matches the latest release', 'маркер совпадает с последним релизом')
+    @('not compared (fast mode - no network)', 'не сравнивалось (быстрый режим - нет сети)')
+    @('  Version state:             {0}', '  Состояние версии:          {0}')
+    @('  Drift check:               {0}{1}', '  Проверка дрейфа:           {0}{1}')
+    @('  Last ZIP verification:     {0}', '  Последняя проверка ZIP:    {0}')
+    @('  Journal:                   {0} event(s), {1} error(s), last at {2}', '  Журнал:                    событий: {0}, ошибок: {1}, последнее в {2}')
+    @('n/a', 'н/д')
+    @('  Journal:                   none yet - no updates performed', '  Журнал:                    пусто - обновлений ещё не было')
+    @('  Press d in the menu for a full drift check (network).', '  Нажмите d в меню для полной проверки дрейфа (нужна сеть).')
 )
 foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
 
@@ -3840,10 +4037,10 @@ function Show-InstallVerify {
             if ($null -eq $integrityReport) { $integrityReport = @() }
         } else {
             $msg = if ($rel -and $rel.message) { $rel.message } else { 'no release found' }
-            Write-Host "  Cannot determine current release: $msg" -ForegroundColor Yellow
+            Write-Host ((T '  Cannot determine current release: {0}') -f $msg) -ForegroundColor Yellow
         }
     } catch {
-        Write-Host "  Cannot determine current release: $($_.Exception.Message)" -ForegroundColor Yellow
+        Write-Host ((T '  Cannot determine current release: {0}') -f $_.Exception.Message) -ForegroundColor Yellow
     }
 
     # Auto-repair: [F] is the flow that DETECTS DRIFT/MISSING, so it is also
@@ -3856,8 +4053,8 @@ function Show-InstallVerify {
     }
     if ($resolvedTag -and $badFiles.Count -gt 0) {
         Write-Host ''
-        Write-Host ("  Drifted or missing: {0}" -f ($badFiles -join ', ')) -ForegroundColor Yellow
-        $repairAsk = Read-Host "  Repair from release $resolvedTag now? (y/N)"
+        Write-Host ((T '  Drifted or missing: {0}') -f ($badFiles -join ', ')) -ForegroundColor Yellow
+        $repairAsk = Read-Host ((T '  Repair from release {0} now? (y/N)') -f $resolvedTag)
         if ($repairAsk -eq 'y' -or $repairAsk -eq 'Y') {
             $null = Repair-Installation -Tag $resolvedTag -BadFiles $badFiles
         }
@@ -3870,14 +4067,14 @@ function Show-InstallVerify {
         $zipAsk = Read-Host '  Verify a downloaded release ZIP? (y/N)'
         if ($zipAsk -eq 'y' -or $zipAsk -eq 'Y') {
             $defaultZip = "MuMuManager-CLI-Menu-$resolvedTag.zip"
-            $zipInput = Read-Host "  ZIP path (Enter = .\$defaultZip)"
+            $zipInput = Read-Host ((T '  ZIP path (Enter = .{0})') -f $defaultZip)
             if (-not $zipInput) { $zipInput = $defaultZip }
             $zipPath = if ([System.IO.Path]::IsPathRooted($zipInput)) { $zipInput } else { Join-Path (Get-Location) $zipInput }
             $zipTag = if ([IO.Path]::GetFileName($zipPath) -match '(v[0-9]+\.[0-9]+\.[0-9]+)') { $Matches[1] } else { $resolvedTag }
             if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
                 # Nothing sinister: the user just has no archive at that path.
                 # Say so plainly and skip - a missing file is not tampering.
-                Write-Host "  No ZIP found at $zipPath - nothing to verify. (Download MuMuManager-CLI-Menu-$zipTag.zip from the release page first, or correct the path.)" -ForegroundColor Yellow
+                Write-Host ((T '  No ZIP found at {0} - nothing to verify. (Download MuMuManager-CLI-Menu-{1}.zip from the release page first, or correct the path.)') -f $zipPath, $zipTag) -ForegroundColor Yellow
                 Write-Host ''
                 return
             }
@@ -3887,7 +4084,7 @@ function Show-InstallVerify {
                 Write-Host "  $c" -ForegroundColor $(if ($c -match ': OK') { 'Green' } else { 'Red' })
             }
             if ($r.Ok) {
-                Write-Host "ZIP: OK ($($r.EntryNames.Count) files, sha256 match) - safe to install" -ForegroundColor Green
+                Write-Host ((T 'ZIP: OK ({0} files, sha256 match) - safe to install') -f $r.EntryNames.Count) -ForegroundColor Green
                 Write-UpdateJournal -EventType 'zip-verify-ok' -From '' -To $zipTag -Detail "sha256 match; $($r.EntryNames.Count) files"
             } else {
                 Write-Host 'ZIP: FAILED - do not install from this archive' -ForegroundColor Red
@@ -3923,7 +4120,7 @@ function Repair-Installation {
             $sha = Resolve-GitRefSha -RepoPart $GitHubRepo -Ref $Tag 15
             if ($sha -and $sha -match '^[0-9a-fA-F]{40}$') {
                 $fetchRef = $sha
-                Write-Host "  Repair pinned to commit $($sha.Substring(0, 8))" -ForegroundColor DarkGray
+                Write-Host ((T '  Repair pinned to commit {0}') -f $sha.Substring(0, 8)) -ForegroundColor DarkGray
             }
         } catch { Write-Debug "Repair ref pin failed: $($_.Exception.Message)" }
     }
@@ -3946,14 +4143,14 @@ function Repair-Installation {
                 Copy-Item -LiteralPath $p -Destination (Join-Path $backupDir $f) -Force
             }
         }
-        if (Test-Path -LiteralPath $backupDir) { Write-Host "  Backup saved: backup\$stamp" -ForegroundColor DarkGray }
+        if (Test-Path -LiteralPath $backupDir) { Write-Host ((T '  Backup saved: backup\{0}') -f $stamp) -ForegroundColor DarkGray }
 
         $ok = 0
         $failed = 0
         $details = @()
         foreach ($f in $bad) {
             $dest = Join-Path $ScriptDir $f
-            Write-Host "  Repairing $f..." -ForegroundColor Yellow
+            Write-Host ((T '  Repairing {0}...') -f $f) -ForegroundColor Yellow
             $tmp = Join-Path $env:TEMP ('mumu_repair_' + [Guid]::NewGuid().ToString('N') + '.tmp')
             try {
                 $url = "https://api.github.com/repos/$GitHubRepo/contents/$SkillPath/$f`?ref=$fetchRef"
@@ -4020,7 +4217,7 @@ function Repair-Installation {
                 $actual = Get-ContentHash $text
                 if ($expected.ContainsKey($f)) {
                     if ($actual -ne $expected[$f]) { throw "hash mismatch (expected $($expected[$f].Substring(0, 16))..., got $($actual.Substring(0, 16))...)" }
-                    Write-Host "    hash OK ($($actual.Substring(0, 16))...)" -ForegroundColor Green
+                    Write-Host ((T '    hash OK ({0}...)') -f $actual.Substring(0, 16)) -ForegroundColor Green
                 } else {
                     Write-Host '    hash unverified (expected fingerprint unavailable)' -ForegroundColor Yellow
                 }
@@ -4031,12 +4228,12 @@ function Repair-Installation {
                     Write-Host '    saved as mumu-menu.ps1.new (applied on next menu start)' -ForegroundColor Green
                 } else {
                     Write-AtomicBytes -Path $dest -Bytes $bytes
-                    Write-Host "    $f restored" -ForegroundColor Green
+                    Write-Host ((T '    {0} restored') -f $f) -ForegroundColor Green
                 }
                 $ok++
                 $details += "$f=ok"
             } catch {
-                Write-Host "    Failed: $($_.Exception.Message)" -ForegroundColor Red
+                Write-Host ((T '    Failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
                 $failed++
                 $details += "$f=fail"
             } finally {
@@ -4045,11 +4242,11 @@ function Repair-Installation {
         }
         if ($failed -gt 0) {
             Write-UpdateJournal -EventType 'repair-fail' -From $Tag -To $Tag -Detail "$ok ok, $failed failed ($($details -join ', '))"
-            Write-Host "  Repair finished with $failed failed file(s)." -ForegroundColor Red
+            Write-Host ((T '  Repair finished with {0} failed file(s).') -f $failed) -ForegroundColor Red
             return $false
         }
         Write-UpdateJournal -EventType 'repair-ok' -From $Tag -To $Tag -Detail ($details -join ', ')
-        Write-Host "  Repair complete ($ok file(s) restored from $Tag)." -ForegroundColor Green
+        Write-Host ((T '  Repair complete ({0} file(s) restored from {1}).') -f $ok, $Tag) -ForegroundColor Green
         return $true
     } finally {
         # Release in finally: covers success, failure and Ctrl+C (same as [U]).
@@ -4077,31 +4274,31 @@ function Show-UpdatePlan {
             try { $updateSize += (Get-Item -LiteralPath $p).Length } catch { Write-Debug "plan size read failed: $f" }
         }
     }
-    $scopeNote = if ($present -eq 0) { 'no existing files (fresh install)' } else { "replaces $present existing file(s), ~$([Math]::Round($updateSize / 1KB)) KB touched" }
+    $scopeNote = if ($present -eq 0) { T 'no existing files (fresh install)' } else { (T 'replaces {0} existing file(s), ~{1} KB touched') -f $present, [Math]::Round($updateSize / 1KB) }
 
     $diskNote = ''
     try {
         $drive = (Get-Item $ScriptDir).PSDrive
-        if ($drive -and $drive.Free) { $diskNote = "$([Math]::Round($drive.Free / 1MB)) MB free on $($drive.Name):" }
+        if ($drive -and $drive.Free) { $diskNote = (T '{0} MB free on {1}:') -f [Math]::Round($drive.Free / 1MB), $drive.Name }
     } catch { Write-Debug 'plan disk check failed' }
 
-    $authNote = if ($GitHubToken) { 'authenticated (5000 req/hr)' } else { 'unauthenticated - the check uses a few requests of the 60 req/hr budget' }
+    $authNote = if ($GitHubToken) { T 'authenticated (5000 req/hr)' } else { T 'unauthenticated - the check uses a few requests of the 60 req/hr budget' }
 
     Write-Host ''
     Write-Host '  ============================================' -ForegroundColor Cyan
     Write-Host '    UPDATE PLAN (dry-run - nothing was replaced)' -ForegroundColor White
     Write-Host '  ============================================' -ForegroundColor Cyan
-    Write-Host "  Action:    update $LocalTag -> $Tag" -ForegroundColor Green
-    Write-Host "  Target:    $ScriptDir"
-    Write-Host "  Files:     $($files -join ', ')"
-    Write-Host "  Scope:     $scopeNote"
-    if ($diskNote) { Write-Host "  Disk:      $diskNote" -ForegroundColor DarkGray }
+    Write-Host ((T '  Action:    update {0} -> {1}') -f $LocalTag, $Tag) -ForegroundColor Green
+    Write-Host ((T '  Target:    {0}') -f $ScriptDir)
+    Write-Host ((T '  Files:     {0}') -f ($files -join ', '))
+    Write-Host ((T '  Scope:     {0}') -f $scopeNote)
+    if ($diskNote) { Write-Host ((T '  Disk:      {0}') -f $diskNote) -ForegroundColor DarkGray }
     Write-Host '  Sources:   GitHub contents API (fallback: cdn.jsdelivr.net mirror, same pinned SHA); SHA-256 of every downloaded file is verified against that commit content' -ForegroundColor DarkGray
     Write-Host '  Backup:    existing files would be copied to backup\<timestamp> (last 5 kept)'
-    Write-Host "  .version:  would be set to $Tag (only if every file is replaced and verified)"
+    Write-Host ((T '  .version:  would be set to {0} (only if every file is replaced and verified)') -f $Tag)
     Write-Host '  Lock:      a single-flight lock guards the run - parallel updaters wait or refuse'
     Write-Host '  Journal:   one update-ok / update-fail event is appended to update-journal.log'
-    Write-Host "  API:       $authNote" -ForegroundColor DarkGray
+    Write-Host ((T '  API:       {0}') -f $authNote) -ForegroundColor DarkGray
     Write-Host '  ============================================' -ForegroundColor Cyan
     Write-Host '  Preview only - select [U] Check for updates and confirm (y) to apply.' -ForegroundColor Green
 }
@@ -4131,7 +4328,7 @@ function Show-ReleaseList {
     $page = "https://api.github.com/repos/$GitHubRepo/releases?per_page=30"
 
     $width = Write-ScreenFrame -Title 'Releases' -Context 'published GitHub releases for this menu | read-only'
-    Write-ScreenNote -Text "Source: https://github.com/$GitHubRepo/releases" -Tone DarkGray
+    Write-ScreenNote -Text ((T 'Source: https://github.com/{0}/releases') -f $GitHubRepo) -Tone DarkGray
 
     # 2 attempts mirrors every other read-only screen: a single TLS flake
     # must not read as 'cannot list'.
@@ -4165,7 +4362,7 @@ function Show-ReleaseList {
 
     if (-not $releases) {
         $why = if ($apiMessage) { $apiMessage } else { 'empty response' }
-        Write-ScreenNote -Text ("cannot list releases - {0}" -f $why) -Tone Yellow
+        Write-ScreenNote -Text ((T 'cannot list releases - {0}') -f $why) -Tone Yellow
         Write-Host ''
         return
     }
@@ -4174,7 +4371,7 @@ function Show-ReleaseList {
     $pre    = @($releases | Where-Object { $_.prerelease })
 
     $count = $normal.Count + $pre.Count
-    Write-Host ("  (total: {0} release(s) - {1} stable, {2} pre-release)" -f $count, $normal.Count, $pre.Count) -ForegroundColor DarkGray
+    Write-Host ((T '  (total: {0} release(s) - {1} stable, {2} pre-release)') -f $count, $normal.Count, $pre.Count) -ForegroundColor DarkGray
     Write-Host ''
 
     Write-MenuGroup -Title 'Stable' -Width $width
@@ -4244,7 +4441,7 @@ function Show-ReleaseList {
             }
         }
         if ($bodyLines.Count -gt $shown) {
-            Write-ScreenNote -Text ("{0} more line(s) - full notes: https://github.com/{1}/releases/tag/{2}" -f ($bodyLines.Count - $shown), $GitHubRepo, $top[0].tag_name) -Tone DarkGray
+            Write-ScreenNote -Text ((T '{0} more line(s) - full notes: https://github.com/{1}/releases/tag/{2}') -f ($bodyLines.Count - $shown), $GitHubRepo, $top[0].tag_name) -Tone DarkGray
         }
         Write-Host ''
     }
@@ -6891,8 +7088,8 @@ if ($CheckIntegrity) {
     $r = Test-PostUpdateIntegrity -InstallDir $ScriptDir
     $et = if ($r.Ok) { 'integrity-ok' } else { 'integrity-fail' }
     Write-UpdateJournal -EventType $et -From $r.MarkerActual -To $r.MarkerExpected -Detail $r.Detail
-    if ($r.Ok) { Write-Host "Integrity OK: $($r.Detail)" -ForegroundColor Green; exit 0 }
-    Write-Host "Integrity FAILED: $($r.Detail)" -ForegroundColor Red
+    if ($r.Ok) { Write-Host ((T 'Integrity OK: {0}') -f $r.Detail) -ForegroundColor Green; exit 0 }
+    Write-Host ((T 'Integrity FAILED: {0}') -f $r.Detail) -ForegroundColor Red
     exit 1
 }
 
@@ -6909,7 +7106,7 @@ function Show-RollbackFromBackup {
     $i = 1
     foreach ($b in $backups) {
         $note = if ($b.HasMenu) { '' } else { '  (incomplete - no mumu-menu.ps1)' }
-        Write-Host ("  [{0}] {1}  {2} MB  {3}{4}" -f $i, $b.Name, $b.SizeMB, $b.LastWrite.ToString('yyyy-MM-dd HH:mm'), $note) -ForegroundColor $(if ($b.HasMenu) { 'Yellow' } else { 'DarkGray' })
+        Write-Host ((T '  [{0}] {1}  {2} MB  {3}{4}') -f $i, $b.Name, $b.SizeMB, $b.LastWrite.ToString('yyyy-MM-dd HH:mm'), $note) -ForegroundColor $(if ($b.HasMenu) { 'Yellow' } else { 'DarkGray' })
         $i++
     }
     Write-Host '  [0] Cancel'
@@ -6921,12 +7118,12 @@ function Show-RollbackFromBackup {
     }
     $chosen = $backups[$idx - 1]
     $plan = Build-RollbackPlan -BackupDir $chosen.Path -InstallDir $ScriptDir
-    if (-not $plan.Ok) { Write-Host "  Cannot roll back: $($plan.Reason)" -ForegroundColor Red; return }
+    if (-not $plan.Ok) { Write-Host ((T '  Cannot roll back: {0}') -f $plan.Reason) -ForegroundColor Red; return }
     Write-Host ''
-    Write-Host "  Will restore $($plan.Files.Count) file(s) from $($chosen.Name):" -ForegroundColor White
+    Write-Host ((T '  Will restore {0} file(s) from {1}:') -f $plan.Files.Count, $chosen.Name) -ForegroundColor White
     Write-Host "    $($plan.Files -join ', ')"
     if ($plan.MarkerWrite) {
-        Write-Host "  Marker will be re-aligned to $($plan.MarkerTo) (the restored content's own scriptVer)." -ForegroundColor DarkGray
+        Write-Host ((T '  Marker will be re-aligned to {0} (the restored content''s own scriptVer).') -f $plan.MarkerTo) -ForegroundColor DarkGray
     } else {
         Write-Host '  The restored content claims no version - the marker will be left unchanged.' -ForegroundColor DarkGray
     }
@@ -6962,9 +7159,9 @@ function Show-ProblemDiagnostics {
     $errors = @($findings | Where-Object { $_.severity -eq 'error' })
     $warns  = @($findings | Where-Object { $_.severity -eq 'warn' })
     $infos  = @($findings | Where-Object { $_.severity -eq 'info' })
-    foreach ($f in $errors) { Write-Host ("  [ERROR] {0}" -f $f.message) -ForegroundColor Red }
-    foreach ($f in $warns)  { Write-Host ("  [WARN ] {0}" -f $f.message) -ForegroundColor Yellow }
-    foreach ($f in $infos)  { Write-Host ("  [info ] {0}" -f $f.message) -ForegroundColor DarkGray }
+    foreach ($f in $errors) { Write-Host ((T '  [ERROR] {0}') -f $f.message) -ForegroundColor Red }
+    foreach ($f in $warns)  { Write-Host ((T '  [WARN ] {0}') -f $f.message) -ForegroundColor Yellow }
+    foreach ($f in $infos)  { Write-Host ((T '  [info ] {0}') -f $f.message) -ForegroundColor DarkGray }
     # v1.22.6: the verdict line lives in one shared formatter. Info-only
     # findings are a healthy install - they no longer read as "Problems
     # found: 1"; the honest per-severity counts stay visible either way.
@@ -6974,22 +7171,22 @@ function Show-ProblemDiagnostics {
         Write-Host '  Problems found: 0' -ForegroundColor Green
     } elseif ($diag.errors -eq 0 -and $diag.warns -eq 0) {
         Write-Host ''
-        Write-Host ("  {0} ({1} info note(s) - nothing to fix)" -f $diag.verdict, $diag.infos) -ForegroundColor Green
+        Write-Host ((T '  {0} ({1} info note(s) - nothing to fix)') -f $diag.verdict, $diag.infos) -ForegroundColor Green
     } else {
         Write-Host ''
-        $detail = "Problems found: {0} ({1} error(s), {2} warning(s), {3} info)" -f $findings.Count, $diag.errors, $diag.warns, $diag.infos
-        Write-Host ("  {0} - {1}" -f $diag.verdict, $detail) -ForegroundColor $diag.color
+        $detail = (T 'Problems found: {0} ({1} error(s), {2} warning(s), {3} info)') -f $findings.Count, $diag.errors, $diag.warns, $diag.infos
+        Write-Host ((T '  {0} - {1}') -f $diag.verdict, $detail) -ForegroundColor $diag.color
     }
-    Write-Host ("  install: {0}" -f $MumuPath) -ForegroundColor DarkGray
+    Write-Host ((T '  install: {0}') -f $MumuPath) -ForegroundColor DarkGray
     if ($drift -and @($drift.Installs).Count -ge 2) {
         Write-Host ''
         Write-Host '  MuMu installations:' -ForegroundColor Cyan
         foreach ($d in $drift.Installs) {
             $mark = if ($d.IsActive) { '*' } else { ' ' }
-            $state = if ($d.Total -ge 0) { '{0}/{1} running' -f $d.Running, $d.Total } else { 'state unknown' }
+            $state = if ($d.Total -ge 0) { (T '{0}/{1} running') -f $d.Running, $d.Total } else { T 'state unknown' }
             $color = if ($d.IsActive) { 'Green' } else { 'White' }
-            Write-Host ("  {0} {1} - {2}{3}, updater build {4}" -f $mark, $d.Label, $state, $(if ($d.Product) { ", MuMu " + $d.Product } else { '' }), $(if ($d.BuildDate) { $d.BuildDate } else { 'unknown' })) -ForegroundColor $color
-            if ($d.Signer) { Write-Host ("      signer: {0}" -f $d.Signer) -ForegroundColor DarkGray }
+            Write-Host ((T '  {0} {1} - {2}{3}, updater build {4}') -f $mark, $d.Label, $state, $(if ($d.Product) { (T ', MuMu {0}') -f $d.Product } else { '' }), $(if ($d.BuildDate) { $d.BuildDate } else { T 'unknown' })) -ForegroundColor $color
+            if ($d.Signer) { Write-Host ((T '      signer: {0}') -f $d.Signer) -ForegroundColor DarkGray }
         }
         Write-Host '  (* = the install this menu drives; switch with [IN])' -ForegroundColor DarkGray
         # Quick fix for the wrong-install warning: the report already knows
@@ -6999,7 +7196,7 @@ function Show-ProblemDiagnostics {
         if ($busy.Count -and $active -and ($active.Running -eq 0)) {
             $pick = $busy | Sort-Object Running -Descending | Select-Object -First 1
             Write-Host ''
-            Write-Host ('  Switch to {0} now? (y/N)' -f $pick.Label) -ForegroundColor White
+            Write-Host ((T '  Switch to {0} now? (y/N)') -f $pick.Label) -ForegroundColor White
             $resp = Read-Host '  y/N'
             if ($resp -match '^[yY]') {
                 $null = Switch-MuMuActiveInstall -ManagerPath $pick.Manager -BuildDate $pick.BuildDate
@@ -7016,23 +7213,23 @@ function Show-ProblemDiagnostics {
                 Write-Host '  Instance folders in vms not used by the active install:' -ForegroundColor Cyan
                 foreach ($e in @($orphan.Entries)) {
                     $why = switch ([string]$e.Status) {
-                        'stale'   { "old android $($e.Android) folder of live index $($e.Index)" }
-                        'orphan'  { "index $($e.Index) is not listed by the manager" }
-                        default   { 'unrecognized folder name' }
+                        'stale'   { (T 'old android {0} folder of live index {1}') -f $e.Android, $e.Index }
+                        'orphan'  { (T 'index {0} is not listed by the manager') -f $e.Index }
+                        default   { T 'unrecognized folder name' }
                     }
-                    $idx = if ($e.Index -ne '') { "idx $($e.Index)" } else { '' }
-                    $verTxt = if ($e.Android -ne '') { "android $($e.Android)" } else { '' }
+                    $idx = if ($e.Index -ne '') { (T 'idx {0}') -f $e.Index } else { '' }
+                    $verTxt = if ($e.Android -ne '') { (T 'android {0}') -f $e.Android } else { '' }
                     $color = if ($e.Status -eq 'orphan') { 'Yellow' } else { 'White' }
-                    Write-Host ("    {0}  {1}  {2}  {3:yyyy-MM-dd}  {4} MB  ({5})" -f $e.Name, $idx, $verTxt, $e.LastWrite, $e.SizeMB, $why) -ForegroundColor $color
+                    Write-Host ((T '    {0}  {1}  {2}  {3:yyyy-MM-dd}  {4} MB  ({5})') -f $e.Name, $idx, $verTxt, $e.LastWrite, $e.SizeMB, $why) -ForegroundColor $color
                 }
                 Write-Host '  Read-only scan - nothing was deleted; removing a folder is a manual decision.' -ForegroundColor DarkGray
             } else {
                 Write-Host ''
-                Write-Host ('  Every vms instance folder is in use by the active install. ({0})' -f $ScriptDir) -ForegroundColor DarkGray
+                Write-Host ((T '  Every vms instance folder is in use by the active install. ({0})') -f $ScriptDir) -ForegroundColor DarkGray
             }
         } else {
             Write-Host ''
-            Write-Host ("  Orphan folder scan skipped: {0}" -f $orphan.Note) -ForegroundColor DarkGray
+            Write-Host ((T '  Orphan folder scan skipped: {0}') -f $orphan.Note) -ForegroundColor DarkGray
         }
     }
 }
@@ -7201,38 +7398,38 @@ function Show-MumuDoctor {
     $ok = $true
     # MuMuManager.exe
     if (Test-Path -LiteralPath $MumuPath) {
-        Write-Host ("  MuMuManager.exe : OK ({0})" -f $MumuPath) -ForegroundColor Green
+        Write-Host ((T '  MuMuManager.exe : OK ({0})') -f $MumuPath) -ForegroundColor Green
     } else {
-        Write-Host ("  MuMuManager.exe : MISSING ({0})" -f $MumuPath) -ForegroundColor Red
+        Write-Host ((T '  MuMuManager.exe : MISSING ({0})') -f $MumuPath) -ForegroundColor Red
         Write-Host '    -> run [IN] to choose the active MuMu installation.' -ForegroundColor Yellow
         $ok = $false
     }
     # Active install
     try {
         $active = Get-MuMuActiveManagerPath
-        if ($active) { Write-Host ("  Active install   : {0}" -f $active) -ForegroundColor Green }
+        if ($active) { Write-Host ((T '  Active install   : {0}') -f $active) -ForegroundColor Green }
         else { Write-Host '  Active install   : none' -ForegroundColor Yellow; $ok = $false }
-    } catch { Write-Host ("  Active install   : error ({0})" -f $_.Exception.Message) -ForegroundColor Red; $ok = $false }
+    } catch { Write-Host ((T '  Active install   : error ({0})') -f $_.Exception.Message) -ForegroundColor Red; $ok = $false }
     # GPU + TDR
     $gh = Get-GpuDriverHealth
-    if ($gh.Error) { Write-Host ("  GPU driver       : error ({0})" -f $gh.Error) -ForegroundColor Yellow }
+    if ($gh.Error) { Write-Host ((T '  GPU driver       : error ({0})') -f $gh.Error) -ForegroundColor Yellow }
     foreach ($a in $gh.Adapters) {
         $color = if ($a.ProblemCode -eq 0) { 'Green' } else { 'Red' }
-        Write-Host ("  GPU adapter      : {0} (driver {1}, status {2})" -f $a.Name, $a.DriverVersion, $a.Status) -ForegroundColor $color
+        Write-Host ((T '  GPU adapter      : {0} (driver {1}, status {2})') -f $a.Name, $a.DriverVersion, $a.Status) -ForegroundColor $color
     }
     if ($gh.TdrCount -lt 0) {
         Write-Host '  TDR events       : read error' -ForegroundColor Yellow
     } elseif ($gh.TdrCount -eq 0) {
-        Write-Host ("  TDR events       : none in last {0} days" -f $gh.TdrDays) -ForegroundColor Green
+        Write-Host ((T '  TDR events       : none in last {0} days') -f $gh.TdrDays) -ForegroundColor Green
     } else {
-        Write-Host ("  TDR events       : {0} in last {1} days (GPU restarts)" -f $gh.TdrCount, $gh.TdrDays) -ForegroundColor Red
+        Write-Host ((T '  TDR events       : {0} in last {1} days (GPU restarts)') -f $gh.TdrCount, $gh.TdrDays) -ForegroundColor Red
         Write-Host '    -> update the GPU driver; repeated TDRs cause CEF crashes.' -ForegroundColor Yellow
         $ok = $false
     }
     # adb
     $adb = $null
     try { $adb = Get-Command adb -ErrorAction Stop } catch { $adb = $null }
-    if ($adb) { Write-Host ("  adb              : {0}" -f $adb.Source) -ForegroundColor Green }
+    if ($adb) { Write-Host ((T '  adb              : {0}') -f $adb.Source) -ForegroundColor Green }
     else { Write-Host '  adb              : not on PATH (optional)' -ForegroundColor DarkGray }
     Write-Host ''
     if ($ok) { Write-Host '  Overall: OK' -ForegroundColor Green } else { Write-Host '  Overall: issues found (see above)' -ForegroundColor Yellow }
@@ -7260,7 +7457,7 @@ function Show-CefCrashReport {
     $totalOk = 0
     foreach ($folder in $folders) {
         $logs = @(Get-ChildItem -LiteralPath $folder -Filter '*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
-        Write-Host ("  Folder: {0} ({1} log(s))" -f $folder, $logs.Count) -ForegroundColor White
+        Write-Host ((T '  Folder: {0} ({1} log(s))') -f $folder, $logs.Count) -ForegroundColor White
         if ($logs.Count -eq 0) {
             Write-Host '    no log files' -ForegroundColor DarkGray
             Write-Host ''
@@ -7272,29 +7469,29 @@ function Show-CefCrashReport {
             $shown++
             $lines = @()
             try { $lines = @(Get-Content -LiteralPath $log.FullName -ErrorAction Stop) }
-            catch { Write-Host ("    {0}: cannot read ({1})" -f $log.Name, $_.Exception.Message) -ForegroundColor Red; continue }
+            catch { Write-Host ((T '    {0}: cannot read ({1})') -f $log.Name, $_.Exception.Message) -ForegroundColor Red; continue }
             $s = Get-CefLogSummary -Lines $lines
             $stamp = $log.LastWriteTime.ToString('yyyy-MM-dd HH:mm')
             if ($s.HasCrash) {
                 $totalCrash++
-                Write-Host ("    [CRASH] {0}  (written {1})" -f $log.Name, $stamp) -ForegroundColor Red
+                Write-Host ((T '    [CRASH] {0}  (written {1})') -f $log.Name, $stamp) -ForegroundColor Red
                 foreach ($c in $s.CrashLines) { Write-Host ("        {0}" -f $c) -ForegroundColor Yellow }
             } else {
                 $totalOk++
-                $launch = if ($s.LastLaunch) { ", last launch $($s.LastLaunch)" } else { '' }
-                Write-Host ("    [ok]    {0}  (written {1}) - normal GPU restart x{2}{3}, no crash markers" -f $log.Name, $stamp, $s.RestartCount, $launch) -ForegroundColor Green
+                $launch = if ($s.LastLaunch) { (T ', last launch {0}') -f $s.LastLaunch } else { '' }
+                Write-Host ((T '    [ok]    {0}  (written {1}) - normal GPU restart x{2}{3}, no crash markers') -f $log.Name, $stamp, $s.RestartCount, $launch) -ForegroundColor Green
             }
             if ($s.LastGpuInit) { Write-Host ("        {0}" -f $s.LastGpuInit) -ForegroundColor DarkGray }
         }
-        if ($logs.Count -gt 10) { Write-Host ("    ... {0} older log(s) not shown" -f ($logs.Count - 10)) -ForegroundColor DarkGray }
+        if ($logs.Count -gt 10) { Write-Host ((T '    ... {0} older log(s) not shown') -f ($logs.Count - 10)) -ForegroundColor DarkGray }
         Write-Host ''
     }
     if ($folders.Count -gt 0) {
         if ($totalCrash -gt 0) {
-            Write-Host ("  Verdict: {0} log(s) with a real GPU/CEF crash, {1} log(s) with only the normal restart." -f $totalCrash, $totalOk) -ForegroundColor Yellow
+            Write-Host ((T '  Verdict: {0} log(s) with a real GPU/CEF crash, {1} log(s) with only the normal restart.') -f $totalCrash, $totalOk) -ForegroundColor Yellow
             Write-Host '  A crash has "GPU process exited unexpectedly"; a normal restart does not.' -ForegroundColor DarkGray
         } else {
-            Write-Host ("  Verdict: no real CEF GPU crash in {0} log(s); normal restart only." -f $totalOk) -ForegroundColor Green
+            Write-Host ((T '  Verdict: no real CEF GPU crash in {0} log(s); normal restart only.') -f $totalOk) -ForegroundColor Green
         }
         Write-Host '  Normal restart: "GPU process launched" about 2 min after start, no error lines.' -ForegroundColor DarkGray
         Write-Host ''
@@ -7303,22 +7500,22 @@ function Show-CefCrashReport {
     $gpu = Get-GpuDriverHealth
     if ($gpu.Adapters.Count -eq 0) {
         $why = if ($gpu.Error) { " ($($gpu.Error))" } else { '' }
-        Write-Host ("  No video adapter data{0}." -f $why) -ForegroundColor Yellow
+        Write-Host ((T '  No video adapter data{0}.') -f $why) -ForegroundColor Yellow
     }
     foreach ($a in $gpu.Adapters) {
         $color = if ($a.ProblemCode -eq 0 -and $a.Status -eq 'OK') { 'Green' } else { 'Yellow' }
         $d = if ($a.DriverDate) { " ($($a.DriverDate))" } else { '' }
-        Write-Host ("  {0}: driver {1}{2}, status {3}, problem code {4}" -f $a.Name, $a.DriverVersion, $d, $a.Status, $a.ProblemCode) -ForegroundColor $color
+        Write-Host ((T '  {0}: driver {1}{2}, status {3}, problem code {4}') -f $a.Name, $a.DriverVersion, $d, $a.Status, $a.ProblemCode) -ForegroundColor $color
     }
     if ($gpu.TdrCount -eq 0) {
-        Write-Host ("  TDR events (Display 4101/4102, last {0} day(s)): none in the System log" -f $gpu.TdrDays) -ForegroundColor Green
+        Write-Host ((T '  TDR events (Display 4101/4102, last {0} day(s)): none in the System log') -f $gpu.TdrDays) -ForegroundColor Green
     } elseif ($gpu.TdrCount -gt 0) {
-        Write-Host ("  TDR events (Display 4101/4102, last {0} day(s)): {1}" -f $gpu.TdrDays, $gpu.TdrCount) -ForegroundColor Yellow
+        Write-Host ((T '  TDR events (Display 4101/4102, last {0} day(s)): {1}') -f $gpu.TdrDays, $gpu.TdrCount) -ForegroundColor Yellow
         foreach ($e in @($gpu.TdrEvents)) { Write-Host ("    {0}" -f $e) -ForegroundColor Yellow }
         Write-Host '  A TDR event means the driver reset the GPU. Check the NVIDIA driver.' -ForegroundColor DarkGray
     } else {
         $why = if ($gpu.Error) { " ($($gpu.Error))" } else { '' }
-        Write-Host ("  TDR events: could not read the System log{0}" -f $why) -ForegroundColor DarkGray
+        Write-Host ((T '  TDR events: could not read the System log{0}') -f $why) -ForegroundColor DarkGray
     }
     Write-Host ''
 }
@@ -7342,16 +7539,16 @@ function Show-MumuDiagnose {
     # Platform
     try {
         $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
-        Write-Host ("Platform: {0} ({1})" -f $os.Caption, $os.Version) -ForegroundColor White
+        Write-Host ((T 'Platform: {0} ({1})') -f $os.Caption, $os.Version) -ForegroundColor White
     } catch {
-        Write-Host ("Platform: {0}" -f [Environment]::OSVersion.VersionString) -ForegroundColor White
+        Write-Host ((T 'Platform: {0}') -f [Environment]::OSVersion.VersionString) -ForegroundColor White
     }
 
     # MuMu directory + CLI path
     $mumuDir = ''
     if ($MumuPath) { $mumuDir = Split-Path -Parent $MumuPath }
-    Write-Host ("MuMu directory: {0}" -f $mumuDir) -ForegroundColor White
-    Write-Host ("CLI path: {0}" -f (Join-Path $ScriptDir 'mumu-menu.ps1')) -ForegroundColor White
+    Write-Host ((T 'MuMu directory: {0}') -f $mumuDir) -ForegroundColor White
+    Write-Host ((T 'CLI path: {0}') -f (Join-Path $ScriptDir 'mumu-menu.ps1')) -ForegroundColor White
 
     # adb
     $adbPath = ''
@@ -7364,10 +7561,10 @@ function Show-MumuDiagnose {
         $g = Get-Command adb.exe -ErrorAction SilentlyContinue
         if ($g) { $adbPath = $g.Source }
     }
-    Write-Host ("adb: {0}" -f $(if ($adbPath) { $adbPath } else { 'not found' })) -ForegroundColor White
+    Write-Host ((T 'adb: {0}') -f $(if ($adbPath) { $adbPath } else { T 'not found' })) -ForegroundColor White
 
     # version
-    Write-Host ("Version: {0}" -f $ScriptVer) -ForegroundColor White
+    Write-Host ((T 'Version: {0}') -f $ScriptVer) -ForegroundColor White
 
     # instances and ports
     Write-Host ''
@@ -7383,14 +7580,14 @@ function Show-MumuDiagnose {
         foreach ($key in $instances.PSObject.Properties.Name) {
             $inst = $instances.$key
             $idx = if ($inst.index) { $inst.index } else { $key }
-            $running = if ($inst.is_process_started) { 'running' } else { 'stopped' }
+            $running = if ($inst.is_process_started) { T 'running' } else { T 'stopped' }
             $portStr = 'none'
             if ($inst.is_process_started) {
                 $loopback = [System.Net.IPAddress]::Loopback.ToString()
                 $port = Find-AdbPort -HostIp $loopback -ReportedPort '' -Index ([int]$idx) -ProbePorts @()
                 if ($port.Port -gt 0) { $portStr = $port.Port }
             }
-            Write-Host ("  [{0}] {1} - {2}, adb port {3}" -f $idx, $inst.name, $running, $portStr) -ForegroundColor White
+            Write-Host ((T '  [{0}] {1} - {2}, adb port {3}') -f $idx, $inst.name, $running, $portStr) -ForegroundColor White
         }
     } else {
         Write-Host '  (no instances reported)' -ForegroundColor DarkGray
@@ -7404,7 +7601,7 @@ function Show-MumuDiagnose {
             $devOut = & $adbPath devices 2>&1 | Out-String
             Write-Host $devOut.TrimEnd() -ForegroundColor White
         } catch {
-            Write-Host ("  failed: " + $_.Exception.Message) -ForegroundColor Red
+            Write-Host ((T '  failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
         }
     } else {
         Write-Host '  adb not found' -ForegroundColor DarkGray
@@ -7425,11 +7622,11 @@ function Get-DiagSummary {
     $warns  = @($Findings | Where-Object { $_.severity -eq 'warn' })
     $infos  = @($Findings | Where-Object { $_.severity -eq 'info' })
     if ($errors.Count -eq 0 -and $warns.Count -eq 0) {
-        return @{ verdict = 'Status: healthy'; color = 'Green'; errors = $errors.Count; warns = $warns.Count; infos = $infos.Count }
+        return @{ verdict = (T 'Status: healthy'); color = 'Green'; errors = $errors.Count; warns = $warns.Count; infos = $infos.Count }
     }
     $color = if ($errors.Count -gt 0) { 'Red' } else { 'Yellow' }
-    $verdict = "Problems found: $($errors.Count) error(s), $($warns.Count) warning(s)"
-    if ($infos.Count -gt 0) { $verdict += ", $($infos.Count) info" }
+    $verdict = (T 'Problems found: {0} error(s), {1} warning(s)') -f $errors.Count, $warns.Count
+    if ($infos.Count -gt 0) { $verdict += (T ', {0} info') -f $infos.Count }
     return @{ verdict = $verdict; color = $color; errors = $errors.Count; warns = $warns.Count; infos = $infos.Count }
 }
 
@@ -7441,7 +7638,7 @@ function Get-AutoDiagSummary {
     $errors = @($Findings | Where-Object { $_.severity -eq 'error' })
     $warns  = @($Findings | Where-Object { $_.severity -eq 'warn' })
     if ($errors.Count -eq 0 -and $warns.Count -eq 0) { return '' }
-    return ("Problems found: {0} error(s), {1} warning(s) - details: [DIAG]" -f $errors.Count, $warns.Count)
+    return ((T 'Problems found: {0} error(s), {1} warning(s) - details: [DIAG]') -f $errors.Count, $warns.Count)
 }
 
 function Invoke-StartupAutoDiag {
@@ -7466,7 +7663,7 @@ function Show-AutoDiagLine {
     # Returns the rendered line ('' / $null = nothing shown) for testability.
     if ($env:MUMU_MENU_NO_AUTODIAG -eq '1') { return $null }
     $line = Invoke-StartupAutoDiag
-    if ($line) { Write-Host "  [auto-diag] $line" -ForegroundColor Yellow }
+    if ($line) { Write-Host ((T '  [auto-diag] {0}') -f $line) -ForegroundColor Yellow }
     return $line
 }
 
@@ -7596,7 +7793,7 @@ function Show-InstallStatus {
     param([switch]$Deep)
     Write-Host ''
     Write-Host '  === Install status ===' -ForegroundColor Cyan
-    Write-Host ("  ETag cache:                {0}" -f (Get-EtagCacheFileState -CacheFile $script:EtagCacheFile)) -ForegroundColor DarkGray
+    Write-Host ((T '  ETag cache:                {0}') -f (Get-EtagCacheFileState -CacheFile $script:EtagCacheFile)) -ForegroundColor DarkGray
     $relTag = $null
     $driftCheck = $null
     if ($Deep) {
@@ -7614,7 +7811,7 @@ function Show-InstallStatus {
         try { if (Test-Path -LiteralPath $VersionFile -PathType Leaf) { $markerNow = (Get-Content -LiteralPath $VersionFile -Raw).Trim() } } catch { Write-Debug "marker read for drift-cache invalidation failed: $($_.Exception.Message)" }
         if ($script:StDriftCache -and $script:StDriftCache.marker -eq $markerNow) {
             $ageMin = [int]([datetime]::Now - $script:StDriftCache.at).TotalMinutes
-            $script:StDriftFromCache = "from session cache, age $($ageMin) min (re-check on next menu restart or marker change)"
+            $script:StDriftFromCache = (T 'from session cache, age {0} min (re-check on next menu restart or marker change)') -f $ageMin
             $script:StDriftReplay = $script:StDriftCache.verdict
         } else {
             $script:StDriftFromCache = ''
@@ -7638,25 +7835,25 @@ function Show-InstallStatus {
         # Cache the fresh verdict for the rest of the session (issue #28).
         $script:StDriftCache = @{ marker = $markerNow; at = [datetime]::Now; verdict = @{ ok = ($st.drift -eq 'OK'); detail = $st.driftNote } }
     }
-    $relShown = if ($st.latestRelease) { $st.latestRelease } else { 'unknown (no network in fast mode; press d for full check)' }
-    Write-Host ("  Script version:            {0}" -f "v$scriptVer") -ForegroundColor White
-    Write-Host ("  Local marker:              {0}" -f $(if ($st.localMarker) { $st.localMarker } else { 'none yet' })) -ForegroundColor White
-    Write-Host ("  Latest release:            {0}" -f $relShown) -ForegroundColor White
+    $relShown = if ($st.latestRelease) { $st.latestRelease } else { T 'unknown (no network in fast mode; press d for full check)' }
+    Write-Host ((T '  Script version:            {0}') -f "v$scriptVer") -ForegroundColor White
+    Write-Host ((T '  Local marker:              {0}') -f $(if ($st.localMarker) { $st.localMarker } else { T 'none yet' })) -ForegroundColor White
+    Write-Host ((T '  Latest release:            {0}') -f $relShown) -ForegroundColor White
     $relLine = switch ($st.releaseState) {
-        'ok'     { 'marker matches the latest release' }
+        'ok'     { T 'marker matches the latest release' }
         'behind' { $st.markerNote }
         'ahead'  { $st.markerNote }
-        default  { 'not compared (fast mode - no network)' }
+        default  { T 'not compared (fast mode - no network)' }
     }
-    Write-Host ("  Version state:             {0}" -f $relLine) -ForegroundColor $(if ($st.releaseState -eq 'ok') { 'Green' } elseif ($st.releaseState -eq 'ahead') { 'Red' } elseif ($st.releaseState -eq 'behind') { 'Yellow' } else { 'DarkGray' })
-    Write-Host ("  Drift check:               {0}{1}" -f $st.drift, $(if ($st.driftNote) { " - $($st.driftNote)" })) -ForegroundColor $(if ($st.drift -eq 'OK') { 'Green' } elseif ($st.drift -eq 'DRIFT') { 'Red' } else { 'DarkGray' })
-    Write-Host ("  Last ZIP verification:     {0}" -f $st.lastZipVerify) -ForegroundColor $(if ($st.lastZipVerify -match '^OK') { 'Green' } elseif ($st.lastZipVerify -match '^FAILED') { 'Red' } else { 'DarkGray' })
+    Write-Host ((T '  Version state:             {0}') -f $relLine) -ForegroundColor $(if ($st.releaseState -eq 'ok') { 'Green' } elseif ($st.releaseState -eq 'ahead') { 'Red' } elseif ($st.releaseState -eq 'behind') { 'Yellow' } else { 'DarkGray' })
+    Write-Host ((T '  Drift check:               {0}{1}') -f $st.drift, $(if ($st.driftNote) { (T ' - {0}') -f $st.driftNote })) -ForegroundColor $(if ($st.drift -eq 'OK') { 'Green' } elseif ($st.drift -eq 'DRIFT') { 'Red' } else { 'DarkGray' })
+    Write-Host ((T '  Last ZIP verification:     {0}') -f $st.lastZipVerify) -ForegroundColor $(if ($st.lastZipVerify -match '^OK') { 'Green' } elseif ($st.lastZipVerify -match '^FAILED') { 'Red' } else { 'DarkGray' })
     if ($st.journal.exists) {
-        Write-Host ("  Journal:                   {0} event(s), {1} error(s), last at {2}" -f $st.journal.events, $st.journal.errors, $(if ($st.journal.lastAt) { $st.journal.lastAt } else { 'n/a' })) -ForegroundColor $(if ($st.journal.errors -gt 0) { 'Yellow' } else { 'White' })
+        Write-Host ((T '  Journal:                   {0} event(s), {1} error(s), last at {2}') -f $st.journal.events, $st.journal.errors, $(if ($st.journal.lastAt) { $st.journal.lastAt } else { T 'n/a' })) -ForegroundColor $(if ($st.journal.errors -gt 0) { 'Yellow' } else { 'White' })
     } else {
         Write-Host '  Journal:                   none yet - no updates performed' -ForegroundColor DarkGray
     }
-    Write-Host ("  install: {0}" -f $MumuPath) -ForegroundColor DarkGray
+    Write-Host ((T '  install: {0}') -f $MumuPath) -ForegroundColor DarkGray
     if (-not $Deep) {
         Write-Host '  Press d in the menu for a full drift check (network).' -ForegroundColor DarkGray
     }
@@ -7671,6 +7868,7 @@ function Write-MenuGroup {
         [string]$Title,
         [int]$Width
     )
+    $Title = T $Title
     $label = "  ── $Title "
     $fill = $Width - $label.Length
     if ($fill -lt 2) { $fill = 2 }
@@ -7687,6 +7885,7 @@ function Write-MenuItem {
         [string]$Entry,
         [int]$KeyColumn = 8
     )
+    $Entry = T $Entry
     $m = [regex]::Match($Entry, '^(\[[^\]]+\])\s+(.*)$')
     if (-not $m.Success) {
         Write-Host "  $Entry" -ForegroundColor Gray
@@ -7709,6 +7908,7 @@ function Write-ScreenFrame {
         [int]$Width = 56
     )
     $Title = T $Title
+    $Context = T $Context
     $inner = $Width
     foreach ($line in @($Title, $Context)) {
         if ($line -and ($line.Length + 4) -gt $inner) { $inner = $line.Length + 4 }
