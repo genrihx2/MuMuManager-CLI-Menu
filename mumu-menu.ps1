@@ -1174,7 +1174,35 @@ $script:MenuRuPairs = @(
     @('Enter tag or package name (regex supported)', 'Введите тег или имя пакета (поддерживается regex)')
     @('Min level? (V/D/I/W/E, Enter=V)', 'Мин. уровень? (V/D/I/W/E, Enter=V)')
     @('  y/N', '  д/Н')
+    @('Hide all windows:', 'Скрыть все окна:')
+    @('Hiding every emulator window...', 'Скрытие всех окон эмулятора...')
+    @('Windows hidden.', 'Окна скрыты.')
+    @('Offline installers', 'Офлайн-установщики')
+    @('current official builds | read-only | no downloads', 'текущие официальные сборки | только чтение | без загрузок')
+    @('Source: https://www.mumuplayer.com/update/', 'Источник: https://www.mumuplayer.com/update/')
+    @('mirror: a11.gdl.easebar.com (telemetry-free, used for the APK)', 'зеркало: a11.gdl.easebar.com (без телеметрии, используется для APK)')
+    @('URL', 'URL')
+    @('name', 'имя')
+    @('size', 'размер')
+    @('digest', 'контрольная сумма')
+    @('integrity', 'целостность')
+    @('note', 'примечание')
+    @('base', 'база')
+    @('canonical', 'канонический')
+    @('CPU %', 'CPU %')
+    @('Instance', 'Инстанс')
+    @('PID', 'PID')
+    @('Priv MB', 'Прив. МБ')
+    @('RAM', 'ОЗУ')
+    @('RAM MB', 'ОЗУ МБ')
+    @('RAM d', 'ОЗУ д')
+    @('Uptime', 'Время работы')
+    @('MuMu', 'MuMu')
+    @('PowerShell', 'PowerShell')
+    @('.NET', '.NET')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
+    @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
+    @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
 )
 foreach ($pair in $script:MenuRuPairs) { $script:MenuRu[$pair[0]] = $pair[1] }
 
@@ -8761,20 +8789,20 @@ function ConvertTo-InfoRows {
         $seen[$key] = $true
         $value = [string]$prop.Value
         if ($prop.Value -is [bool] -and $booleans.ContainsKey($key)) {
-            $value = if ($prop.Value) { $booleans[$key][0] } else { $booleans[$key][1] }
+            $value = if ($prop.Value) { T $booleans[$key][0] } else { T $booleans[$key][1] }
         } elseif ($prop.Value -is [bool]) {
-            $value = if ($prop.Value) { 'yes' } else { 'no' }
+            $value = if ($prop.Value) { T 'yes' } else { T 'no' }
         }
         $rows += [pscustomobject]@{
             Section = 'Details'
-            Key     = $labels[$key]
+            Key     = (T $labels[$key])
             Value   = $value
             Tone    = Get-ValueTone -Value $value
         }
     }
     foreach ($prop in ($Info.PSObject.Properties | Sort-Object Name)) {
         if ($seen.ContainsKey($prop.Name)) { continue }
-        $value = if ($prop.Value -is [bool]) { if ($prop.Value) { 'yes' } else { 'no' } } else { [string]$prop.Value }
+        $value = if ($prop.Value -is [bool]) { if ($prop.Value) { T 'yes' } else { T 'no' } } else { [string]$prop.Value }
         $rows += [pscustomobject]@{
             Section = 'Other fields'
             Key     = $prop.Name
@@ -9230,10 +9258,10 @@ function Show-InstanceInfo {
     $rows = @(ConvertTo-InfoRows -Info $info)
     $context = (T 'instance {0}') -f $index
     if ($info -and $info.name) { $context = "$($info.name) | " + ((T 'instance {0}') -f $index) }
-    $width = Write-ScreenFrame -Title 'Instance info' -Context $context
+    $width =     Write-ScreenFrame -Title (T 'Instance info') -Context $context
 
     if ($rows.Count -eq 0) {
-        Write-Host '  No readable fields - the manager returned nothing.' -ForegroundColor Yellow
+        Write-Host (T '  No readable fields - the manager returned nothing.') -ForegroundColor Yellow
         Write-Host ''
         return
     }
@@ -9656,15 +9684,15 @@ function Close-MumuProcesses {
 function Show-MumuUi {
     $uiPath = Join-Path $ScriptDir 'mumu-ui.ps1'
     if (-not (Test-Path -LiteralPath $uiPath -PathType Leaf)) {
-        Write-Host "  mumu-ui.ps1 not found next to this script ($ScriptDir)." -ForegroundColor Red
+        Write-Host ("  " + (T 'mumu-ui.ps1 not found next to this script ({0}).') -f $ScriptDir) -ForegroundColor Red
         return
     }
     $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
     try {
         Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $uiPath) | Out-Null
-        Write-Host '  MuMu Manager window opened.' -ForegroundColor Green
+        Write-Host (T '  MuMu Manager window opened.') -ForegroundColor Green
     } catch {
-        Write-Host "  Could not open the window: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host (T '  Could not open the window: {0}' -f $_.Exception.Message) -ForegroundColor Red
     }
 }
 
@@ -14504,12 +14532,12 @@ function Show-VirtualEnv {
     }
 
     if ($null -ne $venvUser) {
-        $state = if ($venvRunning) { 'ENABLED (running)' } else { 'disabled (stopped, data kept)' }
+        $state = if ($venvRunning) { (T 'ENABLED (running)') } else { (T 'disabled (stopped, data kept)') }
         Write-Host ((T '  Instance {0}: virtual environment = user {1}, {2}') -f $index, $venvUser, $state) -ForegroundColor Yellow
-        Write-Host '  [1] Enable (start user)   [2] Disable (stop user)' -ForegroundColor White
-        Write-Host '  [3] Remove (delete user and ALL its data)' -ForegroundColor White
-        Write-Host '  [0] Cancel' -ForegroundColor Yellow
-        $act = Read-Host 'Select (0/1/2/3)'
+        Write-Host (T '  [1] Enable (start user)   [2] Disable (stop user)') -ForegroundColor White
+        Write-Host (T '  [3] Remove (delete user and ALL its data)') -ForegroundColor White
+        Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+        $act = Read-Host (T 'Select (0/1/2/3)')
         # am start-user/stop-user print 'Success' or NOTHING on success -
         # the verdict must come from a fresh pm list users, not the text.
         $script:TestVenvRunning = {
@@ -14539,8 +14567,8 @@ function Show-VirtualEnv {
             }
             '3' {
                 Write-Host ((T '  This deletes Android user {0} and ALL apps/data inside it.') -f $venvUser) -ForegroundColor Yellow
-                $c = Read-Host '  Type YES to confirm removal'
-                if ($c -cne 'YES') { Write-Host '  Cancelled.' -ForegroundColor Yellow; return }
+                $c = Read-Host (T '  Type YES to confirm removal')
+                if ($c -cne 'YES') { Write-Host (T '  Cancelled.') -ForegroundColor Yellow; return }
                 $r = Invoke-AdbShell -Index $index -Command "pm remove-user $venvUser"
                 if ($r -match 'Success') {     Write-Host (T '  Virtual environment removed.') -ForegroundColor Green }
                 else {     Write-Host ((T '  Failed: {0}') -f $r.Trim()) -ForegroundColor Red }
@@ -14552,16 +14580,16 @@ function Show-VirtualEnv {
 
     # No secondary user yet - create one on demand.
     Write-Host ((T '  Instance {0}: no virtual environment (only the owner user).') -f $index) -ForegroundColor DarkGray
-    $resp = Read-Host '  Create one now? (y/N)'
+    $resp = Read-Host (T '  Create one now? (y/N)')
     if ($resp -ne 'y' -and $resp -ne 'Y') { return }
-    $name = Read-Host '  Environment name (Enter = VirtualEnv)'
+    $name = Read-Host (T '  Environment name (Enter = VirtualEnv)')
     if (-not $name) { $name = 'VirtualEnv' }
     $safeName = $name -replace '[^A-Za-z0-9_\-]', '_'
     $r = Invoke-AdbShell -Index $index -Command "pm create-user $safeName"
     if ($r -match 'Success: created user id (\d+)') {
         $newId = $Matches[1]
         Write-Host ((T '  Virtual environment created (user {0}, stopped).') -f $newId) -ForegroundColor Green
-        $go = Read-Host '  Enable it now? (Y/n)'
+        $go = Read-Host (T '  Enable it now? (Y/n)')
         if ($go -ne 'n' -and $go -ne 'N') {
             $r2 = Invoke-AdbShell -Index $index -Command "am start-user $newId"
             if ($r2 -match 'Success') {     Write-Host ((T '  Virtual environment ENABLED (user {0} running).') -f $newId) -ForegroundColor Green }
@@ -15115,9 +15143,9 @@ function Show-MumuOfflineInstallers {
     #>
     $functionName = 'Show-MumuOfflineInstallers'
 
-    $width = Write-ScreenFrame -Title 'Offline installers' -Context 'current official builds | read-only | no downloads'
-    Write-ScreenNote -Text 'Source: https://www.mumuplayer.com/update/' -Tone DarkGray
-    Write-ScreenNote -Text 'mirror: a11.gdl.easebar.com (telemetry-free, used for the APK)' -Tone DarkGray
+    $width = Write-ScreenFrame -Title (T 'Offline installers') -Context (T 'current official builds | read-only | no downloads')
+    Write-ScreenNote -Text (T 'Source: https://www.mumuplayer.com/update/') -Tone DarkGray
+    Write-ScreenNote -Text (T 'mirror: a11.gdl.easebar.com (telemetry-free, used for the APK)') -Tone DarkGray
     Write-Host ''
 
     # ---------- helpers ----------
@@ -15314,17 +15342,17 @@ function Show-MumuOfflineInstallers {
     }
 
     if ($exeHref) {
-        Write-MenuGroup -Title 'Windows offline installer (global/overseas)' -Width $width
-        Write-KeyValue -Key 'URL' -Value $exeHref -KeyWidth 12 -Width $width
-        if ($exeName) { Write-KeyValue -Key 'name' -Value $exeName -KeyWidth 12 -Width $width }
-        if ($exeSize) { Write-KeyValue -Key 'size' -Value "$exeSize bytes" -KeyWidth 12 -Width $width }
-        if ($exeChecksum) { Write-KeyValue -Key 'digest' -Value ($exeChecksum -join ' / ') -KeyWidth 12 -Width $width -ValueColor DarkGray }
+        Write-MenuGroup -Title (T 'Windows offline installer (global/overseas)') -Width $width
+        Write-KeyValue -Key (T 'URL') -Value $exeHref -KeyWidth 12 -Width $width
+        if ($exeName) { Write-KeyValue -Key (T 'name') -Value $exeName -KeyWidth 12 -Width $width }
+        if ($exeSize) { Write-KeyValue -Key (T 'size') -Value "$exeSize bytes" -KeyWidth 12 -Width $width }
+        if ($exeChecksum) { Write-KeyValue -Key (T 'digest') -Value ($exeChecksum -join ' / ') -KeyWidth 12 -Width $width -ValueColor DarkGray }
         if (-not ($exeName -or $exeSize -or $exeChecksum)) {
-            Write-KeyValue -Key 'integrity' -Value 'headers did not expose a digest/length for this path' -KeyWidth 12 -Width $width -ValueColor DarkGray
+            Write-KeyValue -Key (T 'integrity') -Value (T 'headers did not expose a digest/length for this path') -KeyWidth 12 -Width $width -ValueColor DarkGray
         }
         Write-Host ''
     } else {
-        Write-ScreenNote -Text 'no Windows offline installer link found on the release page' -Tone Yellow
+        Write-ScreenNote -Text (T 'no Windows offline installer link found on the release page') -Tone Yellow
         Write-Host ''
     }
 
@@ -15362,20 +15390,20 @@ function Show-MumuOfflineInstallers {
     }
 
     if ($dmgHref) {
-        Write-MenuGroup -Title 'macOS disk image' -Width $width
-        Write-KeyValue -Key 'URL' -Value $dmgHref -KeyWidth 12 -Width $width
+        Write-MenuGroup -Title (T 'macOS disk image') -Width $width
+        Write-KeyValue -Key (T 'URL') -Value $dmgHref -KeyWidth 12 -Width $width
         $dmgName = ($dmgBadges | Where-Object { $_ -match '^name:' }) -replace '^name:\s*',''
         $dmgSize = ($dmgBadges | Where-Object { $_ -match '^size:' }) -replace '^size:\s*',''
-        if ($dmgName) { Write-KeyValue -Key 'name' -Value $dmgName -KeyWidth 12 -Width $width }
-        if ($dmgSize) { Write-KeyValue -Key 'size' -Value "$dmgSize bytes" -KeyWidth 12 -Width $width }
+        if ($dmgName) { Write-KeyValue -Key (T 'name') -Value $dmgName -KeyWidth 12 -Width $width }
+        if ($dmgSize) { Write-KeyValue -Key (T 'size') -Value "$dmgSize bytes" -KeyWidth 12 -Width $width }
         $dmgChecksum = $dmgBadges | Where-Object { $_ -match '^sha256:' }
-        if ($dmgChecksum) { Write-KeyValue -Key 'digest' -Value ($dmgChecksum -join ' / ') -KeyWidth 12 -Width $width -ValueColor DarkGray }
+        if ($dmgChecksum) { Write-KeyValue -Key (T 'digest') -Value ($dmgChecksum -join ' / ') -KeyWidth 12 -Width $width -ValueColor DarkGray }
         if (-not ($dmgName -or $dmgSize -or $dmgChecksum)) {
-            Write-KeyValue -Key 'integrity' -Value 'headers did not expose a digest/length for this path' -KeyWidth 12 -Width $width -ValueColor DarkGray
+            Write-KeyValue -Key (T 'integrity') -Value (T 'headers did not expose a digest/length for this path') -KeyWidth 12 -Width $width -ValueColor DarkGray
         }
         Write-Host ''
     } else {
-        Write-ScreenNote -Text 'no macOS .dmg link found on the release page' -Tone Yellow
+        Write-ScreenNote -Text (T 'no macOS .dmg link found on the release page') -Tone Yellow
         Write-Host ''
     }
 
@@ -15404,28 +15432,28 @@ function Show-MumuOfflineInstallers {
         break
     }
 
-    Write-MenuGroup -Title 'Android offline package (ARM64, root-level)' -Width $width
-    Write-KeyValue -Key 'URL' -Value $apkUrlAlias -KeyWidth 12 -Width $width
-    if ($apkUrlCanonical) { Write-KeyValue -Key 'canonical' -Value $apkUrlCanonical -KeyWidth 12 -Width $width -ValueColor DarkYellow }
+    Write-MenuGroup -Title (T 'Android offline package (ARM64, root-level)') -Width $width
+    Write-KeyValue -Key (T 'URL') -Value $apkUrlAlias -KeyWidth 12 -Width $width
+    if ($apkUrlCanonical) { Write-KeyValue -Key (T 'canonical') -Value $apkUrlCanonical -KeyWidth 12 -Width $width -ValueColor DarkYellow }
     $apkSize = ($apkBadges | Where-Object { $_ -match '^size:' }) -replace '^size:\s*',''
     $apkNameBadge = ($apkBadges | Where-Object { $_ -match '^name:' }) -replace '^name:\s*',''
-    if ($apkNameBadge) { $apkName = $apkNameBadge; Write-KeyValue -Key 'name' -Value $apkName -KeyWidth 12 -Width $width }
-    if ($apkSize) { Write-KeyValue -Key 'size' -Value "$apkSize bytes" -KeyWidth 12 -Width $width }
+    if ($apkNameBadge) { $apkName = $apkNameBadge; Write-KeyValue -Key (T 'name') -Value $apkName -KeyWidth 12 -Width $width }
+    if ($apkSize) { Write-KeyValue -Key (T 'size') -Value "$apkSize bytes" -KeyWidth 12 -Width $width }
     $apkChecksum = $apkBadges | Where-Object { $_ -match '^sha256:' }
-    if ($apkChecksum) { Write-KeyValue -Key 'digest' -Value ($apkChecksum -join ' / ') -KeyWidth 12 -Width $width -ValueColor DarkGray }
+    if ($apkChecksum) { Write-KeyValue -Key (T 'digest') -Value ($apkChecksum -join ' / ') -KeyWidth 12 -Width $width -ValueColor DarkGray }
     if (-not ($apkSize -or $apkChecksum)) {
         if ($apkNameBadge -or $apkUrlCanonical) {
             # The host answered, but only with a redirect or a name: the size and
             # digest for this path are simply not in the headers.
-            Write-KeyValue -Key 'integrity' -Value 'headers did not expose a digest/length for this path' -KeyWidth 12 -Width $width -ValueColor DarkGray
+            Write-KeyValue -Key (T 'integrity') -Value (T 'headers did not expose a digest/length for this path') -KeyWidth 12 -Width $width -ValueColor DarkGray
         } else {
             # Neither CDN name answered: say so as plainly as the archive section does,
             # instead of leaving the bare integrity wording to imply the file was found.
-            Write-ScreenNote -Text 'APK not reachable from here - no Content-Length or digest came back from either CDN host' -Tone Yellow
+            Write-ScreenNote -Text (T 'APK not reachable from here - no Content-Length or digest came back from either CDN host') -Tone Yellow
         }
     }
     Write-Host ''
-    Write-KeyValue -Key 'note' -Value 'this is the standalone APK, installable on a normal Android device or inside an emulator. To install it across all running emulator instances from the menu, use [APK] (requires a pinned MuMu instance). To just download it, use the URL above.' -KeyWidth 12 -Width $width -ValueColor DarkGray
+    Write-KeyValue -Key (T 'note') -Value (T 'this is the standalone APK, installable on a normal Android device or inside an emulator. To install it across all running emulator instances from the menu, use [APK] (requires a pinned MuMu instance). To just download it, use the URL above.') -KeyWidth 12 -Width $width -ValueColor DarkGray
     Write-Host ''
 
     # ---------- historical Windows installers (CN signing archive) ----------
@@ -15443,9 +15471,9 @@ function Show-MumuOfflineInstallers {
         'MuMuPlayer_5.9.2_gw-overseas12_all_20231028.exe'
     )
 
-    Write-MenuGroup -Title 'Windows signing archive (offline / historical)' -Width $width
-    Write-KeyValue -Key 'base' -Value $archiveBase -KeyWidth 12 -Width $width -ValueColor DarkYellow
-    Write-KeyValue -Key 'note' -Value 'long-term archive of offline installers; individual builds are version-named (mainland China)' -KeyWidth 12 -Width $width -ValueColor DarkGray
+    Write-MenuGroup -Title (T 'Windows signing archive (offline / historical)') -Width $width
+    Write-KeyValue -Key (T 'base') -Value $archiveBase -KeyWidth 12 -Width $width -ValueColor DarkYellow
+    Write-KeyValue -Key (T 'note') -Value (T 'long-term archive of offline installers; individual builds are version-named (mainland China)') -KeyWidth 12 -Width $width -ValueColor DarkGray
     Write-Host ''
 
     # Probing the base once keeps three unreachable candidates from costing three
@@ -15454,29 +15482,29 @@ function Show-MumuOfflineInstallers {
     $archiveProbe = @(Resolve-InstallerThumbprint -Url "$archiveBase/" -Label 'archive-base')
     $archiveReachable = -not ($archiveProbe.Count -eq 1 -and $archiveProbe[0] -like 'integrity:*')
     if (-not $archiveReachable) {
-        Write-ScreenNote -Text 'archive host not reachable from here - paths below are the documented pattern' -Tone DarkGray
+        Write-ScreenNote -Text (T 'archive host not reachable from here - paths below are the documented pattern') -Tone DarkGray
         Write-Host ''
     }
 
     foreach ($cand in $archiveCandidates) {
         $url = "$archiveBase/$cand"
         Write-Host ('  ' + $cand) -ForegroundColor White
-        Write-KeyValue -Key 'URL' -Value $url -KeyWidth 12 -Width $width
+        Write-KeyValue -Key (T 'URL') -Value $url -KeyWidth 12 -Width $width
         if (-not $archiveReachable) { Write-Host '' ; continue }
         $b = Resolve-InstallerThumbprint -Url $url -Label "archive:$cand"
         $name = ($b | Where-Object { $_ -match '^name:' }) -replace '^name:\s*',''
         $size = ($b | Where-Object { $_ -match '^size:' }) -replace '^size:\s*',''
-        if ($name) { Write-KeyValue -Key 'name' -Value $name -KeyWidth 12 -Width $width }
-        if ($size) { Write-KeyValue -Key 'size' -Value "$size bytes" -KeyWidth 12 -Width $width }
+        if ($name) { Write-KeyValue -Key (T 'name') -Value $name -KeyWidth 12 -Width $width }
+        if ($size) { Write-KeyValue -Key (T 'size') -Value "$size bytes" -KeyWidth 12 -Width $width }
         $cs = $b | Where-Object { $_ -match '^sha256:' }
-        if ($cs) { Write-KeyValue -Key 'digest' -Value ($cs -join ' / ') -KeyWidth 12 -Width $width -ValueColor DarkGray }
+        if ($cs) { Write-KeyValue -Key (T 'digest') -Value ($cs -join ' / ') -KeyWidth 12 -Width $width -ValueColor DarkGray }
         if (-not ($name -or $size -or $cs)) {
-            Write-ScreenNote -Text 'archive path not reachable from here - follow the release page link' -Tone DarkGray
+            Write-ScreenNote -Text (T 'archive path not reachable from here - follow the release page link') -Tone DarkGray
         }
         Write-Host ''
     }
 
-    Write-Host 'End of offline-installer listing.' -ForegroundColor Cyan
+    Write-Host (T 'End of offline-installer listing.') -ForegroundColor Cyan
     Write-Host ''
 }
 
@@ -15589,7 +15617,7 @@ function Show-MumuUpdateCheck {
         Write-KeyValue -Key 'Compare' -Value 'installed ahead of the public release' -KeyWidth 12 -Width $width -ValueColor DarkGray
         Write-KeyValue -Key 'Hint' -Value 'local/beta build, or a different release channel than the global page' -KeyWidth 12 -Width $width -ValueColor DarkGray
     } else {
-        Write-KeyValue -Key 'Compare' -Value 'up to date' -KeyWidth 12 -Width $width -ValueColor Green
+        Write-KeyValue -Key (T 'Compare') -Value (T 'up to date') -KeyWidth 12 -Width $width -ValueColor Green
     }
 }
 
@@ -15607,11 +15635,11 @@ function Show-VersionInfo {
     #>
     $api  = "https://api.github.com/repos/$GitHubRepo/releases/latest"
 
-    $width = Write-ScreenFrame -Title 'Version info' -Context 'menu version | MuMu version | token status | OS'
-    Write-KeyValue -Key 'Type' -Value 'menu' -KeyWidth 12 -Width $width -ValueColor DarkGray
+    $width = Write-ScreenFrame -Title (T 'Version info') -Context (T 'menu version | MuMu version | token status | OS')
+    Write-KeyValue -Key (T 'Type') -Value (T 'menu') -KeyWidth 12 -Width $width -ValueColor DarkGray
 
     # Script version (defined at script scope)
-    Write-KeyValue -Key 'Script' -Value $scriptVer -KeyWidth 12 -Width $width -ValueColor Green
+    Write-KeyValue -Key (T 'Script') -Value $scriptVer -KeyWidth 12 -Width $width -ValueColor Green
 
     # Check for updates (2 attempts - a single TLS flake must not read as
     # "Cannot check updates"; mirrors the v1.21.9 retry hardening)
@@ -15631,19 +15659,19 @@ function Show-VersionInfo {
         if ($latest -and $latest.tag_name) {
             $latestVer = $latest.tag_name -replace '^v',''
             if ($latestVer -ne $scriptVer) {
-                Write-KeyValue -Key 'Remote' -Value $latestVer -KeyWidth 12 -Width $width -ValueColor Yellow
-                Write-KeyValue -Key 'RemoteUrl' -Value "https://github.com/$GitHubRepo/releases/tag/$latestVer" -KeyWidth 12 -Width $width -ValueColor DarkGray
+                Write-KeyValue -Key (T 'Remote') -Value $latestVer -KeyWidth 12 -Width $width -ValueColor Yellow
+                Write-KeyValue -Key (T 'RemoteUrl') -Value "https://github.com/$GitHubRepo/releases/tag/$latestVer" -KeyWidth 12 -Width $width -ValueColor DarkGray
             } else {
-                Write-KeyValue -Key 'Remote' -Value 'up to date' -KeyWidth 12 -Width $width -ValueColor Green
+                Write-KeyValue -Key (T 'Remote') -Value (T 'up to date') -KeyWidth 12 -Width $width -ValueColor Green
             }
         } elseif ($latest -and $latest.message -match 'rate limit') {
-            Write-KeyValue -Key 'Remote' -Value 'rate limit exceeded - cannot check now' -KeyWidth 12 -Width $width -ValueColor Yellow
-            Write-KeyValue -Key 'Hint' -Value 'token quota exhausted; add one via [K]' -KeyWidth 12 -Width $width -ValueColor DarkGray
+            Write-KeyValue -Key (T 'Remote') -Value (T 'rate limit exceeded - cannot check now') -KeyWidth 12 -Width $width -ValueColor Yellow
+            Write-KeyValue -Key (T 'Hint') -Value (T 'token quota exhausted; add one via [K]') -KeyWidth 12 -Width $width -ValueColor DarkGray
         } else {
-            Write-KeyValue -Key 'Remote' -Value 'cannot check' -KeyWidth 12 -Width $width -ValueColor DarkGray
+            Write-KeyValue -Key (T 'Remote') -Value (T 'cannot check') -KeyWidth 12 -Width $width -ValueColor DarkGray
         }
     } catch {
-        Write-KeyValue -Key 'Remote' -Value 'cannot check' -KeyWidth 12 -Width $width -ValueColor DarkGray
+        Write-KeyValue -Key (T 'Remote') -Value (T 'cannot check') -KeyWidth 12 -Width $width -ValueColor DarkGray
     }
 
     # MuMu version
@@ -15653,28 +15681,28 @@ function Show-VersionInfo {
         if ($ver) {
             $minVer = [version]'4.0.0.3179'
             $curVer = [version]$ver
-            Write-KeyValue -Key 'MuMu' -Value $ver -KeyWidth 12 -Width $width -ValueColor $(if ($curVer -ge $minVer) { 'Green' } else { 'Red' })
+            Write-KeyValue -Key (T 'MuMu') -Value $ver -KeyWidth 12 -Width $width -ValueColor $(if ($curVer -ge $minVer) { 'Green' } else { 'Red' })
         } else {
-            Write-KeyValue -Key 'MuMu' -Value 'unknown' -KeyWidth 12 -Width $width -ValueColor Yellow
+            Write-KeyValue -Key (T 'MuMu') -Value (T 'unknown') -KeyWidth 12 -Width $width -ValueColor Yellow
         }
     } catch {
-        Write-KeyValue -Key 'MuMu' -Value 'unknown' -KeyWidth 12 -Width $width -ValueColor Yellow
+        Write-KeyValue -Key (T 'MuMu') -Value (T 'unknown') -KeyWidth 12 -Width $width -ValueColor Yellow
     }
 
     # MuMu player/updater EXE versions - re-read from the installed files on
     # every [V] run (discovery + resolution cascade in Show-MumuExeVersions).
-    Write-MenuGroup -Title 'EXE versions' -Width $width
+    Write-MenuGroup -Title (T 'EXE versions') -Width $width
     Show-MumuExeVersions
 
-    Write-KeyValue -Key 'Update page' -Value 'https://www.mumuplayer.com/update' -KeyWidth 12 -Width $width -ValueColor Cyan
+    Write-KeyValue -Key (T 'Update page') -Value (T 'https://www.mumuplayer.com/update') -KeyWidth 12 -Width $width -ValueColor Cyan
 
     # PowerShell version
     $psVer = $PSVersionTable.PSVersion
-    Write-KeyValue -Key 'PowerShell' -Value $psVer -KeyWidth 12 -Width $width -ValueColor $(if ($psVer -ge '5.1') { 'Green' } else { 'Yellow' })
+    Write-KeyValue -Key (T 'PowerShell') -Value $psVer -KeyWidth 12 -Width $width -ValueColor $(if ($psVer -ge '5.1') { 'Green' } else { 'Yellow' })
 
     # .NET version
     $dotnet = [System.Runtime.InteropServices.RuntimeInformation]::FrameworkDescription
-    Write-KeyValue -Key '.NET' -Value $dotnet -KeyWidth 12 -Width $width -ValueColor DarkGray
+    Write-KeyValue -Key (T '.NET') -Value $dotnet -KeyWidth 12 -Width $width -ValueColor DarkGray
 
     # OS info: [Environment]::OSVersion reports 10.0 on every Windows 10/11,
     # and ProductName stays stale through in-place upgrades (a 26H2 machine
@@ -15694,14 +15722,14 @@ function Show-VersionInfo {
         if (-not $dvProp -or -not $dvProp.Value) { $dvProp = $cv.PSObject.Properties['ReleaseId'] }
         if ($dvProp -and $dvProp.Value) { $osLabel = "$osName $($dvProp.Value)" }
     }
-    Write-KeyValue -Key 'OS' -Value "$osLabel (Build $build)" -KeyWidth 12 -Width $width -ValueColor DarkGray
+    Write-KeyValue -Key (T 'OS') -Value "$osLabel (Build $build)" -KeyWidth 12 -Width $width -ValueColor DarkGray
 
     # Architecture
     $arch = if ([Environment]::Is64BitOperatingSystem) { 'x64' } else { 'x86' }
-    Write-KeyValue -Key 'Arch' -Value $arch -KeyWidth 12 -Width $width -ValueColor DarkGray
+    Write-KeyValue -Key (T 'Arch') -Value $arch -KeyWidth 12 -Width $width -ValueColor DarkGray
 
     # GitHub repo
-    Write-KeyValue -Key 'Repo' -Value $GitHubRepo -KeyWidth 12 -Width $width -ValueColor DarkGray
+    Write-KeyValue -Key (T 'Repo') -Value $GitHubRepo -KeyWidth 12 -Width $width -ValueColor DarkGray
 
     # Token status: read the stored token directly. The session variable
     # can be emptied by the network layer (a rejected token disables itself
@@ -15717,9 +15745,9 @@ function Show-VersionInfo {
     if (-not $vToken -and $script:GitHubToken) { $vToken = $script:GitHubToken }
     if ($vToken) {
         $vMasked = $vToken.Substring(0, [Math]::Min(4, $vToken.Length)) + '***'
-        Write-KeyValue -Key 'GitHub token' -Value ((T '{0} (stored)') -f $vMasked) -KeyWidth 12 -Width $width -ValueColor Green
+        Write-KeyValue -Key (T 'GitHub token') -Value ((T '{0} (stored)') -f $vMasked) -KeyWidth 12 -Width $width -ValueColor Green
     } else {
-        Write-KeyValue -Key 'GitHub token' -Value 'not configured (add one with [K])' -KeyWidth 12 -Width $width -ValueColor Yellow
+        Write-KeyValue -Key (T 'GitHub token') -Value (T 'not configured (add one with [K])') -KeyWidth 12 -Width $width -ValueColor Yellow
     }
 
     # Instances
@@ -15730,9 +15758,9 @@ function Show-VersionInfo {
         foreach ($key in $info.PSObject.Properties.Name) {
             if ($info.$key.is_process_started) { $running++ }
         }
-        Write-KeyValue -Key 'Instances' -Value ((T '{0} ({1} running)') -f $count, $running) -KeyWidth 12 -Width $width -ValueColor Cyan
+        Write-KeyValue -Key (T 'Instances') -Value ((T '{0} ({1} running)') -f $count, $running) -KeyWidth 12 -Width $width -ValueColor Cyan
     } catch {
-        Write-KeyValue -Key 'Instances' -Value 'cannot check' -KeyWidth 12 -Width $width -ValueColor Yellow
+        Write-KeyValue -Key (T 'Instances') -Value (T 'cannot check') -KeyWidth 12 -Width $width -ValueColor Yellow
     }
 
     # ADB server: same lookup as the diagnostics screen - adb.exe is not on
@@ -15751,10 +15779,10 @@ function Show-VersionInfo {
             $adbCount = ($adb | Select-String 'device$').Count
             Write-Host ((T 'ADB devices: {0}') -f $adbCount) -ForegroundColor Cyan
         } else {
-            Write-Host 'ADB: not found' -ForegroundColor DarkGray
+            Write-Host (T 'ADB: not found') -ForegroundColor DarkGray
         }
     } catch {
-        Write-Host 'ADB: not found' -ForegroundColor DarkGray
+        Write-Host (T 'ADB: not found') -ForegroundColor DarkGray
     }
 
     # Disk space
@@ -15923,13 +15951,13 @@ function Get-InstanceWindowMap {
 }
 
 function Show-Windows {
-    $null = Write-ScreenFrame -Title 'Show all windows:' -Context 'every running instance'
-    Write-ScreenStep -Text 'Showing every emulator window...'
+    $null = Write-ScreenFrame -Title (T 'Show all windows:') -Context (T 'every running instance')
+    Write-ScreenStep -Text (T 'Showing every emulator window...')
     $output = & $MumuPath control -v all show_window 2>&1 | Out-String
     if ($output -match 'errcode.*0') {
-        Write-ScreenNote -Text 'Windows shown.' -Tone Green
+        Write-ScreenNote -Text (T 'Windows shown.') -Tone Green
     } elseif ($output -match 'not running') {
-        Write-ScreenNote -Text 'No running emulators found.' -Tone Yellow
+        Write-ScreenNote -Text (T 'No running emulators found.') -Tone Yellow
     } else {
         Write-ToolOutput -Lines ($output -split "`r?`n")
     }
@@ -15937,13 +15965,13 @@ function Show-Windows {
 }
 
 function Hide-Windows {
-    $null = Write-ScreenFrame -Title 'Hide all windows:' -Context 'every running instance'
-    Write-ScreenStep -Text 'Hiding every emulator window...'
+    $null = Write-ScreenFrame -Title (T 'Hide all windows:') -Context (T 'every running instance')
+    Write-ScreenStep -Text (T 'Hiding every emulator window...')
     $output = & $MumuPath control -v all hide_window 2>&1 | Out-String
     if ($output -match 'errcode.*0') {
-        Write-ScreenNote -Text 'Windows hidden.' -Tone Green
+        Write-ScreenNote -Text (T 'Windows hidden.') -Tone Green
     } elseif ($output -match 'not running') {
-        Write-ScreenNote -Text 'No running emulators found.' -Tone Yellow
+        Write-ScreenNote -Text (T 'No running emulators found.') -Tone Yellow
     } else {
         Write-ToolOutput -Lines ($output -split "`r?`n")
     }
@@ -16037,7 +16065,7 @@ function Set-WindowLayout {
         if ($info.is_process_started) { $running += [string]$idx }
     }
     if ($running.Count -eq 0) {
-        Write-ScreenNote -Text 'No running emulators found.' -Tone Yellow
+        Write-ScreenNote -Text (T 'No running emulators found.') -Tone Yellow
         Write-Host ''
         return
     }
@@ -16054,7 +16082,7 @@ function Set-WindowLayout {
             if ($output -match 'height') {
                 Write-ScreenNote -Text 'Windows arranged.' -Tone Green
             } elseif ($output -match 'not running') {
-                Write-ScreenNote -Text 'No running emulators found.' -Tone Yellow
+                Write-ScreenNote -Text (T 'No running emulators found.') -Tone Yellow
             } else {
                 Write-ToolOutput -Lines ($output -split "`r?`n")
             }
@@ -18212,7 +18240,7 @@ function Show-ResourceMonitor {
 
     if (-not $Once -and [Console]::IsInputRedirected) {
         # No console to read keys from - looping forever would be un-quittable.
-        Write-Host '  Stdin is redirected - rendering a single frame.' -ForegroundColor DarkYellow
+        Write-Host (T '  Stdin is redirected - rendering a single frame.') -ForegroundColor DarkYellow
         $Once = $true
     }
 
@@ -18276,7 +18304,7 @@ function Show-ResourceMonitor {
             $bar = '=' * 62
             $totalCpuTxt = T 'measuring... (next frame)'
             if ($null -ne $snap.TotalCpuPct) { $totalCpuTxt = ('{0}%' -f $snap.TotalCpuPct) }
-            $sortTxt = switch ($sortMode) { 'cpu' { 'CPU %' } 'ram' { 'RAM' } default { 'PID' } }
+            $sortTxt = switch ($sortMode) { 'cpu' { (T 'CPU %') } 'ram' { (T 'RAM') } default { (T 'PID') } }
             # Sparkline: one char per measured tick, '#' scaled to 0-100%.
             # Blocks would be nicer but '#' stays honest in every codepage.
             $sparkChars = @()
@@ -18295,10 +18323,10 @@ function Show-ResourceMonitor {
             Write-Host $bar -ForegroundColor Cyan
 
             if ($snap.ProcessCount -eq 0) {
-                Write-Host '  No MuMu processes are running right now.' -ForegroundColor Yellow
-                Write-Host '  Launch the emulator via [2] or [B], then reopen [RM].' -ForegroundColor DarkGray
+                Write-Host (T '  No MuMu processes are running right now.') -ForegroundColor Yellow
+                Write-Host (T '  Launch the emulator via [2] or [B], then reopen [RM].') -ForegroundColor DarkGray
             } else {
-                Write-Host ('  {0,-8}{1,-23}{2,-19}{3,7}{4,9}{5,9}{6,9}  {7}' -f 'PID', 'Name', 'Instance', 'CPU %', 'RAM d', 'RAM MB', 'Priv MB', 'Uptime') -ForegroundColor DarkGray
+                Write-Host ('  {0,-8}{1,-23}{2,-19}{3,7}{4,9}{5,9}{6,9}  {7}' -f (T 'PID'), (T 'Name'), (T 'Instance'), (T 'CPU %'), (T 'RAM d'), (T 'RAM MB'), (T 'Priv MB'), (T 'Uptime')) -ForegroundColor DarkGray
                 foreach ($r in $snap.Rows) {
                     $cpuTxt = '     -'
                     $color = 'White'
@@ -18325,7 +18353,7 @@ function Show-ResourceMonitor {
             }
 
             Write-Host $bar -ForegroundColor Cyan
-            Write-Host '  Keys: [S]ort  [+]/[-] interval  [P]ause  [R]eset stats  [E]xport  [Q]uit' -ForegroundColor DarkGray
+            Write-Host (T '  Keys: [S]ort  [+]/[-] interval  [P]ause  [R]eset stats  [E]xport  [Q]uit') -ForegroundColor DarkGray
             if ($Once) { break }
 
             # Key handling inside the refresh interval. [Console]::KeyAvailable
@@ -18343,14 +18371,14 @@ function Show-ResourceMonitor {
                     if ($ki.Key -eq 'OemMinus' -or $ki.Key -eq 'Subtract') { $IntervalSeconds = [Math]::Min(30, $IntervalSeconds + 1); $firstFrame = $true; break }
                     if ($ki.Key -eq 'E') {
                         Write-Host ''
-                        $fmtIn = Read-Host '  Export format [1] md [2] csv [3] json (Enter = 1)'
+                        $fmtIn = Read-Host (T '  Export format [1] md [2] csv [3] json (Enter = 1)')
                         $exp = Export-ResourceSnapshot -Snapshot $snap -Stats $stats -Format $fmtIn
                         if ($exp.ok) {
                             Write-Host ("  Exported {0} line(s) -> {1}" -f $exp.lines, $exp.path) -ForegroundColor Green
                         } else {
                             Write-Host ("  Export failed: {0}" -f $exp.error) -ForegroundColor Red
                         }
-                        Write-Host '  Press any key to redraw...' -ForegroundColor DarkGray
+                        Write-Host (T '  Press any key to redraw...') -ForegroundColor DarkGray
                         $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
                         break
                     }
