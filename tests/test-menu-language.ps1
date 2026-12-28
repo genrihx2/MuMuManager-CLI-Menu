@@ -1,0 +1,81 @@
+﻿# Pester tests for the console menu language layer (mumu-menu.ps1):
+# T / Get-MenuLanguage and Russian captions of the main menu screen.
+Describe 'mumu-menu.ps1 language layer' {
+    BeforeAll {
+        $candidates = @()
+        if ($PSScriptRoot) { $candidates += (Join-Path (Split-Path -Parent $PSScriptRoot) 'mumu-menu.ps1') }
+        $candidates += (Join-Path (Get-Location).Path 'mumu-menu.ps1')
+        $script:menuPath = $null
+        foreach ($cand in $candidates) {
+            if ($cand -and (Test-Path -LiteralPath $cand)) { $script:menuPath = (Resolve-Path -LiteralPath $cand).Path; break }
+        }
+        if (-not $script:menuPath) { throw 'mumu-menu.ps1 not found' }
+
+        $script:src = [System.IO.File]::ReadAllText($script:menuPath)
+        $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($script:src, [ref]$null, [ref]$errs)
+        if ($errs -and $errs.Count) { throw "mumu-menu.ps1 has syntax errors: $($errs[0].Message)" }
+
+        foreach ($fname in @('Get-MenuLanguage', 'T')) {
+            $fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fname }, $true) | Select-Object -First 1
+            if (-not $fn) { throw "$fname function not found" }
+            . ([scriptblock]::Create($fn.Extent.Text))
+        }
+        $m = [regex]::Match($script:src, '(?ms)^\$script:MenuRu = @\{(.*?)^\}')
+        if (-not $m.Success) { throw 'MenuRu dictionary not found' }
+        $script:MenuRu = @{}
+        foreach ($p in [regex]::Matches($m.Groups[1].Value, "(?m)^\s*'((?:[^']|'')*)'\s*=\s*'((?:[^']|'')*)'\s*$")) {
+            $script:MenuRu[$p.Groups[1].Value.Replace("''", "'")] = $p.Groups[2].Value.Replace("''", "'")
+        }
+        if ($script:MenuRu.Count -lt 50) { throw 'MenuRu dictionary is too small' }
+
+        $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) "menu-lang-$([guid]::NewGuid())"
+        New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
+    }
+
+    AfterAll {
+        Remove-Item -LiteralPath $script:tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'Get-MenuLanguage reads en from the UI settings file' {
+        $f = Join-Path $script:tempRoot 'en.json'
+        [IO.File]::WriteAllText($f, '{"Language":"en"}')
+        Get-MenuLanguage -SettingsPath $f | Should -Be 'en'
+    }
+
+    It 'Get-MenuLanguage returns ru for ru, a missing file and broken JSON' {
+        $f = Join-Path $script:tempRoot 'ru.json'
+        [IO.File]::WriteAllText($f, '{"Language":"ru"}')
+        Get-MenuLanguage -SettingsPath $f | Should -Be 'ru'
+        Get-MenuLanguage -SettingsPath (Join-Path $script:tempRoot 'missing.json') | Should -Be 'ru'
+        $bad = Join-Path $script:tempRoot 'bad.json'
+        [IO.File]::WriteAllText($bad, '{not json')
+        Get-MenuLanguage -SettingsPath $bad | Should -Be 'ru'
+    }
+
+    It 'T translates in Russian mode and passes English and unknown text through' {
+        $script:MenuLang = 'ru'
+        T 'Emulator Control' | Should -Be 'Управление эмулятором'
+        T 'No such caption' | Should -Be 'No such caption'
+        $script:MenuLang = 'en'
+        T 'Emulator Control' | Should -Be 'Emulator Control'
+        $script:MenuLang = 'ru'
+    }
+
+    It 'every main menu item and group title has a Russian caption' {
+        $start = $script:src.IndexOf('function Show-Menu {')
+        $end = $script:src.IndexOf('function ', $start + 10)
+        $region = if ($end -gt $start) { $script:src.Substring($start, $end - $start) } else { $script:src.Substring($start) }
+        $script:MenuLang = 'ru'
+        $missing = @()
+        foreach ($m in [regex]::Matches($region, "'\[[^\]]+\]\s+([^']+)'")) {
+            $cap = $m.Groups[1].Value
+            if ((T $cap) -eq $cap) { $missing += $cap }
+        }
+        foreach ($m in [regex]::Matches($region, "Title = '([^']+)'")) {
+            $cap = $m.Groups[1].Value
+            if ((T $cap) -eq $cap) { $missing += $cap }
+        }
+        $missing.Count | Should -Be 0 -Because ('no Russian caption for: ' + ($missing -join '; '))
+    }
+}

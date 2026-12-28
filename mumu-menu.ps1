@@ -36,6 +36,142 @@ param(
     [string]$Source = ''
 )
 $script:UpdateSourceParam = $Source
+# ── Interface language ───────────────────────────────────────────────
+# The console menu shares the language chosen in the WPF window settings
+# (mumu-ui.settings.json, Language 'ru'|'en'). Captions stay English in the
+# code; T maps them through the dictionary below when the menu runs in Russian.
+# Switch language in the window (or edit the file), then restart the menu.
+$script:MenuRu = @{
+    'Emulator Control' = 'Управление эмулятором'
+    'Show emulator info' = 'Информация об эмуляторе'
+    'Launch emulator' = 'Запустить эмулятор'
+    'Shutdown emulator' = 'Остановить эмулятор'
+    'Restart emulator' = 'Перезапустить эмулятор'
+    'Repair device (delete VM data + recreate)' = 'Починить устройство (удалить данные ВМ и создать заново)'
+    'Create new emulator (Android 12/15)' = 'Создать эмулятор (Android 12/15)'
+    'MuMu Manager window (WPF)' = 'Окно MuMu Manager (WPF)'
+    'Clone emulator' = 'Клонировать эмулятор'
+    'Delete emulator' = 'Удалить эмулятор'
+    'Rename emulator' = 'Переименовать эмулятор'
+    'Apps and Settings' = 'Приложения и настройки'
+    'List installed apps' = 'Список установленных приложений'
+    'Show settings' = 'Показать настройки'
+    'Compare instance settings' = 'Сравнить настройки инстансов'
+    'Enable / disable root (instance)' = 'Вкл/выкл root (инстанс)'
+    'Virtual environment (enable/disable/remove)' = 'Виртуальное окружение (вкл/выкл/удалить)'
+    'Set frame rate (30/60/90/120/144/240/uncapped)' = 'Частота кадров (30/60/90/120/144/240/без лимита)'
+    'Restore customer_config.json from .bak' = 'Восстановить customer_config.json из .bak'
+    'Install APK' = 'Установить APK'
+    'Install APKM (split bundle)' = 'Установить APKM (split-пакет)'
+    'Uninstall app' = 'Удалить приложение'
+    'View logs' = 'Просмотр логов'
+    'Batch' = 'Групповые действия'
+    'Launch all instances' = 'Запустить все инстансы'
+    'Shutdown all instances' = 'Остановить все инстансы'
+    'Restart all instances' = 'Перезапустить все инстансы'
+    'Install APK to all' = 'Установить APK во все'
+    'Window' = 'Окна'
+    'Show all windows' = 'Показать все окна'
+    'Hide all windows' = 'Скрыть все окна'
+    'Layout windows (grid, n per row)' = 'Расположить окна (сетка, n в ряд)'
+    'Tools' = 'Инструменты'
+    'Take screenshot' = 'Сделать скриншот'
+    'Run ADB command' = 'Выполнить команду ADB'
+    'ADB file transfer (push/pull/list)' = 'Передача файлов через ADB (push/pull/list)'
+    'ADB screen capture (screenshot/record)' = 'Захват экрана через ADB (скриншот/запись)'
+    'ADB interactive shell' = 'Интерактивная оболочка ADB'
+    'Clear app data' = 'Очистить данные приложения'
+    'Force stop app' = 'Принудительно остановить приложение'
+    'Start app' = 'Запустить приложение'
+    'Export emulator data' = 'Экспорт данных эмулятора'
+    'Backup instance data' = 'Резервная копия данных инстанса'
+    'Restore from backup' = 'Восстановить из копии'
+    'GitHub token manager' = 'Менеджер токена GitHub'
+    'Archil token manager (DPAPI)' = 'Менеджер токена Archil (DPAPI)'
+    'GitFlic token manager (DPAPI)' = 'Менеджер токена GitFlic (DPAPI)'
+    'GitLab token manager (DPAPI)' = 'Менеджер токена GitLab (DPAPI)'
+    'Set VirusTotal API key' = 'Задать API-ключ VirusTotal'
+    'Create/sign certificate' = 'Создать/подписать сертификат'
+    'Security audit (disabled)' = 'Аудит безопасности (отключён)'
+    'Tests' = 'Проверки'
+    'Connection test' = 'Проверка соединения'
+    'Network test' = 'Проверка сети'
+    'Network speed test' = 'Тест скорости сети'
+    'Dependencies test' = 'Проверка зависимостей'
+    'VirusTotal scan' = 'Проверка VirusTotal'
+    'VirusTotal Upload file' = 'Загрузить файл в VirusTotal'
+    'Fix Unicode / encoding' = 'Исправить Unicode / кодировку'
+    'Spoofing' = 'Подмена данных устройства'
+    'Spoof device model' = 'Подмена модели устройства'
+    'Change SIM operator / country (MCC/MNC)' = 'Сменить оператора/страну SIM (MCC/MNC)'
+    'View / clear auto-apply SIM config' = 'Показать/очистить авто-конфиг SIM'
+    'SIM check (all properties)' = 'Проверка SIM (все свойства)'
+    'Play certification check (Google Play sign-in blocked?)' = 'Проверка Play (блокируется ли вход в Google Play?)'
+    'Set Android ID' = 'Задать Android ID'
+    'Set MAC address' = 'Задать MAC-адрес'
+    'Random device IDs' = 'Случайные ID устройства'
+    'Backup spoof state' = 'Сохранить состояние подмены'
+    'Restore spoof state' = 'Восстановить состояние подмены'
+    'Info' = 'Сведения'
+    'Watch MuMu network + updater' = 'Наблюдение за сетью MuMu и обновлениями'
+    'Resource monitor (CPU/RAM, live)' = 'Монитор ресурсов (CPU/RAM, онлайн)'
+    'MuMu installation (choose active)' = 'Установка MuMu (выбрать активную)'
+    'Version info' = 'Информация о версии'
+    'MuMu emulator update check (read-only)' = 'Проверка обновлений MuMu (только чтение)'
+    'Offline installers (all versions, read-only)' = 'Офлайн-установщики (все версии, только чтение)'
+    'Check for updates' = 'Проверить обновления'
+    'Update plan (dry-run)' = 'План обновления (пробный запуск)'
+    'Update channel (stable/beta)' = 'Канал обновлений (stable/beta)'
+    'Verify installation (files vs release tag)' = 'Проверить установку (файлы против тега релиза)'
+    'Install status (read-only)' = 'Статус установки (только чтение)'
+    'Instance status (read-only)' = 'Статус инстанса (только чтение)'
+    'Update journal' = 'Журнал обновлений'
+    'Problem diagnostics' = 'Диагностика проблем'
+    'CEF window crash report (read-only)' = 'Отчёт о падении окна CEF (только чтение)'
+    'MuMu doctor (read-only)' = 'MuMu doctor (только чтение)'
+    'Rollback from backup' = 'Откат из резервной копии'
+    'Download repository' = 'Скачать репозиторий'
+    'Create release' = 'Создать релиз'
+    'Release list' = 'Список релизов'
+    'Fix release encoding' = 'Исправить кодировку релиза'
+    'Exit' = 'Выход'
+    '(Ctrl+C will not close this window - use 0 or q to exit)' = '(Ctrl+C не закроет окно - для выхода нажмите 0 или q)'
+    'Select option (0/q = Exit)' = 'Выберите пункт (0/q = выход)'
+    'Goodbye!' = 'До встречи!'
+    'Invalid option!' = 'Неверный пункт!'
+    'Press any key to continue...' = 'Нажмите любую клавишу...'
+    'No interactive input available - leaving the menu.' = 'Нет интерактивного ввода - выходим из меню.'
+    'running' = 'запущено'
+    'stopped' = 'остановлен'
+    'starting' = 'запускается'
+    'stopping' = 'останавливается'
+    'error' = 'ошибка'
+    'instance' = 'инстанс'
+    '{0}/{1} running' = '{0}/{1} запущено'
+}
+$script:MenuLang = 'ru'
+function Get-MenuLanguage {
+    # 'en' only when the window settings say so; Russian is the default.
+    param([string]$SettingsPath)
+    if (-not $SettingsPath) { $SettingsPath = Join-Path $PSScriptRoot 'mumu-ui.settings.json' }
+    $lang = 'ru'
+    if (Test-Path -LiteralPath $SettingsPath -PathType Leaf) {
+        try {
+            $uiSettings = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ([string]$uiSettings.Language -eq 'en') { $lang = 'en' }
+        } catch { Write-Debug "menu language read failed: $($_.Exception.Message)" }
+    }
+    return $lang
+}
+function T {
+    # Translates one English caption to Russian when the menu runs in Russian;
+    # returns the original text for English and for strings with no entry.
+    param([string]$Text)
+    if ($script:MenuLang -ne 'ru') { return $Text }
+    if ($script:MenuRu.ContainsKey($Text)) { return $script:MenuRu[$Text] }
+    return $Text
+}
+$script:MenuLang = Get-MenuLanguage
 # MuMuManager CLI - Interactive Menu for Netease MuMu Emulator (Windows)
 # Project:  https://github.com/genrihx2/MuMuManager-CLI-Menu
 # License:  Open Source - MIT (see LICENSE)
@@ -5591,7 +5727,7 @@ function Show-QuickStatus {
         }
     }
     if ($script:QuickStatusCache) {
-        Write-Host ("  v$scriptVer | MuMu $muVer$installTag | {0}/{1} running" -f $script:QuickStatusCache.running, $script:QuickStatusCache.total) -ForegroundColor DarkGray
+        Write-Host ("  v$scriptVer | MuMu $muVer$installTag | " + ((T '{0}/{1} running') -f $script:QuickStatusCache.running, $script:QuickStatusCache.total)) -ForegroundColor DarkGray
         $insts = @($script:QuickStatusCache.instances)
         if ($insts.Count -gt 0) {
             foreach ($inst in $insts) {
@@ -5600,8 +5736,8 @@ function Show-QuickStatus {
                 if ($state -eq 'running') { $color = 'Green' }
                 elseif ($state -eq 'stopped') { $color = 'Red' }
                 elseif ($state -eq 'starting' -or $state -eq 'error') { $color = 'Yellow' }
-                $name = if ($inst.Name) { [string]$inst.Name } else { "instance $($inst.Index)" }
-                Write-Host ("    [{0}] {1} - {2}" -f $inst.Index, $name, $state) -ForegroundColor $color
+                $name = if ($inst.Name) { [string]$inst.Name } else { (T 'instance') + " $($inst.Index)" }
+                Write-Host ("    [{0}] {1} - {2}" -f $inst.Index, $name, (T $state)) -ForegroundColor $color
             }
         }
     } else {
@@ -7786,6 +7922,21 @@ function Show-Menu {
         }
     )
 
+    # Captions are written in English in the code; in Russian mode the
+    # dictionary swaps them before sizing, so the frame fits the Russian text.
+    if ($script:MenuLang -eq 'ru') {
+        foreach ($g in $groups) {
+            $g.Title = T ([string]$g.Title)
+            $trItems = @()
+            foreach ($item in $g.Items) {
+                $mi = [regex]::Match($item, '^(\[[^\]]+\])\s+(.*)$')
+                if ($mi.Success) { $trItems += ($mi.Groups[1].Value + ' ' + (T $mi.Groups[2].Value)) }
+                else { $trItems += (T $item) }
+            }
+            $g.Items = $trItems
+        }
+    }
+
     # Size the frame and the rules from the longest rendered line, so a long
     # label never pokes out of the box.
     $keyColumn = 8
@@ -7829,7 +7980,7 @@ function Show-Menu {
     }
 
     Write-Host ('  ' + ('─' * ($inner + 2))) -ForegroundColor DarkCyan
-    Write-Host '  (Ctrl+C will not close this window - use 0 or q to exit)' -ForegroundColor DarkGray
+    Write-Host ('  ' + (T '(Ctrl+C will not close this window - use 0 or q to exit)')) -ForegroundColor DarkGray
     Write-Host ''
 }
 
@@ -17444,7 +17595,7 @@ if ($Diagnose) {
 try {
 do {
     Show-Menu
-    $choice = Read-Host '  Select option (0/q = Exit)'
+    $choice = Read-Host ('  ' + (T 'Select option (0/q = Exit)'))
 
     switch ($choice) {
         '1' { Show-InstanceInfo }
@@ -17544,15 +17695,15 @@ do {
         'fr' { Fix-ReleaseEncoding }
         'crt' { Create-Certificate }
         'q' {
-            Write-Host 'Goodbye!' -ForegroundColor Cyan
+            Write-Host (T 'Goodbye!') -ForegroundColor Cyan
             exit
         }
         '0' {
-            Write-Host 'Goodbye!' -ForegroundColor Cyan
+            Write-Host (T 'Goodbye!') -ForegroundColor Cyan
             exit
         }
         default {
-            Write-Host 'Invalid option!' -ForegroundColor Red
+            Write-Host (T 'Invalid option!') -ForegroundColor Red
         }
     }
 
@@ -17562,18 +17713,18 @@ do {
     $script:SkipContinuePause = $false
     if (-not $skipPause) {
         Write-Host ''
-        Write-Host 'Press any key to continue...' -ForegroundColor DarkGray
+        Write-Host (T 'Press any key to continue...') -ForegroundColor DarkGray
         # Piped/redirected stdin has no key to wait for: waiting would hang the
         # automation forever, and there is no console to close either - leave
         # the menu cleanly instead. A missing console handle takes the catch.
         $stdinRedirected = $false
         try { $stdinRedirected = [Console]::IsInputRedirected } catch { $stdinRedirected = $true }
         if ($stdinRedirected) {
-            Write-Host 'No interactive input available - leaving the menu.' -ForegroundColor DarkGray
+            Write-Host (T 'No interactive input available - leaving the menu.') -ForegroundColor DarkGray
             break
         }
         try { $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch {
-            Write-Host 'No interactive input available - leaving the menu.' -ForegroundColor DarkGray
+            Write-Host (T 'No interactive input available - leaving the menu.') -ForegroundColor DarkGray
             break
         }
     }
