@@ -52,6 +52,14 @@ For a conditional or multi-line message, wrap the whole template:
 Write-Host (T 'No spoof-state backups found.') -ForegroundColor Yellow
 ```
 
+## List untranslated dynamic strings
+
+```powershell
+pwsh -NoProfile -File scripts/list-untranslated.ps1
+```
+
+Use this list to plan translation batches.
+
 ## Run the check
 
 ```powershell
