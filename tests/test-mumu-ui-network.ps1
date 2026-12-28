@@ -379,6 +379,17 @@ if ($args -contains 'setting') {
         $text | Should -Match '"net_bridge_card"'
     }
 
+    It 'Invoke-MgrText merges stderr with -MergeError' {
+        $script:Mgr = $script:fakeMgrPs1
+        $env:MUMU_FAKE_ENABLED = 'false'
+        (Invoke-MgrText -Arguments @('setting', '-v', '1', '-k', 'net_bridge_card') -MergeError) | Should -Match '"net_bridge_card"'
+    }
+
+    It 'Save-SettingValue writes and reads the manager text through Invoke-MgrText' {
+        $src = Get-Content -LiteralPath $script:uiPath -Raw
+        ($src -match '\$out = \(Invoke-MgrText -Arguments @\(''setting'', ''-v'', \$script:SettingsIndex, ''-k'', \$Key, ''-val'', \$Value\) -MergeError\)\.Trim\(\)') | Should -BeTrue
+    }
+
     It 'Invoke-MgrText returns empty text when no manager is set' {
         $script:Mgr = $null
         Invoke-MgrText -Arguments @('setting', '-v', '1', '-a') | Should -Be ''

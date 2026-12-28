@@ -3006,7 +3006,7 @@ function Get-FrameLimit {
     param([string]$Index)
     if (-not $script:Mgr) { return '' }
     try {
-        $raw = (& $script:Mgr setting -v $Index -k max_frame_rate 2>$null | Out-String)
+        $raw = (Invoke-MgrText -Arguments @('setting', '-v', $Index, '-k', 'max_frame_rate'))
         if ($raw -match '"max_frame_rate"\s*:\s*"?(\d+)"?') { return [int]$Matches[1] }
         if ($raw -match '^\s*"?(\d{1,3})"?\s*$') { return [int]$Matches[1] }
     } catch { Write-UiError "fps read failed: $($_.Exception.Message)" }
@@ -3019,7 +3019,7 @@ function Get-FrameLimitMap {
     $map = @{}
     if (-not $script:Mgr) { return $map }
     try {
-        $raw = (& $script:Mgr setting -v all -k max_frame_rate 2>$null | Out-String)
+        $raw = (Invoke-MgrText -Arguments @('setting', '-v', 'all', '-k', 'max_frame_rate'))
         $obj = $raw | ConvertFrom-Json
         # The current manager answers `-v all -k <key>` with a FLAT object
         # ({"max_frame_rate":"60"}), not one keyed by instance index. Older
@@ -3175,8 +3175,8 @@ function Test-InstanceVmFiles {
 
 function Get-Instances {
     if (-not $script:Mgr) { return @() }
-    $info = & $script:Mgr info -v all 2>$null | Out-String
-    $fps = & $script:Mgr setting -v all -k max_frame_rate 2>$null | Out-String
+    $info = Invoke-MgrText -Arguments @('info', '-v', 'all')
+    $fps = Invoke-MgrText -Arguments @('setting', '-v', 'all', '-k', 'max_frame_rate')
     $rows = @(Convert-InstanceRows -InfoJson $info -FpsJson $fps)
     # The bulk `-v all` answer is flat (one value, no instance keys), so a
     # multi-instance install has to be asked one index at a time for the
@@ -3480,7 +3480,7 @@ function Test-InstanceRunning {
     param([string]$Index)
     if (-not $script:Mgr) { return $false }
     try {
-        $info = ((& $script:Mgr info -v $Index 2>$null | Out-String) | ConvertFrom-Json)
+        $info = ((Invoke-MgrText -Arguments @('info', '-v', $Index)) | ConvertFrom-Json)
         return [bool]$info.is_android_started
     } catch {
         Write-UiError "instance info failed: $($_.Exception.Message)"
@@ -4188,15 +4188,17 @@ function Show-CreateDialog {
 # adapter names then arrive as garbage ("РђРґР°РїС‚РµСЂ..."). Switch the console
 # output encoding to UTF-8 around the call and restore it afterwards.
 function Invoke-MgrText {
-    param([string[]]$Arguments)
+    param([string[]]$Arguments, [switch]$MergeError)
     if (-not $script:Mgr) { return '' }
     $prev = $null
     try {
         $prev = [Console]::OutputEncoding
         [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
     } catch { $prev = $null }
-    try { return (& $script:Mgr @Arguments 2>$null | Out-String) }
-    finally {
+    try {
+        if ($MergeError) { return (& $script:Mgr @Arguments 2>&1 | Out-String) }
+        return (& $script:Mgr @Arguments 2>$null | Out-String)
+    } finally {
         if ($prev) { try { [Console]::OutputEncoding = $prev } catch { $null = $_ } }
     }
 }
@@ -4399,7 +4401,7 @@ function Test-SettingNeedsRestart {
     if ($restartKeys -notcontains $Key) { return $false }
     if (-not $script:Mgr -or -not $Index) { return $false }
     try {
-        $raw = (& $script:Mgr info -v $Index 2>$null | Out-String)
+        $raw = (Invoke-MgrText -Arguments @('info', '-v', $Index))
         if ($raw -match '"is_process_started"\s*:\s*true') { return $true }
         if ($raw -match '"player_state"\s*:\s*"(start_finished|starting)"') { return $true }
     } catch { Write-UiError "restart check failed: $($_.Exception.Message)" }
@@ -4424,7 +4426,7 @@ function Save-SettingValue {
         Set-SettingsStatus ((L 'DevSetSaved') -f $Key, $Value) '#5BE39B'
         return
     }
-    $out = (& $script:Mgr setting -v $script:SettingsIndex -k $Key -val $Value 2>&1 | Out-String).Trim()
+    $out = (Invoke-MgrText -Arguments @('setting', '-v', $script:SettingsIndex, '-k', $Key, '-val', $Value) -MergeError).Trim()
     # Read back only the key that changed: the full `setting -a` map costs
     # another process spawn per edit and made the window feel sluggish.
     $now = $Value
@@ -4672,7 +4674,7 @@ function Get-DeviceDisk {
     $used = 0.0
     if ($script:Mgr) {
         try {
-            $raw = (& $script:Mgr info -v $Index 2>$null | Out-String)
+            $raw = (Invoke-MgrText -Arguments @('info', '-v', $Index))
             if ($raw -match '"disk_size_bytes"\s*:\s*(\d+)') { $used = [double]$Matches[1] }
         } catch { Write-UiError "disk size failed: $($_.Exception.Message)" }
     }
@@ -6846,6 +6848,7 @@ function Show-DiagnosticsWindow {
                 $mgrPs = [powershell]::Create()
                 [void]$mgrPs.AddScript({
                         param($mgrPath)
+                        try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { $null = $_ }
                         $out = @{ Version = ''; Info = ''; Settings = @{} }
                         try { $out.Version = (& $mgrPath version 2>$null | Out-String) } catch { $out.Version = '' }
                         try { $out.Info = (& $mgrPath info -v all 2>$null | Out-String) } catch { $out.Info = '' }
@@ -7041,13 +7044,13 @@ function Show-DiagnosticsWindow {
         } catch { $notes += ("file version read failed: " + $_.Exception.Message) }
         try {
             $verText = if ($mgrData -and $mgrData.Version) { [string]$mgrData.Version } else { '' }
-            if (-not $verText) { $verText = (& $mgr version 2>$null | Out-String) }
+            if (-not $verText) { $verText = (Invoke-MgrText -Arguments @('version')) }
             try { $verJson = $verText | ConvertFrom-Json; if ($verJson.version) { $res.Version = [string]$verJson.version } }
             catch { $notes += ("version parse failed: " + $_.Exception.Message) }
         } catch { $notes += ("version call failed: " + $_.Exception.Message) }
         try {
             $infoText = if ($mgrData -and $mgrData.Info) { [string]$mgrData.Info } else { '' }
-            if (-not $infoText) { $infoText = (& $mgr info -v all 2>$null | Out-String) }
+            if (-not $infoText) { $infoText = (Invoke-MgrText -Arguments @('info', '-v', 'all')) }
             try {
                 $info = $infoText | ConvertFrom-Json
                 $androidVers = @()
@@ -7087,7 +7090,7 @@ function Show-DiagnosticsWindow {
                     try {
                         $setText = ''
                         if ($mgrData -and $mgrData.Settings) { $setText = [string]$mgrData.Settings[[string]$ik] }
-                        if (-not $setText) { $setText = (& $mgr setting -v $ik -a 2>$null | Out-String) }
+                        if (-not $setText) { $setText = (Invoke-MgrText -Arguments @('setting', '-v', $ik, '-a')) }
                         if (-not $setText) { continue }
                         $mode = ''
                         if ($setText -match '"performance_mode"\s*:\s*"([^"]+)"') { $mode = $Matches[1] }
