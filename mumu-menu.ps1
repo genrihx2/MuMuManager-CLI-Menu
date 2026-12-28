@@ -1372,6 +1372,50 @@ $script:MenuRuPairs = @(
     @('Operator name (e.g. MTS RU)', 'Имя оператора (напр. MTS RU)')
     @('Select SIM country', 'Выберите страну SIM')
     @('Select SIM number', 'Выберите номер SIM')
+    @('  No tags found', '  Теги не найдены')
+    @('  [1] Create / Re-create and Sign (uses current Name/Email)', '  [1] Создать / пересоздать и подписать (использует текущие Name/Email)')
+    @('  [2] Create Email', '  [2] Создать Email')
+    @('  [3] Create Name', '  [3] Создать Name')
+    @('  [4] Change Name', '  [4] Изменить Name')
+    @('  [5] Change Email', '  [5] Изменить Email')
+    @('  [6] Create with custom Name & Email and Sign', '  [6] Создать с произвольными Name & Email и подписать')
+    @('  [7] Remove certificate', '  [7] Удалить сертификат')
+    @('  [8] Back to main menu', '  [8] Назад в главное меню')
+    @('  git log unavailable, using GitHub API...', '  git log недоступен, используется GitHub API...')
+    @('---', '---')
+    @('--- Generated release notes ---', '--- Сгенерированные примечания к релизу ---')
+    @('--- Notes ---', '--- Примечания ---')
+    @('=== Create GitHub Release ===', '=== Создание релиза GitHub ===')
+    @('=== Release Summary ===', '=== Сводка релиза ===')
+    @('> ', '> ')
+    @('Add a token: menu option [K] Update GitHub token.', 'Добавьте токен: пункт меню [K] Обновить токен GitHub.')
+    @('Attach a ZIP file? (y/N)', 'Прикрепить ZIP-файл? (y/N)')
+    @('Auto-generate notes from GitHub? (y/N)', 'Сгенерировать примечания с GitHub автоматически? (y/N)')
+    @('Certificate Manager', 'Менеджер сертификатов')
+    @('Certificate removed.', 'Сертификат удалён.')
+    @('Create self-signed code signing certificate and sign mumu-menu.ps1', 'Создать самоподписанный сертификат подписи кода и подписать mumu-menu.ps1')
+    @('Create this release? (y/N)', 'Создать этот релиз? (y/N)')
+    @('Creating release...', 'Создание релиза...')
+    @('Edit notes before publishing? (y/N)', 'Редактировать примечания перед публикацией? (y/N)')
+    @('Email cannot be empty.', 'Email не может быть пустым.')
+    @('Enter Email for new certificate', 'Введите Email для нового сертификата')
+    @('Enter Name for new certificate', 'Введите Name для нового сертификата')
+    @('Enter path to ZIP file:', 'Введите путь к ZIP-файлу:')
+    @('Enter release notes (empty line to finish):', 'Введите примечания к релизу (пустая строка для завершения):')
+    @('Fetching tags...', 'Получение тегов...')
+    @('GitHub token is required to create releases.', 'Для создания релизов требуется токен GitHub.')
+    @('Invalid choice', 'Неверный выбор')
+    @('Mark as pre-release? (y/N)', 'Пометить как предварительный релиз? (y/N)')
+    @('Name cannot be empty.', 'Name не может быть пустым.')
+    @('No certificate found.', 'Сертификат не найден.')
+    @('No certificate to remove.', 'Нет сертификата для удаления.')
+    @('Old certificate removed.', 'Старый сертификат удалён.')
+    @('Press Enter to continue', 'Нажмите Enter для продолжения')
+    @('Release created successfully!', 'Релиз успешно создан!')
+    @('Save as draft? (y/N)', 'Сохранить как черновик? (y/N)')
+    @('Script already signed Valid with this certificate — no re-sign needed.', 'Скрипт уже подписан этим сертификатом (Valid) — повторная подпись не нужна.')
+    @('Select base tag (number)', 'Выберите базовый тег (номер)')
+    @('Select previous tag for release notes:', 'Выберите предыдущий тег для примечаний к релизу:')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
     @('mumu-ui.ps1 not found next to this script ({0}).', 'mumu-ui.ps1 не найден рядом со скриптом ({0}).')
     @('Could not open the window: {0}', 'Не удалось открыть окно: {0}')
@@ -10395,7 +10439,7 @@ function Restore-EmulatorData {
     if (Test-Path -LiteralPath $b2) { $backupDirs += $b2 }
 
     if ($backupDirs.Count -eq 0) {
-        Write-Host 'No backup folders found.' -ForegroundColor Yellow
+        Write-Host (T 'No backup folders found.') -ForegroundColor Yellow
         Write-Host "Expected: $b1 or $b2" -ForegroundColor DarkGray
         return
     }
@@ -10427,12 +10471,12 @@ function Restore-EmulatorData {
     $entries = @($entries | Sort-Object LastWriteTime -Descending)
 
     if ($entries.Count -eq 0) {
-        Write-Host 'No backups found.' -ForegroundColor Yellow
+        Write-Host (T 'No backups found.') -ForegroundColor Yellow
         return
     }
 
     Write-Host ''
-    Write-Host 'Available backups:' -ForegroundColor Cyan
+    Write-Host (T 'Available backups:') -ForegroundColor Cyan
     Write-Host ''
     for ($i = 0; $i -lt $entries.Count; $i++) {
         $e = $entries[$i]
@@ -10452,9 +10496,9 @@ function Restore-EmulatorData {
     }
 
     Write-Host ''
-    $sel = Read-Host 'Select backup to restore (number)'
+    $sel = Read-Host (T 'Select backup to restore (number)')
     if (-not ($sel -match '^\d+$' -and [int]$sel -ge 1 -and [int]$sel -le $entries.Count)) {
-        Write-Host 'Invalid selection.' -ForegroundColor Red
+        Write-Host (T 'Invalid selection.') -ForegroundColor Red
         return
     }
     $chosen = $entries[[int]$sel - 1]
@@ -10469,7 +10513,7 @@ function Restore-EmulatorData {
         $zipSize = '{0:N2} MB' -f ($chosen.Size / 1MB)
         Write-Host "  [ZIP] $($chosen.Name)  ($zipSize)" -ForegroundColor Cyan
         Write-Host ''
-        Write-Host '  Extracting contents list...' -ForegroundColor DarkGray
+        Write-Host (T '  Extracting contents list...') -ForegroundColor DarkGray
         $tmpExtract = Join-Path $env:TEMP ("mumu_list_" + [Guid]::NewGuid().ToString('N'))
         try {
             $tarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
@@ -10544,18 +10588,18 @@ function Restore-EmulatorData {
         $dest = $targets[0]
         if ($targets.Count -gt 1) {
             Write-Host ''
-            Write-Host 'Multiple data folders found:' -ForegroundColor Yellow
+            Write-Host (T 'Multiple data folders found:') -ForegroundColor Yellow
             for ($i = 0; $i -lt $targets.Count; $i++) {
                 Write-Host "  [$($i + 1)] $($targets[$i])" -ForegroundColor White
             }
-            $tsel = Read-Host 'Select target folder (number)'
+            $tsel = Read-Host (T 'Select target folder (number)')
             if ($tsel -match '^\d+$' -and [int]$tsel -ge 1 -and [int]$tsel -le $targets.Count) {
                 $dest = $targets[[int]$tsel - 1]
             }
         }
     } else {
         Write-Host "No data folder found for instance #$index under $vmsRoot" -ForegroundColor Yellow
-        $dest = (Read-Host 'Enter target folder path').Trim()
+        $dest = (Read-Host (T 'Enter target folder path')).Trim()
     }
 
     $customDest = (Read-Host "Press Enter to use: $dest`nOr type a different path").Trim()
@@ -10570,10 +10614,10 @@ function Restore-EmulatorData {
     $info = & $MumuPath info -v $index 2>$null | ConvertFrom-Json
     if ($info.is_process_started) {
         Write-Host ''
-        Write-Host 'WARNING: instance is running. Restore may be inconsistent or fail.' -ForegroundColor Yellow
-        $ans = Read-Host 'Shutdown instance before restore? (Y/n)'
+        Write-Host (T 'WARNING: instance is running. Restore may be inconsistent or fail.') -ForegroundColor Yellow
+        $ans = Read-Host (T 'Shutdown instance before restore? (Y/n)')
         if ($ans -ne 'n' -and $ans -ne 'N') {
-            Write-Host 'Shutting down...' -ForegroundColor Cyan
+            Write-Host (T 'Shutting down...') -ForegroundColor Cyan
             & $MumuPath control -v $index shutdown 2>&1 | Out-Null
             $tries = 0
             do {
@@ -10582,25 +10626,25 @@ function Restore-EmulatorData {
                 $st = (& $MumuPath info -v $index 2>$null | ConvertFrom-Json).is_process_started
             } while ($st -eq $true -and $tries -lt 20)
             if ($st -eq $true) {
-                Write-Host 'Instance did not stop. Restore cancelled.' -ForegroundColor Red
+                Write-Host (T 'Instance did not stop. Restore cancelled.') -ForegroundColor Red
                 return
             }
-            Write-Host 'Instance shut down.' -ForegroundColor Green
+            Write-Host (T 'Instance shut down.') -ForegroundColor Green
         }
     }
 
     # Confirm overwrite
     Write-Host ''
     Write-Host "Target: $dest" -ForegroundColor Cyan
-    Write-Host 'All data in the target folder will be OVERWRITTEN.' -ForegroundColor Yellow
-    $confirm = Read-Host 'Type YES to confirm restore'
+    Write-Host (T 'All data in the target folder will be OVERWRITTEN.') -ForegroundColor Yellow
+    $confirm = Read-Host (T 'Type YES to confirm restore')
     if ($confirm -ne 'YES') {
-        Write-Host 'Restore cancelled.' -ForegroundColor Yellow
+        Write-Host (T 'Restore cancelled.') -ForegroundColor Yellow
         return
     }
 
     # Optional: create safety backup of current data
-    $safetyAns = Read-Host 'Create safety backup of current data first? (Y/n)'
+    $safetyAns = Read-Host (T 'Create safety backup of current data first? (Y/n)')
     if ($safetyAns -ne 'n' -and $safetyAns -ne 'N') {
         $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
         $safetyDest = Join-Path $ScriptDir "backups\pre_restore_${index}_$stamp"
@@ -10608,7 +10652,7 @@ function Restore-EmulatorData {
         Write-Host "  Safety backup -> $safetyDest" -ForegroundColor DarkGray
         & robocopy $dest $safetyDest /E /NDL /NJH /NP /R:1 /W:1 | Out-Null
         if ($LASTEXITCODE -lt 8) {
-            Write-Host '  Safety backup complete.' -ForegroundColor Green
+            Write-Host (T '  Safety backup complete.') -ForegroundColor Green
         } else {
             Write-Host "  Safety backup warning (robocopy code: $($LASTEXITCODE))" -ForegroundColor Yellow
         }
@@ -10684,11 +10728,11 @@ function Restore-EmulatorData {
     $srcType = if ($isZipRestore) { 'ZIP archive' } else { 'backup folder' }
     Write-Host "  Instance #${index} data restored from ${srcType}: $($chosen.Name)" -ForegroundColor DarkGray
 
-    $startAns = Read-Host 'Start instance now? (y/N)'
+    $startAns = Read-Host (T 'Start instance now? (y/N)')
     if ($startAns -eq 'y' -or $startAns -eq 'Y') {
-        Write-Host 'Starting instance...' -ForegroundColor Cyan
+        Write-Host (T 'Starting instance...') -ForegroundColor Cyan
         & $MumuPath control -v $index launch 2>&1 | Out-Null
-        Write-Host 'Instance started.' -ForegroundColor Green
+        Write-Host (T 'Instance started.') -ForegroundColor Green
     }
 }
 
@@ -10746,7 +10790,7 @@ function Export-Emulator {
 
 function Test-Security {
     Write-Host ''
-    Write-Host '=== Security Audit ===' -ForegroundColor Cyan
+    Write-Host (T '=== Security Audit ===') -ForegroundColor Cyan
     Write-Host ''
 
     $safeCount = 0
@@ -10774,7 +10818,7 @@ function Test-Security {
 
     function Show-TokenValidity {
         if (-not $GitHubToken) {
-            Write-Host '  Valid: UNKNOWN (token could not be loaded/decrypted)' -ForegroundColor Red
+            Write-Host (T '  Valid: UNKNOWN (token could not be loaded/decrypted)') -ForegroundColor Red
             return
         }
         $info = Test-TokenHttp
@@ -10782,17 +10826,17 @@ function Test-Security {
             Write-Host "  Valid: YES ($($info.Login))" -ForegroundColor Green
             $script:safeCount++
             if ($info.Scopes) { Write-Host "  Scopes: $($info.Scopes)" -ForegroundColor DarkGray }
-            else { Write-Host '  Scopes: none (limited access)' -ForegroundColor DarkGray }
+            else { Write-Host (T '  Scopes: none (limited access)') -ForegroundColor DarkGray }
         } else {
-            Write-Host '  Valid: NO (token expired or invalid)' -ForegroundColor Red
+            Write-Host (T '  Valid: NO (token expired or invalid)') -ForegroundColor Red
             $script:dangerCount++
         }
     }
 
     # 1. Token storage
-    Write-Host '[1] Token storage' -ForegroundColor Yellow
+    Write-Host (T '[1] Token storage') -ForegroundColor Yellow
     if (Test-Path -LiteralPath $DpapiTokenFile -PathType Leaf) {
-        Write-Host '  Store: ENCRYPTED (.github-token.dpapi, DPAPI CurrentUser)' -ForegroundColor Green
+        Write-Host (T '  Store: ENCRYPTED (.github-token.dpapi, DPAPI CurrentUser)') -ForegroundColor Green
         $safeCount++
 
         $acl = Get-Acl -LiteralPath $DpapiTokenFile
@@ -10800,82 +10844,82 @@ function Test-Security {
 
         $attr = (Get-Item -LiteralPath $DpapiTokenFile -Force).Attributes
         if ($attr -band [IO.FileAttributes]::Hidden) {
-            Write-Host '  Hidden: YES' -ForegroundColor Green
+            Write-Host (T '  Hidden: YES') -ForegroundColor Green
             $safeCount++
         } else {
-            Write-Host '  Hidden: NO (should be hidden)' -ForegroundColor Yellow
+            Write-Host (T '  Hidden: NO (should be hidden)') -ForegroundColor Yellow
             $warnCount++
         }
         Show-TokenValidity
     }
     elseif (Test-Path -LiteralPath $TokenFile -PathType Leaf) {
-        Write-Host '  Store: PLAINTEXT (legacy .github-token)' -ForegroundColor Yellow
+        Write-Host (T '  Store: PLAINTEXT (legacy .github-token)') -ForegroundColor Yellow
         $warnCount++
-        Write-Host '  Re-save via menu option [K] to encrypt it with DPAPI.' -ForegroundColor DarkGray
+        Write-Host (T '  Re-save via menu option [K] to encrypt it with DPAPI.') -ForegroundColor DarkGray
 
         $acl = Get-Acl -LiteralPath $TokenFile
         Write-Host "  Owner: $($acl.Owner)" -ForegroundColor DarkGray
         Show-TokenValidity
     }
     else {
-        Write-Host '  NOT FOUND (public repo - OK)' -ForegroundColor Green
+        Write-Host (T '  NOT FOUND (public repo - OK)') -ForegroundColor Green
         $safeCount++
     }
     Write-Host ''
 
     # 2. Git ignore check
-    Write-Host '[2] Git protection' -ForegroundColor Yellow
+    Write-Host (T '[2] Git protection') -ForegroundColor Yellow
     $gitignorePath = Join-Path $ScriptDir '.gitignore'
     if (Test-Path $gitignorePath) {
         $gitignore = Get-Content $gitignorePath -Raw
         if ($gitignore -match 'github-token') {
-            Write-Host '  .gitignore: Token excluded' -ForegroundColor Green
+            Write-Host (T '  .gitignore: Token excluded') -ForegroundColor Green
             $safeCount++
         } else {
-            Write-Host '  .gitignore: Token NOT excluded' -ForegroundColor Red
+            Write-Host (T '  .gitignore: Token NOT excluded') -ForegroundColor Red
             $dangerCount++
         }
     }
 
     $tracked = git -C $ScriptDir -c safe.directory='*' ls-files '.github-token*' 2>$null
     if ($tracked) {
-        Write-Host '  Git tracking: TOKEN TRACKED (BAD!)' -ForegroundColor Red
+        Write-Host (T '  Git tracking: TOKEN TRACKED (BAD!)') -ForegroundColor Red
         $dangerCount++
     } else {
-        Write-Host '  Git tracking: Not tracked' -ForegroundColor Green
+        Write-Host (T '  Git tracking: Not tracked') -ForegroundColor Green
         $safeCount++
     }
     Write-Host ''
 
     # 3. Script security
-    Write-Host '[3] Script security' -ForegroundColor Yellow
+    Write-Host (T '[3] Script security') -ForegroundColor Yellow
     $menuPath = Join-Path $ScriptDir 'mumu-menu.ps1'
     $menuContent = Get-Content $menuPath -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
     if ($menuContent -match 'ghp_[A-Za-z0-9]{36}') {
-        Write-Host '  Hardcoded token: FOUND (BAD!)' -ForegroundColor Red
+        Write-Host (T '  Hardcoded token: FOUND (BAD!)') -ForegroundColor Red
         $dangerCount++
     } else {
-        Write-Host '  Hardcoded token: None' -ForegroundColor Green
+        Write-Host (T '  Hardcoded token: None') -ForegroundColor Green
         $safeCount++
     }
     Write-Host ''
 
     # 4. Emulator status
-    Write-Host '[4] Emulator security' -ForegroundColor Yellow
+    Write-Host (T '[4] Emulator security') -ForegroundColor Yellow
     try {
         $info = & $MumuPath info -v 0 2>$null | ConvertFrom-Json
         if ($info.hyperv_enabled) {
-            Write-Host '  Hyper-V: Enabled' -ForegroundColor DarkGray
+            Write-Host (T '  Hyper-V: Enabled') -ForegroundColor DarkGray
         } else {
-            Write-Host '  Hyper-V: Disabled' -ForegroundColor DarkGray
+            Write-Host (T '  Hyper-V: Disabled') -ForegroundColor DarkGray
         }
         if ($info.vt_enabled) {
-            Write-Host '  VT: Enabled' -ForegroundColor DarkGray
+            Write-Host (T '  VT: Enabled') -ForegroundColor DarkGray
         } else {
-            Write-Host '  VT: Disabled' -ForegroundColor DarkGray
+            Write-Host (T '  VT: Disabled') -ForegroundColor DarkGray
         }
     } catch {
-        Write-Host '  Could not check emulator' -ForegroundColor Yellow
+        Write-Host (T '  Could not check emulator') -ForegroundColor Yellow
     }
     Write-Host ''
 
@@ -10885,15 +10929,15 @@ function Test-Security {
     Write-Host ''
 
     # Summary
-    Write-Host '=== Summary ===' -ForegroundColor Cyan
+    Write-Host (T '=== Summary ===') -ForegroundColor Cyan
     Write-Host "  Safe: $safeCount" -ForegroundColor Green
     Write-Host "  Warnings: $warnCount" -ForegroundColor Yellow
     Write-Host "  Dangers: $dangerCount" -ForegroundColor $(if ($dangerCount -gt 0) { 'Red' } else { 'Green' })
     Write-Host ''
     if ($dangerCount -eq 0) {
-        Write-Host '  STATUS: SECURE' -ForegroundColor Green
+        Write-Host (T '  STATUS: SECURE') -ForegroundColor Green
     } else {
-        Write-Host '  STATUS: ISSUES FOUND' -ForegroundColor Red
+        Write-Host (T '  STATUS: ISSUES FOUND') -ForegroundColor Red
     }
     Write-Host ''
 }
@@ -11654,22 +11698,22 @@ function Upload-VirusTotal {
 
 function Fix-Unicode {
     Write-Host ''
-    Write-Host '=== Fix Unicode / Encoding ===' -ForegroundColor Cyan
+    Write-Host (T '=== Fix Unicode / Encoding ===') -ForegroundColor Cyan
     Write-Host ''
 
-    Write-Host 'Options:' -ForegroundColor Yellow
-    Write-Host '  [1] Scan files for encoding issues' -ForegroundColor White
-    Write-Host '  [2] Fix file encoding (convert to UTF-8)' -ForegroundColor White
-    Write-Host '  [3] Fix mojibake (garbled Cyrillic/Unicode)' -ForegroundColor White
-    Write-Host '  [4] Show file encoding info' -ForegroundColor White
-    Write-Host '  [5] Add missing BOM to .ps1 files (PowerShell 5.1 repair)' -ForegroundColor White
+    Write-Host (T 'Options:') -ForegroundColor Yellow
+    Write-Host (T '  [1] Scan files for encoding issues') -ForegroundColor White
+    Write-Host (T '  [2] Fix file encoding (convert to UTF-8)') -ForegroundColor White
+    Write-Host (T '  [3] Fix mojibake (garbled Cyrillic/Unicode)') -ForegroundColor White
+    Write-Host (T '  [4] Show file encoding info') -ForegroundColor White
+    Write-Host (T '  [5] Add missing BOM to .ps1 files (PowerShell 5.1 repair)') -ForegroundColor White
     Write-Host ''
-    $mode = Read-Host 'Select option (1/2/3/4/5)'
+    $mode = Read-Host (T 'Select option (1/2/3/4/5)')
 
     if ($mode -eq '1') {
         # Scan for encoding issues
         Write-Host ''
-        Write-Host 'Scanning files...' -ForegroundColor Cyan
+        Write-Host (T 'Scanning files...') -ForegroundColor Cyan
         # update-journal.log is runtime data with arbitrary text fragments -
         # it always scans as noise and belongs to [J], not to an encoding audit.
         $files = Get-ChildItem -LiteralPath $ScriptDir -File -Include '*.ps1','*.md','*.txt','*.yml','*.json' -Recurse -ErrorAction SilentlyContinue |
@@ -11720,20 +11764,20 @@ function Fix-Unicode {
         Write-Host ''
         Write-Host "  OK: $ok  |  Warnings: $warn  |  Mojibake: $bad" -ForegroundColor Cyan
         if ($bad -eq 0) {
-            Write-Host '  BOM on .ps1 files is intentional (PowerShell 5.1 ANSI fallback) - do not strip.' -ForegroundColor DarkGray
+            Write-Host (T '  BOM on .ps1 files is intentional (PowerShell 5.1 ANSI fallback) - do not strip.') -ForegroundColor DarkGray
         }
 
     } elseif ($mode -eq '2') {
         # Fix encoding - convert to UTF-8 without BOM
         Write-Host ''
-        $path = (Read-Host 'Enter file path (or folder)').Trim()
+        $path = (Read-Host (T 'Enter file path (or folder)')).Trim()
         $path = $path.Trim('"').Trim()
 
-        Write-Host '  NOTE: .ps1 files are skipped - they need their BOM (PowerShell 5.1'
-        Write-Host '  reads BOM-less scripts in the system ANSI codepage and garbles non-ASCII).'
+        Write-Host (T '  NOTE: .ps1 files are skipped - they need their BOM (PowerShell 5.1')
+        Write-Host (T '  reads BOM-less scripts in the system ANSI codepage and garbles non-ASCII).')
 
         if (-not (Test-Path -LiteralPath $path)) {
-            Write-Host 'Path not found.' -ForegroundColor Red
+            Write-Host (T 'Path not found.') -ForegroundColor Red
             return
         }
 
@@ -11750,7 +11794,7 @@ function Fix-Unicode {
             Write-Host ''
             $resp = Read-Host "  Convert $($files.Count) file(s) to UTF-8 without BOM? (y/N)"
             if ($resp -ne 'y' -and $resp -ne 'Y') {
-                Write-Host '  Cancelled.' -ForegroundColor DarkGray
+                Write-Host (T '  Cancelled.') -ForegroundColor DarkGray
                 return
             }
         }
@@ -11803,9 +11847,9 @@ function Fix-Unicode {
     } elseif ($mode -eq '3') {
         # Fix mojibake
         Write-Host ''
-        Write-Host 'Fix mojibake (garbled Cyrillic/Unicode)...' -ForegroundColor Cyan
+        Write-Host (T 'Fix mojibake (garbled Cyrillic/Unicode)...') -ForegroundColor Cyan
         Write-Host ''
-        $path = (Read-Host 'Enter file path').Trim()
+        $path = (Read-Host (T 'Enter file path')).Trim()
         $path = $path.Trim('"').Trim()
 
         if (-not (Test-Path -LiteralPath $path)) {
@@ -11858,7 +11902,7 @@ function Fix-Unicode {
     } elseif ($mode -eq '4') {
         # Show encoding info
         Write-Host ''
-        $path = (Read-Host 'Enter file path').Trim()
+        $path = (Read-Host (T 'Enter file path')).Trim()
         $path = $path.Trim('"').Trim()
 
         if (-not (Test-Path -LiteralPath $path)) {
@@ -11874,13 +11918,13 @@ function Fix-Unicode {
 
         # BOM detection
         if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-            Write-Host '  BOM: UTF-8 BOM' -ForegroundColor Yellow
+            Write-Host (T '  BOM: UTF-8 BOM') -ForegroundColor Yellow
         } elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {
-            Write-Host '  BOM: UTF-16 LE BOM' -ForegroundColor Yellow
+            Write-Host (T '  BOM: UTF-16 LE BOM') -ForegroundColor Yellow
         } elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF) {
-            Write-Host '  BOM: UTF-16 BE BOM' -ForegroundColor Yellow
+            Write-Host (T '  BOM: UTF-16 BE BOM') -ForegroundColor Yellow
         } else {
-            Write-Host '  BOM: None' -ForegroundColor DarkGray
+            Write-Host (T '  BOM: None') -ForegroundColor DarkGray
         }
 
         # UTF-8 validation
@@ -11925,9 +11969,9 @@ function Fix-Unicode {
         # ANSI fallback (comments/strings become mojibake on RU Windows).
         # Scan defaults to the install dir - the file may sit anywhere.
         Write-Host ''
-        Write-Host '  Scans a folder for .ps1 files WITHOUT a BOM that contain non-ASCII' -ForegroundColor White
-        Write-Host '  characters - those garble under PowerShell 5.1 (ANSI fallback).' -ForegroundColor White
-        $path = (Read-Host 'Enter folder (Enter = install dir)').Trim().Trim('"')
+        Write-Host (T '  Scans a folder for .ps1 files WITHOUT a BOM that contain non-ASCII') -ForegroundColor White
+        Write-Host (T '  characters - those garble under PowerShell 5.1 (ANSI fallback).') -ForegroundColor White
+        $path = (Read-Host (T 'Enter folder (Enter = install dir)')).Trim().Trim('"')
         if (-not $path) { $path = $ScriptDir }
         if (-not (Test-Path -LiteralPath $path -PathType Container)) {
             Write-Host "Folder not found: $path" -ForegroundColor Red
@@ -11949,14 +11993,14 @@ function Fix-Unicode {
             if ($nonAscii) { $candidates += $f }
         }
         if ($candidates.Count -eq 0) {
-            Write-Host '  No repairable .ps1 files found (all have a BOM, UTF-16, or pure ASCII).' -ForegroundColor Green
+            Write-Host (T '  No repairable .ps1 files found (all have a BOM, UTF-16, or pure ASCII).') -ForegroundColor Green
             return
         }
         Write-Host "  Repairable .ps1 files (BOM-less, contains non-ASCII):" -ForegroundColor Yellow
         foreach ($f in $candidates) { Write-Host "    $($f.FullName.Substring($path.Length).TrimStart('\'))" -ForegroundColor Yellow }
         $resp = Read-Host "  Prepend UTF-8 BOM to $($candidates.Count) file(s)? (y/N)"
         if ($resp -ne 'y' -and $resp -ne 'Y') {
-            Write-Host '  Cancelled - nothing written.' -ForegroundColor DarkGray
+            Write-Host (T '  Cancelled - nothing written.') -ForegroundColor DarkGray
             return
         }
         foreach ($f in $candidates) {
@@ -11973,7 +12017,7 @@ function Fix-Unicode {
             }
             Write-Host "  BOM added: $($f.Name)" -ForegroundColor Green
         }
-        Write-Host '  Done. Re-run option 1 to confirm every .ps1 now reports the BOM as required.' -ForegroundColor Green
+        Write-Host (T '  Done. Re-run option 1 to confirm every .ps1 now reports the BOM as required.') -ForegroundColor Green
     }
 }
 
@@ -12126,9 +12170,9 @@ function Set-EphemeralToken {
 
 function Update-Token {
     Write-Host ''
-    Write-Host '======================================' -ForegroundColor Cyan
-    Write-Host '    GitHub Token Manager (DPAPI)' -ForegroundColor Cyan
-    Write-Host '======================================' -ForegroundColor Cyan
+    Write-Host (T '======================================') -ForegroundColor Cyan
+    Write-Host (T '    GitHub Token Manager (DPAPI)') -ForegroundColor Cyan
+    Write-Host (T '======================================') -ForegroundColor Cyan
     Write-Host ''
 
     while ($true) {
@@ -12182,28 +12226,28 @@ function Update-Token {
                 Write-Host "  Token:   $masked (INVALID)" -ForegroundColor Red
             }
         } catch {
-            Write-Host '  Token:   exists but cannot read' -ForegroundColor Yellow
+            Write-Host (T '  Token:   exists but cannot read') -ForegroundColor Yellow
         }
         Write-Host "  Storage: $(if ($tokenPath -eq $DpapiTokenFile) { 'DPAPI encrypted' } else { 'Plaintext (legacy)' })" -ForegroundColor $(if ($tokenPath -eq $DpapiTokenFile) { 'Green' } else { 'Yellow' })
         Write-Host ''
-        Write-Host '  [1] Update token' -ForegroundColor Yellow
-        Write-Host '  [2] Test token' -ForegroundColor Yellow
-        Write-Host '  [3] Remove token (public repo)' -ForegroundColor Yellow
-        Write-Host '  [S] Show stored token' -ForegroundColor Yellow
-        Write-Host '  [E] Use token for this session only (not saved)' -ForegroundColor DarkCyan
-        Write-Host '  [0] Cancel' -ForegroundColor Yellow
-        $choice = Read-Host 'Select option'
+        Write-Host (T '  [1] Update token') -ForegroundColor Yellow
+        Write-Host (T '  [2] Test token') -ForegroundColor Yellow
+        Write-Host (T '  [3] Remove token (public repo)') -ForegroundColor Yellow
+        Write-Host (T '  [S] Show stored token') -ForegroundColor Yellow
+        Write-Host (T '  [E] Use token for this session only (not saved)') -ForegroundColor DarkCyan
+        Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+        $choice = Read-Host (T 'Select option')
 
         if ($choice -eq '3') {
             Remove-Item -LiteralPath $DpapiTokenFile -Force -ErrorAction SilentlyContinue
             Remove-Item -LiteralPath $TokenFile -Force -ErrorAction SilentlyContinue
-            Write-Host 'Token removed! Auto-update works without token for public repos.' -ForegroundColor Green
+            Write-Host (T 'Token removed! Auto-update works without token for public repos.') -ForegroundColor Green
             continue
         } elseif ($choice -eq '2') {
             if ($user -and $user.login) {
                 Write-Host "Token is valid for user: $($user.login)" -ForegroundColor Green
             } else {
-                Write-Host 'Token is invalid or expired!' -ForegroundColor Red
+                Write-Host (T 'Token is invalid or expired!') -ForegroundColor Red
             }
             continue
         } elseif ($choice -eq 'e' -or $choice -eq 'E') {
@@ -12214,45 +12258,45 @@ function Update-Token {
         } elseif ($choice -eq '0') {
             return
         } elseif ($choice -ne '1') {
-            Write-Host 'Cancelled.' -ForegroundColor Yellow
+            Write-Host (T 'Cancelled.') -ForegroundColor Yellow
             continue
         }
     } else {
-        Write-Host 'No token configured.' -ForegroundColor Yellow
-        Write-Host '  [1] Add token' -ForegroundColor Yellow
-        Write-Host '  [E] Use token for this session only (not saved)' -ForegroundColor DarkCyan
-        Write-Host '  [0] Cancel' -ForegroundColor Yellow
-        $choice = Read-Host 'Select option'
+        Write-Host (T 'No token configured.') -ForegroundColor Yellow
+        Write-Host (T '  [1] Add token') -ForegroundColor Yellow
+        Write-Host (T '  [E] Use token for this session only (not saved)') -ForegroundColor DarkCyan
+        Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+        $choice = Read-Host (T 'Select option')
         if ($choice -eq 'e' -or $choice -eq 'E') {
             Set-EphemeralToken
             continue
         } elseif ($choice -eq '0') {
             return
         } elseif ($choice -ne '1') {
-            Write-Host 'Cancelled.' -ForegroundColor Yellow
+            Write-Host (T 'Cancelled.') -ForegroundColor Yellow
             continue
         }
     }
 
     # Masked input: the token is captured as a SecureString and never echoed.
     Write-Host ''
-    Write-Host 'Enter new token (input hidden):' -ForegroundColor Cyan
+    Write-Host (T 'Enter new token (input hidden):') -ForegroundColor Cyan
     $sec = Read-Host -AsSecureString
     if (ConvertFrom-SecureToken $sec) {
         $plain = ConvertFrom-SecureToken $sec
-        Write-Host 'Testing...' -ForegroundColor Yellow
+        Write-Host (T 'Testing...') -ForegroundColor Yellow
         $rawStr = Invoke-GitHubApiGet -Url 'https://api.github.com/user' -Token $plain
         if (-not $rawStr.Trim()) {
-            Write-Host 'Token check failed: GitHub did not respond (network problem). Nothing was saved.' -ForegroundColor Red
-            Write-Host 'Note: a valid token is NOT invalidated by a failed check. Try again later.' -ForegroundColor Yellow
+            Write-Host (T 'Token check failed: GitHub did not respond (network problem). Nothing was saved.') -ForegroundColor Red
+            Write-Host (T 'Note: a valid token is NOT invalidated by a failed check. Try again later.') -ForegroundColor Yellow
             return
         }
         $user = $rawStr | ConvertFrom-Json
         if (-not $user.login) {
             if ($rawStr -match 'Bad credentials') {
-                Write-Host 'Token rejected by GitHub (Bad credentials) - the token is wrong or revoked. Nothing was saved.' -ForegroundColor Red
+                Write-Host (T 'Token rejected by GitHub (Bad credentials) - the token is wrong or revoked. Nothing was saved.') -ForegroundColor Red
             } else {
-                Write-Host 'Token validation failed: unexpected response from GitHub (see above). Nothing was saved.' -ForegroundColor Red
+                Write-Host (T 'Token validation failed: unexpected response from GitHub (see above). Nothing was saved.') -ForegroundColor Red
                 Write-Host ($rawStr.Trim() | Select-Object -First 1) -ForegroundColor DarkGray
             }
             return
@@ -12271,9 +12315,9 @@ function Update-Token {
         Remove-Item -LiteralPath $TokenFile -Force -ErrorAction SilentlyContinue
         $script:GitHubToken = $plain
         Write-Host "Token valid! User: $($user.login)" -ForegroundColor Green
-        Write-Host 'Saved ENCRYPTED via DPAPI (.github-token.dpapi)' -ForegroundColor Green
+        Write-Host (T 'Saved ENCRYPTED via DPAPI (.github-token.dpapi)') -ForegroundColor Green
     } else {
-        Write-Host 'Cancelled (empty input).' -ForegroundColor Yellow
+        Write-Host (T 'Cancelled (empty input).') -ForegroundColor Yellow
     }
     }  # end while
 }
@@ -13299,24 +13343,24 @@ function Fix-ReleaseEncoding {
 function Create-GitHubRelease {
     if (-not $GitHubToken) {
         Write-Host ''
-        Write-Host 'GitHub token is required to create releases.' -ForegroundColor Red
-        Write-Host 'Add a token: menu option [K] Update GitHub token.' -ForegroundColor Yellow
+        Write-Host (T 'GitHub token is required to create releases.') -ForegroundColor Red
+        Write-Host (T 'Add a token: menu option [K] Update GitHub token.') -ForegroundColor Yellow
         return
     }
 
     Write-Host ''
-    Write-Host '=== Create GitHub Release ===' -ForegroundColor Cyan
+    Write-Host (T '=== Create GitHub Release ===') -ForegroundColor Cyan
     Write-Host ''
 
     # 1. Fetch existing tags
-    Write-Host 'Fetching tags...' -ForegroundColor DarkGray
+    Write-Host (T 'Fetching tags...') -ForegroundColor DarkGray
     $tagsJson = Invoke-GitHubApiGet -Url "https://api.github.com/repos/$GitHubRepo/tags"
     try { $tags = $tagsJson | ConvertFrom-Json } catch { $tags = @() }
 
     if ($tags -and $tags.Count -gt 0) {
         Write-Host "  Found $($tags.Count) tag(s)" -ForegroundColor DarkGray
     } else {
-        Write-Host '  No tags found' -ForegroundColor Yellow
+        Write-Host (T '  No tags found') -ForegroundColor Yellow
     }
 
     # 2. Fetch latest release to get default title
@@ -13360,7 +13404,7 @@ function Create-GitHubRelease {
     $baseTag = ''
     if ($tags -and $tags.Count -gt 0) {
         Write-Host ''
-        Write-Host 'Select previous tag for release notes:' -ForegroundColor Cyan
+        Write-Host (T 'Select previous tag for release notes:') -ForegroundColor Cyan
         Write-Host ''
         Write-Host "  [0] (none - write notes manually)" -ForegroundColor DarkGray
         for ($i = 0; $i -lt [Math]::Min($tags.Count, 10); $i++) {
@@ -13369,7 +13413,7 @@ function Create-GitHubRelease {
             Write-Host "  [$($i + 1)] $($t.name)$marker" -ForegroundColor White
         }
         Write-Host ''
-        $tagSel = Read-Host 'Select base tag (number)'
+        $tagSel = Read-Host (T 'Select base tag (number)')
         if ($tagSel -match '^\d+$' -and [int]$tagSel -ge 1 -and [int]$tagSel -le [Math]::Min($tags.Count, 10)) {
             $baseTag = $tags[[int]$tagSel - 1].name
         }
@@ -13392,7 +13436,7 @@ function Create-GitHubRelease {
             }
         } else {
             # Fallback: use GitHub compare API
-            Write-Host '  git log unavailable, using GitHub API...' -ForegroundColor DarkGray
+            Write-Host (T '  git log unavailable, using GitHub API...') -ForegroundColor DarkGray
             $compareJson = Invoke-GitHubApiGet -Url "https://api.github.com/repos/$GitHubRepo/compare/$baseTag...$tagName"
             try {
                 $compare = $compareJson | ConvertFrom-Json
@@ -13410,17 +13454,17 @@ function Create-GitHubRelease {
 
         if ($notes) {
             Write-Host ''
-            Write-Host '--- Generated release notes ---' -ForegroundColor Cyan
+            Write-Host (T '--- Generated release notes ---') -ForegroundColor Cyan
             Write-Host $notes -ForegroundColor White
-            Write-Host '---' -ForegroundColor Cyan
+            Write-Host (T '---') -ForegroundColor Cyan
 
-            $editAns = Read-Host 'Edit notes before publishing? (y/N)'
+            $editAns = Read-Host (T 'Edit notes before publishing? (y/N)')
             if ($editAns -eq 'y' -or $editAns -eq 'Y') {
                 Write-Host ''
-                Write-Host 'Enter release notes (empty line to finish):' -ForegroundColor Yellow
+                Write-Host (T 'Enter release notes (empty line to finish):') -ForegroundColor Yellow
                 $notes = ''
                 while ($true) {
-                    $line = Read-Host '> '
+                    $line = Read-Host (T '> ')
                     if (-not $line) { break }
                     $notes += "$line`n"
                 }
@@ -13430,9 +13474,9 @@ function Create-GitHubRelease {
 
     if (-not $notes) {
         Write-Host ''
-        Write-Host 'Enter release notes (empty line to finish):' -ForegroundColor Yellow
+        Write-Host (T 'Enter release notes (empty line to finish):') -ForegroundColor Yellow
         while ($true) {
-            $line = Read-Host '> '
+            $line = Read-Host (T '> ')
             if (-not $line) { break }
             $notes += "$line`n"
         }
@@ -13440,17 +13484,17 @@ function Create-GitHubRelease {
 
     # 8. Options
     Write-Host ''
-    $prerelease = (Read-Host 'Mark as pre-release? (y/N)') -eq 'y'
-    $draft = (Read-Host 'Save as draft? (y/N)') -eq 'y'
-    $generateNotes = (Read-Host 'Auto-generate notes from GitHub? (y/N)') -eq 'y'
+    $prerelease = (Read-Host (T 'Mark as pre-release? (y/N)')) -eq 'y'
+    $draft = (Read-Host (T 'Save as draft? (y/N)')) -eq 'y'
+    $generateNotes = (Read-Host (T 'Auto-generate notes from GitHub? (y/N)')) -eq 'y'
 
     # 9. Upload ZIP asset
     $zipPath = ''
     Write-Host ''
-    $uploadAns = Read-Host 'Attach a ZIP file? (y/N)'
+    $uploadAns = Read-Host (T 'Attach a ZIP file? (y/N)')
     if ($uploadAns -eq 'y' -or $uploadAns -eq 'Y') {
-        Write-Host 'Enter path to ZIP file:' -ForegroundColor Yellow
-        $zipPath = (Read-Host 'Path').Trim()
+        Write-Host (T 'Enter path to ZIP file:') -ForegroundColor Yellow
+        $zipPath = (Read-Host (T 'Path')).Trim()
         $zipPath = $zipPath.Trim('"').Trim()
         if ($zipPath -and -not (Test-Path -LiteralPath $zipPath)) {
             Write-Host "  File not found: $zipPath" -ForegroundColor Red
@@ -13464,7 +13508,7 @@ function Create-GitHubRelease {
 
     # 10. Review
     Write-Host ''
-    Write-Host '=== Release Summary ===' -ForegroundColor Cyan
+    Write-Host (T '=== Release Summary ===') -ForegroundColor Cyan
     Write-Host "  Tag:       $tagName" -ForegroundColor White
     Write-Host "  Title:     $title" -ForegroundColor White
     Write-Host "  Base:      $(if ($baseTag) { $baseTag } else { '(none)' })" -ForegroundColor White
@@ -13473,14 +13517,14 @@ function Create-GitHubRelease {
     Write-Host "  Auto-notes: $generateNotes" -ForegroundColor White
     if ($zipPath) { Write-Host "  Asset:     $(Split-Path $zipPath -Leaf)" -ForegroundColor White }
     Write-Host ''
-    Write-Host '--- Notes ---' -ForegroundColor Cyan
+    Write-Host (T '--- Notes ---') -ForegroundColor Cyan
     Write-Host $notes -ForegroundColor White
-    Write-Host '---' -ForegroundColor Cyan
+    Write-Host (T '---') -ForegroundColor Cyan
     Write-Host ''
 
-    $confirm = Read-Host 'Create this release? (y/N)'
+    $confirm = Read-Host (T 'Create this release? (y/N)')
     if ($confirm -ne 'y' -and $confirm -ne 'Y') {
-        Write-Host 'Cancelled.' -ForegroundColor Yellow
+        Write-Host (T 'Cancelled.') -ForegroundColor Yellow
         return
     }
 
@@ -13490,7 +13534,7 @@ function Create-GitHubRelease {
 
     try {
         # 12. Create release via GitHub API (no gh CLI required)
-        Write-Host 'Creating release...' -ForegroundColor Cyan
+        Write-Host (T 'Creating release...') -ForegroundColor Cyan
         $body = @{
             tag_name = $tagName
             name = $title
@@ -13520,7 +13564,7 @@ function Create-GitHubRelease {
 
         if ($resultObj -and $resultObj.html_url) {
             Write-Host ''
-            Write-Host 'Release created successfully!' -ForegroundColor Green
+            Write-Host (T 'Release created successfully!') -ForegroundColor Green
             Write-Host "  URL: $($resultObj.html_url)" -ForegroundColor Cyan
             if ($zipPath) {
                 Write-Host "  Asset: $(Split-Path $zipPath -Leaf) will be uploaded" -ForegroundColor Green
@@ -13541,8 +13585,8 @@ function Create-GitHubRelease {
 function Create-Certificate {
     while ($true) {
         Clear-Host
-        Write-Host 'Certificate Manager' -ForegroundColor Cyan
-        Write-Host 'Create self-signed code signing certificate and sign mumu-menu.ps1' -ForegroundColor DarkGray
+        Write-Host (T 'Certificate Manager') -ForegroundColor Cyan
+        Write-Host (T 'Create self-signed code signing certificate and sign mumu-menu.ps1') -ForegroundColor DarkGray
         Write-Host ''
 
         $existing = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.FriendlyName -eq 'MuMuManager-CLI-Menu-Token' }
@@ -13583,20 +13627,20 @@ function Create-Certificate {
             }
             Write-Host ''
         } else {
-            Write-Host 'No certificate found.' -ForegroundColor Yellow
+            Write-Host (T 'No certificate found.') -ForegroundColor Yellow
             Write-Host ''
         }
 
-        Write-Host '  [1] Create / Re-create and Sign (uses current Name/Email)' -ForegroundColor White
-        Write-Host '  [2] Create Email' -ForegroundColor White
-        Write-Host '  [3] Create Name' -ForegroundColor White
-        Write-Host '  [4] Change Name' -ForegroundColor White
-        Write-Host '  [5] Change Email' -ForegroundColor White
-        Write-Host '  [6] Create with custom Name & Email and Sign' -ForegroundColor White
-        Write-Host '  [7] Remove certificate' -ForegroundColor DarkYellow
-        Write-Host '  [8] Back to main menu' -ForegroundColor DarkGray
+        Write-Host (T '  [1] Create / Re-create and Sign (uses current Name/Email)') -ForegroundColor White
+        Write-Host (T '  [2] Create Email') -ForegroundColor White
+        Write-Host (T '  [3] Create Name') -ForegroundColor White
+        Write-Host (T '  [4] Change Name') -ForegroundColor White
+        Write-Host (T '  [5] Change Email') -ForegroundColor White
+        Write-Host (T '  [6] Create with custom Name & Email and Sign') -ForegroundColor White
+        Write-Host (T '  [7] Remove certificate') -ForegroundColor DarkYellow
+        Write-Host (T '  [8] Back to main menu') -ForegroundColor DarkGray
         Write-Host ''
-        $choice = Read-Host 'Select option'
+        $choice = Read-Host (T 'Select option')
         switch ($choice) {
             '1' {
                 $cert = $null
@@ -13613,8 +13657,8 @@ function Create-Certificate {
                     }
                 } else {
                     if (-not $curName) {
-                        $curName = Read-Host 'Enter Name for new certificate'
-                        if (-not $curName) { Write-Host 'Name cannot be empty.' -ForegroundColor Red; Read-Host 'Press Enter to continue'; continue }
+                        $curName = Read-Host (T 'Enter Name for new certificate')
+                        if (-not $curName) { Write-Host (T 'Name cannot be empty.') -ForegroundColor Red; Read-Host (T 'Press Enter to continue'); continue }
                         $curName = $curName.Trim()
                     }
                     $cert = New-Certificate -CertName $curName -CertEmail $curEmail
@@ -13622,53 +13666,53 @@ function Create-Certificate {
                 if ($cert) {
                     $sig = Get-AuthenticodeSignature (Join-Path $ScriptDir 'mumu-menu.ps1') -ErrorAction SilentlyContinue
                     if ($sig -and $sig.Status -eq 'Valid' -and $sig.SignerCertificate -and $sig.SignerCertificate.Thumbprint -eq $cert.Thumbprint) {
-                        Write-Host 'Script already signed Valid with this certificate — no re-sign needed.' -ForegroundColor Green
+                        Write-Host (T 'Script already signed Valid with this certificate — no re-sign needed.') -ForegroundColor Green
                     } else {
                         Add-CertToTrustedRoot $cert; Sign-Script $cert
                     }
                 }
-                Read-Host 'Press Enter to continue'
+                Read-Host (T 'Press Enter to continue')
             }
             '2' {
-                $e = Read-Host 'Enter Email for new certificate'
-                if (-not $e) { Write-Host 'Email cannot be empty.' -ForegroundColor Red; Read-Host 'Press Enter to continue'; continue }
+                $e = Read-Host (T 'Enter Email for new certificate')
+                if (-not $e) { Write-Host (T 'Email cannot be empty.') -ForegroundColor Red; Read-Host (T 'Press Enter to continue'); continue }
                 $e = $e.Trim()
                 $n = if ($existing -and $curName) { $curName } else { $defaultName }
                 if (-not $n) {
-                    $n = Read-Host 'Enter Name for new certificate'
-                    if (-not $n) { Write-Host 'Name cannot be empty.' -ForegroundColor Red; Read-Host 'Press Enter to continue'; continue }
+                    $n = Read-Host (T 'Enter Name for new certificate')
+                    if (-not $n) { Write-Host (T 'Name cannot be empty.') -ForegroundColor Red; Read-Host (T 'Press Enter to continue'); continue }
                     $n = $n.Trim()
                 }
-                if ($existing) { Remove-Item $existing.PSPath -Force; Write-Host 'Old certificate removed.' -ForegroundColor Yellow }
+                if ($existing) { Remove-Item $existing.PSPath -Force; Write-Host (T 'Old certificate removed.') -ForegroundColor Yellow }
                 $cert = New-Certificate -CertName $n -CertEmail $e
                 if ($cert) { Add-CertToTrustedRoot $cert; Sign-Script $cert }
-                Read-Host 'Press Enter to continue'
+                Read-Host (T 'Press Enter to continue')
             }
             '3' {
-                $n = Read-Host 'Enter Name for new certificate'
-                if (-not $n) { Write-Host 'Name cannot be empty.' -ForegroundColor Red; Read-Host 'Press Enter to continue'; continue }
+                $n = Read-Host (T 'Enter Name for new certificate')
+                if (-not $n) { Write-Host (T 'Name cannot be empty.') -ForegroundColor Red; Read-Host (T 'Press Enter to continue'); continue }
                 $n = $n.Trim()
-                if ($existing) { Remove-Item $existing.PSPath -Force; Write-Host 'Old certificate removed.' -ForegroundColor Yellow }
+                if ($existing) { Remove-Item $existing.PSPath -Force; Write-Host (T 'Old certificate removed.') -ForegroundColor Yellow }
                 $cert = New-Certificate -CertName $n -CertEmail ''
                 if ($cert) { Add-CertToTrustedRoot $cert; Sign-Script $cert }
-                Read-Host 'Press Enter to continue'
+                Read-Host (T 'Press Enter to continue')
             }
             '4' {
                 $n = Read-Host "Enter new Name [$curName]"
                 if ($n) { $curName = $n.Trim() }
-                if ($existing) { Remove-Item $existing.PSPath -Force; Write-Host 'Old certificate removed.' -ForegroundColor Yellow }
+                if ($existing) { Remove-Item $existing.PSPath -Force; Write-Host (T 'Old certificate removed.') -ForegroundColor Yellow }
                 $cert = New-Certificate -CertName $curName -CertEmail $curEmail
                 if ($cert) { Add-CertToTrustedRoot $cert; Sign-Script $cert }
-                Read-Host 'Press Enter to continue'
+                Read-Host (T 'Press Enter to continue')
             }
             '5' {
                 $e = Read-Host "Enter new Email [$curEmail] (type '-' to remove, Enter to keep)"
                 if ($e -eq '-') { $curEmail = '' }
                 elseif ($e) { $curEmail = $e.Trim() }
-                if ($existing) { Remove-Item $existing.PSPath -Force; Write-Host 'Old certificate removed.' -ForegroundColor Yellow }
+                if ($existing) { Remove-Item $existing.PSPath -Force; Write-Host (T 'Old certificate removed.') -ForegroundColor Yellow }
                 $cert = New-Certificate -CertName $curName -CertEmail $curEmail
                 if ($cert) { Add-CertToTrustedRoot $cert; Sign-Script $cert }
-                Read-Host 'Press Enter to continue'
+                Read-Host (T 'Press Enter to continue')
             }
             '6' {
                 $n = Read-Host "Enter Name [$curName]"
@@ -13679,12 +13723,12 @@ function Create-Certificate {
                 if ($existing) { Remove-Item $existing.PSPath -Force }
                 $cert = New-Certificate -CertName $n -CertEmail $e
                 if ($cert) { Add-CertToTrustedRoot $cert; Sign-Script $cert }
-                Read-Host 'Press Enter to continue'
+                Read-Host (T 'Press Enter to continue')
             }
             '7' {
                 if ($existing) {
                     Remove-Item $existing.PSPath -Force
-                    Write-Host 'Certificate removed.' -ForegroundColor Yellow
+                    Write-Host (T 'Certificate removed.') -ForegroundColor Yellow
                     # Also try to remove from Trusted Root
                     foreach ($storeName in @('LocalMachine', 'CurrentUser')) {
                         try {
@@ -13695,11 +13739,11 @@ function Create-Certificate {
                             $s.Close()
                         } catch { Write-Verbose "Failed to remove from $storeName store: $($_.Exception.Message)" }
                     }
-                } else { Write-Host 'No certificate to remove.' -ForegroundColor Yellow }
-                Read-Host 'Press Enter to continue'
+                } else { Write-Host (T 'No certificate to remove.') -ForegroundColor Yellow }
+                Read-Host (T 'Press Enter to continue')
             }
             '8' { return }
-            default { Write-Host 'Invalid choice' -ForegroundColor Red; Start-Sleep -Seconds 1 }
+            default { Write-Host (T 'Invalid choice') -ForegroundColor Red; Start-Sleep -Seconds 1 }
         }
     }
 }
@@ -14826,48 +14870,48 @@ function Set-RootPermission {
     } catch { Write-Debug "root_permission read failed: $($_.Exception.Message)" }
 
     Write-Host ''
-    Write-Host '  ┌─────────────────────────────────────────────┐' -ForegroundColor Cyan
+    Write-Host (T '  ┌─────────────────────────────────────────────┐') -ForegroundColor Cyan
     Write-Host ("  │  Root Permission: {0,-24}│" -f $instName) -ForegroundColor Cyan
-    Write-Host '  └─────────────────────────────────────────────┘' -ForegroundColor Cyan
+    Write-Host (T '  └─────────────────────────────────────────────┘') -ForegroundColor Cyan
     Write-Host ''
 
     if ($cur -eq 'true') {
-        Write-Host '    ● Root: ' -NoNewline
-        Write-Host 'ENABLED' -ForegroundColor Green -NoNewline
-        Write-Host ' ✓' -ForegroundColor Green
+        Write-Host (T '    ● Root: ') -NoNewline
+        Write-Host (T 'ENABLED') -ForegroundColor Green -NoNewline
+        Write-Host (T ' ✓') -ForegroundColor Green
         Write-Host ''
         Write-Host (T '    Actions:') -ForegroundColor DarkGray
-        Write-Host '      [Enter] Disable root' -ForegroundColor White
-        Write-Host '      [R]     Refresh status' -ForegroundColor White
-        Write-Host '      [Q]     Cancel' -ForegroundColor DarkGray
+        Write-Host (T '      [Enter] Disable root') -ForegroundColor White
+        Write-Host (T '      [R]     Refresh status') -ForegroundColor White
+        Write-Host (T '      [Q]     Cancel') -ForegroundColor DarkGray
         Write-Host ''
-        $resp = (Read-Host '    Your choice').Trim().ToLower()
+        $resp = (Read-Host (T '    Your choice')).Trim().ToLower()
         if ($resp -eq 'q' -or $resp -eq '') { if ($resp -eq 'q') { return } }
         if ($resp -eq 'r') { Set-RootPermission; return }
         $newValue = 'false'
     } elseif ($cur -eq 'false') {
-        Write-Host '    ● Root: ' -NoNewline
-        Write-Host 'DISABLED' -ForegroundColor DarkGray -NoNewline
-        Write-Host ' ○' -ForegroundColor DarkGray
+        Write-Host (T '    ● Root: ') -NoNewline
+        Write-Host (T 'DISABLED') -ForegroundColor DarkGray -NoNewline
+        Write-Host (T ' ○') -ForegroundColor DarkGray
         Write-Host ''
         Write-Host (T '    Actions:') -ForegroundColor DarkGray
-        Write-Host '      [Enter] Enable root' -ForegroundColor White
-        Write-Host '      [R]     Refresh status' -ForegroundColor White
-        Write-Host '      [Q]     Cancel' -ForegroundColor DarkGray
+        Write-Host (T '      [Enter] Enable root') -ForegroundColor White
+        Write-Host (T '      [R]     Refresh status') -ForegroundColor White
+        Write-Host (T '      [Q]     Cancel') -ForegroundColor DarkGray
         Write-Host ''
-        $resp = (Read-Host '    Your choice').Trim().ToLower()
+        $resp = (Read-Host (T '    Your choice')).Trim().ToLower()
         if ($resp -eq 'q') { return }
         if ($resp -eq 'r') { Set-RootPermission; return }
         $newValue = 'true'
     } else {
-        Write-Host '    ⚠ Could not read root_permission (emulator running?)' -ForegroundColor Red
+        Write-Host (T '    ⚠ Could not read root_permission (emulator running?)') -ForegroundColor Red
         Write-Host ''
         return
     }
 
     # --- apply ---
     Write-Host ''
-    Write-Host '    Applying...' -NoNewline -ForegroundColor Cyan
+    Write-Host (T '    Applying...') -NoNewline -ForegroundColor Cyan
     $result = & $MumuPath setting -v $index --key root_permission --value $newValue 2>&1 | Out-String
     try {
         $applied = ([string]($result | ConvertFrom-Json).root_permission)
@@ -14880,7 +14924,7 @@ function Set-RootPermission {
     Write-Host "`r    ✓ CLI accepted the change              " -ForegroundColor Green
 
     # --- settle + re-read (running player can revert) ---
-    Write-Host '    Waiting for settle...' -NoNewline -ForegroundColor DarkGray
+    Write-Host (T '    Waiting for settle...') -NoNewline -ForegroundColor DarkGray
     Start-Sleep -Seconds 3
     $final = $applied
     try {
@@ -14898,9 +14942,9 @@ function Set-RootPermission {
         Write-Host ((T '    ✓ Verified: root is now {0} {1}') -f $label, $icon) -ForegroundColor $color
         Write-Host ''
     } else {
-        Write-Host '    ⚠ Player reverted the change' -ForegroundColor Yellow
+        Write-Host (T '    ⚠ Player reverted the change') -ForegroundColor Yellow
         Write-Host ((T "      CLI wrote '{0}', but player kept '{1}'") -f $newValue, $final) -ForegroundColor Yellow
-        Write-Host '      → Stop the instance first, then retry.' -ForegroundColor Yellow
+        Write-Host (T '      → Stop the instance first, then retry.') -ForegroundColor Yellow
         Write-Host ''
     }
 }
