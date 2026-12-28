@@ -24,7 +24,7 @@ Describe 'mumu-menu.ps1 language layer' {
         $m = [regex]::Match($script:src, '(?ms)^\$script:MenuRuPairs = @\((.*?)^\)')
         if (-not $m.Success) { throw 'MenuRuPairs list not found' }
         $script:MenuRu = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
-        foreach ($p in [regex]::Matches($m.Groups[1].Value, "(?m)^\s*@\('((?:[^']|'')*)', '((?:[^']|'')*)'\)\s*$")) {
+        foreach ($p in [regex]::Matches($m.Groups[1].Value, "(?m)^\s*@\('((?:[^']|'')*)', '((?:[^']|'')*)'\)\s*(?:#.*)?$")) {
             $script:MenuRu[$p.Groups[1].Value.Replace("''", "'")] = $p.Groups[2].Value.Replace("''", "'")
         }
         if ($script:MenuRu.Count -lt 200) { throw 'MenuRu dictionary is too small' }
@@ -92,6 +92,51 @@ Describe 'mumu-menu.ps1 language layer' {
         $fn.Extent.Text | Should -Match 'T \$Object'
         $script:MenuLang = 'ru'
         T 'Shutdown emulator:' | Should -Be 'Остановка эмулятора:'
+    }
+
+    It 'every T literal in mumu-menu.ps1 has a dictionary pair' {
+        $missing = @()
+        foreach ($pat in @(
+            "(?<![A-Za-z0-9_\$])T\s+'((?:[^']|'')*)'",
+            '(?<![A-Za-z0-9_$])T\s+"((?:[^"]|"")*)"'
+        )) {
+            foreach ($m in [regex]::Matches($script:src, $pat)) {
+                $key = $m.Groups[1].Value
+                if ($pat -match "'") { $key = $key -replace "''", "'" } else { $key = $key -replace '""', '"' }
+                if (-not $script:MenuRu.ContainsKey($key)) { $missing += $key }
+            }
+        }
+        $missing = @($missing | Sort-Object -Unique)
+        if ($missing.Count -gt 0) {
+            Write-Host "MISSING DICTIONARY PAIRS:" -ForegroundColor Red
+            $missing | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        }
+        $missing.Count | Should -Be 0 -Because 'every T literal must have a dictionary pair'
+    }
+
+    It 'no static UI string is written without T' {
+        $unwrapped = @()
+        foreach ($pat in @(
+            "Write-Host\s+'([^']+)'",
+            "Read-Host\s+'([^']+)'",
+            'Write-Host\s+"([^"]+)"',
+            'Read-Host\s+"([^"]+)"'
+        )) {
+            foreach ($m in [regex]::Matches($script:src, $pat)) {
+                $s = $m.Groups[1].Value
+                if ($s.Trim() -eq '') { continue }
+                # Dynamic (variable) double-quoted strings are not flagged here:
+                # they are the remaining manual-translation work, not a regression.
+                if ($pat -match '"' -and $s -match '\$') { continue }
+                $unwrapped += $s
+            }
+        }
+        $unwrapped = @($unwrapped | Sort-Object -Unique)
+        if ($unwrapped.Count -gt 0) {
+            Write-Host "UNWRAPPED UI STRINGS:" -ForegroundColor Red
+            $unwrapped | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        }
+        $unwrapped.Count | Should -Be 0 -Because 'static UI strings must be wrapped in T'
     }
 
     It 'every main menu item and group title has a Russian caption' {

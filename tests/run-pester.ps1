@@ -153,6 +153,7 @@ $config.Run.Path = @(
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings-render.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-localization.ps1'),
+    (Join-Path $PSScriptRoot 'test-menu-language.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-network.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-hosts-diagnostic.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings-persistence.ps1'),
