@@ -304,8 +304,22 @@ Describe 'mumu-ui.ps1 update source handling' {
         $region | Should -Match 'Восстановлено отсутствующих файлов'
         $region | Should -Match 'Up to date\|Актуально'
         $region | Should -Match 'Другое обновление уже выполняется'
+        $region | Should -Match 'Другое обновление уже снимает'
+        $region | Should -Match 'Пока снималась устаревшая блокировка'
         $region | Should -Match 'ZIP не найден'
+        $region | Should -Match 'ZIP-архив не найден'
+        $region | Should -Match 'Релизы на удалённом сервере не найдены'
         $region | Should -Not -Match "\`$out -match 'Up to date'"
+    }
+
+    It 'Get-UpdateStage recognizes every Russian progress line of a real v10.4.215 -> v10.4.216 update log' {
+        (Get-UpdateStage -Lines @('  Тег закреплён на коммит cc0d0a7b - чтение устаревшего CDN невозможно')).Stage | Should -Be 'Подготовка файлов'
+        (Get-UpdateStage -Lines @('    mumu-ui.ps1            хеш OK')).Stage | Should -Be 'Проверка скачанных файлов'
+        (Get-UpdateStage -Lines @('    mumu-ui.ps1            НЕСОВПАДЕНИЕ ХЕША (ожидался 1234..., получен 5678...)')).Stage | Should -Be 'Проверка скачанных файлов'
+        (Get-UpdateStage -Lines @('    mumu-ui.ps1            ОТСУТСТВУЕТ после скачивания')).Stage | Should -Be 'Проверка скачанных файлов'
+        (Get-UpdateStage -Lines @('  Проверка установки против текущего тега релиза...')).Stage | Should -Be 'Проверка установки'
+        (Get-UpdateStage -Lines @('  Автооткат выполнен: восстановлено из backup.')).Stage | Should -Be 'Восстановление из резервной копии'
+        (Get-UpdateStage -Lines @('Восстановлено отсутствующих файлов: 2, скачано: 2, актуально (v10.4.216)')).Stage | Should -Be 'Установка завершена'
     }
 
     It 'Get-UpdateStage reads the download counter as a percent' {

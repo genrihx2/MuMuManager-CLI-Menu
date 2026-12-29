@@ -1680,11 +1680,11 @@ function Get-UpdateStage {
         if ($line -match 'Downloading from Layero') { $stage = & $t 'Загрузка с Layero' 'Downloading from Layero'; continue }
         if ($line -match 'Downloading from unpkg') { $stage = & $t 'Загрузка с unpkg' 'Downloading from unpkg'; continue }
         if ($line -match 'Cloning the GitFlic') { $stage = & $t 'Клонирование репозитория GitFlic' 'Cloning the GitFlic repository'; continue }
-        if ($line -match 'Verifying downloaded files|Проверка скачанных файлов|hash OK|HASH MISMATCH|MISSING after download') { $stage = & $t 'Проверка скачанных файлов' 'Verifying downloaded files'; continue }
-        if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading|Восстановление: скачиваю') { $stage = & $t 'Подготовка файлов' 'Preparing files'; continue }
-        if ($line -match '=== Verify installation vs') { $stage = & $t 'Проверка установки' 'Verifying the installation'; continue }
-        if ($line -match 'Restoring from (offline cache|local backup)') { $stage = & $t 'Восстановление из резервной копии' 'Restoring from a backup'; continue }
-        if ($line -match 'Update complete|Обновление завершено|Done: \d+ file') { $stage = & $t 'Установка завершена' 'Installation complete'; continue }
+        if ($line -match 'Verifying downloaded files|Проверка скачанных файлов|hash OK|HASH MISMATCH|MISSING after download|хеш OK|НЕСОВПАДЕНИЕ ХЕША|ОТСУТСТВУЕТ после скачивания') { $stage = & $t 'Проверка скачанных файлов' 'Verifying downloaded files'; continue }
+        if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading|Восстановление: скачиваю|Тег закреплён на коммит') { $stage = & $t 'Подготовка файлов' 'Preparing files'; continue }
+        if ($line -match '=== Verify installation vs|Проверка установки против') { $stage = & $t 'Проверка установки' 'Verifying the installation'; continue }
+        if ($line -match 'Restoring from (offline cache|local backup)|Автооткат выполнен') { $stage = & $t 'Восстановление из резервной копии' 'Restoring from a backup'; continue }
+        if ($line -match 'Update complete|Обновление завершено|Done: \d+ file|Восстановлено отсутствующих файлов') { $stage = & $t 'Установка завершена' 'Installation complete'; continue }
     }
     return [pscustomobject]@{ Stage = $stage; Done = $done; Total = $total; Percent = $percent }
 }
@@ -5911,10 +5911,10 @@ function Show-AboutWindow {
                     $verdict = if ($restart) { L 'AboutInstalledRestart' }
                                elseif ($applied) { L 'AboutInstalled' }
                                elseif ($dlg.Tag.TimedOut) { L 'AboutTimeout' }
-                               elseif ($out -match 'unreachable|skipped|Could not check releases|Update check failed|недоступен|пропущена|не удалась') { (L 'AboutNoConnection') -f $triedLabel }
+                               elseif ($out -match 'unreachable|skipped|Could not check releases|Update check failed|No releases found on remote|недоступен|недоступны|пропущена|не удалась|Ничего не скачано|Релизы на удалённом сервере не найдены') { (L 'AboutNoConnection') -f $triedLabel }
                                elseif ($out -match 'Up to date|Актуально') { L 'AboutUpToDate' }
-                               elseif ($out -match 'Another update is already running|Another update started while|Другое обновление уже выполняется') { L 'AboutAlreadyRunning' }
-                               elseif ($out -match 'No ZIP found|ZIP не найден') { L 'AboutNoZip' }
+                               elseif ($out -match 'Another update is already running|Another update started while|Другое обновление уже выполняется|Другое обновление уже снимает|Пока снималась устаревшая блокировка') { L 'AboutAlreadyRunning' }
+                               elseif ($out -match 'No ZIP found|ZIP не найден|ZIP-архив не найден|не приложен ZIP-архив') { L 'AboutNoZip' }
                                elseif ($code -eq 0) { L 'AboutDone' }
                                elseif ($null -ne $code) { (L 'AboutErrorCode') -f $code }
                                else { L 'AboutErrorLog' }
