@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.218 (29.12.2026)
+
+- Add a pre-push guard: block pushes to main when the version was not bumped, so a release is not skipped.
+
+**EN summary (v10.4.218):** Add a pre-push guard: block pushes to main when the version was not bumped, so a release is not skipped.
+
 ### v10.4.217 (29.12.2026)
 
 - About window: match all Russian updater progress and outcome markers
@@ -1877,6 +1883,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.218 | 29.12.2026 | Add a pre-push guard: block pushes to main when the version was not bumped, so a release is not skipped. |
 | v10.4.217 | 29.12.2026 | About window: match all Russian updater progress and outcome markers |
 | v10.4.216 | 29.12.2026 | Окно «О программе» понимает русский журнал обновления: «Актуально» и «Обновление завершено» больше не считаются сбоем и не запускают лишний источник. |
 | v10.4.215 | 29.12.2026 | Журнал обновления в окне «О программе» читает и старый апдейтер (кодировка OEM): добавлено резервное декодирование CP866. |
