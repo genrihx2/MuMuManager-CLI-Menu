@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.219'
+$scriptVer = '10.4.220'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -1724,6 +1724,8 @@ $script:MenuRuPairs = @(
     @('Saved ENCRYPTED via DPAPI (.github-token.dpapi)', 'Сохранено ЗАШИФРОВАННО через DPAPI (.github-token.dpapi)')
     @('Scanning files...', 'Сканирование файлов...')
     @('Script signed successfully!', 'Скрипт успешно подписан!')
+    @('Could not overwrite the original script (it may be locked). The signed copy is at:', 'Не удалось перезаписать исходный скрипт (возможно, он занят). Подписанная копия здесь:')
+    @('Close the running script and copy the file manually.', 'Закройте запущенный скрипт и скопируйте файл вручную.')
     @('Select (1/2/3)', 'Выберите (1/2/3)')
     @('Select (1/2/3/4)', 'Выберите (1/2/3/4)')
     @('Select device', 'Выберите устройство')
@@ -14246,7 +14248,9 @@ function Sign-Script {
         return
     }
 
-    # Copy to temp, sign, then try to overwrite original directly (may fail if locked)
+    # Copy to temp, sign, then copy the signed file back to the original.
+    # The original may be locked (e.g. the running script) - handle that
+    # gracefully instead of crashing.
     $tmpPath = Join-Path $env:TEMP "mumu-menu_sign.ps1"
     try {
         Copy-Item -LiteralPath $scriptPath -Destination $tmpPath -Force
@@ -14254,14 +14258,22 @@ function Sign-Script {
         $result = Set-AuthenticodeSignature -FilePath $tmpPath -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com' # DevSkim: ignore DS197836,DS137138 - SHA256 is the signature hash; RFC 3161 TSA URLs are http by convention
         if ($result.Status -eq 'Valid') {
             Write-Host (T 'Signature status: Valid') -ForegroundColor Green
-            Write-Host (T 'Script signed successfully!') -ForegroundColor Green
+            try {
+                Copy-Item -LiteralPath $tmpPath -Destination $scriptPath -Force -ErrorAction Stop
+                Write-Host (T 'Script signed successfully!') -ForegroundColor Green
+            } catch {
+                Write-Host (T 'Could not overwrite the original script (it may be locked). The signed copy is at:') -ForegroundColor Yellow
+                Write-Host "  $tmpPath" -ForegroundColor DarkGray
+                Write-Host (T 'Close the running script and copy the file manually.') -ForegroundColor Yellow
+                return
+            }
         } else {
             Write-Host "Signing failed: $($result.StatusMessage)" -ForegroundColor Red
         }
     } catch {
         Write-Host "Signing failed: $($_.Exception.Message)" -ForegroundColor Red
     } finally {
-        Remove-Item -LiteralPath $tmpPath -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $tmpPath) { Remove-Item -LiteralPath $tmpPath -Force -ErrorAction SilentlyContinue }
     }
 }
 

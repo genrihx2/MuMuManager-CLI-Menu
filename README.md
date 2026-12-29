@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.220 (29.12.2026)
+
+- Fix Sign-Script to copy the signed file back to mumu-menu.ps1 instead of deleting it.
+
+**EN summary (v10.4.220):** Fix Sign-Script to copy the signed file back to mumu-menu.ps1 instead of deleting it.
+
 ### v10.4.219 (29.12.2026)
 
 - Add a separate 'Add Code Signing EKU' option to the certificate manager menu.
@@ -1889,6 +1895,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.220 | 29.12.2026 | Fix Sign-Script to copy the signed file back to mumu-menu.ps1 instead of deleting it. |
 | v10.4.219 | 29.12.2026 | Add a separate 'Add Code Signing EKU' option to the certificate manager menu. |
 | v10.4.218 | 29.12.2026 | Add a pre-push guard: block pushes to main when the version was not bumped, so a release is not skipped. |
 | v10.4.217 | 29.12.2026 | About window: match all Russian updater progress and outcome markers |
