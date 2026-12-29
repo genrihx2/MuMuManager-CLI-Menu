@@ -288,6 +288,26 @@ Describe 'mumu-ui.ps1 update source handling' {
         (Get-UpdateStage -Lines @('  Verifying downloaded files:')).Stage | Should -Be 'Проверка скачанных файлов'
     }
 
+    It 'Get-UpdateStage recognizes the Russian updater log (T output)' {
+        $info = Get-UpdateStage -Lines @('  Скачивание mumu-ui.ps1 (3/13)...')
+        $info.Stage | Should -Be 'Скачивание файлов'
+        $info.Done | Should -Be 3
+        $info.Total | Should -Be 13
+        (Get-UpdateStage -Lines @('  Проверка скачанных файлов:')).Stage | Should -Be 'Проверка скачанных файлов'
+        (Get-UpdateStage -Lines @('  Обновление завершено!')).Stage | Should -Be 'Установка завершена'
+        (Get-UpdateStage -Lines @('  Восстановление: скачиваю набор файлов релиза (проверка по хешу).')).Stage | Should -Be 'Подготовка файлов'
+    }
+
+    It 'About window recognizes Russian and English updater outcomes' {
+        $region = $script:aboutRegion
+        $region | Should -Match 'Обновление завершено!'
+        $region | Should -Match 'Восстановлено отсутствующих файлов'
+        $region | Should -Match 'Up to date\|Актуально'
+        $region | Should -Match 'Другое обновление уже выполняется'
+        $region | Should -Match 'ZIP не найден'
+        $region | Should -Not -Match "\`$out -match 'Up to date'"
+    }
+
     It 'Get-UpdateStage reads the download counter as a percent' {
         $info = Get-UpdateStage -Lines @('  Downloading mumu-ui.ps1 (3/13)...', '    mumu-ui.ps1 OK (120.4 KB)')
         $info.Stage | Should -Be 'Скачивание файлов'

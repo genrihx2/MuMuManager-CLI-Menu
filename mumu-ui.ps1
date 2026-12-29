@@ -1670,7 +1670,7 @@ function Get-UpdateStage {
     $percent = $null
     foreach ($line in @($Lines)) {
         if (-not $line) { continue }
-        if ($line -match 'Downloading\s+\S+\s+\((\d+)/(\d+)\)') {
+        if ($line -match '(?:Downloading|Скачивание)\s+\S+\s+\((\d+)/(\d+)\)') {
             $done = [int]$Matches[1]; $total = [int]$Matches[2]
             $stage = & $t 'Скачивание файлов' 'Downloading files'
             if ($total -gt 0) { $percent = [int](100 * ($done - 1) / $total) }
@@ -1680,11 +1680,11 @@ function Get-UpdateStage {
         if ($line -match 'Downloading from Layero') { $stage = & $t 'Загрузка с Layero' 'Downloading from Layero'; continue }
         if ($line -match 'Downloading from unpkg') { $stage = & $t 'Загрузка с unpkg' 'Downloading from unpkg'; continue }
         if ($line -match 'Cloning the GitFlic') { $stage = & $t 'Клонирование репозитория GitFlic' 'Cloning the GitFlic repository'; continue }
-        if ($line -match 'Verifying downloaded files|hash OK|HASH MISMATCH|MISSING after download') { $stage = & $t 'Проверка скачанных файлов' 'Verifying downloaded files'; continue }
-        if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading') { $stage = & $t 'Подготовка файлов' 'Preparing files'; continue }
+        if ($line -match 'Verifying downloaded files|Проверка скачанных файлов|hash OK|HASH MISMATCH|MISSING after download') { $stage = & $t 'Проверка скачанных файлов' 'Verifying downloaded files'; continue }
+        if ($line -match 'Pinning release tag|Verification skipped|expected hashes unavailable|Repairing: downloading|Восстановление: скачиваю') { $stage = & $t 'Подготовка файлов' 'Preparing files'; continue }
         if ($line -match '=== Verify installation vs') { $stage = & $t 'Проверка установки' 'Verifying the installation'; continue }
         if ($line -match 'Restoring from (offline cache|local backup)') { $stage = & $t 'Восстановление из резервной копии' 'Restoring from a backup'; continue }
-        if ($line -match 'Update complete|Done: \d+ file') { $stage = & $t 'Установка завершена' 'Installation complete'; continue }
+        if ($line -match 'Update complete|Обновление завершено|Done: \d+ file') { $stage = & $t 'Установка завершена' 'Installation complete'; continue }
     }
     return [pscustomobject]@{ Stage = $stage; Done = $done; Total = $total; Percent = $percent }
 }
@@ -5865,13 +5865,17 @@ function Show-AboutWindow {
                         if ($link) { $link.IsEnabled = $true }
                     }
                     if ($err) { $out = ([string]$out + "`r`n" + $err).Trim() }
-                    $applied = ($code -eq 0) -and ($out -match 'Update complete!|Repaired \d+ missing|Done: \d+ file')
+                    # The updater translates its own log (T) when the UI runs in
+                    # Russian, so the outcome markers exist in English and
+                    # Russian: match both, or a successful Russian-locale run
+                    # looked like a failure and fell through to the next source.
+                    $applied = ($code -eq 0) -and ($out -match 'Update complete!|Обновление завершено!|Repaired \d+ missing|Восстановлено отсутствующих файлов:\s*\d+|Done: \d+ file')
                     # A bootstrap GitFlic/Layero run that fell back inside
                     # itself can exit 0 without installing (version line
                     # only). Treat "no install line" as failure too, so the
                     # chain continues (gitflic -> cdn -> github) instead of
                     # reporting a false success.
-                    $upToDate = ($out -match 'Up to date')
+                    $upToDate = ($out -match 'Up to date|Актуально')
                     if (-not $applied -and -not $upToDate -and -not $dlg.Tag.TimedOut -and $dlg.Tag.Chain -and $dlg.Tag.ChainIndex -lt ($dlg.Tag.Chain.Count - 1)) {
                         $failedLabel = Get-UpdateSourceLabel -Source ([string]$dlg.Tag.Chain[$dlg.Tag.ChainIndex].Source) -GitLabUrl $script:GitLabUrl
                         $dlg.Tag.ChainIndex++
@@ -5907,14 +5911,14 @@ function Show-AboutWindow {
                     $verdict = if ($restart) { L 'AboutInstalledRestart' }
                                elseif ($applied) { L 'AboutInstalled' }
                                elseif ($dlg.Tag.TimedOut) { L 'AboutTimeout' }
-                               elseif ($out -match 'unreachable|skipped|Could not check releases|Update check failed') { (L 'AboutNoConnection') -f $triedLabel }
-                               elseif ($out -match 'Up to date') { L 'AboutUpToDate' }
-                               elseif ($out -match 'Another update is already running|Another update started while') { L 'AboutAlreadyRunning' }
-                               elseif ($out -match 'No ZIP found') { L 'AboutNoZip' }
+                               elseif ($out -match 'unreachable|skipped|Could not check releases|Update check failed|недоступен|пропущена|не удалась') { (L 'AboutNoConnection') -f $triedLabel }
+                               elseif ($out -match 'Up to date|Актуально') { L 'AboutUpToDate' }
+                               elseif ($out -match 'Another update is already running|Another update started while|Другое обновление уже выполняется') { L 'AboutAlreadyRunning' }
+                               elseif ($out -match 'No ZIP found|ZIP не найден') { L 'AboutNoZip' }
                                elseif ($code -eq 0) { L 'AboutDone' }
                                elseif ($null -ne $code) { (L 'AboutErrorCode') -f $code }
                                else { L 'AboutErrorLog' }
-                    $actionText = if ($restart) { $null } elseif ($applied -or $out -match 'Up to date') { L 'AboutCheckAgain' } else { L 'AboutRetry' }
+                    $actionText = if ($restart) { $null } elseif ($applied -or $out -match 'Up to date|Актуально') { L 'AboutCheckAgain' } else { L 'AboutRetry' }
                     $exitText = if ($null -ne $code) { $code } else { 'n/a' }
                     Add-DeviceLog (("About update: {0} (exit {1}, restart {2})" -f $verdict, $exitText, $restart))
                     $logLines = @(@($out -split "`r?`n") | Select-Object -Last 7) + @((L 'AboutVerdictLine') -f $verdict)
