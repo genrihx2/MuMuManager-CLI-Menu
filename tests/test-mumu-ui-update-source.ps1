@@ -339,6 +339,15 @@ Describe 'mumu-ui.ps1 update source handling' {
         $region | Should -Not -Match "'GitHub: доступен'"
         $region | Should -Not -Match "setState 'Проверяю"
     }
+
+    It 'updater scripts write UTF-8 when the About window redirects their stdout' {
+        $root = Split-Path -Parent $script:uiPath
+        foreach ($name in @('mumu-menu.ps1', 'bootstrap-update.ps1')) {
+            $raw = [System.IO.File]::ReadAllText((Join-Path $root $name))
+            $raw | Should -Match 'IsOutputRedirected' -Because "$name must detect redirected stdout"
+            $raw | Should -Match 'Console\]::OutputEncoding = New-Object System\.Text\.UTF8Encoding\(\$false\)' -Because "$name must switch the redirected stdout to UTF-8"
+        }
+    }
 }
 
 

@@ -64,6 +64,13 @@ param(
 if (-not $TargetDir) { $TargetDir = $PWD.Path }
 
 $ErrorActionPreference = 'Stop'
+# The About window captures this script's stdout to a log and reads it as
+# UTF-8. With redirected stdout PowerShell otherwise writes host output in
+# the console OEM code page (CP866 on Russian Windows), so Cyrillic lines
+# arrive as mojibake. Only touch the encoding when stdout is redirected.
+try {
+    if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) }
+} catch { Write-Debug "Console output encoding set failed: $($_.Exception.Message)" }
 # Self-hosted GitLab settings: parameters first, then
 # environment variables, then mumu-ui.settings.json.
 $script:GitLabBaseUrl = ''

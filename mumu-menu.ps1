@@ -36,6 +36,14 @@ param(
     [string]$Source = ''
 )
 $script:UpdateSourceParam = $Source
+# The About window captures this script's stdout to a log and reads it as
+# UTF-8. With redirected stdout PowerShell otherwise writes host output in
+# the console OEM code page (CP866 on Russian Windows), so Cyrillic lines
+# arrive as mojibake. Only touch the encoding when stdout is redirected, so
+# the interactive console keeps its own code page.
+try {
+    if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) }
+} catch { Write-Debug "Console output encoding set failed: $($_.Exception.Message)" }
 # Every line the menu prints goes through this wrapper, which puts the text
 # through T. Screens that still hold English literals in code show Russian
 # when the menu runs in Russian; English mode passes the text unchanged.
@@ -108,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.213'
+$scriptVer = '10.4.214'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
