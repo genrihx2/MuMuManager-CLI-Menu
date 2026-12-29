@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.224 (29.12.2026)
+
+- Suppress signing error output in Sign-Script.
+
+**EN summary (v10.4.224):** Suppress signing error output in Sign-Script.
+
 ### v10.4.223 (29.12.2026)
 
 - Handle UnknownError in Sign-Script with a helpful message.
@@ -1913,6 +1919,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.224 | 29.12.2026 | Suppress signing error output in Sign-Script. |
 | v10.4.223 | 29.12.2026 | Handle UnknownError in Sign-Script with a helpful message. |
 | v10.4.222 | 29.12.2026 | Make Sign-Script fail gracefully when the certificate is null. |
 | v10.4.221 | 29.12.2026 | Add certificate export option (cer/pfx) to the certificate manager. |

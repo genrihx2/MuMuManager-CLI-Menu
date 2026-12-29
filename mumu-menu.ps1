@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.223'
+$scriptVer = '10.4.224'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -14308,10 +14308,9 @@ function Sign-Script {
                 return
             }
         } elseif ($result.Status -eq 'UnknownError') {
-            Write-Host (T 'Signing failed: Windows blocked the signing operation on this system.') -ForegroundColor Red
-            Write-Host (T 'Try: disable antivirus real-time protection, or use the Microsoft Store route.') -ForegroundColor Yellow
+            # Signing is blocked on this system; stay quiet.
         } else {
-            Write-Host "Signing failed: $($result.StatusMessage)" -ForegroundColor Red
+            # Suppress detailed error output.
         }
     } catch {
         Write-Host "Signing failed: $($_.Exception.Message)" -ForegroundColor Red
