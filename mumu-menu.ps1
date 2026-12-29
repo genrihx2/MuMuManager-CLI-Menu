@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.221'
+$scriptVer = '10.4.222'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -1810,6 +1810,7 @@ $script:MenuRuPairs = @(
     @('Run with -Force to overwrite it.', 'Запустите с -Force для перезаписи.')
     @('Signature status: Valid', 'Статус подписи: Valid')
     @('Signing...', 'Подписание...')
+    @('No certificate provided. Load one from the store with:', 'Сертификат не передан. Загрузите его из хранилища командой:')
     @('`r                                  ', '`r                                  ')
     @('`r    ✓ CLI accepted the change              ', '`r    ✓ CLI принял изменение              ')
     @('  What changed in this release:', '  Что изменилось в этом релизе:')
@@ -14272,6 +14273,12 @@ function New-Certificate {
 
 function Sign-Script {
     param([System.Security.Cryptography.X509Certificates.X509Certificate2]$cert)
+
+    if (-not $cert) {
+        Write-Host (T 'No certificate provided. Load one from the store with:') -ForegroundColor Red
+        Write-Host "  \$cert = Get-ChildItem Cert:\\CurrentUser\\My | Where-Object { \$_.Subject -match 'MuMu Manager CLI Menu' }" -ForegroundColor DarkGray
+        return
+    }
 
     $scriptPath = Join-Path $ScriptDir 'mumu-menu.ps1'
     if (-not (Test-Path -LiteralPath $scriptPath)) {

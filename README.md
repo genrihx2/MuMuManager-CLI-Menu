@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.222 (29.12.2026)
+
+- Make Sign-Script fail gracefully when the certificate is null.
+
+**EN summary (v10.4.222):** Make Sign-Script fail gracefully when the certificate is null.
+
 ### v10.4.221 (29.12.2026)
 
 - Add certificate export option (cer/pfx) to the certificate manager.
@@ -1901,6 +1907,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.222 | 29.12.2026 | Make Sign-Script fail gracefully when the certificate is null. |
 | v10.4.221 | 29.12.2026 | Add certificate export option (cer/pfx) to the certificate manager. |
 | v10.4.220 | 29.12.2026 | Fix Sign-Script to copy the signed file back to mumu-menu.ps1 instead of deleting it. |
 | v10.4.219 | 29.12.2026 | Add a separate 'Add Code Signing EKU' option to the certificate manager menu. |
