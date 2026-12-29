@@ -694,6 +694,28 @@ if ($FixGithubHosts) {
     exit 0
 }
 
+function ConvertFrom-UiLogBytes {
+    # Decodes the updater log that the About window captured. New updaters
+    # write UTF-8 when stdout is redirected; older installs still write the
+    # console OEM code page (CP866 on Russian Windows). Try strict UTF-8
+    # first (skipping up to 3 leading bytes, because a tail read can start
+    # inside a multi-byte character), then fall back to the OEM code page.
+    param([byte[]]$Bytes)
+    if (-not $Bytes -or $Bytes.Length -eq 0) { return '' }
+    $encoder = New-Object System.Text.UTF8Encoding($false, $true)
+    $maxSkip = [Math]::Min(3, $Bytes.Length - 1)
+    for ($skip = 0; $skip -le $maxSkip; $skip++) {
+        $count = $Bytes.Length - $skip
+        $slice = New-Object byte[] $count
+        [Array]::Copy($Bytes, $skip, $slice, 0, $count)
+        try { return ($encoder.GetString($slice)).TrimStart([char]0xFEFF) } catch { $decoded = $null }
+    }
+    try {
+        $oem = [System.Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage
+        return [System.Text.Encoding]::GetEncoding($oem).GetString($Bytes)
+    } catch { $decoded = $null }
+    return [System.Text.Encoding]::Default.GetString($Bytes)
+}
 function Write-UiError {
     param([object]$Message)
     $text = if ($null -eq $Message) { '' } else { [string]$Message }
@@ -5749,7 +5771,7 @@ function Show-AboutWindow {
                                         $null = $fs.Read($buf, 0, $len)
                                     }
                                 } finally { $fs.Close() }
-                                $text = [Text.Encoding]::UTF8.GetString($buf)
+                                $text = ConvertFrom-UiLogBytes -Bytes $buf
                                 $tailLines = @($text -split "`r?`n" | Select-Object -Last 12)
                             }
                         } catch {
@@ -5814,8 +5836,8 @@ function Show-AboutWindow {
                             try {
                                 $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
                                 try {
-                                    $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
-                                    try { $out = $sr.ReadToEnd() } finally { $sr.Close() }
+                                    $ms = New-Object System.IO.MemoryStream
+                                    try { $fs.CopyTo($ms); $out = ConvertFrom-UiLogBytes -Bytes $ms.ToArray() } finally { $ms.Close() }
                                 } finally { $fs.Close() }
                             } catch { Write-UiError ("about log read failed: " + $_.Exception.Message) }
                         }
@@ -5823,8 +5845,8 @@ function Show-AboutWindow {
                             try {
                                 $fs = [System.IO.File]::Open($errLog, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
                                 try {
-                                    $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
-                                    try { $err = $sr.ReadToEnd() } finally { $sr.Close() }
+                                    $ms = New-Object System.IO.MemoryStream
+                                    try { $fs.CopyTo($ms); $err = ConvertFrom-UiLogBytes -Bytes $ms.ToArray() } finally { $ms.Close() }
                                 } finally { $fs.Close() }
                             } catch { Write-UiError ("about errlog read failed: " + $_.Exception.Message) }
                         }

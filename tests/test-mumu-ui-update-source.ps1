@@ -38,7 +38,7 @@ Describe 'mumu-ui.ps1 update source handling' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:uiPath, [ref]$null, [ref]$errs)
         if ($errs -and $errs.Count) { throw "mumu-ui.ps1 has syntax errors: $($errs[0].Message)" }
 
-        foreach ($fname in @('Get-UpdateCommand', 'Get-UpdateFallbackChain', 'Get-UpdateSourceLabel', 'Get-UpdateStage', 'Load-UiSettings')) {
+        foreach ($fname in @('Get-UpdateCommand', 'Get-UpdateFallbackChain', 'Get-UpdateSourceLabel', 'Get-UpdateStage', 'Load-UiSettings', 'ConvertFrom-UiLogBytes')) {
             $fn = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fname
@@ -347,6 +347,25 @@ Describe 'mumu-ui.ps1 update source handling' {
             $raw | Should -Match 'IsOutputRedirected' -Because "$name must detect redirected stdout"
             $raw | Should -Match 'Console\]::OutputEncoding = New-Object System\.Text\.UTF8Encoding\(\$false\)' -Because "$name must switch the redirected stdout to UTF-8"
         }
+    }
+
+    It 'ConvertFrom-UiLogBytes decodes UTF-8, a mid-character tail, and the OEM code page' {
+        $utf8 = [System.Text.Encoding]::UTF8.GetBytes('Проверка обновлений')
+        ConvertFrom-UiLogBytes -Bytes $utf8 | Should -Be 'Проверка обновлений'
+        ConvertFrom-UiLogBytes -Bytes ($utf8[1..($utf8.Length - 1)]) | Should -Be 'роверка обновлений'
+        ConvertFrom-UiLogBytes -Bytes ([byte[]]@()) | Should -Be ''
+        $oem = [System.Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage
+        if ($oem -eq 866) {
+            $cp866 = [System.Text.Encoding]::GetEncoding(866)
+            ConvertFrom-UiLogBytes -Bytes ($cp866.GetBytes('Проверка обновлений')) | Should -Be 'Проверка обновлений'
+        }
+    }
+
+    It 'About window decodes updater logs with ConvertFrom-UiLogBytes, not raw UTF-8' {
+        $region = $script:aboutRegion
+        $region | Should -Match 'ConvertFrom-UiLogBytes -Bytes \$buf'
+        $region | Should -Not -Match 'Text\.Encoding\]::UTF8\.GetString'
+        $region | Should -Not -Match 'new StreamReader\(\$fs'
     }
 }
 
