@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.222'
+$scriptVer = '10.4.223'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -1810,6 +1810,8 @@ $script:MenuRuPairs = @(
     @('Run with -Force to overwrite it.', 'Запустите с -Force для перезаписи.')
     @('Signature status: Valid', 'Статус подписи: Valid')
     @('Signing...', 'Подписание...')
+    @('Signing failed: Windows blocked the signing operation on this system.', 'Ошибка подписи: Windows заблокировал операцию подписи на этой системе.')
+    @('Try: disable antivirus real-time protection, or use the Microsoft Store route.', 'Попробуйте: отключить защиту в реальном времени антивируса или использовать Microsoft Store.')
     @('No certificate provided. Load one from the store with:', 'Сертификат не передан. Загрузите его из хранилища командой:')
     @('`r                                  ', '`r                                  ')
     @('`r    ✓ CLI accepted the change              ', '`r    ✓ CLI принял изменение              ')
@@ -14305,6 +14307,9 @@ function Sign-Script {
                 Write-Host (T 'Close the running script and copy the file manually.') -ForegroundColor Yellow
                 return
             }
+        } elseif ($result.Status -eq 'UnknownError') {
+            Write-Host (T 'Signing failed: Windows blocked the signing operation on this system.') -ForegroundColor Red
+            Write-Host (T 'Try: disable antivirus real-time protection, or use the Microsoft Store route.') -ForegroundColor Yellow
         } else {
             Write-Host "Signing failed: $($result.StatusMessage)" -ForegroundColor Red
         }
