@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.213 (29.12.2026)
+
+- Меню выбирает язык по локали Windows (ru -> русский, иначе английский); проверка дубликатов ключей словаря; исправлен пустой catch в trap.
+
+**EN summary (v10.4.213):** Меню выбирает язык по локали Windows (ru -> русский, иначе английский); проверка дубликатов ключей словаря; исправлен пустой catch в trap.
+
 ### v10.4.212 (28.12.2026)
 
 - Fix runtime translation: rebuild MenuRu dictionary from flattened pairs; make trap not depend on T
@@ -1847,6 +1853,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.213 | 29.12.2026 | Меню выбирает язык по локали Windows (ru -> русский, иначе английский); проверка дубликатов ключей словаря; исправлен пустой catch в trap. |
 | v10.4.212 | 28.12.2026 | Fix runtime translation: rebuild MenuRu dictionary from flattened pairs; make trap not depend on T |
 | v10.4.211 | 28.12.2026 | Fix PSScriptAnalyzer warning: rename automatic $matches variable in list-untranslated.ps1 |
 | v10.4.210 | 28.12.2026 | feat(i18n): complete WPF window localization |
