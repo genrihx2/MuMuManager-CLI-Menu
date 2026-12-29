@@ -12,6 +12,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 <!-- RELEASES:AUTO:START -->
 | Тег | Дата тега | Опубликован | SHA-256 ZIP |
 |---|---|---|---|
+| [v10.4.220](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.220) | 2026-12-29 | 2026-12-29 | `0c063b0dce733d8f73b6d587082bd4f656ed19f17f4860a685a69b5493e59a80` |
 | [v10.4.219](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.219) | 2026-12-29 | 2026-12-29 | `46e2c04422b19c6f7fbf0f5533d1f4b170b96adbb7f14516b32ff94e08e8655f` |
 | [v10.4.218](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.218) | 2026-12-29 | 2026-12-29 | `cb85931663f0b0a8eb87c4a5467dd6d6b8e31175a6f2c38c471e3f290414d168` |
 | [v10.4.217](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.217) | 2026-12-29 | 2026-12-29 | `84ac53b350174c872431b4500432a39db3532ebb471237052681656f1f1db0c2` |
@@ -217,7 +218,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 | [v10.4.17](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.17) | 2026-11-11 | 2026-11-11 | `4efd2f2472c264effc3557c1a0693236db571d7a74b154b3930d1697e5331421` |
 | [v10.4.16](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.16) | 2026-11-07 | 2026-11-07 | `675a1999bcbc80c26a7a96d2c2259e99b6c08c177fe2a3c8015735d69fb023f3` |
 | [v10.4.14](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.14) | 2026-11-04 | 2026-11-04 | `667dc31458fa9fe64f5980f38f0f4f7138b9df8bfe5cdafabba972583fa5682f` |
-| [v10.4.13](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.13) | 2026-11-04 | 2026-11-04 | `c138c5c37b0f89a6b084904d947e4a9c67191df415cb3a4c3a563ab4f7a5bab9` |
+| v10.4.13 | 2026-11-04 | — | — |
 | v10.4.12 | 2026-11-04 | — | — |
 | v10.4.11 | 2026-11-04 | — | — |
 | v10.4.10 | 2026-11-04 | — | — |
@@ -236,7 +237,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 | v10.3.3 | 2026-10-21 | — | — |
 | v10.0.0 | 2026-10-15 | — | — |
 
-Итого: 223 тегов, 199 опубликованных релизов.
+Итого: 224 тегов, 199 опубликованных релизов.
 <!-- RELEASES:AUTO:END -->
 
 ## Особые случаи
