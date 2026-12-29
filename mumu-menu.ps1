@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.218'
+$scriptVer = '10.4.219'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -175,6 +175,8 @@ $script:MenuRuPairs = @(
     @('GitLab token manager (DPAPI)', 'Менеджер токена GitLab (DPAPI)')
     @('Set VirusTotal API key', 'Задать API-ключ VirusTotal')
     @('Create/sign certificate', 'Создать/подписать сертификат')
+    @('  [9] Add Code Signing EKU (recreates certificate)', '  [9] Добавить EKU подписи кода (пересоздать сертификат)')
+    @('Certificate already has Code Signing EKU.', 'Сертификат уже содержит EKU подписи кода.')
     @('Security audit (disabled)', 'Аудит безопасности (отключён)')
     @('Tests', 'Проверки')
     @('Connection test', 'Проверка соединения')
@@ -14058,6 +14060,7 @@ function Create-Certificate {
         Write-Host (T '  [5] Change Email') -ForegroundColor White
         Write-Host (T '  [6] Create with custom Name & Email and Sign') -ForegroundColor White
         Write-Host (T '  [7] Remove certificate') -ForegroundColor DarkYellow
+        Write-Host (T '  [9] Add Code Signing EKU (recreates certificate)') -ForegroundColor White
         Write-Host (T '  [8] Back to main menu') -ForegroundColor DarkGray
         Write-Host ''
         $choice = Read-Host (T 'Select option')
@@ -14160,6 +14163,17 @@ function Create-Certificate {
                         } catch { Write-Verbose "Failed to remove from $storeName store: $($_.Exception.Message)" }
                     }
                 } else { Write-Host (T 'No certificate to remove.') -ForegroundColor Yellow }
+                Read-Host (T 'Press Enter to continue')
+            }
+            '9' {
+                if (-not $existing) { Write-Host (T 'No certificate found.') -ForegroundColor Yellow; Read-Host (T 'Press Enter to continue'); continue }
+                $hasEku = $false
+                foreach ($ext in $existing.Extensions) { if ($ext.Oid.Value -eq '1.3.6.1.5.5.7.3.3') { $hasEku = $true; break } }
+                if ($hasEku) { Write-Host (T 'Certificate already has Code Signing EKU.') -ForegroundColor Green; Read-Host (T 'Press Enter to continue'); continue }
+                Write-Host "Replacing certificate without EKU: $($existing.Thumbprint)" -ForegroundColor Yellow
+                Remove-Item $existing.PSPath -Force
+                $cert = New-Certificate -CertName $curName -CertEmail $curEmail
+                if ($cert) { Add-CertToTrustedRoot $cert; Sign-Script $cert }
                 Read-Host (T 'Press Enter to continue')
             }
             '8' { return }

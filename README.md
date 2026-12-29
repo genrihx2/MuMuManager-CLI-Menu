@@ -285,6 +285,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.219 (29.12.2026)
+
+- Add a separate 'Add Code Signing EKU' option to the certificate manager menu.
+
+**EN summary (v10.4.219):** Add a separate 'Add Code Signing EKU' option to the certificate manager menu.
+
 ### v10.4.218 (29.12.2026)
 
 - Add a pre-push guard: block pushes to main when the version was not bumped, so a release is not skipped.
@@ -1883,6 +1889,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.219 | 29.12.2026 | Add a separate 'Add Code Signing EKU' option to the certificate manager menu. |
 | v10.4.218 | 29.12.2026 | Add a pre-push guard: block pushes to main when the version was not bumped, so a release is not skipped. |
 | v10.4.217 | 29.12.2026 | About window: match all Russian updater progress and outcome markers |
 | v10.4.216 | 29.12.2026 | Окно «О программе» понимает русский журнал обновления: «Актуально» и «Обновление завершено» больше не считаются сбоем и не запускают лишний источник. |
