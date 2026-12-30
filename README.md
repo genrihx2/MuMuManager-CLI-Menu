@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.236 (30.12.2026)
+
+- Fix: make proxy/DNS $run audit transport-aware so CI passes
+
+**EN summary (v10.4.236):** Fix: make proxy/DNS $run audit transport-aware so CI passes
+
 ### v10.4.235 (30.12.2026)
 
 - Refactor(proxy): rename sh runner to $sh, inline Test-ProxyDnsRow, align menu clear-proxy deletes
@@ -1987,6 +1993,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.236 | 30.12.2026 | Fix: make proxy/DNS $run audit transport-aware so CI passes |
 | v10.4.235 | 30.12.2026 | Refactor(proxy): rename sh runner to $sh, inline Test-ProxyDnsRow, align menu clear-proxy deletes |
 | v10.4.234 | 30.12.2026 | fix(menu): verify proxy/DNS writes with read-back in console menu |
 | v10.4.233 | 30.12.2026 | fix(ui): one sh-only helper for proxy/DNS; ADB is used for app actions only |
