@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.242 (30.12.2026)
+
+- UI: make L and other helpers global for WPF closures
+
+**EN summary (v10.4.242):** UI: make L and other helpers global for WPF closures
+
 ### v10.4.241 (30.12.2026)
 
 - CI: remove empty catch block in Apply-Theme
@@ -2023,6 +2029,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.242 | 30.12.2026 | UI: make L and other helpers global for WPF closures |
 | v10.4.241 | 30.12.2026 | CI: remove empty catch block in Apply-Theme |
 | v10.4.240 | 30.12.2026 | UI: promote script functions to global scope for WPF closures |
 | v10.4.239 | 30.12.2026 | UI: make Save-SettingValue callable from WPF event handlers |

@@ -1467,7 +1467,7 @@ function Write-UiLog {
         [System.IO.File]::AppendAllText($script:UiLogFile, ($line + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-UiError ("UiLog write failed: " + $_.Exception.Message) }
 }
-function L {
+function global:L {
     param([string]$Key)
     $d = $script:LangStrings[$script:CurrentLang]
     if ($d -and $d.ContainsKey($Key)) { return $d[$Key] }
@@ -8948,7 +8948,7 @@ $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -K
 # Promote script-scoped functions to the global scope so closures created with
 # GetNewClosure() (which run in their own module whose parent is global) can
 # still resolve them after this script finishes loading.
-Get-ChildItem Function: | Where-Object { $_.ScriptBlock -and $_.ScriptBlock.File -eq $PSCommandPath } | ForEach-Object {
+Get-ChildItem Function: | Where-Object { $_.ScriptBlock -and ( -not $_.ModuleName ) } | ForEach-Object {
     Set-Item -Path ("function:global:" + $_.Name) -Value $_.ScriptBlock -Force
 }
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
