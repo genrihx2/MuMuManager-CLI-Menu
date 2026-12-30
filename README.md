@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.244 (30.12.2026)
+
+- UI: move one-shot dispatch after L so Fix hosts resolves
+
+**EN summary (v10.4.244):** UI: move one-shot dispatch after L so Fix hosts resolves
+
 ### v10.4.243 (30.12.2026)
 
 - UI: make L global so one-shot Fix hosts works
@@ -2035,6 +2041,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.244 | 30.12.2026 | UI: move one-shot dispatch after L so Fix hosts resolves |
 | v10.4.243 | 30.12.2026 | UI: make L global so one-shot Fix hosts works |
 | v10.4.242 | 30.12.2026 | UI: make L and other helpers global for WPF closures |
 | v10.4.241 | 30.12.2026 | CI: remove empty catch block in Apply-Theme |

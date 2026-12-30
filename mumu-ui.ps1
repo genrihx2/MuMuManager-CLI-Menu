@@ -640,60 +640,6 @@ function Invoke-ComRegisterElevated {
     $null = Read-Host (L 'PressEnterToClose')
 }
 
-if ($ComRegister) {
-    try {
-        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
-        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -ComRegister' -f $PSCommandPath
-            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
-            exit 0
-        }
-        Invoke-ComRegisterElevated
-    } catch {
-        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
-        $null = Read-Host (L 'PressEnterToClose')
-    }
-    exit 0
-}
-
-if ($FixEnvironment) {
-    try {
-        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
-        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixEnvironment' -f $PSCommandPath
-            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
-            exit 0
-        }
-        Invoke-FixEnvironmentElevated
-    } catch {
-        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
-        $null = Read-Host (L 'PressEnterToClose')
-    }
-    exit 0
-}
-
-if ($FixGithubHosts) {
-    try {
-        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
-        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
-            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixGithubHosts' -f $PSCommandPath
-            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
-            exit 0
-        }
-        Invoke-FixGithubHostsElevated
-    } catch {
-        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
-        $null = Read-Host (L 'PressEnterToClose')
-    }
-    exit 0
-}
-
 function ConvertFrom-UiLogBytes {
     # Decodes the updater log that the About window captured. New updaters
     # write UTF-8 when stdout is redirected; older installs still write the
@@ -1469,12 +1415,68 @@ function Write-UiLog {
 }
 function global:L {
     param([string]$Key)
+    if (-not $script:LangStrings) { return $Key }
     $d = $script:LangStrings[$script:CurrentLang]
     if ($d -and $d.ContainsKey($Key)) { return $d[$Key] }
     $fallback = $script:LangStrings['ru']
     if ($fallback -and $fallback.ContainsKey($Key)) { return $fallback[$Key] }
     return $Key
 }
+
+if ($ComRegister) {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -ComRegister' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            exit 0
+        }
+        Invoke-ComRegisterElevated
+    } catch {
+        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
+        $null = Read-Host (L 'PressEnterToClose')
+    }
+    exit 0
+}
+
+if ($FixEnvironment) {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixEnvironment' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            exit 0
+        }
+        Invoke-FixEnvironmentElevated
+    } catch {
+        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
+        $null = Read-Host (L 'PressEnterToClose')
+    }
+    exit 0
+}
+
+if ($FixGithubHosts) {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+            $argLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -FixGithubHosts' -f $PSCommandPath
+            Start-Process -FilePath $exe -ArgumentList $argLine -Verb RunAs | Out-Null
+            exit 0
+        }
+        Invoke-FixGithubHostsElevated
+    } catch {
+        Write-Host ("ERROR: {0}" -f $_.Exception.Message)
+        $null = Read-Host (L 'PressEnterToClose')
+    }
+    exit 0
+}
+
 
 function Load-UiSettings {
     $script:UpdateChannel = 'stable'
