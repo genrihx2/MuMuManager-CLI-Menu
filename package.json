@@ -1,6 +1,6 @@
 {
   "name": "@mumu-manager/cli-menu",
-  "version": "10.4.239",
+  "version": "10.4.240",
   "type": "module",
   "description": "Archil disk storage integration for the MuMuManager CLI Menu repo",
   "repository": {

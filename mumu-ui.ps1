@@ -8945,6 +8945,12 @@ $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -K
                      Load-UiSettings
                      Apply-Language
                      try { Apply-Theme } catch { Write-UiError ("apply theme failed: " + $_.Exception.Message) }
+# Promote script-scoped functions to the global scope so closures created with
+# GetNewClosure() (which run in their own module whose parent is global) can
+# still resolve them after this script finishes loading.
+Get-ChildItem Function: | Where-Object { $_.ScriptBlock -and $_.ScriptBlock.File -eq $PSCommandPath } | ForEach-Object {
+    Set-Item -Path ("function:global:" + $_.Name) -Value $_.ScriptBlock -Force
+}
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
 try {
     # ShowDialog throws when the window is already visible (it can only be
