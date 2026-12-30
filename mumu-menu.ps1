@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.225'
+$scriptVer = '10.4.226'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -1831,6 +1831,28 @@ $script:MenuRuPairs = @(
     @('Storing {0}.', 'Сохранение {0}.')
     @('Token is valid for user: {0}', 'Токен действителен для пользователя: {0}')
     @('Unknown choice ''{0}''.', 'Неизвестный выбор «{0}».')
+    @('Proxy / DNS (per instance)', 'Прокси / DNS (для инстанса)')
+    @('Select instance for proxy / DNS', 'Выберите инстанс для прокси / DNS')
+    @('  ADB offline — cannot change proxy/DNS settings.', '  ADB офлайн — нельзя изменить настройки прокси/DNS.')
+    @('  PROXY / DNS — INSTANCE {0}', '  ПРОКСИ / DNS — ИНСТАНС {0}')
+    @('  HTTP proxy:    {0}', '  HTTP-прокси:   {0}')
+    @('  Private DNS:   {0}', '  Частный DNS:   {0}')
+    @('  DNS hostname:  {0}', '  Имя DNS:       {0}')
+    @('  [1] Set HTTP proxy (host:port)', '  [1] Задать HTTP-прокси (host:port)')
+    @('  [2] Clear HTTP proxy', '  [2] Очистить HTTP-прокси')
+    @('  [3] Set Private DNS hostname (e.g. dns.google)', '  [3] Задать имя частного DNS (напр. dns.google)')
+    @('  [4] Private DNS automatic', '  [4] Частный DNS: автоматически')
+    @('  [5] Private DNS off', '  [5] Частный DNS: выкл')
+    @('Proxy host:port (e.g. 10.0.0.2:8080)', 'Прокси host:port (напр. 10.0.0.2:8080)')
+    @('  Invalid proxy. Use host:port, for example 10.0.0.2:8080.', '  Неверный прокси. Укажите host:port, например 10.0.0.2:8080.')
+    @('  Invalid port. Use 1-65535.', '  Неверный порт. Используйте 1-65535.')
+    @('  HTTP proxy set to {0}.', '  HTTP-прокси задан: {0}.')
+    @('  HTTP proxy cleared.', '  HTTP-прокси очищен.')
+    @('Private DNS hostname (e.g. dns.google)', 'Имя частного DNS (напр. dns.google)')
+    @('  Invalid hostname. Example: dns.google', '  Неверное имя. Пример: dns.google')
+    @('  Private DNS set to {0} (hostname mode).', '  Частный DNS задан: {0} (режим имени).')
+    @('  Private DNS set to automatic.', '  Частный DNS: автоматически.')
+    @('  Private DNS is off.', '  Частный DNS выключен.')
 )
 # MenuRuPairs is a flat array (English, Russian, English, Russian, ...):
 # PowerShell's @(...) array subexpression flattens nested arrays, so pairs
@@ -9587,6 +9609,7 @@ function Show-Menu {
                 '[SIM] Change SIM operator / country (MCC/MNC)'
                 '[SIM+] View / clear auto-apply SIM config'
                 '[SC] SIM check (all properties)'
+                '[PX] Proxy / DNS (per instance)'
                 '[PC] Play certification check (Google Play sign-in blocked?)'
                 '[AI] Set Android ID'
                 '[MAC] Set MAC address'
@@ -17927,6 +17950,89 @@ function Set-SimOperator {
     }
 }
 
+function Show-ProxyDnsMenu {
+    $index = Get-InstanceIndex 'Select instance for proxy / DNS'
+    if (-not $index) { return }
+    if (-not (Wait-ADBOnline -Index $index -MaxWait 30)) {
+        Write-Host (T '  ADB offline — cannot change proxy/DNS settings.') -ForegroundColor Red
+        return
+    }
+    $get = {
+        param($key)
+        try { (& $MumuPath adb --vmindex $index --cmd "shell settings get global $key" 2>$null | Out-String).Trim() } catch { '' }
+    }
+    do {
+        Write-Host ''
+        Write-Host (T '═══════════════════════════════════════════') -ForegroundColor Cyan
+        Write-Host ((T '  PROXY / DNS — INSTANCE {0}') -f $index) -ForegroundColor Cyan
+        Write-Host (T '═══════════════════════════════════════════') -ForegroundColor Cyan
+        $curProxy = & $get 'http_proxy'
+        if (-not $curProxy -or $curProxy -eq 'null') { $curProxy = '(none)' }
+        $curDnsMode = & $get 'private_dns_mode'
+        if (-not $curDnsMode -or $curDnsMode -eq 'null') { $curDnsMode = '(default)' }
+        $curDnsHost = & $get 'private_dns_specifier'
+        if (-not $curDnsHost -or $curDnsHost -eq 'null') { $curDnsHost = '(none)' }
+        Write-Host ((T '  HTTP proxy:    {0}') -f $curProxy) -ForegroundColor White
+        Write-Host ((T '  Private DNS:   {0}') -f $curDnsMode) -ForegroundColor White
+        Write-Host ((T '  DNS hostname:  {0}') -f $curDnsHost) -ForegroundColor White
+        Write-Host ''
+        Write-Host (T '  [1] Set HTTP proxy (host:port)') -ForegroundColor Yellow
+        Write-Host (T '  [2] Clear HTTP proxy') -ForegroundColor Yellow
+        Write-Host (T '  [3] Set Private DNS hostname (e.g. dns.google)') -ForegroundColor Yellow
+        Write-Host (T '  [4] Private DNS automatic') -ForegroundColor Yellow
+        Write-Host (T '  [5] Private DNS off') -ForegroundColor Yellow
+        Write-Host (T '  [0] Back') -ForegroundColor Yellow
+        $choice = (Read-Host (T 'Action')).Trim().ToLower()
+        switch ($choice) {
+            '1' {
+                $val = (Read-Host (T 'Proxy host:port (e.g. 10.0.0.2:8080)')).Trim()
+                if ($val -notmatch '^[A-Za-z0-9.\-]+:\d{1,5}$') {
+                    Write-Host (T '  Invalid proxy. Use host:port, for example 10.0.0.2:8080.') -ForegroundColor Red
+                    break
+                }
+                $parts = $val -split ':'
+                $port = [int]$parts[-1]
+                if ($port -lt 1 -or $port -gt 65535) {
+                    Write-Host (T '  Invalid port. Use 1-65535.') -ForegroundColor Red
+                    break
+                }
+                $hostPart = $parts[0]
+                & $MumuPath adb --vmindex $index --cmd "shell settings put global http_proxy $val" 2>&1 | Out-Null
+                & $MumuPath adb --vmindex $index --cmd "shell settings put global global_http_proxy_host $hostPart" 2>&1 | Out-Null
+                & $MumuPath adb --vmindex $index --cmd "shell settings put global global_http_proxy_port $port" 2>&1 | Out-Null
+                Write-Host ((T '  HTTP proxy set to {0}.') -f $val) -ForegroundColor Green
+            }
+            '2' {
+                & $MumuPath adb --vmindex $index --cmd 'shell settings put global http_proxy :0' 2>&1 | Out-Null
+                Write-Host (T '  HTTP proxy cleared.') -ForegroundColor Green
+            }
+            '3' {
+                $dns = (Read-Host (T 'Private DNS hostname (e.g. dns.google)')).Trim()
+                if ($dns -notmatch '^[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?$' -or $dns -notmatch '\.') {
+                    Write-Host (T '  Invalid hostname. Example: dns.google') -ForegroundColor Red
+                    break
+                }
+                & $MumuPath adb --vmindex $index --cmd 'shell settings put global private_dns_mode hostname' 2>&1 | Out-Null
+                & $MumuPath adb --vmindex $index --cmd "shell settings put global private_dns_specifier $dns" 2>&1 | Out-Null
+                Write-Host ((T '  Private DNS set to {0} (hostname mode).') -f $dns) -ForegroundColor Green
+            }
+            '4' {
+                & $MumuPath adb --vmindex $index --cmd 'shell settings put global private_dns_mode opportunistic' 2>&1 | Out-Null
+                & $MumuPath adb --vmindex $index --cmd 'shell settings delete global private_dns_specifier' 2>&1 | Out-Null
+                Write-Host (T '  Private DNS set to automatic.') -ForegroundColor Green
+            }
+            '5' {
+                & $MumuPath adb --vmindex $index --cmd 'shell settings put global private_dns_mode off' 2>&1 | Out-Null
+                & $MumuPath adb --vmindex $index --cmd 'shell settings delete global private_dns_specifier' 2>&1 | Out-Null
+                Write-Host (T '  Private DNS is off.') -ForegroundColor Green
+            }
+            '0' { return }
+            default { Write-Host (T 'Invalid option!') -ForegroundColor Red }
+        }
+        Write-Host ''
+    } while ($true)
+}
+
 function New-RandomImei {
     $base = '35'
     1..12 | ForEach-Object { $base += Get-Random -Minimum 0 -Maximum 10 }
@@ -19404,6 +19510,7 @@ do {
         'sim' { Set-SimOperator }
         'sim+' { Show-SimConfig }
         'sc' { Show-SimCheck }
+        'px' { Show-ProxyDnsMenu }
         'pc' { Show-PlayCertificationCheck }
         'ai' { Set-AndroidId }
         'mac' { Set-MacAddress }

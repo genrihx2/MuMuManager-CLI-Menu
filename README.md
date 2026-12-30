@@ -25,6 +25,7 @@
 - 🗜️ Сжатие бэкапа в ZIP (встроенный tar, опционально с удалением исходной папки)
 - 🎭 Подмена модели устройства (brand / model / код модели)
 - 📶 Смена оператора/SIM страны (MCC/MNC, iso-country) — для TikTok и др. (38 пресетов + кастом)
+- 🌐 Прокси и DNS для инстанса ([PX]): HTTP-прокси host:port, очистка прокси, частный DNS (имя, автоматически, выкл)
 - 🎲 Генерация случайных IMEI (с контрольной суммой) / Android ID / MAC
 - 📸 Скриншоты эмулятора через ADB
 - 🎬 Запись экрана (screenrecord, до 180с)
@@ -284,6 +285,12 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.226 (30.12.2026)
+
+- New [PX] per-instance proxy/DNS manager (HTTP proxy, private DNS)
+
+**EN summary (v10.4.226):** New [PX] per-instance proxy/DNS manager (HTTP proxy, private DNS)
 
 ### v10.4.225 (29.12.2026)
 
@@ -1925,6 +1932,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.226 | 30.12.2026 | New [PX] per-instance proxy/DNS manager (HTTP proxy, private DNS) |
 | v10.4.225 | 29.12.2026 | Remove accidental Authenticode signature block from mumu-menu.ps1. |
 | v10.4.224 | 29.12.2026 | Suppress signing error output in Sign-Script. |
 | v10.4.223 | 29.12.2026 | Handle UnknownError in Sign-Script with a helpful message. |
@@ -2251,6 +2259,7 @@ mumu-menu.cmd
   [SIM] Change SIM operator / country (MCC/MNC)
   [SIM+] View / clear auto-apply SIM config
   [SC] SIM check (all properties)
+  [PX] Proxy / DNS (per instance)
   [PC] Play certification check (Google Play sign-in blocked?)
   [AI] Set Android ID
   [MAC] Set MAC address

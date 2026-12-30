@@ -146,7 +146,7 @@ other operation over to `mumu-menu.ps1`, which stays the reference implementatio
 - `[VT]` VirusTotal scan — `[VF]` VirusTotal upload file — `[UW]` Fix Unicode / encoding (BOM repair)
 
 ### Spoofing (dual-use, own instances only)
-- `[DM]` Spoof device model — `[SIM]` SIM operator / country (MCC/MNC) — `[SIM+]` View/clear auto-apply SIM config
+- `[DM]` Spoof device model — `[SIM]` SIM operator / country (MCC/MNC) — `[SIM+]` View/clear auto-apply SIM config — `[PX]` Proxy / DNS per instance
 - `[SC]` SIM check — `[AI]` Set Android ID — `[DI]` Random device IDs
 
 ### Info / updates / diagnostics
