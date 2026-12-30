@@ -4478,11 +4478,6 @@ function Test-SettingNeedsRestart {
     return $false
 }
 
-function Test-ProxyDnsRow {
-    param([string]$Key)
-    return (@('http_proxy', 'private_dns_mode', 'private_dns_specifier') -contains $Key)
-}
-
 # Proxy and DNS are Android settings, not MuMuManager setting keys: read them
 # through the manager's own `sh` subcommand (no ADB debugging needed). A stopped
 # instance or a failed call
@@ -4591,7 +4586,7 @@ function Save-SettingValue {
         return
     }
 
-    if (Test-ProxyDnsRow -Key $Key) { Save-ProxyDnsValue -Key $Key -Value $Value; return }
+    if (@('http_proxy', 'private_dns_mode', 'private_dns_specifier') -contains $Key) { Save-ProxyDnsValue -Key $Key -Value $Value; return }
 
     # net_bridge.enabled is read-only in MuMuManager, but MuMu's own device
     # screen reads bridge mode from customer_config.json. Handle the toggle

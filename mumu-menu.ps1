@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.234'
+$scriptVer = '10.4.235'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -18054,7 +18054,7 @@ function Show-ProxyDnsMenu {
     }
     # Run one shell command and throw on a non-zero exit or an errcode so a
     # failed write is never reported as success.
-    $run = {
+    $sh = {
         param($cmd)
         $out = (& $MumuPath sh --vmindex $index --cmd $cmd 2>&1 | Out-String).Trim()
         if ($LASTEXITCODE -ne 0 -or $out -match '"errcode"\s*:\s*-?[1-9]\d*' -or $out -match '(?i)^error:') {
@@ -18099,15 +18099,17 @@ function Show-ProxyDnsMenu {
                         break
                     }
                     $hostPart = $parts[0]
-                    & $run "settings put global http_proxy $val" | Out-Null
-                    & $run "settings put global global_http_proxy_host $hostPart" | Out-Null
-                    & $run "settings put global global_http_proxy_port $port" | Out-Null
+                    & $sh "settings put global http_proxy $val" | Out-Null
+                    & $sh "settings put global global_http_proxy_host $hostPart" | Out-Null
+                    & $sh "settings put global global_http_proxy_port $port" | Out-Null
                     $back = & $get 'http_proxy'
                     if ($back -eq $val) { Write-Host ((T '  HTTP proxy set to {0}.') -f $val) -ForegroundColor Green }
                     else { Write-Host ((T '  Not applied. Device reports: {0}') -f (if ($back) { $back } else { '(none)' })) -ForegroundColor Red }
                 }
                 '2' {
-                    & $run 'settings put global http_proxy :0' | Out-Null
+                    & $sh 'settings put global http_proxy :0' | Out-Null
+                    & $sh 'settings delete global global_http_proxy_host' | Out-Null
+                    & $sh 'settings delete global global_http_proxy_port' | Out-Null
                     $back = & $get 'http_proxy'
                     if (-not $back -or $back -eq ':0' -or $back -eq 'null') { Write-Host (T '  HTTP proxy cleared.') -ForegroundColor Green }
                     else { Write-Host ((T '  Not applied. Device reports: {0}') -f $back) -ForegroundColor Red }
@@ -18118,23 +18120,23 @@ function Show-ProxyDnsMenu {
                         Write-Host (T '  Invalid hostname. Example: dns.google') -ForegroundColor Red
                         break
                     }
-                    & $run 'settings put global private_dns_mode hostname' | Out-Null
-                    & $run "settings put global private_dns_specifier $dns" | Out-Null
+                    & $sh 'settings put global private_dns_mode hostname' | Out-Null
+                    & $sh "settings put global private_dns_specifier $dns" | Out-Null
                     $backMode = & $get 'private_dns_mode'
                     $backHost = & $get 'private_dns_specifier'
                     if ($backMode -eq 'hostname' -and $backHost -eq $dns) { Write-Host ((T '  Private DNS set to {0} (hostname mode).') -f $dns) -ForegroundColor Green }
                     else { Write-Host ((T '  Not applied. Device reports mode={0}, host={1}') -f $backMode, $backHost) -ForegroundColor Red }
                 }
                 '4' {
-                    & $run 'settings put global private_dns_mode opportunistic' | Out-Null
-                    & $run 'settings delete global private_dns_specifier' | Out-Null
+                    & $sh 'settings put global private_dns_mode opportunistic' | Out-Null
+                    & $sh 'settings delete global private_dns_specifier' | Out-Null
                     $backMode = & $get 'private_dns_mode'
                     if ($backMode -eq 'opportunistic' -or $backMode -eq 'null') { Write-Host (T '  Private DNS set to automatic.') -ForegroundColor Green }
                     else { Write-Host ((T '  Not applied. Device reports: {0}') -f $backMode) -ForegroundColor Red }
                 }
                 '5' {
-                    & $run 'settings put global private_dns_mode off' | Out-Null
-                    & $run 'settings delete global private_dns_specifier' | Out-Null
+                    & $sh 'settings put global private_dns_mode off' | Out-Null
+                    & $sh 'settings delete global private_dns_specifier' | Out-Null
                     $backMode = & $get 'private_dns_mode'
                     if ($backMode -eq 'off') { Write-Host (T '  Private DNS is off.') -ForegroundColor Green }
                     else { Write-Host ((T '  Not applied. Device reports: {0}') -f $backMode) -ForegroundColor Red }
