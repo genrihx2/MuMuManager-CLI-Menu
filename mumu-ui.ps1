@@ -5519,10 +5519,11 @@ function Show-AboutWindow {
                 Visibility="Collapsed">
           <StackPanel>
             <TextBlock x:Name="AboutLogTitle" Text="Журнал обновления" FontSize="10" Foreground="#B8BCC8" Margin="2,0,0,6"/>
-            <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-              <TextBlock x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
-                         Foreground="#B8BCC8" TextWrapping="NoWrap" LineHeight="16"/>
-            </ScrollViewer>
+            <TextBox x:Name="AboutLog" Text="" FontFamily="Consolas" FontSize="11"
+                     Foreground="#B8BCC8" Background="Transparent" BorderThickness="0"
+                     IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                     MaxHeight="120" Padding="0"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
           </StackPanel>
         </Border>
       </StackPanel>
