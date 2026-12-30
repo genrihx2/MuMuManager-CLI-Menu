@@ -936,6 +936,7 @@ $script:LangStrings = @{
     DevSetStatusDefault = 'Изменения сохраняются сразу и проверяются чтением обратно'
     DevSetRestartBtn = 'Перезапустить устройство'
     DevSetAdbStopped = 'Инстанс не запущен: прокси/DNS пишутся в работающий Android'
+    DevSetAdbFailed = 'ADB недоступен: включите отладку по ADB в настройках MuMu и перезапустите инстанс'
     DevSetBadProxy = 'Неверный формат: нужен host:port, например 10.0.0.2:8080'
     DevSetBadDns = 'Неверное имя DNS: пример dns.google'
     DevSetBadDnsMode = 'Режим DNS: off, opportunistic или hostname'
@@ -1262,6 +1263,7 @@ $script:LangStrings = @{
     DevSetStatusDefault = 'Changes are saved at once and read back for verification'
     DevSetRestartBtn = 'Restart device'
     DevSetAdbStopped = 'The instance is not running: proxy/DNS are written to a running Android'
+    DevSetAdbFailed = 'ADB is not available: enable ADB debugging in the MuMu settings and restart the instance'
     DevSetBadProxy = 'Bad format: use host:port, for example 10.0.0.2:8080'
     DevSetBadDns = 'Bad DNS hostname: example dns.google'
     DevSetBadDnsMode = 'DNS mode: off, opportunistic or hostname'
@@ -3514,8 +3516,16 @@ function Invoke-Adb {
         Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
     }
     $text = $text.Trim()
-    $ok = -not ($text -match '(?i)"errcode"\s*:\s*[1-9]') -and -not ($text -match '(?i)^\s*error:')
-    return [pscustomobject]@{ Ok = $ok; Text = $text; Timeout = $false }
+    $exitCode = 0
+    try { $exitCode = [int]$proc.ExitCode } catch { $exitCode = 0 }
+    # A non-zero exit code is a real failure even when the manager prints no
+    # text (for example -202 "vm not ready, can not connect adb"). The old
+    # check only looked for a positive errcode, so a failed adb write looked
+    # like success and the read-back showed a misleading value.
+    $ok = ($exitCode -eq 0) -and
+        (-not ($text -match '(?i)"errcode"\s*:\s*-?[1-9]\d*')) -and
+        (-not ($text -match '(?i)^\s*error:'))
+    return [pscustomobject]@{ Ok = $ok; Text = $text; Timeout = $false; ExitCode = $exitCode }
 }
 
 function Test-InstanceRunning {
@@ -4456,7 +4466,27 @@ function Test-ProxyDnsRow {
 }
 
 # Proxy and DNS are Android settings, not MuMuManager setting keys: read them
-# through the manager's adb transport. A stopped instance returns empty values.
+# through the manager's adb transport. A stopped instance or a failed adb call
+# leaves the value empty; only an explicit "null" from the device uses the
+# Android default (opportunistic).
+function Read-ProxyDnsValue {
+    param([string]$Index, [string]$Key)
+    $res = [pscustomobject]@{ Ok = $false; Value = '' }
+    if (-not $script:Mgr -or -not $Index) { return $res }
+    try {
+        $r = Invoke-Adb -Index $Index -Command ("settings get global " + $Key) -TimeoutSec 8
+        if (-not $r.Ok) { return $res }
+        $val = (([string]$r.Text -split "`r?`n")[0]).Trim()
+        $res.Ok = $true
+        if ($val -eq 'null') {
+            $val = if ($Key -eq 'private_dns_mode') { 'opportunistic' } else { '' }
+        }
+        if ($Key -eq 'http_proxy' -and $val -eq ':0') { $val = '' }
+        $res.Value = $val
+    } catch { Write-UiError ("proxy/dns read failed: " + $_.Exception.Message) }
+    return $res
+}
+
 function Get-ProxyDnsMap {
     param([string]$Index)
     $out = @{ 'http_proxy' = ''; 'private_dns_mode' = ''; 'private_dns_specifier' = '' }
@@ -4464,13 +4494,8 @@ function Get-ProxyDnsMap {
     try {
         if (-not (Test-InstanceRunning -Index $Index)) { return $out }
         foreach ($k in @('http_proxy', 'private_dns_mode', 'private_dns_specifier')) {
-            $r = Invoke-Adb -Index $Index -Command ("settings get global " + $k) -TimeoutSec 8
-            if (-not $r.Ok) { continue }
-            $val = (([string]$r.Text -split "`r?`n")[0]).Trim()
-            if ($val -eq 'null') { $val = '' }
-            if ($k -eq 'http_proxy' -and $val -eq ':0') { $val = '' }
-            if ($k -eq 'private_dns_mode' -and $val -eq '') { $val = 'opportunistic' }
-            $out[$k] = $val
+            $v = Read-ProxyDnsValue -Index $Index -Key $k
+            if ($v.Ok) { $out[$k] = [string]$v.Value }
         }
     } catch { Write-UiError ("proxy/dns read failed: " + $_.Exception.Message) }
     return $out
@@ -4511,12 +4536,17 @@ function Save-ProxyDnsValue {
         $r = Invoke-Adb -Index $index -Command $c -TimeoutSec 15
         if (-not $r.Ok) {
             Add-DeviceLog ("proxy/dns {0}: {1} failed: {2}" -f $index, $c, $r.Text)
-            Set-SettingsStatus ((L 'DevSetNotApplied') -f $Key, $v, $r.Text) '#FF8A8A'
+            Set-SettingsStatus (L 'DevSetAdbFailed') '#FF8A8A'
             return
         }
     }
-    $now = ''
-    try { $now = [string](Get-ProxyDnsMap -Index $index)[$Key] } catch { Write-UiError ("proxy/dns read back failed: " + $_.Exception.Message) }
+    $check = Read-ProxyDnsValue -Index $index -Key $Key
+    if (-not $check.Ok) {
+        Add-DeviceLog ("proxy/dns {0} {1} = {2}: read back failed" -f $index, $Key, $v)
+        Set-SettingsStatus (L 'DevSetAdbFailed') '#FF8A8A'
+        return
+    }
+    $now = [string]$check.Value
     Add-DeviceLog ("proxy/dns {0} {1} = {2} -> {3}" -f $index, $Key, $v, $now)
     if (Test-SettingValueMatch -Now $now -Value $v) {
         Set-SettingsStatus ((L 'DevSetSaved') -f $Key, $(if ($now) { $now } else { '(off)' })) '#5BE39B'

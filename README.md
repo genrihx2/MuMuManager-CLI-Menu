@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.230 (30.12.2026)
+
+- fix(ui): report ADB failure for proxy/DNS instead of a false value mismatch
+
+**EN summary (v10.4.230):** fix(ui): report ADB failure for proxy/DNS instead of a false value mismatch
+
 ### v10.4.229 (30.12.2026)
 
 - UI: make About update log text selectable and copyable
@@ -1951,6 +1957,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.230 | 30.12.2026 | fix(ui): report ADB failure for proxy/DNS instead of a false value mismatch |
 | v10.4.229 | 30.12.2026 | UI: make About update log text selectable and copyable |
 | v10.4.228 | 30.12.2026 | UI: add proxy/DNS rows to device settings Network section |
 | v10.4.227 | 30.12.2026 | New [GPU] switch GPU renderer per instance (Vulkan/DirectX) |
