@@ -4788,6 +4788,7 @@ function Test-SettingsReady { return [bool]$script:SettingsReady }
 # key they were built for instead of the last one the loop touched.
 function New-SettingSwitch {
     param([string]$Key, [string]$Value, $Win)
+    $saveSettingValue = ${function:Save-SettingValue}
     $t = New-Object System.Windows.Controls.Primitives.ToggleButton
     $t.Style = $Win.Resources['Switch']
     $t.IsChecked = ($Value -eq 'true')
@@ -4797,7 +4798,7 @@ function New-SettingSwitch {
     # and $Key/$t no longer resolve, so the write went out with an empty key.
     $t.Add_Click({
             $v = if ($t.IsChecked) { 'true' } else { 'false' }
-            Save-SettingValue -Key $Key -Value $v
+            & $saveSettingValue -Key $Key -Value $v
         }.GetNewClosure())
     return $t
 }
@@ -4831,6 +4832,7 @@ function Get-NetworkCardOptions {
 
 function New-SettingChoice {
     param([string]$Key, [string]$Value,$Options, $Win)
+    $saveSettingValue = ${function:Save-SettingValue}
     $c = New-Object System.Windows.Controls.ComboBox
     $c.Style = $Win.Resources['DarkCombo']
     $c.SetValue([System.Windows.Automation.AutomationProperties]::AutomationIdProperty, $Key)
@@ -4858,7 +4860,7 @@ function New-SettingChoice {
             if (-not $item) { return }
             $v = [string]$item.Value
             if (-not $v) { return }
-            Save-SettingValue -Key $Key -Value $v
+            & $saveSettingValue -Key $Key -Value $v
         }.GetNewClosure())
     return $c
 }
@@ -4868,6 +4870,7 @@ function New-SettingChoice {
 # matches the device instead of a value nobody stored anywhere.
 function New-SettingPreset {
     param($Options, $Win, $Current)
+    $saveSettingValue = ${function:Save-SettingValue}
     $c = New-Object System.Windows.Controls.ComboBox
     $c.Style = $Win.Resources['DarkCombo']
     $items = @()
@@ -4890,7 +4893,7 @@ function New-SettingPreset {
             if (-not $pick) { return }
             $opt = $Options | Where-Object { $_.v -eq $pick } | Select-Object -First 1
             if (-not $opt) { return }
-            foreach ($k in $opt.extra.Keys) { Save-SettingValue -Key $k -Value ([string]$opt.extra[$k]) }
+            foreach ($k in $opt.extra.Keys) { & $saveSettingValue -Key $k -Value ([string]$opt.extra[$k]) }
             Set-SettingsStatus ((L 'DevSetSavedOpt') -f $opt.l) '#5BE39B'
         }.GetNewClosure())
     return $c
@@ -4898,12 +4901,13 @@ function New-SettingPreset {
 
 function New-SettingText {
     param([string]$Key, [string]$Value, $Win)
+    $saveSettingValue = ${function:Save-SettingValue}
     $tb = New-Object System.Windows.Controls.TextBox
     $tb.Style = $Win.Resources['TextInput']
     $tb.Text = $Value
     $tb.Tag = $Value
     $tb.Add_LostFocus({
-            if ($tb.Text -ne $tb.Tag) { Save-SettingValue -Key $Key -Value $tb.Text; $tb.Tag = $tb.Text }
+            if ($tb.Text -ne $tb.Tag) { & $saveSettingValue -Key $Key -Value $tb.Text; $tb.Tag = $tb.Text }
         }.GetNewClosure())
     $tb.Add_KeyDown({
             param($source, $e)

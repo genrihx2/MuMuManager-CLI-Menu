@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.239 (30.12.2026)
+
+- UI: make Save-SettingValue callable from WPF event handlers
+
+**EN summary (v10.4.239):** UI: make Save-SettingValue callable from WPF event handlers
+
 ### v10.4.238 (30.12.2026)
 
 - UI: remove light theme option, keep dark only
@@ -2005,6 +2011,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.239 | 30.12.2026 | UI: make Save-SettingValue callable from WPF event handlers |
 | v10.4.238 | 30.12.2026 | UI: remove light theme option, keep dark only |
 | v10.4.237 | 30.12.2026 | UI: add instance comparison tab and dark/light theme toggle in settings |
 | v10.4.236 | 30.12.2026 | Fix: make proxy/DNS $run audit transport-aware so CI passes |
