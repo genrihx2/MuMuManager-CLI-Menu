@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.233'
+$scriptVer = '10.4.234'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -1834,6 +1834,8 @@ $script:MenuRuPairs = @(
     @('Proxy / DNS (per instance)', 'Прокси / DNS (для инстанса)')
     @('Select instance for proxy / DNS', 'Выберите инстанс для прокси / DNS')
     @('  ADB offline — cannot change proxy/DNS settings.', '  ADB офлайн — нельзя изменить настройки прокси/DNS.')
+    @('  Not applied. Device reports mode={0}, host={1}', '  Не применено. Устройство сообщает: режим={0}, хост={1}')
+    @('  Not applied. Device reports: {0}', '  Не применено. Устройство сообщает: {0}')
     @('  MuMu shell is not ready — cannot change proxy/DNS settings.', '  Оболочка MuMu не готова — нельзя изменить настройки прокси/DNS.')
     @('  PROXY / DNS — INSTANCE {0}', '  ПРОКСИ / DNS — ИНСТАНС {0}')
     @('  HTTP proxy:    {0}', '  HTTP-прокси:   {0}')
@@ -18050,6 +18052,16 @@ function Show-ProxyDnsMenu {
         param($key)
         try { (& $MumuPath sh --vmindex $index --cmd "settings get global $key" 2>$null | Out-String).Trim() } catch { '' }
     }
+    # Run one shell command and throw on a non-zero exit or an errcode so a
+    # failed write is never reported as success.
+    $run = {
+        param($cmd)
+        $out = (& $MumuPath sh --vmindex $index --cmd $cmd 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $out -match '"errcode"\s*:\s*-?[1-9]\d*' -or $out -match '(?i)^error:') {
+            throw ("command failed: " + $cmd + " -> " + $out)
+        }
+        return $out
+    }
     do {
         Write-Host ''
         Write-Host (T '═══════════════════════════════════════════') -ForegroundColor Cyan
@@ -18072,51 +18084,66 @@ function Show-ProxyDnsMenu {
         Write-Host (T '  [5] Private DNS off') -ForegroundColor Yellow
         Write-Host (T '  [0] Back') -ForegroundColor Yellow
         $choice = (Read-Host (T 'Action')).Trim().ToLower()
-        switch ($choice) {
-            '1' {
-                $val = (Read-Host (T 'Proxy host:port (e.g. 10.0.0.2:8080)')).Trim()
-                if ($val -notmatch '^[A-Za-z0-9.\-]+:\d{1,5}$') {
-                    Write-Host (T '  Invalid proxy. Use host:port, for example 10.0.0.2:8080.') -ForegroundColor Red
-                    break
+        try {
+            switch ($choice) {
+                '1' {
+                    $val = (Read-Host (T 'Proxy host:port (e.g. 10.0.0.2:8080)')).Trim()
+                    if ($val -notmatch '^[A-Za-z0-9.\-]+:\d{1,5}$') {
+                        Write-Host (T '  Invalid proxy. Use host:port, for example 10.0.0.2:8080.') -ForegroundColor Red
+                        break
+                    }
+                    $parts = $val -split ':'
+                    $port = [int]$parts[-1]
+                    if ($port -lt 1 -or $port -gt 65535) {
+                        Write-Host (T '  Invalid port. Use 1-65535.') -ForegroundColor Red
+                        break
+                    }
+                    $hostPart = $parts[0]
+                    & $run "settings put global http_proxy $val" | Out-Null
+                    & $run "settings put global global_http_proxy_host $hostPart" | Out-Null
+                    & $run "settings put global global_http_proxy_port $port" | Out-Null
+                    $back = & $get 'http_proxy'
+                    if ($back -eq $val) { Write-Host ((T '  HTTP proxy set to {0}.') -f $val) -ForegroundColor Green }
+                    else { Write-Host ((T '  Not applied. Device reports: {0}') -f (if ($back) { $back } else { '(none)' })) -ForegroundColor Red }
                 }
-                $parts = $val -split ':'
-                $port = [int]$parts[-1]
-                if ($port -lt 1 -or $port -gt 65535) {
-                    Write-Host (T '  Invalid port. Use 1-65535.') -ForegroundColor Red
-                    break
+                '2' {
+                    & $run 'settings put global http_proxy :0' | Out-Null
+                    $back = & $get 'http_proxy'
+                    if (-not $back -or $back -eq ':0' -or $back -eq 'null') { Write-Host (T '  HTTP proxy cleared.') -ForegroundColor Green }
+                    else { Write-Host ((T '  Not applied. Device reports: {0}') -f $back) -ForegroundColor Red }
                 }
-                $hostPart = $parts[0]
-                & $MumuPath sh --vmindex $index --cmd "settings put global http_proxy $val" 2>&1 | Out-Null
-                & $MumuPath sh --vmindex $index --cmd "settings put global global_http_proxy_host $hostPart" 2>&1 | Out-Null
-                & $MumuPath sh --vmindex $index --cmd "settings put global global_http_proxy_port $port" 2>&1 | Out-Null
-                Write-Host ((T '  HTTP proxy set to {0}.') -f $val) -ForegroundColor Green
-            }
-            '2' {
-                & $MumuPath sh --vmindex $index --cmd 'settings put global http_proxy :0' 2>&1 | Out-Null
-                Write-Host (T '  HTTP proxy cleared.') -ForegroundColor Green
-            }
-            '3' {
-                $dns = (Read-Host (T 'Private DNS hostname (e.g. dns.google)')).Trim()
-                if ($dns -notmatch '^[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?$' -or $dns -notmatch '\.') {
-                    Write-Host (T '  Invalid hostname. Example: dns.google') -ForegroundColor Red
-                    break
+                '3' {
+                    $dns = (Read-Host (T 'Private DNS hostname (e.g. dns.google)')).Trim()
+                    if ($dns -notmatch '^[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?$' -or $dns -notmatch '\.') {
+                        Write-Host (T '  Invalid hostname. Example: dns.google') -ForegroundColor Red
+                        break
+                    }
+                    & $run 'settings put global private_dns_mode hostname' | Out-Null
+                    & $run "settings put global private_dns_specifier $dns" | Out-Null
+                    $backMode = & $get 'private_dns_mode'
+                    $backHost = & $get 'private_dns_specifier'
+                    if ($backMode -eq 'hostname' -and $backHost -eq $dns) { Write-Host ((T '  Private DNS set to {0} (hostname mode).') -f $dns) -ForegroundColor Green }
+                    else { Write-Host ((T '  Not applied. Device reports mode={0}, host={1}') -f $backMode, $backHost) -ForegroundColor Red }
                 }
-                & $MumuPath sh --vmindex $index --cmd 'settings put global private_dns_mode hostname' 2>&1 | Out-Null
-                & $MumuPath sh --vmindex $index --cmd "settings put global private_dns_specifier $dns" 2>&1 | Out-Null
-                Write-Host ((T '  Private DNS set to {0} (hostname mode).') -f $dns) -ForegroundColor Green
+                '4' {
+                    & $run 'settings put global private_dns_mode opportunistic' | Out-Null
+                    & $run 'settings delete global private_dns_specifier' | Out-Null
+                    $backMode = & $get 'private_dns_mode'
+                    if ($backMode -eq 'opportunistic' -or $backMode -eq 'null') { Write-Host (T '  Private DNS set to automatic.') -ForegroundColor Green }
+                    else { Write-Host ((T '  Not applied. Device reports: {0}') -f $backMode) -ForegroundColor Red }
+                }
+                '5' {
+                    & $run 'settings put global private_dns_mode off' | Out-Null
+                    & $run 'settings delete global private_dns_specifier' | Out-Null
+                    $backMode = & $get 'private_dns_mode'
+                    if ($backMode -eq 'off') { Write-Host (T '  Private DNS is off.') -ForegroundColor Green }
+                    else { Write-Host ((T '  Not applied. Device reports: {0}') -f $backMode) -ForegroundColor Red }
+                }
+                '0' { return }
+                default { Write-Host (T 'Invalid option!') -ForegroundColor Red }
             }
-            '4' {
-                & $MumuPath sh --vmindex $index --cmd 'settings put global private_dns_mode opportunistic' 2>&1 | Out-Null
-                & $MumuPath sh --vmindex $index --cmd 'settings delete global private_dns_specifier' 2>&1 | Out-Null
-                Write-Host (T '  Private DNS set to automatic.') -ForegroundColor Green
-            }
-            '5' {
-                & $MumuPath sh --vmindex $index --cmd 'settings put global private_dns_mode off' 2>&1 | Out-Null
-                & $MumuPath sh --vmindex $index --cmd 'settings delete global private_dns_specifier' 2>&1 | Out-Null
-                Write-Host (T '  Private DNS is off.') -ForegroundColor Green
-            }
-            '0' { return }
-            default { Write-Host (T 'Invalid option!') -ForegroundColor Red }
+        } catch {
+            Write-Host ((T '  Failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
         }
         Write-Host ''
     } while ($true)

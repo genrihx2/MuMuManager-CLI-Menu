@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.234 (30.12.2026)
+
+- fix(menu): verify proxy/DNS writes with read-back in console menu
+
+**EN summary (v10.4.234):** fix(menu): verify proxy/DNS writes with read-back in console menu
+
 ### v10.4.233 (30.12.2026)
 
 - fix(ui): one sh-only helper for proxy/DNS; ADB is used for app actions only
@@ -1975,6 +1981,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.234 | 30.12.2026 | fix(menu): verify proxy/DNS writes with read-back in console menu |
 | v10.4.233 | 30.12.2026 | fix(ui): one sh-only helper for proxy/DNS; ADB is used for app actions only |
 | v10.4.232 | 30.12.2026 | fix(ui): show a clear placeholder when a proxy/DNS value is not read, localize Off |
 | v10.4.231 | 30.12.2026 | fix(ui): apply proxy/DNS via MuMuManager sh so it works without ADB debugging |
