@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.228 (30.12.2026)
+
+- UI: add proxy/DNS rows to device settings Network section
+
+**EN summary (v10.4.228):** UI: add proxy/DNS rows to device settings Network section
+
 ### v10.4.227 (30.12.2026)
 
 - New [GPU] switch GPU renderer per instance (Vulkan/DirectX)
@@ -1939,6 +1945,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.228 | 30.12.2026 | UI: add proxy/DNS rows to device settings Network section |
 | v10.4.227 | 30.12.2026 | New [GPU] switch GPU renderer per instance (Vulkan/DirectX) |
 | v10.4.226 | 30.12.2026 | New [PX] per-instance proxy/DNS manager (HTTP proxy, private DNS) |
 | v10.4.225 | 29.12.2026 | Remove accidental Authenticode signature block from mumu-menu.ps1. |

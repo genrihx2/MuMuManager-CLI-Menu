@@ -935,6 +935,10 @@ $script:LangStrings = @{
     DevSetRestartFailed = 'Перезапуск не удался — см. журнал'
     DevSetStatusDefault = 'Изменения сохраняются сразу и проверяются чтением обратно'
     DevSetRestartBtn = 'Перезапустить устройство'
+    DevSetAdbStopped = 'Инстанс не запущен: прокси/DNS пишутся в работающий Android'
+    DevSetBadProxy = 'Неверный формат: нужен host:port, например 10.0.0.2:8080'
+    DevSetBadDns = 'Неверное имя DNS: пример dns.google'
+    DevSetBadDnsMode = 'Режим DNS: off, opportunistic или hostname'
     Console = 'Консоль'
     Journal = 'Журнал'
     Settings = 'Настройки'
@@ -1257,6 +1261,10 @@ $script:LangStrings = @{
     DevSetRestartFailed = 'Restart failed - see the log'
     DevSetStatusDefault = 'Changes are saved at once and read back for verification'
     DevSetRestartBtn = 'Restart device'
+    DevSetAdbStopped = 'The instance is not running: proxy/DNS are written to a running Android'
+    DevSetBadProxy = 'Bad format: use host:port, for example 10.0.0.2:8080'
+    DevSetBadDns = 'Bad DNS hostname: example dns.google'
+    DevSetBadDnsMode = 'DNS mode: off, opportunistic or hostname'
     Console = 'Console'
     Journal = 'Journal'
     Settings = 'Settings'
@@ -4442,6 +4450,82 @@ function Test-SettingNeedsRestart {
     return $false
 }
 
+function Test-ProxyDnsRow {
+    param([string]$Key)
+    return (@('http_proxy', 'private_dns_mode', 'private_dns_specifier') -contains $Key)
+}
+
+# Proxy and DNS are Android settings, not MuMuManager setting keys: read them
+# through the manager's adb transport. A stopped instance returns empty values.
+function Get-ProxyDnsMap {
+    param([string]$Index)
+    $out = @{ 'http_proxy' = ''; 'private_dns_mode' = ''; 'private_dns_specifier' = '' }
+    if (-not $script:Mgr -or -not $Index) { return $out }
+    try {
+        if (-not (Test-InstanceRunning -Index $Index)) { return $out }
+        foreach ($k in @('http_proxy', 'private_dns_mode', 'private_dns_specifier')) {
+            $r = Invoke-Adb -Index $Index -Command ("settings get global " + $k) -TimeoutSec 8
+            if (-not $r.Ok) { continue }
+            $val = (([string]$r.Text -split "`r?`n")[0]).Trim()
+            if ($val -eq 'null') { $val = '' }
+            if ($k -eq 'http_proxy' -and $val -eq ':0') { $val = '' }
+            if ($k -eq 'private_dns_mode' -and $val -eq '') { $val = 'opportunistic' }
+            $out[$k] = $val
+        }
+    } catch { Write-UiError ("proxy/dns read failed: " + $_.Exception.Message) }
+    return $out
+}
+
+function Save-ProxyDnsValue {
+    param([string]$Key, [string]$Value)
+    $index = $script:SettingsIndex
+    $v = ([string]$Value).Trim()
+    if (-not $script:Mgr -or -not $index) { return }
+    if (-not (Test-InstanceRunning -Index $index)) {
+        Set-SettingsStatus (L 'DevSetAdbStopped') '#FF8A8A'
+        return
+    }
+    $cmdList = @()
+    switch ($Key) {
+        'http_proxy' {
+            if ($v -eq '') {
+                $cmdList = @('settings put global http_proxy :0', 'settings delete global global_http_proxy_host', 'settings delete global global_http_proxy_port')
+            } elseif ($v -match '^[A-Za-z0-9.\-]+:(\d{1,5})$') {
+                $port = [int]$Matches[1]
+                if ($port -lt 1 -or $port -gt 65535) { Set-SettingsStatus (L 'DevSetBadProxy') '#FF8A8A'; return }
+                $hostPart = $v.Split(':')[0]
+                $cmdList = @("settings put global http_proxy $v", "settings put global global_http_proxy_host $hostPart", "settings put global global_http_proxy_port $port")
+            } else { Set-SettingsStatus (L 'DevSetBadProxy') '#FF8A8A'; return }
+        }
+        'private_dns_mode' {
+            if (@('off', 'opportunistic', 'hostname') -notcontains $v) { Set-SettingsStatus (L 'DevSetBadDnsMode') '#FF8A8A'; return }
+            $cmdList = @("settings put global private_dns_mode $v")
+        }
+        'private_dns_specifier' {
+            if ($v -eq '') { $cmdList = @('settings delete global private_dns_specifier') }
+            elseif (($v -match '^[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?$') -and ($v -match '\.')) { $cmdList = @("settings put global private_dns_specifier $v") }
+            else { Set-SettingsStatus (L 'DevSetBadDns') '#FF8A8A'; return }
+        }
+    }
+    foreach ($c in $cmdList) {
+        $r = Invoke-Adb -Index $index -Command $c -TimeoutSec 15
+        if (-not $r.Ok) {
+            Add-DeviceLog ("proxy/dns {0}: {1} failed: {2}" -f $index, $c, $r.Text)
+            Set-SettingsStatus ((L 'DevSetNotApplied') -f $Key, $v, $r.Text) '#FF8A8A'
+            return
+        }
+    }
+    $now = ''
+    try { $now = [string](Get-ProxyDnsMap -Index $index)[$Key] } catch { Write-UiError ("proxy/dns read back failed: " + $_.Exception.Message) }
+    Add-DeviceLog ("proxy/dns {0} {1} = {2} -> {3}" -f $index, $Key, $v, $now)
+    if (Test-SettingValueMatch -Now $now -Value $v) {
+        Set-SettingsStatus ((L 'DevSetSaved') -f $Key, $(if ($now) { $now } else { '(off)' })) '#5BE39B'
+    } else {
+        $shown = if ($now -eq '') { L 'DevSetEmpty' } else { "'$now'" }
+        Set-SettingsStatus ((L 'DevSetNotApplied') -f $Key, $v, $shown) '#FF8A8A'
+    }
+}
+
 function Save-SettingValue {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param([string]$Key, [string]$Value, [switch]$DryRun)
@@ -4450,6 +4534,8 @@ function Save-SettingValue {
         if ($DryRun) { Write-Host "Dry run: would set $Key = $Value" }
         return
     }
+
+    if (Test-ProxyDnsRow -Key $Key) { Save-ProxyDnsValue -Key $Key -Value $Value; return }
 
     # net_bridge.enabled is read-only in MuMuManager, but MuMu's own device
     # screen reads bridge mode from customer_config.json. Handle the toggle
@@ -4844,6 +4930,9 @@ function Get-SettingSchema {
                 @{ K = 'net_bridge_dns1'; T = 'DNS 1'; D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
                 @{ K = 'net_bridge_dns2'; T = 'DNS 2'; D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
                 @{ K = 'net_bridge_subnet_mask'; T = (& $t 'Маска подсети' 'Subnet mask'); D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
+                @{ K = 'http_proxy'; T = (& $t 'HTTP-прокси' 'HTTP proxy'); D = (& $t 'host:port (пусто — выключен)' 'host:port (empty - off)'); Type = 'text' }
+                @{ K = 'private_dns_mode'; T = (& $t 'Частный DNS' 'Private DNS'); D = 'off / opportunistic / hostname'; Type = 'choice'; Options = @(@{ v = 'off'; l = 'Off' }, @{ v = 'opportunistic'; l = (& $t 'Автоматически' 'Automatic') }, @{ v = 'hostname'; l = (& $t 'Имя хоста' 'Hostname') }) }
+                @{ K = 'private_dns_specifier'; T = (& $t 'Имя DNS' 'DNS hostname'); D = (& $t 'Например dns.google' 'For example dns.google'); Type = 'text' }
             ) }
         @{ Title = (& $t 'Модель' 'Model'); Icon = [char]0xE8B8; Rows = @(
                 @{ K = 'phone_model'; T = (& $t 'Модель устройства' 'Device model'); D = (& $t 'Готовый набор: бренд, модель и код сразу' 'Ready set: brand, model and code at once'); Type = 'preset'; Options = $models }
@@ -5170,6 +5259,8 @@ function Show-SettingsWindow {
         $panel.Children.Clear()
         $script:SettingsReady = $false
         $mapNow = Get-SettingsMap -Index $script:SettingsIndex
+        $proxyMap = Get-ProxyDnsMap -Index $script:SettingsIndex
+        foreach ($pk in @($proxyMap.Keys)) { $mapNow[$pk] = [string]$proxyMap[$pk] }
         # One info call for the whole section instead of one per disk row.
         $disk = $null
         if (@($section.Rows | Where-Object { $_.Type -eq 'disk' }).Count -gt 0) {
