@@ -1495,7 +1495,7 @@ function Load-UiSettings {
         if ($obj.GitHubProxy) { $script:GitHubProxy = [string]$obj.GitHubProxy }
         elseif ($obj.GhProxy) { $script:GitHubProxy = [string]$obj.GhProxy }
         elseif ($obj.Proxy) { $script:GitHubProxy = [string]$obj.Proxy }
-        if ($obj.Theme -in @('dark', 'light')) { $script:Theme = [string]$obj.Theme }
+        $script:Theme = 'dark'
     } catch { Write-UiError "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
@@ -1524,8 +1524,7 @@ function Save-UiSettings {
             if ($PSBoundParameters.ContainsKey($key)) { $obj[$key] = [string]$PSBoundParameters[$key] }
             elseif (-not $obj.Contains($key)) { $obj[$key] = '' }
         }
-        if ($PSBoundParameters.ContainsKey('Theme')) { $obj['Theme'] = [string]$Theme }
-        elseif (-not $obj.Contains('Theme')) { $obj['Theme'] = 'dark' }
+        $obj['Theme'] = 'dark'
         $json = $obj | ConvertTo-Json -Compress
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-UiError "Save-UiSettings failed: $($_.Exception.Message)" }
@@ -1533,17 +1532,16 @@ function Save-UiSettings {
 function Apply-Theme {
     param([string]$Theme = 'dark')
     if (-not $ui -or -not $window) { return }
-    $dark = ($Theme -ne 'light')
-    $bg = if ($dark) { '#0F1016' } else { '#F2F3F7' }
-    $fg = if ($dark) { '#E8E9EE' } else { '#1A1B22' }
-    $panel = if ($dark) { '#14151D' } else { '#FFFFFF' }
-    $listBg = if ($dark) { '#0C0D12' } else { '#FFFFFF' }
+    $bg = '#0F1016'
+    $fg = '#E8E9EE'
+    $panel = '#14151D'
+    $listBg = '#0C0D12'
     try { $window.Background = Get-Brush $bg } catch { Write-UiError ("theme window bg failed: " + $_.Exception.Message) }
     try { $window.Foreground = Get-Brush $fg } catch { Write-UiError ("theme window fg failed: " + $_.Exception.Message) }
     foreach ($n in @('InstanceList', 'AppsList')) {
         if ($ui[$n]) { try { $ui[$n].Background = Get-Brush $listBg } catch { } }
     }
-    $script:Theme = if ($dark) { 'dark' } else { 'light' }
+    $script:Theme = 'dark'
 }
 
 function Get-InstanceNote {
@@ -1875,17 +1873,6 @@ function Show-AppSettingsWindow {
     $cbGitHubProxy.UpdateLayout()
     $cbProxy = $cbGitHubProxy
 
-    & $mkLabel 'Тема' 9
-    $cbTheme = New-Object System.Windows.Controls.ComboBox
-    $cbTheme.Items.Add('Тёмная') | Out-Null
-    $cbTheme.Items.Add('Светлая') | Out-Null
-    [System.Windows.Controls.Grid]::SetRow($cbTheme, 9)
-    [System.Windows.Controls.Grid]::SetColumn($cbTheme, 1)
-    $cbTheme.Margin = '0,6'
-    $root.Children.Add($cbTheme) | Out-Null
-    $cbTheme.SelectedIndex = if ($script:Theme -eq 'light') { 1 } else { 0 }
-    $cbTheme.UpdateLayout()
-
     $btnPanel = New-Object System.Windows.Controls.StackPanel
     $btnPanel.Orientation = 'Horizontal'
     $btnPanel.HorizontalAlignment = 'Right'
@@ -1902,7 +1889,7 @@ function Show-AppSettingsWindow {
     $cancelBtn.IsCancel = $true
     $btnPanel.Children.Add($saveBtn) | Out-Null
     $btnPanel.Children.Add($cancelBtn) | Out-Null
-    [System.Windows.Controls.Grid]::SetRow($btnPanel, 10)
+    [System.Windows.Controls.Grid]::SetRow($btnPanel, 9)
     [System.Windows.Controls.Grid]::SetColumn($btnPanel, 1)
     $root.Children.Add($btnPanel) | Out-Null
 
@@ -1916,10 +1903,10 @@ function Show-AppSettingsWindow {
         $script:GitLabProject = $tbGlProj.Text.Trim()
         $script:GitLabToken = $tbGlToken.Password.Trim()
         $script:GitHubProxy = switch ($cbGitHubProxy.SelectedIndex) { 1 { 'gh-proxy.com' } 2 { 'gh-proxy.org' } 3 { 'ghfast.top' } default { '' } }
-        $script:Theme = if ($cbTheme.SelectedIndex -eq 1) { 'light' } else { 'dark' }
-        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -GitHubProxy $script:GitHubProxy -Theme $script:Theme
+        $script:Theme = 'dark'
+        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -GitHubProxy $script:GitHubProxy
         Apply-Language
-        Apply-Theme -Theme $script:Theme
+        Apply-Theme
         Update-View
         $w.Close()
     })
@@ -1934,7 +1921,7 @@ function Show-AppSettingsWindow {
         $ctrl.BorderBrush = Get-Brush '#2A2C38'
         if ($ctrl -is [System.Windows.Controls.TextBox]) { $ctrl.CaretBrush = Get-Brush '#8CC4FF' }
     }
-    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $tb, $tbGlUrl, $tbGlProj, $tbGlToken, $cbGitHubProxy, $cbTheme)) { & $darkBox $ctrl }
+    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $tb, $tbGlUrl, $tbGlProj, $tbGlToken, $cbGitHubProxy)) { & $darkBox $ctrl }
     # Use the DarkCombo template so the selected item text is visible on the dark
     # background (the default ComboBox template renders it with poor contrast).
     $darkComboStyle = $window.Resources['DarkCombo']
@@ -8953,7 +8940,7 @@ $window.Add_Closing({
 $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -Key 'LogUnhandledException' -Arguments @($e.Exception) } catch { Write-UiError ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
                      Load-UiSettings
                      Apply-Language
-                     try { Apply-Theme -Theme $script:Theme } catch { Write-UiError ("apply theme failed: " + $_.Exception.Message) }
+                     try { Apply-Theme } catch { Write-UiError ("apply theme failed: " + $_.Exception.Message) }
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
 try {
     # ShowDialog throws when the window is already visible (it can only be
