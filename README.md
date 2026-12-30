@@ -26,6 +26,7 @@
 - 🎭 Подмена модели устройства (brand / model / код модели)
 - 📶 Смена оператора/SIM страны (MCC/MNC, iso-country) — для TikTok и др. (38 пресетов + кастом)
 - 🌐 Прокси и DNS для инстанса ([PX]): HTTP-прокси host:port, очистка прокси, частный DNS (имя, автоматически, выкл)
+- 🎛️ Смена рендерера GPU инстанса ([GPU]): Vulkan (vk) / DirectX (dx), проверка чтением и перезапуск
 - 🎲 Генерация случайных IMEI (с контрольной суммой) / Android ID / MAC
 - 📸 Скриншоты эмулятора через ADB
 - 🎬 Запись экрана (screenrecord, до 180с)
@@ -285,6 +286,12 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.227 (30.12.2026)
+
+- New [GPU] switch GPU renderer per instance (Vulkan/DirectX)
+
+**EN summary (v10.4.227):** New [GPU] switch GPU renderer per instance (Vulkan/DirectX)
 
 ### v10.4.226 (30.12.2026)
 
@@ -1932,6 +1939,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.227 | 30.12.2026 | New [GPU] switch GPU renderer per instance (Vulkan/DirectX) |
 | v10.4.226 | 30.12.2026 | New [PX] per-instance proxy/DNS manager (HTTP proxy, private DNS) |
 | v10.4.225 | 29.12.2026 | Remove accidental Authenticode signature block from mumu-menu.ps1. |
 | v10.4.224 | 29.12.2026 | Suppress signing error output in Sign-Script. |
@@ -2208,6 +2216,7 @@ mumu-menu.cmd
   [RT] Enable / disable root (instance)
   [VE] Virtual environment (enable/disable/remove)
   [FPS] Set frame rate (30/60/90/120/144/240/uncapped)
+  [GPU] Switch GPU renderer (Vulkan / DirectX)
   [RC] Restore customer_config.json from .bak
   [8] Install APK
   [AK] Install APKM (split bundle)

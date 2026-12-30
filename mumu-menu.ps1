@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.226'
+$scriptVer = '10.4.227'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -1853,6 +1853,21 @@ $script:MenuRuPairs = @(
     @('  Private DNS set to {0} (hostname mode).', '  Частный DNS задан: {0} (режим имени).')
     @('  Private DNS set to automatic.', '  Частный DNS: автоматически.')
     @('  Private DNS is off.', '  Частный DNS выключен.')
+    @('Switch GPU renderer (Vulkan / DirectX)', 'Сменить рендерер GPU (Vulkan / DirectX)')
+    @('  Instance renderer overview:', '  Обзор рендерера инстансов:')
+    @('Select instance to change renderer', 'Выберите инстанс для смены рендерера')
+    @('  Current renderer: {0}', '  Текущий рендерер: {0}')
+    @('  [1] Vulkan (vk)', '  [1] Vulkan (vk)')
+    @('  [2] DirectX (dx)', '  [2] DirectX (dx)')
+    @('  Note: MuMuManager accepts only vk and dx. hardware_gl and SwiftShader are CEF fallbacks and are not instance settings.', '  Примечание: MuMuManager принимает только vk и dx. hardware_gl и SwiftShader — это запасные режимы CEF, а не настройки инстанса.')
+    @('  Select renderer', '  Выберите рендерер')
+    @('  Renderer is already {0} - nothing to change.', '  Рендерер уже {0} - менять ничего не нужно.')
+    @('  Failed to change renderer: {0}', '  Не удалось сменить рендерер: {0}')
+    @('  WARNING: manager reports renderer={0}, expected {1}.', '  ВНИМАНИЕ: менеджер сообщает renderer={0}, ожидалось {1}.')
+    @('  Renderer changed: {0} -> {1}', '  Рендерер изменён: {0} -> {1}')
+    @('  Change takes effect after the instance restarts.', '  Изменение вступит в силу после перезапуска инстанса.')
+    @('  Instance restart requested.', '  Перезапуск инстанса запрошен.')
+    @('  Restart the instance manually for the renderer change to take effect.', '  Перезапустите инстанс вручную, чтобы смена рендерера вступила в силу.')
 )
 # MenuRuPairs is a flat array (English, Russian, English, Russian, ...):
 # PowerShell's @(...) array subexpression flattens nested arrays, so pairs
@@ -9543,6 +9558,7 @@ function Show-Menu {
                 '[RT] Enable / disable root (instance)'
                 '[VE] Virtual environment (enable/disable/remove)'
                 '[FPS] Set frame rate (30/60/90/120/144/240/uncapped)'
+                '[GPU] Switch GPU renderer (Vulkan / DirectX)'
                 '[RC] Restore customer_config.json from .bak'
                 '[8] Install APK'
                 '[AK] Install APKM (split bundle)'
@@ -15618,6 +15634,75 @@ function Set-FrameRate {
     }
 }
 
+function Set-RendererMode {
+    Write-Host ''
+    Write-Host (T '  Instance renderer overview:') -ForegroundColor Cyan
+    try {
+        $all = & $MumuPath setting -v all -k renderer_mode 2>$null | ConvertFrom-Json
+        $allInfo = & $MumuPath info -v all 2>$null | ConvertFrom-Json
+        foreach ($instIndex in $allInfo.PSObject.Properties.Name) {
+            $inst = $allInfo.$instIndex
+            $mode = if ($all.$instIndex) { [string]$all.$instIndex.renderer_mode } else { '?' }
+            $state = Get-PlayerStateLabel ([string]$inst.player_state)
+            $color = if ($state -eq 'running') { 'Green' } else { 'DarkGray' }
+            Write-Host ("    [{0}] {1,-26} renderer={2} {3}" -f $instIndex, $inst.name, $mode, $state) -ForegroundColor $color
+        }
+    } catch { Write-Debug "renderer overview failed: $($_.Exception.Message)" }
+    Write-Host ''
+    $index = Get-InstanceIndex 'Select instance to change renderer'
+    if (-not $index) { return }
+    Write-Host ''
+    $cur = ''
+    try {
+        $one = & $MumuPath setting -v $index -k renderer_mode 2>$null | ConvertFrom-Json
+        $cur = [string]$one.renderer_mode
+    } catch { Write-Debug "renderer read failed: $($_.Exception.Message)" }
+    Write-Host ((T '  Current renderer: {0}') -f $(if ($cur) { $cur } else { '(unknown)' })) -ForegroundColor Cyan
+    Write-Host ''
+    Write-Host (T '  [1] Vulkan (vk)') -ForegroundColor White
+    Write-Host (T '  [2] DirectX (dx)') -ForegroundColor White
+    Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+    Write-Host (T '  Note: MuMuManager accepts only vk and dx. hardware_gl and SwiftShader are CEF fallbacks and are not instance settings.') -ForegroundColor DarkGray
+    Write-Host ''
+    $pick = (Read-Host (T '  Select renderer')).Trim().ToLower()
+    $newMode = switch ($pick) {
+        '1' { 'vk' }
+        '2' { 'dx' }
+        default { '' }
+    }
+    if (-not $newMode) { Write-Host (T '  Cancelled.') -ForegroundColor DarkGray; return }
+    if ($newMode -eq $cur) { Write-Host ((T '  Renderer is already {0} - nothing to change.') -f $cur) -ForegroundColor DarkGray; return }
+    try {
+        & $MumuPath setting -v $index -k renderer_mode -val $newMode 2>&1 | Out-Null
+    } catch {
+        Write-Host ((T '  Failed to change renderer: {0}') -f $_.Exception.Message) -ForegroundColor Red
+        return
+    }
+    $verify = ''
+    try {
+        $back = & $MumuPath setting -v $index -k renderer_mode 2>$null | ConvertFrom-Json
+        $verify = [string]$back.renderer_mode
+    } catch { Write-Debug "renderer verify failed: $($_.Exception.Message)" }
+    if ($verify -ne $newMode) {
+        Write-Host ((T '  WARNING: manager reports renderer={0}, expected {1}.') -f $verify, $newMode) -ForegroundColor Yellow
+        return
+    }
+    Write-Host ((T '  Renderer changed: {0} -> {1}') -f $cur, $newMode) -ForegroundColor Green
+    Write-Host (T '  Change takes effect after the instance restarts.') -ForegroundColor Yellow
+    Write-Host ''
+    $restart = Read-Host (T '  [R] Restart instance now, [S] Skip')
+    if ($restart -eq 'r' -or $restart -eq 'R') {
+        Write-Host (T '  Stopping instance...') -ForegroundColor Cyan
+        try { & $MumuPath control -v $index stop 2>&1 | Out-Null } catch { Write-Debug "stop failed: $_" }
+        Start-Sleep -Seconds 3
+        Write-Host (T '  Starting instance...') -ForegroundColor Cyan
+        try { & $MumuPath control -v $index launch 2>&1 | Out-Null } catch { Write-Debug "launch failed: $_" }
+        Write-Host (T '  Instance restart requested.') -ForegroundColor Green
+    } else {
+        Write-Host (T '  Restart the instance manually for the renderer change to take effect.') -ForegroundColor DarkGray
+    }
+}
+
 function Restore-CustomerConfigBackup {
     # Restore an instance's customer_config.json from its .bak copy.
     param([string]$InstanceDir = '', [string]$Index = '')
@@ -19484,6 +19569,7 @@ do {
         'rt' { Set-RootPermission }
         've' { Show-VirtualEnv }
         'fps' { Set-FrameRate }
+        'gpu' { Set-RendererMode }
         'rc' { Restore-CustomerConfigBackupMenu }
         '8' { Install-APK }
         'ak' { Install-APKM }
