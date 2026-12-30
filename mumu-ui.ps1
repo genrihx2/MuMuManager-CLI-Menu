@@ -799,6 +799,7 @@ $script:ChangelogText = @'
 '@
 # END RELEASE NOTES
 $script:CurrentLang = 'ru'
+$script:Theme = 'dark'
 $script:ApplyingLanguage = $false
 $script:LogEntries = [System.Collections.Generic.List[object]]::new()
 $script:LangStrings = @{
@@ -1494,11 +1495,12 @@ function Load-UiSettings {
         if ($obj.GitHubProxy) { $script:GitHubProxy = [string]$obj.GitHubProxy }
         elseif ($obj.GhProxy) { $script:GitHubProxy = [string]$obj.GhProxy }
         elseif ($obj.Proxy) { $script:GitHubProxy = [string]$obj.Proxy }
+        if ($obj.Theme -in @('dark', 'light')) { $script:Theme = [string]$obj.Theme }
     } catch { Write-UiError "Load-UiSettings failed: $($_.Exception.Message)" }
 }
 function Save-UiSettings {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'layero', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [string]$GitHubProxy, [switch]$DryRun)
+    param([string]$Language, [string]$MuMuPath, [string]$UpdateSource = 'layero', [string]$UpdateChannel = 'stable', [string]$GitLabUrl, [string]$GitLabProject, [string]$GitLabToken, [string]$GitHubProxy, [string]$Theme, [switch]$DryRun)
     if ($DryRun -or -not $PSCmdlet.ShouldProcess($script:SettingsFile, 'Write UI settings')) {
         if ($DryRun) { Write-Host "Dry run: would save UI settings to $script:SettingsFile" }
         return
@@ -1522,10 +1524,28 @@ function Save-UiSettings {
             if ($PSBoundParameters.ContainsKey($key)) { $obj[$key] = [string]$PSBoundParameters[$key] }
             elseif (-not $obj.Contains($key)) { $obj[$key] = '' }
         }
+        if ($PSBoundParameters.ContainsKey('Theme')) { $obj['Theme'] = [string]$Theme }
+        elseif (-not $obj.Contains('Theme')) { $obj['Theme'] = 'dark' }
         $json = $obj | ConvertTo-Json -Compress
         [System.IO.File]::WriteAllText($script:SettingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-UiError "Save-UiSettings failed: $($_.Exception.Message)" }
 }
+function Apply-Theme {
+    param([string]$Theme = 'dark')
+    if (-not $ui -or -not $window) { return }
+    $dark = ($Theme -ne 'light')
+    $bg = if ($dark) { '#0F1016' } else { '#F2F3F7' }
+    $fg = if ($dark) { '#E8E9EE' } else { '#1A1B22' }
+    $panel = if ($dark) { '#14151D' } else { '#FFFFFF' }
+    $listBg = if ($dark) { '#0C0D12' } else { '#FFFFFF' }
+    try { $window.Background = Get-Brush $bg } catch { Write-UiError ("theme window bg failed: " + $_.Exception.Message) }
+    try { $window.Foreground = Get-Brush $fg } catch { Write-UiError ("theme window fg failed: " + $_.Exception.Message) }
+    foreach ($n in @('InstanceList', 'AppsList')) {
+        if ($ui[$n]) { try { $ui[$n].Background = Get-Brush $listBg } catch { } }
+    }
+    $script:Theme = if ($dark) { 'dark' } else { 'light' }
+}
+
 function Get-InstanceNote {
     param([string]$Index)
     try {
@@ -1714,7 +1734,7 @@ function Show-AppSettingsWindow {
 
     $root = New-Object System.Windows.Controls.Grid
     $root.Margin = '16'
-    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
+    foreach ($h in @('Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','Auto','*')) { $root.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = $h })) | Out-Null }
     $c0 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = 'Auto' }
     $c1 = New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' }
     $root.ColumnDefinitions.Add($c0) | Out-Null
@@ -1855,6 +1875,17 @@ function Show-AppSettingsWindow {
     $cbGitHubProxy.UpdateLayout()
     $cbProxy = $cbGitHubProxy
 
+    & $mkLabel 'Тема' 9
+    $cbTheme = New-Object System.Windows.Controls.ComboBox
+    $cbTheme.Items.Add('Тёмная') | Out-Null
+    $cbTheme.Items.Add('Светлая') | Out-Null
+    [System.Windows.Controls.Grid]::SetRow($cbTheme, 9)
+    [System.Windows.Controls.Grid]::SetColumn($cbTheme, 1)
+    $cbTheme.Margin = '0,6'
+    $root.Children.Add($cbTheme) | Out-Null
+    $cbTheme.SelectedIndex = if ($script:Theme -eq 'light') { 1 } else { 0 }
+    $cbTheme.UpdateLayout()
+
     $btnPanel = New-Object System.Windows.Controls.StackPanel
     $btnPanel.Orientation = 'Horizontal'
     $btnPanel.HorizontalAlignment = 'Right'
@@ -1871,7 +1902,7 @@ function Show-AppSettingsWindow {
     $cancelBtn.IsCancel = $true
     $btnPanel.Children.Add($saveBtn) | Out-Null
     $btnPanel.Children.Add($cancelBtn) | Out-Null
-    [System.Windows.Controls.Grid]::SetRow($btnPanel, 9)
+    [System.Windows.Controls.Grid]::SetRow($btnPanel, 10)
     [System.Windows.Controls.Grid]::SetColumn($btnPanel, 1)
     $root.Children.Add($btnPanel) | Out-Null
 
@@ -1885,8 +1916,10 @@ function Show-AppSettingsWindow {
         $script:GitLabProject = $tbGlProj.Text.Trim()
         $script:GitLabToken = $tbGlToken.Password.Trim()
         $script:GitHubProxy = switch ($cbGitHubProxy.SelectedIndex) { 1 { 'gh-proxy.com' } 2 { 'gh-proxy.org' } 3 { 'ghfast.top' } default { '' } }
-        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -GitHubProxy $script:GitHubProxy
+        $script:Theme = if ($cbTheme.SelectedIndex -eq 1) { 'light' } else { 'dark' }
+        Save-UiSettings -Language $script:CurrentLang -MuMuPath $script:Mgr -UpdateSource $script:UpdateSource -UpdateChannel $script:UpdateChannel -GitLabUrl $script:GitLabUrl -GitLabProject $script:GitLabProject -GitLabToken $script:GitLabToken -GitHubProxy $script:GitHubProxy -Theme $script:Theme
         Apply-Language
+        Apply-Theme -Theme $script:Theme
         Update-View
         $w.Close()
     })
@@ -1901,11 +1934,12 @@ function Show-AppSettingsWindow {
         $ctrl.BorderBrush = Get-Brush '#2A2C38'
         if ($ctrl -is [System.Windows.Controls.TextBox]) { $ctrl.CaretBrush = Get-Brush '#8CC4FF' }
     }
-    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $tb, $tbGlUrl, $tbGlProj, $tbGlToken, $cbGitHubProxy)) { & $darkBox $ctrl }
+    foreach ($ctrl in @($cb, $cbSrc, $cbCh, $tb, $tbGlUrl, $tbGlProj, $tbGlToken, $cbGitHubProxy, $cbTheme)) { & $darkBox $ctrl }
     # Use the DarkCombo template so the selected item text is visible on the dark
     # background (the default ComboBox template renders it with poor contrast).
     $darkComboStyle = $window.Resources['DarkCombo']
     foreach ($ctrl in @($cb, $cbSrc, $cbCh, $cbGitHubProxy)) { if ($darkComboStyle) { $ctrl.Style = $darkComboStyle } }
+    if ($darkComboStyle) { $cbTheme.Style = $darkComboStyle }
     foreach ($ctrl in @($cb, $cbSrc, $cbCh, $cbGitHubProxy)) { $ctrl.Padding = '6,4' }
     foreach ($ctrl in @($tb, $tbGlUrl, $tbGlProj, $tbGlToken)) { $ctrl.Padding = '6,4' }
     $saveBtn.Background = Get-Brush '#2F7DF6'
@@ -2710,6 +2744,31 @@ function Set-DarkWindowFrame {
           </WrapPanel>
         </Grid>
       </TabItem>
+      <TabItem x:Name="CompareTab" Header="Сравнение">
+        <Grid Margin="10,10,10,10">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+              <TextBlock Text="Устройство A" Foreground="#B8BCC8" FontSize="12" Margin="0,0,0,2"/>
+              <ComboBox x:Name="CompareABox" Height="28" FontSize="12" Background="#12131B" Foreground="#E3E6EE"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+              <TextBlock Text="Устройство B" Foreground="#B8BCC8" FontSize="12" Margin="0,0,0,2"/>
+              <ComboBox x:Name="CompareBBox" Height="28" FontSize="12" Background="#12131B" Foreground="#E3E6EE"/>
+            </StackPanel>
+          </Grid>
+          <Border Grid.Row="1" CornerRadius="12" Background="#0C0D12" BorderBrush="#1E1F29" BorderThickness="1" Padding="8">
+            <Grid x:Name="CompareGrid"/>
+          </Border>
+        </Grid>
+      </TabItem>
     </TabControl>
 
     <Border Grid.Row="4" CornerRadius="12" Background="#14151D" Padding="8" Margin="0,4,0,0" ClipToBounds="False">
@@ -2776,7 +2835,7 @@ $ui = @{}
 foreach ($name in @('Header', 'SubHeader', 'StatTotal', 'StatRunning', 'StatTotalLabel', 'StatRunningLabel', 'InstanceList', 'SearchBox', 'RefreshButton', 'MuMuInstallButton', 'CreateButton', 'SettingsButton', 'CloneButton', 'NoteButton', 'RenameButton', 'BackupButton', 'BackupAllButton', 'RestoreButton', 'DeleteButton', 'DiagnosticsButton', 'BatchLaunchButton', 'BatchStopButton', 'BatchBackupButton', 'BatchDeleteButton', 'SelectAllCheck',
         'LaunchButton', 'RelaunchButton', 'StopButton', 'RestartButton', 'RepairButton', 'RepairAllButton', 'RepairAllDevicesButton', 'ProdeystvitButton', 'FpsBox', 'FpsLabel', 'ApplyFpsButton', 'UpdateButton', 'CheckUpdatesButton', 'FixEnvironmentButton', 'RepairHelperButton', 'ComRegisterButton',
         'CliButton', 'JournalButton', 'CancelButton', 'ExitButton', 'AppSettingsButton', 'LanguageBox', 'LogBox', 'StatusText', 'SpinnerText',
-        'MainTabs', 'DevicesTab', 'AppsTab', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
+        'MainTabs', 'DevicesTab', 'AppsTab', 'CompareTab', 'CompareABox', 'CompareBBox', 'CompareGrid', 'AppsHeader', 'AppsDropHint', 'AppsRefreshButton', 'AppsSystemCheck', 'AppsInstallButton',
         'AppsFilterBox', 'AppsList', 'AppsCountText', 'AppsLaunchButton', 'AppsStopButton', 'AppsClearButton', 'AppsUninstallButton')) {
     $ui[$name] = $window.FindName($name)
 }
@@ -3316,7 +3375,96 @@ function Apply-InstanceRows {
     }
     $sel = $ui.InstanceList.SelectedItem
     Set-FpsField -Row $sel
+    $script:AllInstanceRows = @($allRows)
+    try { Update-CompareTab } catch { Write-UiError ("compare tab refresh failed: " + $_.Exception.Message) }
     Set-Status ((L 'UpdatedStatus') -f (Get-Date).ToString('HH:mm:ss'))
+}
+
+function Update-CompareTab {
+    if (-not $ui -or -not $ui.CompareABox -or -not $ui.CompareBBox -or -not $ui.CompareGrid) { return }
+    $rows = @($script:AllInstanceRows)
+    if (-not $rows -or $rows.Count -eq 0) { $rows = @(Get-Instances) ; $script:AllInstanceRows = $rows }
+    # Remember selections
+    $prevA = $ui.CompareABox.SelectedItem
+    $prevB = $ui.CompareBBox.SelectedItem
+    $ui.CompareABox.Items.Clear()
+    $ui.CompareBBox.Items.Clear()
+    foreach ($r in $rows) {
+        $label = ("[{0}] {1}" -f $r.Index, $r.Name)
+        [void]$ui.CompareABox.Items.Add($label)
+        [void]$ui.CompareBBox.Items.Add($label)
+    }
+    if ($rows.Count -gt 0) {
+        if ($prevA -and $ui.CompareABox.Items.Contains($prevA)) { $ui.CompareABox.SelectedItem = $prevA }
+        elseif ($ui.CompareABox.SelectedIndex -lt 0) { $ui.CompareABox.SelectedIndex = 0 }
+        if ($prevB -and $ui.CompareBBox.Items.Contains($prevB)) { $ui.CompareBBox.SelectedItem = $prevB }
+        elseif ($ui.CompareBBox.SelectedIndex -lt 1 -and $rows.Count -gt 1) { $ui.CompareBBox.SelectedIndex = 1 }
+        elseif ($ui.CompareBBox.SelectedIndex -lt 0) { $ui.CompareBBox.SelectedIndex = 0 }
+    }
+    Render-CompareGrid
+}
+
+function Get-CompareRow {
+    param([string]$Label)
+    if ([string]::IsNullOrWhiteSpace($Label)) { return $null }
+    $idx = ($Label -replace '^\[([^\]]+)\].*$', '$1')
+    $rows = @($script:AllInstanceRows)
+    return ($rows | Where-Object { [string]$_.Index -eq $idx } | Select-Object -First 1)
+}
+
+function Render-CompareGrid {
+    if (-not $ui -or -not $ui.CompareGrid) { return }
+    $g = $ui.CompareGrid
+    $g.Children.Clear()
+    $g.RowDefinitions.Clear()
+    $g.ColumnDefinitions.Clear()
+    $g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = 'Auto' })) | Out-Null
+    $g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' })) | Out-Null
+    $g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' })) | Out-Null
+    $ra = Get-CompareRow -Label ([string]$ui.CompareABox.SelectedItem)
+    $rb = Get-CompareRow -Label ([string]$ui.CompareBBox.SelectedItem)
+    $fields = @(
+        @{ Key = 'Index';     Label = 'Индекс';      Get = { param($r) if ($r) { $r.Index } else { '—' } } },
+        @{ Key = 'Name';      Label = 'Имя';         Get = { param($r) if ($r) { $r.Name } else { '—' } } },
+        @{ Key = 'Android';   Label = 'Android';     Get = { param($r) if ($r) { $r.AndroidLabel } else { '—' } } },
+        @{ Key = 'Fps';       Label = 'FPS';         Get = { param($r) if ($r) { $r.FpsLabel } else { '—' } } },
+        @{ Key = 'State';     Label = 'Состояние';   Get = { param($r) if ($r) { $r.StateLabel } else { '—' } } },
+        @{ Key = 'Adb';       Label = 'ADB';         Get = { param($r) if ($r) { $r.AdbLabel } else { '—' } } },
+        @{ Key = 'Note';      Label = 'Заметка';     Get = { param($r) if ($r) { $r.Note } else { '—' } } },
+        @{ Key = 'Tags';      Label = 'Теги';        Get = { param($r) if ($r) { $r.TagText } else { '—' } } },
+        @{ Key = 'Broken';    Label = 'Сломан';      Get = { param($r) if ($r) { if ($r.Broken) { $r.BrokenReason } else { 'нет' } } else { '—' } } }
+    )
+    # header row
+    $hdr = New-Object System.Windows.Controls.RowDefinition -Property @{ Height = 'Auto' }
+    $g.RowDefinitions.Add($hdr) | Out-Null
+    foreach ($i in 0..2) {
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.FontWeight = 'SemiBold'
+        $tb.Foreground = Get-Brush '#8CC4FF'
+        $tb.Margin = '6,4'
+        $txt = if ($i -eq 0) { 'Параметр' } elseif ($i -eq 1) { if ($ra) { "[{0}] {1}" -f $ra.Index, $ra.Name } else { 'A' } } else { if ($rb) { "[{0}] {1}" -f $rb.Index, $rb.Name } else { 'B' } }
+        $tb.Text = $txt
+        [System.Windows.Controls.Grid]::SetRow($tb, 0)
+        [System.Windows.Controls.Grid]::SetColumn($tb, $i)
+        $g.Children.Add($tb) | Out-Null
+    }
+    $rowIndex = 1
+    foreach ($f in $fields) {
+        $rd = New-Object System.Windows.Controls.RowDefinition -Property @{ Height = 'Auto' }
+        $g.RowDefinitions.Add($rd) | Out-Null
+        for ($c = 0; $c -lt 3; $c++) {
+            $tb = New-Object System.Windows.Controls.TextBlock
+            $tb.Margin = '6,2'
+            $tb.TextWrapping = 'Wrap'
+            if ($c -eq 0) { $tb.Text = $f.Label; $tb.Foreground = Get-Brush '#B8BCC8' }
+            elseif ($c -eq 1) { $tb.Text = & $f.Get $ra; $tb.Foreground = Get-Brush '#E3E6EE' }
+            else { $tb.Text = & $f.Get $rb; $tb.Foreground = Get-Brush '#E3E6EE' }
+            [System.Windows.Controls.Grid]::SetRow($tb, $rowIndex)
+            [System.Windows.Controls.Grid]::SetColumn($tb, $c)
+            $g.Children.Add($tb) | Out-Null
+        }
+        $rowIndex++
+    }
 }
 
 # --- asynchronous view refresh ---------------------------------------------
@@ -6207,6 +6355,8 @@ $ui.MuMuInstallButton.Add_Click({
 })
 
 $ui.RefreshButton.Add_Click({ Update-View })
+if ($ui.CompareABox) { $ui.CompareABox.Add_SelectionChanged({ try { Render-CompareGrid } catch { Write-UiError ("compare render failed: " + $_.Exception.Message) } }) }
+if ($ui.CompareBBox) { $ui.CompareBBox.Add_SelectionChanged({ try { Render-CompareGrid } catch { Write-UiError ("compare render failed: " + $_.Exception.Message) } }) }
 
 $ui.DiagnosticsButton.Add_Click({ Show-DiagnosticsWindow })
 
@@ -8803,6 +8953,7 @@ $window.Add_Closing({
 $window.Dispatcher.Add_UnhandledException({ param($s, $e) try { Add-DeviceLog -Key 'LogUnhandledException' -Arguments @($e.Exception) } catch { Write-UiError ("Add-DeviceLog failed: " + $_.Exception.Message) } $e.Handled = $true })
                      Load-UiSettings
                      Apply-Language
+                     try { Apply-Theme -Theme $script:Theme } catch { Write-UiError ("apply theme failed: " + $_.Exception.Message) }
 Write-UiLog -Level 'INFO' -Message 'MuMu Manager UI started'
 try {
     # ShowDialog throws when the window is already visible (it can only be
