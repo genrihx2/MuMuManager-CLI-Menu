@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.231 (30.12.2026)
+
+- fix(ui): apply proxy/DNS via MuMuManager sh so it works without ADB debugging
+
+**EN summary (v10.4.231):** fix(ui): apply proxy/DNS via MuMuManager sh so it works without ADB debugging
+
 ### v10.4.230 (30.12.2026)
 
 - fix(ui): report ADB failure for proxy/DNS instead of a false value mismatch
@@ -1957,6 +1963,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.231 | 30.12.2026 | fix(ui): apply proxy/DNS via MuMuManager sh so it works without ADB debugging |
 | v10.4.230 | 30.12.2026 | fix(ui): report ADB failure for proxy/DNS instead of a false value mismatch |
 | v10.4.229 | 30.12.2026 | UI: make About update log text selectable and copyable |
 | v10.4.228 | 30.12.2026 | UI: add proxy/DNS rows to device settings Network section |

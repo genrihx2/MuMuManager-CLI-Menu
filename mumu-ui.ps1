@@ -936,7 +936,7 @@ $script:LangStrings = @{
     DevSetStatusDefault = 'Изменения сохраняются сразу и проверяются чтением обратно'
     DevSetRestartBtn = 'Перезапустить устройство'
     DevSetAdbStopped = 'Инстанс не запущен: прокси/DNS пишутся в работающий Android'
-    DevSetAdbFailed = 'ADB недоступен: включите отладку по ADB в настройках MuMu и перезапустите инстанс'
+    DevSetAdbFailed = 'MuMu не выполнил команду: проверьте, что инстанс запущен и готов'
     DevSetBadProxy = 'Неверный формат: нужен host:port, например 10.0.0.2:8080'
     DevSetBadDns = 'Неверное имя DNS: пример dns.google'
     DevSetBadDnsMode = 'Режим DNS: off, opportunistic или hostname'
@@ -1263,7 +1263,7 @@ $script:LangStrings = @{
     DevSetStatusDefault = 'Changes are saved at once and read back for verification'
     DevSetRestartBtn = 'Restart device'
     DevSetAdbStopped = 'The instance is not running: proxy/DNS are written to a running Android'
-    DevSetAdbFailed = 'ADB is not available: enable ADB debugging in the MuMu settings and restart the instance'
+    DevSetAdbFailed = 'MuMu did not run the command: check that the instance is running and ready'
     DevSetBadProxy = 'Bad format: use host:port, for example 10.0.0.2:8080'
     DevSetBadDns = 'Bad DNS hostname: example dns.google'
     DevSetBadDnsMode = 'DNS mode: off, opportunistic or hostname'
@@ -3468,15 +3468,18 @@ function Test-HasSelection {
 # a child process and poll its exit while pumping the dispatcher, so a dead
 # bridge times out instead of freezing the window.
 function Invoke-Adb {
-    param([string]$Index, [string]$Command, [int]$TimeoutSec = 30)
+    param([string]$Index, [string]$Command, [int]$TimeoutSec = 30, [string]$Mode = 'adb')
     if (-not $script:Mgr) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found'; Timeout = $false } }
     # Run the manager in a child process and poll its exit while pumping the
     # dispatcher: the UI stays responsive instead of blocking on Wait-Job.
+    # Mode 'sh' uses the manager's own `sh` subcommand (no "shell " prefix and
+    # no ADB debugging needed), which works even when `adb` returns -202.
     $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-adb-" + [Guid]::NewGuid().ToString('N') + ".log")
     $errLog = "$log.err"
     $proc = $null
+    $argList = if ($Mode -eq 'sh') { @('sh', '--vmindex', $Index, '--cmd', $Command) } else { @('adb', '--vmindex', $Index, '--cmd', ("shell " + $Command)) }
     try {
-        $proc = Start-Process -FilePath $script:Mgr -ArgumentList @('adb', '--vmindex', $Index, '--cmd', ("shell " + $Command)) -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
+        $proc = Start-Process -FilePath $script:Mgr -ArgumentList $argList -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
     } catch {
         Set-Content -LiteralPath $errLog -Value $_.Exception.Message -Encoding UTF8
         Write-UiError ("Invoke-Adb start failed: " + $_.Exception.Message)
@@ -4466,7 +4469,8 @@ function Test-ProxyDnsRow {
 }
 
 # Proxy and DNS are Android settings, not MuMuManager setting keys: read them
-# through the manager's adb transport. A stopped instance or a failed adb call
+# through the manager's own `sh` subcommand (no ADB debugging needed). A stopped
+# instance or a failed call
 # leaves the value empty; only an explicit "null" from the device uses the
 # Android default (opportunistic).
 function Read-ProxyDnsValue {
@@ -4474,7 +4478,7 @@ function Read-ProxyDnsValue {
     $res = [pscustomobject]@{ Ok = $false; Value = '' }
     if (-not $script:Mgr -or -not $Index) { return $res }
     try {
-        $r = Invoke-Adb -Index $Index -Command ("settings get global " + $Key) -TimeoutSec 8
+        $r = Invoke-Adb -Index $Index -Command ("settings get global " + $Key) -TimeoutSec 8 -Mode 'sh'
         if (-not $r.Ok) { return $res }
         $val = (([string]$r.Text -split "`r?`n")[0]).Trim()
         $res.Ok = $true
@@ -4533,7 +4537,7 @@ function Save-ProxyDnsValue {
         }
     }
     foreach ($c in $cmdList) {
-        $r = Invoke-Adb -Index $index -Command $c -TimeoutSec 15
+        $r = Invoke-Adb -Index $index -Command $c -TimeoutSec 15 -Mode 'sh'
         if (-not $r.Ok) {
             Add-DeviceLog ("proxy/dns {0}: {1} failed: {2}" -f $index, $c, $r.Text)
             Set-SettingsStatus (L 'DevSetAdbFailed') '#FF8A8A'

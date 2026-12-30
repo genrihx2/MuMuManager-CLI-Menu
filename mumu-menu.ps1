@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.230'
+$scriptVer = '10.4.231'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -1834,6 +1834,7 @@ $script:MenuRuPairs = @(
     @('Proxy / DNS (per instance)', 'Прокси / DNS (для инстанса)')
     @('Select instance for proxy / DNS', 'Выберите инстанс для прокси / DNS')
     @('  ADB offline — cannot change proxy/DNS settings.', '  ADB офлайн — нельзя изменить настройки прокси/DNS.')
+    @('  MuMu shell is not ready — cannot change proxy/DNS settings.', '  Оболочка MuMu не готова — нельзя изменить настройки прокси/DNS.')
     @('  PROXY / DNS — INSTANCE {0}', '  ПРОКСИ / DNS — ИНСТАНС {0}')
     @('  HTTP proxy:    {0}', '  HTTP-прокси:   {0}')
     @('  Private DNS:   {0}', '  Частный DNS:   {0}')
@@ -18038,13 +18039,16 @@ function Set-SimOperator {
 function Show-ProxyDnsMenu {
     $index = Get-InstanceIndex 'Select instance for proxy / DNS'
     if (-not $index) { return }
-    if (-not (Wait-ADBOnline -Index $index -MaxWait 30)) {
-        Write-Host (T '  ADB offline — cannot change proxy/DNS settings.') -ForegroundColor Red
+    # Use the manager's own `sh` subcommand: it works without ADB debugging.
+    $probe = ''
+    try { $probe = (& $MumuPath sh --vmindex $index --cmd 'echo ok' 2>$null | Out-String).Trim() } catch { $probe = '' }
+    if ($probe -ne 'ok') {
+        Write-Host (T '  MuMu shell is not ready — cannot change proxy/DNS settings.') -ForegroundColor Red
         return
     }
     $get = {
         param($key)
-        try { (& $MumuPath adb --vmindex $index --cmd "shell settings get global $key" 2>$null | Out-String).Trim() } catch { '' }
+        try { (& $MumuPath sh --vmindex $index --cmd "settings get global $key" 2>$null | Out-String).Trim() } catch { '' }
     }
     do {
         Write-Host ''
@@ -18082,13 +18086,13 @@ function Show-ProxyDnsMenu {
                     break
                 }
                 $hostPart = $parts[0]
-                & $MumuPath adb --vmindex $index --cmd "shell settings put global http_proxy $val" 2>&1 | Out-Null
-                & $MumuPath adb --vmindex $index --cmd "shell settings put global global_http_proxy_host $hostPart" 2>&1 | Out-Null
-                & $MumuPath adb --vmindex $index --cmd "shell settings put global global_http_proxy_port $port" 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd "settings put global http_proxy $val" 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd "settings put global global_http_proxy_host $hostPart" 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd "settings put global global_http_proxy_port $port" 2>&1 | Out-Null
                 Write-Host ((T '  HTTP proxy set to {0}.') -f $val) -ForegroundColor Green
             }
             '2' {
-                & $MumuPath adb --vmindex $index --cmd 'shell settings put global http_proxy :0' 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd 'settings put global http_proxy :0' 2>&1 | Out-Null
                 Write-Host (T '  HTTP proxy cleared.') -ForegroundColor Green
             }
             '3' {
@@ -18097,18 +18101,18 @@ function Show-ProxyDnsMenu {
                     Write-Host (T '  Invalid hostname. Example: dns.google') -ForegroundColor Red
                     break
                 }
-                & $MumuPath adb --vmindex $index --cmd 'shell settings put global private_dns_mode hostname' 2>&1 | Out-Null
-                & $MumuPath adb --vmindex $index --cmd "shell settings put global private_dns_specifier $dns" 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd 'settings put global private_dns_mode hostname' 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd "settings put global private_dns_specifier $dns" 2>&1 | Out-Null
                 Write-Host ((T '  Private DNS set to {0} (hostname mode).') -f $dns) -ForegroundColor Green
             }
             '4' {
-                & $MumuPath adb --vmindex $index --cmd 'shell settings put global private_dns_mode opportunistic' 2>&1 | Out-Null
-                & $MumuPath adb --vmindex $index --cmd 'shell settings delete global private_dns_specifier' 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd 'settings put global private_dns_mode opportunistic' 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd 'settings delete global private_dns_specifier' 2>&1 | Out-Null
                 Write-Host (T '  Private DNS set to automatic.') -ForegroundColor Green
             }
             '5' {
-                & $MumuPath adb --vmindex $index --cmd 'shell settings put global private_dns_mode off' 2>&1 | Out-Null
-                & $MumuPath adb --vmindex $index --cmd 'shell settings delete global private_dns_specifier' 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd 'settings put global private_dns_mode off' 2>&1 | Out-Null
+                & $MumuPath sh --vmindex $index --cmd 'settings delete global private_dns_specifier' 2>&1 | Out-Null
                 Write-Host (T '  Private DNS is off.') -ForegroundColor Green
             }
             '0' { return }
