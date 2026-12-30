@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.233 (30.12.2026)
+
+- fix(ui): one sh-only helper for proxy/DNS; ADB is used for app actions only
+
+**EN summary (v10.4.233):** fix(ui): one sh-only helper for proxy/DNS; ADB is used for app actions only
+
 ### v10.4.232 (30.12.2026)
 
 - fix(ui): show a clear placeholder when a proxy/DNS value is not read, localize Off
@@ -1969,6 +1975,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.233 | 30.12.2026 | fix(ui): one sh-only helper for proxy/DNS; ADB is used for app actions only |
 | v10.4.232 | 30.12.2026 | fix(ui): show a clear placeholder when a proxy/DNS value is not read, localize Off |
 | v10.4.231 | 30.12.2026 | fix(ui): apply proxy/DNS via MuMuManager sh so it works without ADB debugging |
 | v10.4.230 | 30.12.2026 | fix(ui): report ADB failure for proxy/DNS instead of a false value mismatch |

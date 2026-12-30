@@ -3469,17 +3469,18 @@ function Test-HasSelection {
 # window never starts adb.exe itself and never manages the bridge. Calls run in
 # a child process and poll its exit while pumping the dispatcher, so a dead
 # bridge times out instead of freezing the window.
-function Invoke-Adb {
-    param([string]$Index, [string]$Command, [int]$TimeoutSec = 30, [string]$Mode = 'adb')
+# Run one device command in a child process and poll its exit while pumping the
+# dispatcher: the UI stays responsive instead of blocking on Wait-Job.
+# Subcommand 'adb' goes through the manager's adb bridge ("shell " prefix) and
+# needs ADB debugging. Subcommand 'sh' uses the manager's own `sh` (no prefix,
+# no ADB debugging), which works even when `adb` returns -202.
+function Invoke-MumuManagerCmd {
+    param([string]$Index, [string]$Command, [int]$TimeoutSec = 30, [ValidateSet('adb', 'sh')][string]$Subcommand = 'adb')
     if (-not $script:Mgr) { return [pscustomobject]@{ Ok = $false; Text = 'MuMuManager.exe not found'; Timeout = $false } }
-    # Run the manager in a child process and poll its exit while pumping the
-    # dispatcher: the UI stays responsive instead of blocking on Wait-Job.
-    # Mode 'sh' uses the manager's own `sh` subcommand (no "shell " prefix and
-    # no ADB debugging needed), which works even when `adb` returns -202.
     $log = Join-Path ([IO.Path]::GetTempPath()) ("mumu-adb-" + [Guid]::NewGuid().ToString('N') + ".log")
     $errLog = "$log.err"
     $proc = $null
-    $argList = if ($Mode -eq 'sh') { @('sh', '--vmindex', $Index, '--cmd', $Command) } else { @('adb', '--vmindex', $Index, '--cmd', ("shell " + $Command)) }
+    $argList = if ($Subcommand -eq 'sh') { @('sh', '--vmindex', $Index, '--cmd', $Command) } else { @('adb', '--vmindex', $Index, '--cmd', ("shell " + $Command)) }
     try {
         $proc = Start-Process -FilePath $script:Mgr -ArgumentList $argList -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errLog
     } catch {
@@ -3501,7 +3502,7 @@ function Invoke-Adb {
     if ($timedOut) {
         try { $proc.Kill() } catch { Write-UiError ("kill failed: " + $_.Exception.Message) }
         Remove-Item -LiteralPath $log, $errLog -Force -ErrorAction SilentlyContinue
-        return [pscustomobject]@{ Ok = $false; Text = ("adb timeout after ${TimeoutSec}s"); Timeout = $true }
+        return [pscustomobject]@{ Ok = $false; Text = ("$Subcommand timeout after ${TimeoutSec}s"); Timeout = $true }
     }
     $text = ''
     for ($_ri = 0; $_ri -lt 20; $_ri++) {
@@ -3531,6 +3532,18 @@ function Invoke-Adb {
         (-not ($text -match '(?i)"errcode"\s*:\s*-?[1-9]\d*')) -and
         (-not ($text -match '(?i)^\s*error:'))
     return [pscustomobject]@{ Ok = $ok; Text = $text; Timeout = $false; ExitCode = $exitCode }
+}
+
+# App actions use the manager's adb bridge with a "shell " prefix.
+function Invoke-Adb {
+    param([string]$Index, [string]$Command, [int]$TimeoutSec = 30)
+    Invoke-MumuManagerCmd -Index $Index -Command $Command -TimeoutSec $TimeoutSec -Subcommand 'adb'
+}
+
+# Proxy and DNS use only the manager's `sh` subcommand (no ADB debugging).
+function Invoke-MumuSh {
+    param([string]$Index, [string]$Command, [int]$TimeoutSec = 30)
+    Invoke-MumuManagerCmd -Index $Index -Command $Command -TimeoutSec $TimeoutSec -Subcommand 'sh'
 }
 
 function Test-InstanceRunning {
@@ -4483,7 +4496,7 @@ function Read-ProxyDnsValue {
         # An empty answer can be a startup race; ask once more before giving up.
         $r = $null
         for ($try = 1; $try -le 2; $try++) {
-            $r = Invoke-Adb -Index $Index -Command ("settings get global " + $Key) -TimeoutSec 8 -Mode 'sh'
+            $r = Invoke-MumuSh -Index $Index -Command ("settings get global " + $Key) -TimeoutSec 8
             if ($r.Ok -and ([string]$r.Text).Trim()) { break }
             if ($try -lt 2) { Start-Sleep -Milliseconds 200 }
         }
@@ -4546,7 +4559,7 @@ function Save-ProxyDnsValue {
         }
     }
     foreach ($c in $cmdList) {
-        $r = Invoke-Adb -Index $index -Command $c -TimeoutSec 15 -Mode 'sh'
+        $r = Invoke-MumuSh -Index $index -Command $c -TimeoutSec 15
         if (-not $r.Ok) {
             Add-DeviceLog ("proxy/dns {0}: {1} failed: {2}" -f $index, $c, $r.Text)
             Set-SettingsStatus (L 'DevSetAdbFailed') '#FF8A8A'
