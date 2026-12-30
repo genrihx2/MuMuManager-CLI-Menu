@@ -1539,7 +1539,7 @@ function Apply-Theme {
     try { $window.Background = Get-Brush $bg } catch { Write-UiError ("theme window bg failed: " + $_.Exception.Message) }
     try { $window.Foreground = Get-Brush $fg } catch { Write-UiError ("theme window fg failed: " + $_.Exception.Message) }
     foreach ($n in @('InstanceList', 'AppsList')) {
-        if ($ui[$n]) { try { $ui[$n].Background = Get-Brush $listBg } catch { } }
+        if ($ui[$n]) { try { $ui[$n].Background = Get-Brush $listBg } catch { Write-UiError ("theme list bg failed: " + $_.Exception.Message) } }
     }
     $script:Theme = 'dark'
 }
