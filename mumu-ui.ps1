@@ -922,6 +922,7 @@ $script:LangStrings = @{
     DevSetNotWritable = 'Это свойство недоступно для записи в MuMu Manager (требуется другой режим/права). Значение оставлено как есть.'
     DevSetNotApplied = 'Не применилось: {0} = ''{1}'', менеджер отдаёт {2}'
     DevSetEmpty = 'пусто'
+    DevSetUnknown = 'не прочитано'
     DevSetNow = 'Сейчас: {0}'
     DevSetSavedOpt = 'Сохранено: {0}'
     DevSetOpenFolder = 'Открыть папку'
@@ -1249,6 +1250,7 @@ $script:LangStrings = @{
     DevSetNotWritable = 'This setting is not writable in MuMu Manager (another mode or rights are needed). The value is left as is.'
     DevSetNotApplied = 'Not applied: {0} = ''{1}'', the manager returns {2}'
     DevSetEmpty = 'empty'
+    DevSetUnknown = 'not read'
     DevSetNow = 'Current: {0}'
     DevSetSavedOpt = 'Saved: {0}'
     DevSetOpenFolder = 'Open folder'
@@ -4478,9 +4480,16 @@ function Read-ProxyDnsValue {
     $res = [pscustomobject]@{ Ok = $false; Value = '' }
     if (-not $script:Mgr -or -not $Index) { return $res }
     try {
-        $r = Invoke-Adb -Index $Index -Command ("settings get global " + $Key) -TimeoutSec 8 -Mode 'sh'
-        if (-not $r.Ok) { return $res }
+        # An empty answer can be a startup race; ask once more before giving up.
+        $r = $null
+        for ($try = 1; $try -le 2; $try++) {
+            $r = Invoke-Adb -Index $Index -Command ("settings get global " + $Key) -TimeoutSec 8 -Mode 'sh'
+            if ($r.Ok -and ([string]$r.Text).Trim()) { break }
+            if ($try -lt 2) { Start-Sleep -Milliseconds 200 }
+        }
+        if (-not $r -or -not $r.Ok) { return $res }
         $val = (([string]$r.Text -split "`r?`n")[0]).Trim()
+        if (-not $val) { return $res }
         $res.Ok = $true
         if ($val -eq 'null') {
             $val = if ($Key -eq 'private_dns_mode') { 'opportunistic' } else { '' }
@@ -4684,7 +4693,11 @@ function New-SettingChoice {
     $c.SetValue([System.Windows.Automation.AutomationProperties]::AutomationIdProperty, $Key)
     $items = @()
     $known = @($Options | ForEach-Object { $_.v })
-    if ($Value -and ($known -notcontains $Value)) {
+    if (-not $Value) {
+        # Do not leave the box blank when the value was not read (stopped
+        # instance or a failed read): show a clear placeholder instead.
+        $items += [pscustomobject]@{ Value = ''; Label = (L 'DevSetUnknown') }
+    } elseif ($known -notcontains $Value) {
         $items += [pscustomobject]@{ Value = $Value; Label = ((L 'DevSetNow') -f $Value) }
     }
     foreach ($o in $Options) { $items += [pscustomobject]@{ Value = $o.v; Label = $o.l } }
@@ -4965,7 +4978,7 @@ function Get-SettingSchema {
                 @{ K = 'net_bridge_dns2'; T = 'DNS 2'; D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
                 @{ K = 'net_bridge_subnet_mask'; T = (& $t 'Маска подсети' 'Subnet mask'); D = (& $t 'Для ручного режима' 'For manual mode'); Type = 'text' }
                 @{ K = 'http_proxy'; T = (& $t 'HTTP-прокси' 'HTTP proxy'); D = (& $t 'host:port (пусто — выключен)' 'host:port (empty - off)'); Type = 'text' }
-                @{ K = 'private_dns_mode'; T = (& $t 'Частный DNS' 'Private DNS'); D = 'off / opportunistic / hostname'; Type = 'choice'; Options = @(@{ v = 'off'; l = 'Off' }, @{ v = 'opportunistic'; l = (& $t 'Автоматически' 'Automatic') }, @{ v = 'hostname'; l = (& $t 'Имя хоста' 'Hostname') }) }
+                @{ K = 'private_dns_mode'; T = (& $t 'Частный DNS' 'Private DNS'); D = 'off / opportunistic / hostname'; Type = 'choice'; Options = @(@{ v = 'off'; l = (& $t 'Отключён' 'Off') }, @{ v = 'opportunistic'; l = (& $t 'Автоматически' 'Automatic') }, @{ v = 'hostname'; l = (& $t 'Имя хоста' 'Hostname') }) }
                 @{ K = 'private_dns_specifier'; T = (& $t 'Имя DNS' 'DNS hostname'); D = (& $t 'Например dns.google' 'For example dns.google'); Type = 'text' }
             ) }
         @{ Title = (& $t 'Модель' 'Model'); Icon = [char]0xE8B8; Rows = @(

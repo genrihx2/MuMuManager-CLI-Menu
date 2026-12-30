@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.232 (30.12.2026)
+
+- fix(ui): show a clear placeholder when a proxy/DNS value is not read, localize Off
+
+**EN summary (v10.4.232):** fix(ui): show a clear placeholder when a proxy/DNS value is not read, localize Off
+
 ### v10.4.231 (30.12.2026)
 
 - fix(ui): apply proxy/DNS via MuMuManager sh so it works without ADB debugging
@@ -1963,6 +1969,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.232 | 30.12.2026 | fix(ui): show a clear placeholder when a proxy/DNS value is not read, localize Off |
 | v10.4.231 | 30.12.2026 | fix(ui): apply proxy/DNS via MuMuManager sh so it works without ADB debugging |
 | v10.4.230 | 30.12.2026 | fix(ui): report ADB failure for proxy/DNS instead of a false value mismatch |
 | v10.4.229 | 30.12.2026 | UI: make About update log text selectable and copyable |
