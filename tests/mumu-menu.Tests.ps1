@@ -5896,7 +5896,17 @@ Describe 'ADB dumpsys transport form (unknown command dumpsys guard)' {
                     $offenders += "$payload (`$run is not a scriptblock)"
                     continue
                 }
-                if ($rhs.Extent.Text -notmatch '--cmd\s+"shell \$cmd"') { $offenders += $payload }
+                # Only adb-based helpers need the guest `shell` prefix; a helper that
+                # uses `sh` runs the bare command in the guest shell, so it must
+                # NOT carry `shell`. Audit by transport to avoid false positives.
+                $helperText = $rhs.Extent.Text
+                if ($helperText -match '\badb\b') {
+                    if ($helperText -notmatch '--cmd\s+"shell \$cmd"') { $offenders += $payload }
+                } elseif ($helperText -match '\bsh\b') {
+                    if ($helperText -match '--cmd\s+"shell \$cmd"') { $offenders += "$payload (sh helper must not add shell)" }
+                } else {
+                    $offenders += "$payload (unknown transport)"
+                }
             }
             [pscustomobject]@{ Payloads = $payloads; Offenders = $offenders }
         }
