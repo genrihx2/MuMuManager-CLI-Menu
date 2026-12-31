@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.256 (31.12.2026)
+
+- Add Pester tests for Update-AllInstances [UU]
+
+**EN summary (v10.4.256):** Add Pester tests for Update-AllInstances [UU]
+
 ### v10.4.255 (31.12.2026)
 
 - Remove OMG Security badge, workflow and MCP config
@@ -2107,6 +2113,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.256 | 31.12.2026 | Add Pester tests for Update-AllInstances [UU] |
 | v10.4.255 | 31.12.2026 | Remove OMG Security badge, workflow and MCP config |
 | v10.4.254 | 31.12.2026 | New [UU] Update all instances to Android 15: bulk update all MuMu instances to the latest Android version |
 | v10.4.253 | 31.12.2026 | Add OMG Security badge to README |

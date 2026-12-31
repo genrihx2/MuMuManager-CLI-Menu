@@ -6292,6 +6292,60 @@ Describe 'Repair device screen [RF]' {
         $script:repairRaw.Contains('[RF] deletes only its folder under "vms"') | Should -BeTrue
     }
 }
+Describe 'Update all instances [UU]' {
+
+    BeforeAll {
+        $script:updRaw = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
+        $script:updFnAt = $script:updRaw.IndexOf('function Update-AllInstances {')
+        $script:updNextAt = $script:updRaw.IndexOf('function New-Emulator {')
+    }
+
+    It 'is defined before New-Emulator and contains the expected stages' {
+        ($script:updFnAt -ge 0 -and $script:updNextAt -gt $script:updFnAt) | Should -BeTrue
+        $body = $script:updRaw.Substring($script:updFnAt, $script:updNextAt - $script:updFnAt)
+        $body.Contains('Update-AllInstances') | Should -BeTrue
+        # Gates on MuMuManager presence first.
+        $body.Contains("MuMuManager.exe not found") | Should -BeTrue
+        # Snapshot of instances before the loop.
+        $body.Contains("& $MumuPath info -v all") | Should -BeTrue
+        $body.Contains("No instances found - nothing to update.") | Should -BeTrue
+        # Confirmation gate before any destructive action.
+        $body.Contains("Type YES (any case) to update all instances to Android 15") | Should -BeTrue
+        $body.Contains("-ne 'YES'") | Should -BeTrue
+        $body.Contains("Cancelled - nothing was changed.") | Should -BeTrue
+        # Per-instance loop stages.
+        $body.Contains('Closing the emulator...') | Should -BeTrue
+        $body.Contains('control -v $idx shutdown') | Should -BeTrue
+        $body.Contains('Deleting the device...') | Should -BeTrue
+        $body.Contains('& $MumuPath delete -v $idx') | Should -BeTrue
+        $body.Contains('Creating a new Android 15 device...') | Should -BeTrue
+        $body.Contains('create -ver 15') | Should -BeTrue
+        # Summary output.
+        $body.Contains('Update complete.') | Should -BeTrue
+        $body.Contains('Updated:') | Should -BeTrue
+        $body.Contains('Failed:') | Should -BeTrue
+    }
+
+    It 'shuts down each instance before deleting it' {
+        $body = $script:updRaw.Substring($script:updFnAt, $script:updNextAt - $script:updFnAt)
+        $shutdownAt = $body.IndexOf('control -v $idx shutdown')
+        $deleteAt = $body.IndexOf('& $MumuPath delete -v $idx')
+        ($shutdownAt -gt 0 -and $deleteAt -gt $shutdownAt) | Should -BeTrue
+    }
+
+    It 'creates with Android 15 after deleting' {
+        $body = $script:updRaw.Substring($script:updFnAt, $script:updNextAt - $script:updFnAt)
+        $deleteAt = $body.IndexOf('& $MumuPath delete -v $idx')
+        $createAt = $body.IndexOf('create -ver 15')
+        ($deleteAt -gt 0 -and $createAt -gt $deleteAt) | Should -BeTrue
+    }
+
+    It 'is wired into the menu and the dispatcher' {
+        $script:updRaw.Contains("'[UU] Update all instances to Android 15'") | Should -BeTrue
+        ($script:updRaw -match "(?m)^\s*'uu' \{ Update-AllInstances \}") | Should -BeTrue
+    }
+}
+
 Describe 'RELEASES.md auto-sync (update-releases.ps1) rewrites only the RELEASES:AUTO block' -Tag 'RepoFiles' {
 
     # The docs-index job (release.yml) runs update-releases.ps1 against the real
