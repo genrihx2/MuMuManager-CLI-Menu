@@ -6173,7 +6173,7 @@ Describe 'Repair device screen [RF]' {
     BeforeAll {
         $script:repairRaw = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
         $script:repairFnAt = $script:repairRaw.IndexOf('function Repair-MumuDevice {')
-        $script:repairNextAt = $script:repairRaw.IndexOf('function New-Emulator {')
+        $script:repairNextAt = $script:repairRaw.IndexOf('function Update-AllInstances {')
     }
 
     It 'asks for YES before deleting, then shuts down, deletes the planned paths and recreates' {
@@ -6307,7 +6307,7 @@ Describe 'Update all instances [UU]' {
         # Gates on MuMuManager presence first.
         $body.Contains("MuMuManager.exe not found") | Should -BeTrue
         # Snapshot of instances before the loop.
-        $body.Contains("& $MumuPath info -v all") | Should -BeTrue
+        $body.Contains('& $MumuPath info -v all') | Should -BeTrue
         $body.Contains("No instances found - nothing to update.") | Should -BeTrue
         # Confirmation gate before any destructive action.
         $body.Contains("Type YES (any case) to update all instances to Android 15") | Should -BeTrue
