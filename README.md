@@ -4,7 +4,6 @@
 [![Tests](https://github.com/genrihx2/MuMuManager-CLI-Menu/actions/workflows/tests.yml/badge.svg)](https://github.com/genrihx2/MuMuManager-CLI-Menu/actions/workflows/tests.yml)
 [![Latest Release](https://img.shields.io/github/v/release/genrihx2/MuMuManager-CLI-Menu?label=latest)](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest)
 [![Release Date](https://img.shields.io/github/release-date/genrihx2/MuMuManager-CLI-Menu)](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases)
-[![OMG Verified](https://security.getomg.dev/badge/npm/%40mumu-manager/cli-menu.svg)](https://security.getomg.dev/packages/npm/%40mumu-manager/cli-menu)
 
 > Открытый исходный код. Скрипт управляет локальными инстансами MuMu Emulator на вашей машине. Функции приватности (подмена модели, случайные IMEI/Android ID/MAC) работают только на собственных инстансах и требуют подтверждения.
 
@@ -287,6 +286,12 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.255 (31.12.2026)
+
+- Remove OMG Security badge, workflow and MCP config
+
+**EN summary (v10.4.255):** Remove OMG Security badge, workflow and MCP config
 
 ### v10.4.254 (31.12.2026)
 
@@ -2102,6 +2107,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.255 | 31.12.2026 | Remove OMG Security badge, workflow and MCP config |
 | v10.4.254 | 31.12.2026 | New [UU] Update all instances to Android 15: bulk update all MuMu instances to the latest Android version |
 | v10.4.253 | 31.12.2026 | Add OMG Security badge to README |
 | v10.4.252 | 31.12.2026 | Fix: move Update-CompareTab definition above Apply-InstanceRows so compare tab refreshes |

@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "omg-security": {
-      "type": "http",
-      "url": "https://security.getomg.dev/mcp"
-    }
-  }
-}
