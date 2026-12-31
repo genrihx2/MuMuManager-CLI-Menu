@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.259 (31.12.2026)
+
+- Simplify ADB readiness probe: resolve adb.exe first, drop LASTEXITCODE leakage
+
+**EN summary (v10.4.259):** Simplify ADB readiness probe: resolve adb.exe first, drop LASTEXITCODE leakage
+
 ### v10.4.258 (31.12.2026)
 
 - Fix ADB readiness probe test isolation (environment-dependent port/adb detection)
@@ -2125,6 +2131,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.259 | 31.12.2026 | Simplify ADB readiness probe: resolve adb.exe first, drop LASTEXITCODE leakage |
 | v10.4.258 | 31.12.2026 | Fix ADB readiness probe test isolation (environment-dependent port/adb detection) |
 | v10.4.257 | 31.12.2026 | Fix Pester test boundaries for Update-AllInstances and Repair |
 | v10.4.256 | 31.12.2026 | Add Pester tests for Update-AllInstances [UU] |

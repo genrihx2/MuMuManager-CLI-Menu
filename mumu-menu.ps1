@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.258'
+$scriptVer = '10.4.259'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -7840,68 +7840,63 @@ function Invoke-MumuManagerProbe {
                 # itself, per instance, via its adb_port (local socket only).
                 $reportedPort = if ($inst.PSObject.Properties['adb_port']) { "$($inst.adb_port)" } else { '' }
                 $instIndex = if ("$key" -match '^\d+$') { [int]$key } else { -1 }
-                # Auto-detect the live port: after a crash or a clone/import the
-                # reported adb_port can be stale. Find-AdbPort probes TCP, so a
-                # detected port is one that is actually listening; when nothing
-                # answers, keep the reported value for the adb attempt below.
-                $adbEndpoint = Find-AdbPort -ReportedPort $reportedPort -Index $instIndex
-                $port = if ($adbEndpoint.Port -gt 0) { "$($adbEndpoint.Port)" } elseif ($reportedPort -and $reportedPort -ne '0') { $reportedPort } else { '' }
-                if ($port) {
-                    $r.adbPort = [int]$port
-                    $r.adbPortSource = $adbEndpoint.Source
-                    # adb.exe candidates: next to MuMuManager itself (nx_main layout,
-                    # caught live in v1.22.5), the classic shell\ subfolder above it,
-                    # then PATH. Derive from -TargetPath or -MumuPathOverride (tests).
-                    $exeForDir = if ($TargetPath) { $TargetPath } elseif ($MumuPathOverride) { $MumuPathOverride } else { '' }
-                    $adbDir = if ($exeForDir) { Split-Path -Parent $exeForDir } else { '' }
-                    $adbSide = if ($adbDir) { Join-Path $adbDir 'adb.exe' } else { '' }
-                    $adbSideCmd = if ($adbDir) { Join-Path $adbDir 'adb.cmd' } else { '' }
-                    $shellAdb = if ($adbDir) { Join-Path (Split-Path -Parent $adbDir) 'shell\adb.exe' } else { '' }
-                    $shellAdbCmd = if ($adbDir) { Join-Path (Split-Path -Parent $adbDir) 'shell\adb.cmd' } else { '' }
-                    $adbExe = $AdbPathOverride
-                    if (-not $adbExe) {
-                        foreach ($cand in @($adbSide, $adbSideCmd, $shellAdb, $shellAdbCmd, 'adb.exe')) {
-                            $found = $false
-                            if ($cand -and (Test-Path -LiteralPath $cand -PathType Leaf)) { $found = $true }
-                            elseif ($cand -and (Get-Command $cand -ErrorAction SilentlyContinue)) { $found = $true }
-                            if ($found) { $adbExe = $cand; break }
-                        }
-                    }
-                    # An override (or a stale candidate) that points at a binary
-                    # which does not exist and is not on PATH must not be used:
-                    # otherwise the probe tries to launch a missing executable
-                    # and hangs or reports a misleading failure. Treat as 'no adb'.
-                    if ($adbExe -and -not (Test-Path -LiteralPath $adbExe -PathType Leaf) -and -not (Get-Command $adbExe -ErrorAction SilentlyContinue)) {
+                # Resolve adb.exe first. An explicit override takes precedence and
+                # disables the candidate search; an override pointing at a missing
+                # binary is treated as "no adb" instead of being launched.
+                $exeForDir = if ($TargetPath) { $TargetPath } elseif ($MumuPathOverride) { $MumuPathOverride } else { '' }
+                $adbDir = if ($exeForDir) { Split-Path -Parent $exeForDir } else { '' }
+                if ($AdbPathOverride) {
+                    if ((Test-Path -LiteralPath $AdbPathOverride -PathType Leaf) -or (Get-Command $AdbPathOverride -ErrorAction SilentlyContinue)) {
+                        $adbExe = $AdbPathOverride
+                    } else {
                         $adbExe = ''
                     }
-                    $r.adbExeUsed = "$adbExe"
-                    $adbState = 'offline'
-                    if ($adbExe) {
+                } else {
+                    $candidates = @()
+                    if ($adbDir) {
+                        $candidates += (Join-Path $adbDir 'adb.exe')
+                        $candidates += (Join-Path $adbDir 'adb.cmd')
+                        $candidates += (Join-Path (Split-Path -Parent $adbDir) 'shell\adb.exe')
+                        $candidates += (Join-Path (Split-Path -Parent $adbDir) 'shell\adb.cmd')
+                    }
+                    $candidates += 'adb.exe'
+                    $adbExe = ''
+                    foreach ($cand in $candidates) {
+                        if (-not $cand) { continue }
+                        if (Test-Path -LiteralPath $cand -PathType Leaf) { $adbExe = $cand; break }
+                        if (Get-Command $cand -ErrorAction SilentlyContinue) { $adbExe = $cand; break }
+                    }
+                }
+                $r.adbExeUsed = "$adbExe"
+                $adbState = 'offline'
+                # Only probe ports / run adb when we actually have a tool.
+                if ($adbExe) {
+                    # Auto-detect the live port: after a crash or a clone/import the
+                    # reported adb_port can be stale. Find-AdbPort probes TCP, so a
+                    # detected port is one that is actually listening.
+                    $adbEndpoint = Find-AdbPort -ReportedPort $reportedPort -Index $instIndex
+                    $port = if ($adbEndpoint.Port -gt 0) { "$($adbEndpoint.Port)" } elseif ($reportedPort -and $reportedPort -ne '0') { $reportedPort } else { '' }
+                    if ($port) {
+                        $r.adbPort = [int]$port
+                        $r.adbPortSource = $adbEndpoint.Source
                         # v1.22.5: MuMu's bridge listens but adb does NOT attach to it
-                        # automatically - plain `adb devices` stays empty (caught live:
-                        # "ADB bridge not ready" forever on a healthy emulator).
-                        # Explicit `adb connect` fixes that; it is idempotent.
-                        # Second live finding: with a COLD adb server the in-band
-                        # daemon start can block for a long time and freeze the menu
-                        # - so every adb call runs through the kill-on-timeout wrapper.
-                        $null = Invoke-Quick -Exe $adbExe -ArgumentString "connect 127.0.0.1:$port" -TimeoutMs 5000 # DevSkim: ignore DS162092 - emulator ADB bridge on loopback is the product's core transport
-                        $connectResult = $LASTEXITCODE
+                        # automatically - plain `adb devices` stays empty. Explicit
+                        # `adb connect` fixes that; it is idempotent. A cold adb
+                        # server can block, so every call goes through the
+                        # kill-on-timeout wrapper.
+                        $null = Invoke-Quick -Exe $adbExe -ArgumentString "connect 127.0.0.1:$port" -TimeoutMs 5000 # DevSkim: ignore DS162092
+                        $matched = $false
                         foreach ($attempt in 1..2) {
-                            $dev = Invoke-Quick -Exe $adbExe -ArgumentString "-s 127.0.0.1:$port devices" -TimeoutMs 5000 # DevSkim: ignore DS162092 - emulator ADB bridge on loopback
+                            $dev = Invoke-Quick -Exe $adbExe -ArgumentString "-s 127.0.0.1:$port devices" -TimeoutMs 5000 # DevSkim: ignore DS162092
                             $dev = "$dev"
-                            if ($dev -match "127\.0\.0\.1:$port\s+device") { $adb = $true; $adbState = 'ready'; break }
-                            if ($dev -match "127\.0\.0\.1:$port\s+(offline|unauthorized)") { $adbState = 'offline'; break }
+                            if ($dev -match "127\.0\.0\.1:$port\s+device") { $adb = $true; $adbState = 'ready'; $matched = $true; break }
+                            if ($dev -match "127\.0\.0\.1:$port\s+(offline|unauthorized)") { $adbState = 'offline'; $matched = $true; break }
                             if ($attempt -eq 1) {
-                                # still not attached: try connect once more (cold adb
-                                # daemon sometimes drops the first attempt), then recheck
-                                $null = Invoke-Quick -Exe $adbExe -ArgumentString "connect 127.0.0.1:$port" -TimeoutMs 5000 # DevSkim: ignore DS162092 - emulator ADB bridge on loopback is the product's core transport
-                                $connectResult = $LASTEXITCODE
+                                $null = Invoke-Quick -Exe $adbExe -ArgumentString "connect 127.0.0.1:$port" -TimeoutMs 5000 # DevSkim: ignore DS162092
                                 Start-Sleep -Milliseconds 800
                             }
                         }
-                        if ($adbState -eq 'offline' -and $connectResult -eq 1) {
-                            $adbState = 'refused'
-                        }
+                        if (-not $matched) { $adbState = 'refused' }
                     }
                 }
             }
