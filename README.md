@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.245 (31.12.2026)
+
+- Tests: cover one-shot UI modes (Fix hosts, Fix environment, ComRegister)
+
+**EN summary (v10.4.245):** Tests: cover one-shot UI modes (Fix hosts, Fix environment, ComRegister)
+
 ### v10.4.244 (30.12.2026)
 
 - UI: move one-shot dispatch after L so Fix hosts resolves
@@ -2041,6 +2047,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.245 | 31.12.2026 | Tests: cover one-shot UI modes (Fix hosts, Fix environment, ComRegister) |
 | v10.4.244 | 30.12.2026 | UI: move one-shot dispatch after L so Fix hosts resolves |
 | v10.4.243 | 30.12.2026 | UI: make L global so one-shot Fix hosts works |
 | v10.4.242 | 30.12.2026 | UI: make L and other helpers global for WPF closures |
