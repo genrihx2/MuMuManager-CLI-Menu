@@ -3312,6 +3312,30 @@ function Set-FpsField {
     if ($ui -and $ui.FpsBox) { $ui.FpsBox.Text = $text }
 }
 
+function Update-CompareTab {
+    if (-not $ui -or -not $ui.CompareABox -or -not $ui.CompareBBox -or -not $ui.CompareGrid) { return }
+    $rows = @($script:AllInstanceRows)
+    if (-not $rows -or $rows.Count -eq 0) { $rows = @(Get-Instances) ; $script:AllInstanceRows = $rows }
+    # Remember selections
+    $prevA = $ui.CompareABox.SelectedItem
+    $prevB = $ui.CompareBBox.SelectedItem
+    $ui.CompareABox.Items.Clear()
+    $ui.CompareBBox.Items.Clear()
+    foreach ($r in $rows) {
+        $label = ("[{0}] {1}" -f $r.Index, $r.Name)
+        [void]$ui.CompareABox.Items.Add($label)
+        [void]$ui.CompareBBox.Items.Add($label)
+    }
+    if ($rows.Count -gt 0) {
+        if ($prevA -and $ui.CompareABox.Items.Contains($prevA)) { $ui.CompareABox.SelectedItem = $prevA }
+        elseif ($ui.CompareABox.SelectedIndex -lt 0) { $ui.CompareABox.SelectedIndex = 0 }
+        if ($prevB -and $ui.CompareBBox.Items.Contains($prevB)) { $ui.CompareBBox.SelectedItem = $prevB }
+        elseif ($ui.CompareBBox.SelectedIndex -lt 1 -and $rows.Count -gt 1) { $ui.CompareBBox.SelectedIndex = 1 }
+        elseif ($ui.CompareBBox.SelectedIndex -lt 0) { $ui.CompareBBox.SelectedIndex = 0 }
+    }
+    Render-CompareGrid
+}
+
 function Apply-InstanceRows {
     param($Rows)
     if (-not (Get-Command L -ErrorAction SilentlyContinue)) { function L { param($Key) $Key } }
@@ -3376,30 +3400,6 @@ function Apply-InstanceRows {
     $script:AllInstanceRows = @($allRows)
     try { Update-CompareTab } catch { Write-UiError ("compare tab refresh failed: " + $_.Exception.Message) }
     Set-Status ((L 'UpdatedStatus') -f (Get-Date).ToString('HH:mm:ss'))
-}
-
-function Update-CompareTab {
-    if (-not $ui -or -not $ui.CompareABox -or -not $ui.CompareBBox -or -not $ui.CompareGrid) { return }
-    $rows = @($script:AllInstanceRows)
-    if (-not $rows -or $rows.Count -eq 0) { $rows = @(Get-Instances) ; $script:AllInstanceRows = $rows }
-    # Remember selections
-    $prevA = $ui.CompareABox.SelectedItem
-    $prevB = $ui.CompareBBox.SelectedItem
-    $ui.CompareABox.Items.Clear()
-    $ui.CompareBBox.Items.Clear()
-    foreach ($r in $rows) {
-        $label = ("[{0}] {1}" -f $r.Index, $r.Name)
-        [void]$ui.CompareABox.Items.Add($label)
-        [void]$ui.CompareBBox.Items.Add($label)
-    }
-    if ($rows.Count -gt 0) {
-        if ($prevA -and $ui.CompareABox.Items.Contains($prevA)) { $ui.CompareABox.SelectedItem = $prevA }
-        elseif ($ui.CompareABox.SelectedIndex -lt 0) { $ui.CompareABox.SelectedIndex = 0 }
-        if ($prevB -and $ui.CompareBBox.Items.Contains($prevB)) { $ui.CompareBBox.SelectedItem = $prevB }
-        elseif ($ui.CompareBBox.SelectedIndex -lt 1 -and $rows.Count -gt 1) { $ui.CompareBBox.SelectedIndex = 1 }
-        elseif ($ui.CompareBBox.SelectedIndex -lt 0) { $ui.CompareBBox.SelectedIndex = 0 }
-    }
-    Render-CompareGrid
 }
 
 function Get-CompareRow {
