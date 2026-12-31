@@ -2418,6 +2418,7 @@ mumu-menu.cmd
   [D] Shutdown all instances
   [R] Restart all instances
   [I] Install APK to all
+  [UU] Update all instances to Android 15
 
   --- Window ---
   [W] Show all windows
