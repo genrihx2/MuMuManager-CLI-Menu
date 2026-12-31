@@ -62,12 +62,33 @@ try {
     $testsDir = Join-Path $fixture 'tests'
     New-Item -ItemType Directory -Path $testsDir -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\run-pester.ps1') -Destination (Join-Path $testsDir 'run-pester.ps1') -Force
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\mumu-menu.Tests.ps1') -Destination (Join-Path $testsDir 'mumu-menu.Tests.ps1') -Force
-    # run-pester.ps1 runs every file listed in its Run.Path, so each one has to
-    # exist in the fixture. This suite reads mumu-ui.ps1, which is deployed.
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\test-mumu-ui-async.ps1') -Destination (Join-Path $testsDir 'test-mumu-ui-async.ps1') -Force
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\test-mumu-ui-oneshot.ps1') -Destination (Join-Path $testsDir 'test-mumu-ui-oneshot.ps1') -Force
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\test-mumu-ui-control-vars.ps1') -Destination (Join-Path $testsDir 'test-mumu-ui-control-vars.ps1') -Force
+    # run-pester.ps1 runs every file listed in its Run.Path. Parse that list
+    # from the runner instead of copying a hand-maintained subset, so a new
+    # test file can never be silently skipped by this fixture.
+    $runnerText = Get-Content -LiteralPath (Join-Path $repoRoot 'tests\run-pester.ps1') -Raw
+    $listedTests = @([regex]::Matches($runnerText, "Join-Path\s+\`$PSScriptRoot\s+'([^']+\.ps1)'") |
+        ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+    if ($listedTests.Count -eq 0) {
+        throw 'run-pester.ps1 lists no test files'
+    }
+    foreach ($testName in $listedTests) {
+        $src = Join-Path $repoRoot "tests\$testName"
+        if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
+            throw "run-pester.ps1 lists '$testName', but it is missing from the repo"
+        }
+    }
+    # Copy every listed test file, then also copy any support files that tests
+    # source (JSON baselines, helper scripts) so the deployed fixture stays runnable.
+    foreach ($testName in $listedTests) {
+        Copy-Item -LiteralPath (Join-Path $repoRoot "tests\$testName") -Destination (Join-Path $testsDir $testName) -Force
+    }
+    Get-ChildItem -LiteralPath (Join-Path $repoRoot 'tests') -File | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $testsDir $_.Name) -Force
+    }
+    $missing = @($listedTests | Where-Object { -not (Test-Path -LiteralPath (Join-Path $testsDir $_) -PathType Leaf) })
+    if ($missing.Count -gt 0) {
+        throw "Fixture is missing test file(s) listed in run-pester.ps1: $($missing -join ', ')"
+    }
 
     # Assert the fixture is genuinely deployed-shaped: none of the repo-only
     # files that a real install never carries may be present.

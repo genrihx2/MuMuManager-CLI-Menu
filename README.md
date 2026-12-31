@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.251 (31.12.2026)
+
+- Fix deployed-layout fixture to copy every test listed in run-pester.ps1 and fail loudly on missing files
+
+**EN summary (v10.4.251):** Fix deployed-layout fixture to copy every test listed in run-pester.ps1 and fail loudly on missing files
+
 ### v10.4.250 (31.12.2026)
 
 - Add AST guard test for control variables used but never created
@@ -2077,6 +2083,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.251 | 31.12.2026 | Fix deployed-layout fixture to copy every test listed in run-pester.ps1 and fail loudly on missing files |
 | v10.4.250 | 31.12.2026 | Add AST guard test for control variables used but never created |
 | v10.4.249 | 31.12.2026 | UI: remove stale cbTheme style line that crashed app settings |
 | v10.4.248 | 31.12.2026 | Tests: report localization failures in the assertion message |
