@@ -72,9 +72,14 @@ Describe 'mumu-ui.ps1 one-shot modes' {
     ) {
         # Patch only a COPY: force the non-elevated branch so the script
         # never calls the destructive elevated helpers.
-        $src = $script:raw.Replace(
-            'if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {',
-            'if ($true) {  # test: force non-elevated branch')
+        $original = 'if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {'
+        $forced = 'if ($true) {  # test: force non-elevated branch'
+        $src = $script:raw.Replace($original, $forced)
+        # Fail loudly if the admin check was not found or not fully replaced,
+        # so this test can never fall through to the real elevated path.
+        $src | Should -Not -Be $script:raw -Because 'the admin-check pattern must be found in mumu-ui.ps1'
+        $src | Should -Not -Match ([regex]::Escape($original)) -Because 'every admin-check branch must be forced non-elevated'
+        $src | Should -Match ([regex]::Escape($forced)) -Because 'the non-elevated branch must be present in the test copy'
         $patched = Join-Path $script:tmpRoot ("mumu-ui-$Label.ps1")
         [IO.File]::WriteAllText($patched, $src, (New-Object System.Text.UTF8Encoding($false)))
 
