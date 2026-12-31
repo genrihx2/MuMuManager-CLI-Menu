@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.250 (31.12.2026)
+
+- Add AST guard test for control variables used but never created
+
+**EN summary (v10.4.250):** Add AST guard test for control variables used but never created
+
 ### v10.4.249 (31.12.2026)
 
 - UI: remove stale cbTheme style line that crashed app settings
@@ -2071,6 +2077,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.250 | 31.12.2026 | Add AST guard test for control variables used but never created |
 | v10.4.249 | 31.12.2026 | UI: remove stale cbTheme style line that crashed app settings |
 | v10.4.248 | 31.12.2026 | Tests: report localization failures in the assertion message |
 | v10.4.247 | 31.12.2026 | Tests: check localization keys and hardcoded UI text |

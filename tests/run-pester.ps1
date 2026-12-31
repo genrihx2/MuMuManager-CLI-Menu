@@ -151,6 +151,7 @@ $config.Run.Path = @(
     (Join-Path $PSScriptRoot 'test-mumu-ui-invoke-mgr.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-update-source.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings.ps1'),
+    (Join-Path $PSScriptRoot 'test-mumu-ui-control-vars.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings-render.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-localization.ps1'),
     (Join-Path $PSScriptRoot 'test-menu-language.ps1'),

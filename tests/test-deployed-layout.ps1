@@ -67,6 +67,7 @@ try {
     # exist in the fixture. This suite reads mumu-ui.ps1, which is deployed.
     Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\test-mumu-ui-async.ps1') -Destination (Join-Path $testsDir 'test-mumu-ui-async.ps1') -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\test-mumu-ui-oneshot.ps1') -Destination (Join-Path $testsDir 'test-mumu-ui-oneshot.ps1') -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\test-mumu-ui-control-vars.ps1') -Destination (Join-Path $testsDir 'test-mumu-ui-control-vars.ps1') -Force
 
     # Assert the fixture is genuinely deployed-shaped: none of the repo-only
     # files that a real install never carries may be present.
