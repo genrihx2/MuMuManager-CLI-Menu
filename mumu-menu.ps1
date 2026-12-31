@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.257'
+$scriptVer = '10.4.258'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -7866,6 +7866,13 @@ function Invoke-MumuManagerProbe {
                             elseif ($cand -and (Get-Command $cand -ErrorAction SilentlyContinue)) { $found = $true }
                             if ($found) { $adbExe = $cand; break }
                         }
+                    }
+                    # An override (or a stale candidate) that points at a binary
+                    # which does not exist and is not on PATH must not be used:
+                    # otherwise the probe tries to launch a missing executable
+                    # and hangs or reports a misleading failure. Treat as 'no adb'.
+                    if ($adbExe -and -not (Test-Path -LiteralPath $adbExe -PathType Leaf) -and -not (Get-Command $adbExe -ErrorAction SilentlyContinue)) {
+                        $adbExe = ''
                     }
                     $r.adbExeUsed = "$adbExe"
                     $adbState = 'offline'

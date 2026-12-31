@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.258 (31.12.2026)
+
+- Fix ADB readiness probe test isolation (environment-dependent port/adb detection)
+
+**EN summary (v10.4.258):** Fix ADB readiness probe test isolation (environment-dependent port/adb detection)
+
 ### v10.4.257 (31.12.2026)
 
 - Fix Pester test boundaries for Update-AllInstances and Repair
@@ -2119,6 +2125,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.258 | 31.12.2026 | Fix ADB readiness probe test isolation (environment-dependent port/adb detection) |
 | v10.4.257 | 31.12.2026 | Fix Pester test boundaries for Update-AllInstances and Repair |
 | v10.4.256 | 31.12.2026 | Add Pester tests for Update-AllInstances [UU] |
 | v10.4.255 | 31.12.2026 | Remove OMG Security badge, workflow and MCP config |

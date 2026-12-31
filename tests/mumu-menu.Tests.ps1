@@ -2968,7 +2968,7 @@ Describe 'Emulator diagnostics (issue #32)' {
         Set-Content -LiteralPath (Join-Path $d '.version') -Value 'v1.21.6' -NoNewline
         [System.IO.File]::WriteAllLines((Join-Path $d 'update-journal.log'), [string[]]@("2026-09-15 10:00:00`tbootstrap`tupdate-ok`tv1.21.5`tv1.21.6`tok"), (New-Object System.Text.UTF8Encoding($false)))
         $script:emuDir = $d
-        $script:emuProbe = { param($exe) Invoke-MumuManagerProbe -MumuPathOverride $exe }
+        $script:emuProbe = { param($exe) Invoke-MumuManagerProbe -MumuPathOverride $exe -AdbPathOverride 'C:\definitely-missing\adb.exe' }
     }
 
     It 'probe parses the real info shape: instances, running, adb readiness' {
@@ -2983,7 +2983,9 @@ Describe 'Emulator diagnostics (issue #32)' {
 
     It 'probe flags a running instance whose ADB bridge is not ready' {
         $exe = New-MumuStub -Dir $script:emuDir -Json '{"0":{"player_state":"started"}}'
-        $p = Invoke-MumuManagerProbe -MumuPathOverride $exe
+        # Force the probe down the 'no adb tooling' path so the result does
+        # not depend on a real MuMu install or open ports on the test host.
+        $p = Invoke-MumuManagerProbe -MumuPathOverride $exe -AdbPathOverride 'C:\definitely-missing\adb.exe'
         $p.running | Should -Be 1
         $p.adbReady | Should -BeFalse
     }
