@@ -1075,6 +1075,11 @@ $script:LangStrings = @{
     ComRegisterVboxNote = 'MuMuPlayer был закрыт для регистрации. Устройства могут выдать ошибку 900 (сбой VBoxC при остановке) — это НЕ сломанное устройство.'
     ComRegisterRestartHint = 'В главном окне выберите затронутые устройства и нажмите «Запустить заново».'
     LogRaw = '{0}'
+    TooltipAndroid15Missing = 'Движок Android 15 не установлен'
+    TooltipAndroid12Missing = 'Движок Android 12 не установлен'
+    DialogBackupTitle = 'Сохранить резервную копию устройства'
+    DialogRestoreTitle = 'Выберите файл резервной копии'
+    DialogInstallApkTitle = 'Установить APK'
 
   }
   en = @{
@@ -1403,6 +1408,11 @@ $script:LangStrings = @{
     ComRegisterVboxNote = 'MuMuPlayer was closed for the registration. Instances may now report error 900 (VBoxC crash on stop) - this is NOT a broken device.'
     ComRegisterRestartHint = 'In the main window, select each affected instance and press "Start again".'
     LogRaw = '{0}'
+    TooltipAndroid15Missing = 'Android 15 engine is not installed'
+    TooltipAndroid12Missing = 'Android 12 engine is not installed'
+    DialogBackupTitle = 'Save device backup'
+    DialogRestoreTitle = 'Choose a backup file'
+    DialogInstallApkTitle = 'Install APK'
 
   }
 }
@@ -4359,8 +4369,8 @@ function Show-CreateDialog {
         $has15 = ($engines.Versions -contains '15')
         $has12 = ($engines.Versions -contains '12')
         $missing = @()
-        if (-not $has15) { $ver15.IsEnabled = $false; $ver15.ToolTip = 'Движок Android 15 не установлен'; $missing += 'Android 15' }
-        if (-not $has12) { $ver12.IsEnabled = $false; $ver12.ToolTip = 'Движок Android 12 не установлен'; $missing += 'Android 12' }
+        if (-not $has15) { $ver15.IsEnabled = $false; $ver15.ToolTip = (L 'TooltipAndroid15Missing'); $missing += 'Android 15' }
+        if (-not $has12) { $ver12.IsEnabled = $false; $ver12.ToolTip = (L 'TooltipAndroid12Missing'); $missing += 'Android 12' }
         if ($missing.Count -gt 0) {
             $hint = $dlg.FindName('EngineHint')
             $available = if ($engines.Versions.Count -gt 0) { (($engines.Versions | ForEach-Object { "Android {0}" -f $_ }) -join ', ') } else { 'нет установленных движков' }
@@ -6520,7 +6530,7 @@ $ui.BackupButton.Add_Click({
         $sel = $ui.InstanceList.SelectedItem
         $safe = ($sel.Name -replace '[^\w\-. ]', '_')
         $dlg = New-Object Microsoft.Win32.SaveFileDialog
-        $dlg.Title = 'Сохранить резервную копию устройства'
+        $dlg.Title = (L 'DialogBackupTitle')
         $dlg.Filter = 'MuMu device data (*.mumudata)|*.mumudata'
         $dlg.FileName = $safe
         $ok = $null
@@ -6574,7 +6584,7 @@ $ui.BackupAllButton.Add_Click({
 
 $ui.RestoreButton.Add_Click({
         $dlg = New-Object Microsoft.Win32.OpenFileDialog
-        $dlg.Title = 'Выберите файл резервной копии'
+        $dlg.Title = (L 'DialogRestoreTitle')
         $dlg.Filter = 'MuMu device data (*.mumudata)|*.mumudata|Все файлы (*.*)|*.*'
         $ok = $null
         try { $ok = $dlg.ShowDialog($window) } catch { Add-DeviceLog ("OpenFileDialog error: " + $_.Exception.Message); Set-Status 'Восстановление отменено'; return }
@@ -8778,7 +8788,7 @@ $ui.AppsSystemCheck.Add_Click({ Update-AppsList })
 $ui.AppsInstallButton.Add_Click({
         $i = Get-AppsTarget; if (-not $i) { return }
         $dlg = New-Object Microsoft.Win32.OpenFileDialog
-        $dlg.Title = 'Установить APK'
+        $dlg.Title = (L 'DialogInstallApkTitle')
         $dlg.Filter = 'Android package (*.apk;*.apkm;*.apks;*.xapk)|*.apk;*.apkm;*.apks;*.xapk|Все файлы (*.*)|*.*'
         $dlg.Multiselect = $true
         $ok = $null

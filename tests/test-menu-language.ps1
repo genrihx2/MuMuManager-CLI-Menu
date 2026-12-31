@@ -160,6 +160,15 @@ Describe 'mumu-menu.ps1 language layer' {
         $script:duplicateKeys.Count | Should -Be 0 -Because 'a duplicate key silently overwrites the earlier translation'
     }
 
+    It 'MenuRuPairs has no empty translations' {
+        $empty = @($script:MenuRu.Keys | Where-Object { $_.Trim() -ne '' -and ([string]$script:MenuRu[$_]).Trim() -eq '' } | Sort-Object)
+        if ($empty.Count -gt 0) {
+            Write-Host "EMPTY TRANSLATIONS:" -ForegroundColor Red
+            $empty | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        }
+        $empty.Count | Should -Be 0 -Because 'an empty translation makes the menu show a blank line'
+    }
+
     It 'every main menu item and group title has a Russian caption' {
         $start = $script:src.IndexOf('function Show-Menu {')
         $end = $script:src.IndexOf('function ', $start + 10)

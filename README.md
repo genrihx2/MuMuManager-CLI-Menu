@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.247 (31.12.2026)
+
+- Tests: check localization keys and hardcoded UI text
+
+**EN summary (v10.4.247):** Tests: check localization keys and hardcoded UI text
+
 ### v10.4.246 (31.12.2026)
 
 - Tests: assert one-shot admin-check replacement
@@ -2053,6 +2059,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.247 | 31.12.2026 | Tests: check localization keys and hardcoded UI text |
 | v10.4.246 | 31.12.2026 | Tests: assert one-shot admin-check replacement |
 | v10.4.245 | 31.12.2026 | Tests: cover one-shot UI modes (Fix hosts, Fix environment, ComRegister) |
 | v10.4.244 | 30.12.2026 | UI: move one-shot dispatch after L so Fix hosts resolves |
