@@ -66,6 +66,12 @@ Describe 'mumu-ui.ps1 Show-AppSettingsWindow' {
         $script:region | Should -Match 'foreach \(\$ctrl in @\(\$cb, \$cbSrc, \$cbCh, \$cbGitHubProxy\)\) \{ if \(\$darkComboStyle\)'
     }
 
+    It 'does not reference the removed cbTheme control' {
+        # The light theme was removed, but a stale cbTheme.Style line crashed
+        # the settings window when the DarkCombo resource existed.
+        $script:region | Should -Not -Match '\$cbTheme\b'
+    }
+
     It 'sets SelectedIndex after Children.Add and calls UpdateLayout' {
         $script:region | Should -Match 'root\.Children\.Add\(\$cb\)'
         $script:region | Should -Match '\$cb\.SelectedIndex ='

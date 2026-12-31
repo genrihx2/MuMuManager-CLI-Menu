@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.249 (31.12.2026)
+
+- UI: remove stale cbTheme style line that crashed app settings
+
+**EN summary (v10.4.249):** UI: remove stale cbTheme style line that crashed app settings
+
 ### v10.4.248 (31.12.2026)
 
 - Tests: report localization failures in the assertion message
@@ -2065,6 +2071,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.249 | 31.12.2026 | UI: remove stale cbTheme style line that crashed app settings |
 | v10.4.248 | 31.12.2026 | Tests: report localization failures in the assertion message |
 | v10.4.247 | 31.12.2026 | Tests: check localization keys and hardcoded UI text |
 | v10.4.246 | 31.12.2026 | Tests: assert one-shot admin-check replacement |

@@ -1938,7 +1938,6 @@ function Show-AppSettingsWindow {
     # background (the default ComboBox template renders it with poor contrast).
     $darkComboStyle = $window.Resources['DarkCombo']
     foreach ($ctrl in @($cb, $cbSrc, $cbCh, $cbGitHubProxy)) { if ($darkComboStyle) { $ctrl.Style = $darkComboStyle } }
-    if ($darkComboStyle) { $cbTheme.Style = $darkComboStyle }
     foreach ($ctrl in @($cb, $cbSrc, $cbCh, $cbGitHubProxy)) { $ctrl.Padding = '6,4' }
     foreach ($ctrl in @($tb, $tbGlUrl, $tbGlProj, $tbGlToken)) { $ctrl.Padding = '6,4' }
     $saveBtn.Background = Get-Brush '#2F7DF6'
