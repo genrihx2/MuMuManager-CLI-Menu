@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.248 (31.12.2026)
+
+- Tests: report localization failures in the assertion message
+
+**EN summary (v10.4.248):** Tests: report localization failures in the assertion message
+
 ### v10.4.247 (31.12.2026)
 
 - Tests: check localization keys and hardcoded UI text
@@ -2059,6 +2065,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.248 | 31.12.2026 | Tests: report localization failures in the assertion message |
 | v10.4.247 | 31.12.2026 | Tests: check localization keys and hardcoded UI text |
 | v10.4.246 | 31.12.2026 | Tests: assert one-shot admin-check replacement |
 | v10.4.245 | 31.12.2026 | Tests: cover one-shot UI modes (Fix hosts, Fix environment, ComRegister) |

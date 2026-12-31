@@ -99,10 +99,6 @@ Describe 'mumu-ui.ps1 localization completeness' {
         }
         $baseline = @((Get-Content -LiteralPath $baselinePath -Raw -Encoding UTF8 | ConvertFrom-Json).uiHardcoded)
         $new = @($found | Where-Object { $baseline -notcontains $_ } | Sort-Object -Unique)
-        if ($new.Count -gt 0) {
-            Write-Host 'NEW HARDCODED UI STRINGS (use L and add a LangStrings key):' -ForegroundColor Red
-            $new | ForEach-Object { Write-Host ("  $_") -ForegroundColor Red }
-        }
-        $new | Should -BeNullOrEmpty -Because 'visible UI text must come from LangStrings through L'
+        $new | Should -BeNullOrEmpty -Because ("visible UI text must come from LangStrings through L; new hardcoded strings: " + ($new -join ' | '))
     }
 }
