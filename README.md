@@ -288,6 +288,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.254 (31.12.2026)
+
+- New [UU] Update all instances to Android 15: bulk update all MuMu instances to the latest Android version
+
+**EN summary (v10.4.254):** New [UU] Update all instances to Android 15: bulk update all MuMu instances to the latest Android version
+
 ### v10.4.253 (31.12.2026)
 
 - Add OMG Security badge to README
@@ -2096,6 +2102,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.254 | 31.12.2026 | New [UU] Update all instances to Android 15: bulk update all MuMu instances to the latest Android version |
 | v10.4.253 | 31.12.2026 | Add OMG Security badge to README |
 | v10.4.252 | 31.12.2026 | Fix: move Update-CompareTab definition above Apply-InstanceRows so compare tab refreshes |
 | v10.4.251 | 31.12.2026 | Fix deployed-layout fixture to copy every test listed in run-pester.ps1 and fail loudly on missing files |

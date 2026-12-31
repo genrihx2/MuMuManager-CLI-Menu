@@ -116,7 +116,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.253'
+$scriptVer = '10.4.254'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -153,6 +153,7 @@ $script:MenuRuPairs = @(
     @('Shutdown all instances', 'Остановить все инстансы')
     @('Restart all instances', 'Перезапустить все инстансы')
     @('Install APK to all', 'Установить APK во все')
+    @('Update all instances to Android 15', 'Обновить все инстансы до Android 15')
     @('Window', 'Окна')
     @('Show all windows', 'Показать все окна')
     @('Hide all windows', 'Скрыть все окна')
@@ -251,6 +252,9 @@ $script:MenuRuPairs = @(
     @('Select instance to rename', 'Выберите инстанс для переименования')
     @('Select instance to restore customer_config.json', 'Выберите инстанс для восстановления customer_config.json')
     @('Instance {0}', 'Инстанс {0}')
+    @('Instances to update:', 'Инстансы для обновления:')
+    @('Creating a new Android 15 device...', 'Создаю новое устройство Android 15...')
+    @('Type YES (any case) to update all instances to Android 15', 'Введите YES (в любом регистре) для обновления всех инстансов до Android 15')
     @('Instance info', 'Информация об инстансе')
     @('Fetching info for instance {0}...', 'Читаю данные инстанса {0}...')
     @('No readable fields - the manager returned nothing.', 'Нет читаемых полей - менеджер ничего не вернул.')
@@ -1703,6 +1707,9 @@ $script:MenuRuPairs = @(
     @('No backups found.', 'Резервные копии не найдены.')
     @('No emulator window could be measured - use [W] Show all windows and try again.', 'Не удалось измерить окно эмулятора - используйте [W] Показать все окна и повторите.')
     @('No instances found.', 'Экземпляры не найдены.')
+    @('No instances found - nothing to update.', 'Экземпляры не найдены - обновлять нечего.')
+    @('Cancelled - nothing was changed.', 'Отменено - ничего не изменено.')
+    @('Update complete.', 'Обновление завершено.')
     @('No new instance appeared - the device was not recreated.', 'Новый экземпляр не появился - устройство не было пересоздано.')
     @('No notes entered. Cancelled.', 'Примечания не введены. Отменено.')
     @('No token configured.', 'Токен не настроен.')
@@ -9576,6 +9583,7 @@ function Show-Menu {
                 '[D] Shutdown all instances'
                 '[R] Restart all instances'
                 '[I] Install APK to all'
+                '[UU] Update all instances to Android 15'
             )
         }
         @{
@@ -10584,6 +10592,120 @@ function Repair-MumuDevice {
     }
     Write-ScreenNote -Text (T 'No new instance appeared - the device was not recreated.') -Tone Red
     foreach ($hint in @(Get-MumuRepairFailureHint -Step 'create' -Text $createText)) { Write-ScreenNote -Text $hint -Tone Yellow }
+    Write-Host ''
+}
+
+function Update-AllInstances {
+    $manager = Get-MuMuActiveManagerPath
+    if (-not ($manager -and (Test-Path -LiteralPath $manager -PathType Leaf))) {
+        Write-Host (T 'MuMuManager.exe not found - pick a valid install with [IN].') -ForegroundColor Red
+        return
+    }
+
+    $before = @()
+    try {
+        $pre = & $MumuPath info -v all 2>$null | ConvertFrom-Json
+        $before = @($pre.PSObject.Properties.Name)
+    } catch { Write-Debug "update-all pre-scan failed: $($_.Exception.Message)" }
+
+    if ($before.Count -eq 0) {
+        Write-Host (T 'No instances found - nothing to update.') -ForegroundColor Yellow
+        return
+    }
+
+    Write-Host ''
+    Write-Host (T 'Instances to update:') -ForegroundColor White
+    foreach ($idx in $before) {
+        Write-Host ("  - instance {0}" -f $idx) -ForegroundColor Gray
+    }
+    Write-Host ''
+    $confirm = (Read-Host (T 'Type YES (any case) to update all instances to Android 15')).Trim()
+    if ($confirm -ne 'YES') {
+        Write-Host (T 'Cancelled - nothing was changed.') -ForegroundColor Yellow
+        return
+    }
+
+    $okCount = 0
+    $failCount = 0
+    $total = $before.Count
+    $i = 0
+
+    foreach ($idx in $before) {
+        $i++
+        Write-Host ''
+        Write-Host ("[{0}/{1}] Updating instance {2}..." -f $i, $total, $idx) -ForegroundColor Cyan
+
+        Write-ScreenStep -Text (T 'Closing the emulator...')
+        & $MumuPath control -v $idx shutdown 2>&1 | Out-Null
+        Start-Sleep -Seconds 3
+        $running = $false
+        try {
+            $after = & $MumuPath info -v $idx 2>$null | ConvertFrom-Json
+            if ($after.$idx) { $after = $after.$idx }
+            if ($after.is_android_started -eq $true -or $after.is_process_started -eq $true) { $running = $true }
+        } catch { Write-Debug "post-shutdown info read failed: $($_.Exception.Message)" }
+        if ($running) {
+            Write-ScreenNote -Text ("Instance {0} is still running - skipping." -f $idx) -Tone Red
+            $failCount++
+            continue
+        }
+
+        Write-ScreenStep -Text (T 'Deleting the device...')
+        $deleteOut = @(& $MumuPath delete -v $idx 2>&1)
+        $deleteText = ($deleteOut -join ' ').Trim()
+        if ($deleteText) { Write-Host "    $deleteText" -ForegroundColor DarkGray }
+        Start-Sleep -Seconds 2
+        $stillListed = $false
+        try {
+            $post = & $MumuPath info -v all 2>$null | ConvertFrom-Json
+            if ($post) { $stillListed = @($post.PSObject.Properties.Name) -contains [string]$idx }
+        } catch { Write-Debug "post-delete info read failed: $($_.Exception.Message)" }
+
+        if ($stillListed) {
+            $mgrDir = Split-Path -Parent $manager
+            $installRoot = if ((Split-Path -Leaf $mgrDir) -in @('nx_main', 'shell')) { Split-Path -Parent $mgrDir } else { $mgrDir }
+            $vmsRoot = Join-Path $installRoot 'vms'
+            $instanceDirs = @(Get-MuMuInstanceDir -Index $idx -VmsRoot $vmsRoot -AndroidVersion '15.0' -NoVersionQuery)
+            foreach ($dir in $instanceDirs) {
+                try {
+                    Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop
+                } catch {
+                    Write-ScreenNote -Text ("Could not delete {0}: {1}" -f $dir, $_.Exception.Message) -Tone Red
+                }
+            }
+        }
+
+        $preCreate = @()
+        try {
+            $preInfo = & $MumuPath info -v all 2>$null | ConvertFrom-Json
+            $preCreate = @($preInfo.PSObject.Properties.Name)
+        } catch { Write-Debug "pre-create info read failed: $($_.Exception.Message)" }
+
+        Write-ScreenStep -Text (T 'Creating a new Android 15 device...')
+        $createOut = @(& $MumuPath create -ver 15 2>&1)
+        $createText = $createOut -join "`n"
+        $createOut | ForEach-Object { Write-Host "    $_" }
+
+        $newIndexes = @()
+        try {
+            $postInfo = & $MumuPath info -v all 2>$null | ConvertFrom-Json
+            $afterKeys = @($postInfo.PSObject.Properties.Name)
+            $newIndexes = @($afterKeys | Where-Object { $preCreate -notcontains $_ })
+        } catch { Write-Debug "post-create info read failed: $($_.Exception.Message)" }
+
+        if ($newIndexes.Count -gt 0) {
+            Write-ScreenNote -Text ("Instance {0} updated to Android 15 (new index {1})." -f $idx, ($newIndexes -join ', ')) -Tone Green
+            $okCount++
+        } else {
+            Write-ScreenNote -Text ("Instance {0} was not recreated." -f $idx) -Tone Red
+            foreach ($hint in @(Get-MumuRepairFailureHint -Step 'create' -Text $createText)) { Write-ScreenNote -Text $hint -Tone Yellow }
+            $failCount++
+        }
+    }
+
+    Write-Host ''
+    Write-Host (T 'Update complete.') -ForegroundColor White
+    Write-Host ("  Updated: {0}  Failed: {1}  Total: {2}" -f $okCount, $failCount, $before.Count) -ForegroundColor $(if ($failCount -eq 0) { 'Green' } else { 'Yellow' })
     Write-Host ''
 }
 
@@ -19591,6 +19713,7 @@ do {
         '3' { Stop-Emulator }
         '4' { Restart-Emulator }
         'rf' { Repair-MumuDevice }
+        'uu' { Update-AllInstances }
         'ui' { Show-MumuUi }
         '5' { New-Emulator }
         'c' { Copy-Emulator }
