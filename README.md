@@ -4,6 +4,7 @@
 [![Tests](https://github.com/genrihx2/MuMuManager-CLI-Menu/actions/workflows/tests.yml/badge.svg)](https://github.com/genrihx2/MuMuManager-CLI-Menu/actions/workflows/tests.yml)
 [![Latest Release](https://img.shields.io/github/v/release/genrihx2/MuMuManager-CLI-Menu?label=latest)](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/latest)
 [![Release Date](https://img.shields.io/github/release-date/genrihx2/MuMuManager-CLI-Menu)](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases)
+[![OMG Verified](https://security.getomg.dev/badge/npm/%40mumu-manager/cli-menu.svg)](https://security.getomg.dev/packages/npm/%40mumu-manager/cli-menu)
 
 > Открытый исходный код. Скрипт управляет локальными инстансами MuMu Emulator на вашей машине. Функции приватности (подмена модели, случайные IMEI/Android ID/MAC) работают только на собственных инстансах и требуют подтверждения.
 
@@ -286,6 +287,12 @@ mumu-menu.cmd
 3. Распаковать ZIP с помощью `tar`/7-Zip вместо встроенного экстрактора Explorer.
 
 ## Что нового
+
+### v10.4.253 (31.12.2026)
+
+- Add OMG Security badge to README
+
+**EN summary (v10.4.253):** Add OMG Security badge to README
 
 ### v10.4.252 (31.12.2026)
 
@@ -2089,6 +2096,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.253 | 31.12.2026 | Add OMG Security badge to README |
 | v10.4.252 | 31.12.2026 | Fix: move Update-CompareTab definition above Apply-InstanceRows so compare tab refreshes |
 | v10.4.251 | 31.12.2026 | Fix deployed-layout fixture to copy every test listed in run-pester.ps1 and fail loudly on missing files |
 | v10.4.250 | 31.12.2026 | Add AST guard test for control variables used but never created |
