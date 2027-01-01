@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.264 (01.01.2027)
+
+- Rename the profile variables so PSScriptAnalyzer PSAvoidAssignmentToAutomaticVariable is clean
+
+**EN summary (v10.4.264):** Rename the profile variables so PSScriptAnalyzer PSAvoidAssignmentToAutomaticVariable is clean
+
 ### v10.4.263 (01.01.2027)
 
 - Backup integrity manifests and [BV] verification, restore dry-run, [SCH] scheduled backups with -BackupAll
@@ -2155,6 +2161,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.264 | 01.01.2027 | Rename the profile variables so PSScriptAnalyzer PSAvoidAssignmentToAutomaticVariable is clean |
 | v10.4.263 | 01.01.2027 | Backup integrity manifests and [BV] verification, restore dry-run, [SCH] scheduled backups with -BackupAll |
 | v10.4.262 | 01.01.2027 | Add instance profiles [PS]/[AP]: save named settings (Android, GPU, root, virtual env) and apply to an existing or new instance |
 | v10.4.261 | 01.01.2027 | Add -WhatIf dry-run preview for [UU], [D], [X] and [RF]: prints the plan and changes nothing |

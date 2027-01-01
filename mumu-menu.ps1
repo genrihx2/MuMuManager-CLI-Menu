@@ -125,7 +125,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.263'
+$scriptVer = '10.4.264'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -15701,13 +15701,13 @@ function Save-InstanceProfile {
     $clean = "$Name".Trim()
     if (-not $clean) { throw 'Profile name is required.' }
     $profiles = Read-InstanceProfiles -Path $Path
-    $profile = ConvertTo-InstanceProfile -Name $clean -AndroidVersion $AndroidVersion -Settings $Settings -VirtualEnv $VirtualEnv
-    $profiles[$clean] = $profile
+    $instProfile = ConvertTo-InstanceProfile -Name $clean -AndroidVersion $AndroidVersion -Settings $Settings -VirtualEnv $VirtualEnv
+    $profiles[$clean] = $instProfile
     $dir = Split-Path -Parent $Path
     if ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     $json = if ($profiles.Count -eq 0) { '{}' } else { ($profiles | ConvertTo-Json -Depth 6) }
     Set-Content -LiteralPath $Path -Value $json -Encoding UTF8
-    return $profile
+    return $instProfile
 }
 
 function Remove-InstanceProfile {
@@ -15726,23 +15726,23 @@ function Get-ProfileApplyPlan {
     # Pure diff between a profile and an instance's current values. One step
     # per setting that differs; an empty list means the instance already fits.
     param(
-        [object]$Profile,
+        [object]$ProfileData,
         [hashtable]$CurrentSettings = @{},
         [string]$CurrentVirtualEnv = ''
     )
     $steps = @()
-    if (-not $Profile) { return $steps }
-    $gpu = [string]$Profile.Gpu
+    if (-not $ProfileData) { return $steps }
+    $gpu = [string]$ProfileData.Gpu
     if ($gpu) {
         $cur = if ($CurrentSettings.ContainsKey('renderer_mode')) { [string]$CurrentSettings['renderer_mode'] } else { '' }
         if ($cur -ne $gpu) { $steps += [pscustomobject]@{ Key = 'renderer_mode'; Value = $gpu } }
     }
-    $root = [string]$Profile.Root
+    $root = [string]$ProfileData.Root
     if ($root) {
         $cur = if ($CurrentSettings.ContainsKey('root_permission')) { [string]$CurrentSettings['root_permission'] } else { '' }
         if ($cur -ne $root) { $steps += [pscustomobject]@{ Key = 'root_permission'; Value = $root } }
     }
-    $venv = [string]$Profile.VirtualEnv
+    $venv = [string]$ProfileData.VirtualEnv
     # 'none' is never applied: that would mean deleting a user and its data.
     if ($venv -in @('enabled', 'disabled') -and $venv -ne $CurrentVirtualEnv) {
         $steps += [pscustomobject]@{ Key = 'virtual_env'; Value = $venv }
@@ -15790,13 +15790,13 @@ function Save-InstanceProfileInteractive {
     $name = (Read-Host (T 'Profile name')).Trim()
     if (-not $name) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
     try {
-        $profile = Save-InstanceProfile -Path (Get-InstanceProfilesPath) -Name $name -AndroidVersion $androidVer -Settings $fetched.settings -VirtualEnv $venv
+        $instProfile = Save-InstanceProfile -Path (Get-InstanceProfilesPath) -Name $name -AndroidVersion $androidVer -Settings $fetched.settings -VirtualEnv $venv
     } catch {
         Write-Host ((T 'Save failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
         return
     }
-    Write-Host ((T 'Saved profile {0}.') -f $profile.Name) -ForegroundColor Green
-    Write-Host ("  Android {0}  GPU {1}  Root {2}  Virtual env {3}" -f $profile.AndroidVersion, $profile.Gpu, $profile.Root, $profile.VirtualEnv) -ForegroundColor Gray
+    Write-Host ((T 'Saved profile {0}.') -f $instProfile.Name) -ForegroundColor Green
+    Write-Host ("  Android {0}  GPU {1}  Root {2}  Virtual env {3}" -f $instProfile.AndroidVersion, $instProfile.Gpu, $instProfile.Root, $instProfile.VirtualEnv) -ForegroundColor Gray
 }
 
 function Apply-InstanceProfile {
@@ -15828,7 +15828,7 @@ function Apply-InstanceProfile {
         Write-Host ((T 'Profile not found: {0}') -f $profileName) -ForegroundColor Red
         return
     }
-    $profile = $profiles[$profileName]
+    $instProfile = $profiles[$profileName]
 
     Write-Host ''
     Write-Host (T '  [1] Apply to an existing instance') -ForegroundColor White
@@ -15840,7 +15840,7 @@ function Apply-InstanceProfile {
 
     $targetIndex = ''
     if ($createNew) {
-        $verRaw = [string]$profile.AndroidVersion
+        $verRaw = [string]$instProfile.AndroidVersion
         $ver = if ($verRaw -match '^(\d+)') { $Matches[1] } else { '' }
         if ($ver -notin @('12', '15')) {
             $ver = (Read-Host (T 'Android version for the new instance (12/15, Enter = 15)')).Trim()
@@ -15874,10 +15874,10 @@ function Apply-InstanceProfile {
     $currentSettings = if ($fetched.ok) { $fetched.settings } else { @{} }
     $currentVenv = Get-InstanceVirtualEnvState -Index $targetIndex
     $androidNow = Get-MuMuInstanceAndroidVersion -Index $targetIndex
-    if ($profile.AndroidVersion -and $androidNow -and ([string]$profile.AndroidVersion -ne [string]$androidNow)) {
-        Write-Host ((T 'Profile Android {0}, instance Android {1} - settings applied; Android version is not changed in place.') -f $profile.AndroidVersion, $androidNow) -ForegroundColor Yellow
+    if ($instProfile.AndroidVersion -and $androidNow -and ([string]$instProfile.AndroidVersion -ne [string]$androidNow)) {
+        Write-Host ((T 'Profile Android {0}, instance Android {1} - settings applied; Android version is not changed in place.') -f $instProfile.AndroidVersion, $androidNow) -ForegroundColor Yellow
     }
-    $plan = @(Get-ProfileApplyPlan -Profile $profile -CurrentSettings $currentSettings -CurrentVirtualEnv $currentVenv)
+    $plan = @(Get-ProfileApplyPlan -ProfileData $instProfile -CurrentSettings $currentSettings -CurrentVirtualEnv $currentVenv)
     if ($plan.Count -eq 0) {
         Write-Host (T 'Instance already matches the profile.') -ForegroundColor Green
         return

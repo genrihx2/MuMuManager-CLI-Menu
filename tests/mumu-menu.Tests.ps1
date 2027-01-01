@@ -6455,19 +6455,19 @@ Describe 'Instance profiles' {
     }
 
     It 'Get-ProfileApplyPlan lists only differing settings and never removes a virtual env' {
-        $profile = [pscustomobject]@{ AndroidVersion = '15.0'; Gpu = 'dx'; Root = 'true'; VirtualEnv = 'enabled' }
+        $profTest = [pscustomobject]@{ AndroidVersion = '15.0'; Gpu = 'dx'; Root = 'true'; VirtualEnv = 'enabled' }
         # Already matching -> no steps.
-        $same = @(Get-ProfileApplyPlan -Profile $profile -CurrentSettings @{ renderer_mode = 'dx'; root_permission = 'true' } -CurrentVirtualEnv 'enabled')
+        $same = @(Get-ProfileApplyPlan -ProfileData $profTest -CurrentSettings @{ renderer_mode = 'dx'; root_permission = 'true' } -CurrentVirtualEnv 'enabled')
         $same.Count | Should -Be 0
         # Every field differs -> three steps.
-        $steps = @(Get-ProfileApplyPlan -Profile $profile -CurrentSettings @{ renderer_mode = 'vk'; root_permission = 'false' } -CurrentVirtualEnv 'none')
+        $steps = @(Get-ProfileApplyPlan -ProfileData $profTest -CurrentSettings @{ renderer_mode = 'vk'; root_permission = 'false' } -CurrentVirtualEnv 'none')
         $steps.Count | Should -Be 3
         @($steps | Where-Object { $_.Key -eq 'renderer_mode' })[0].Value | Should -Be 'dx'
         @($steps | Where-Object { $_.Key -eq 'root_permission' })[0].Value | Should -Be 'true'
         @($steps | Where-Object { $_.Key -eq 'virtual_env' })[0].Value | Should -Be 'enabled'
         # A profile that says 'none' must never plan a user removal.
         $none = [pscustomobject]@{ Gpu = ''; Root = ''; VirtualEnv = 'none' }
-        @(Get-ProfileApplyPlan -Profile $none -CurrentVirtualEnv 'enabled').Count | Should -Be 0
+        @(Get-ProfileApplyPlan -ProfileData $none -CurrentVirtualEnv 'enabled').Count | Should -Be 0
     }
 
     It 'is wired into the menu and the dispatcher' {
