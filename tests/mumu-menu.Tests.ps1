@@ -6348,6 +6348,65 @@ Describe 'Update all instances [UU]' {
     }
 }
 
+Describe 'Dry-run preview (-WhatIf)' {
+
+    BeforeAll {
+        $script:dryRaw = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
+        $script:dryBodies = @{}
+        foreach ($pair in @(
+                @('Update-AllInstances', 'New-Emulator'),
+                @('Repair-MumuDevice', 'Update-AllInstances'),
+                @('Remove-Emulator', 'Rename-Emulator'),
+                @('Stop-All', 'Restart-All'))) {
+            $a = $script:dryRaw.IndexOf("function $($pair[0]) {")
+            $b = $script:dryRaw.IndexOf("function $($pair[1]) {")
+            $script:dryBodies[$pair[0]] = if ($a -ge 0 -and $b -gt $a) { $script:dryRaw.Substring($a, $b - $a) } else { '' }
+        }
+    }
+
+    It 'declares -WhatIf and sets the script DryRun flag' {
+        ($script:dryRaw -match '(?m)^\s*\[switch\]\$WhatIf\s*$') | Should -BeTrue
+        $script:dryRaw.Contains('$script:DryRun = [bool]$WhatIf') | Should -BeTrue
+    }
+
+    It 'gates Update-AllInstances [UU] before confirmation and before shutdown' {
+        $body = $script:dryBodies['Update-AllInstances']
+        $dryAt = $body.IndexOf('if ($script:DryRun)')
+        $confirmAt = $body.IndexOf('Type YES (any case) to update all instances')
+        $shutAt = $body.IndexOf('shutdown')
+        ($dryAt -ge 0 -and $dryAt -lt $confirmAt -and $dryAt -lt $shutAt) | Should -BeTrue
+        $body.Contains('DRY RUN - nothing was changed.') | Should -BeTrue
+        $body.Contains('Planned actions:') | Should -BeTrue
+    }
+
+    It 'gates Repair [RF] before confirmation and before any delete' {
+        $body = $script:dryBodies['Repair-MumuDevice']
+        $dryAt = $body.IndexOf('if ($script:DryRun)')
+        $confirmAt = $body.IndexOf('Type YES (any case) to repair')
+        $shutAt = $body.IndexOf('shutdown')
+        $rmAt = $body.IndexOf('Remove-Item -LiteralPath $dir')
+        ($dryAt -ge 0 -and $dryAt -lt $confirmAt -and $dryAt -lt $shutAt -and $dryAt -lt $rmAt) | Should -BeTrue
+        $body.Contains('DRY RUN - nothing was changed.') | Should -BeTrue
+    }
+
+    It 'gates Remove-Emulator [X] before confirmation and before delete' {
+        $body = $script:dryBodies['Remove-Emulator']
+        $dryAt = $body.IndexOf('if ($script:DryRun)')
+        $confirmAt = $body.IndexOf('Type YES to confirm')
+        $delAt = $body.IndexOf('delete -v $index')
+        ($dryAt -ge 0 -and $dryAt -lt $confirmAt -and $dryAt -lt $delAt) | Should -BeTrue
+        $body.Contains('DRY RUN - nothing was changed.') | Should -BeTrue
+    }
+
+    It 'gates Stop-All [D] before the shutdown call' {
+        $body = $script:dryBodies['Stop-All']
+        $dryAt = $body.IndexOf('if ($script:DryRun)')
+        $shutAt = $body.IndexOf('control -v all shutdown')
+        ($dryAt -ge 0 -and $dryAt -lt $shutAt) | Should -BeTrue
+        $body.Contains('DRY RUN - nothing was changed.') | Should -BeTrue
+    }
+}
+
 Describe 'RELEASES.md auto-sync (update-releases.ps1) rewrites only the RELEASES:AUTO block' -Tag 'RepoFiles' {
 
     # The docs-index job (release.yml) runs update-releases.ps1 against the real

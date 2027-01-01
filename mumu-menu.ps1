@@ -33,9 +33,13 @@ param(
     [switch]$RetryFailed,
     # Update source override passed by mumu-ui.ps1 (-Update -Source cdn|github).
     # Empty = read UpdateSource from mumu-ui.settings.json.
-    [string]$Source = ''
+    [string]$Source = '',
+    # Dry-run preview: destructive batch operations ([UU], [D], [X], [RF])
+    # print the planned actions and return without touching any instance.
+    [switch]$WhatIf
 )
 $script:UpdateSourceParam = $Source
+$script:DryRun = [bool]$WhatIf
 # The About window captures this script's stdout to a log and reads it as
 # UTF-8. With redirected stdout PowerShell otherwise writes host output in
 # the console OEM code page (CP866 on Russian Windows), so Cyrillic lines
@@ -116,7 +120,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.260'
+$scriptVer = '10.4.261'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -253,6 +257,10 @@ $script:MenuRuPairs = @(
     @('Select instance to restore customer_config.json', 'Выберите инстанс для восстановления customer_config.json')
     @('Instance {0}', 'Инстанс {0}')
     @('Instances to update:', 'Инстансы для обновления:')
+    @('DRY RUN - nothing was changed.', 'ПРОБНЫЙ ЗАПУСК - ничего не изменено.')
+    @('Planned actions:', 'Плановые действия:')
+    @('would shut down', 'будет остановлен')
+    @('already stopped', 'уже остановлен')
     @('Creating a new Android 15 device...', 'Создаю новое устройство Android 15...')
     @('Type YES (any case) to update all instances to Android 15', 'Введите YES (в любом регистре) для обновления всех инстансов до Android 15')
     @('Instance info', 'Информация об инстансе')
@@ -10455,6 +10463,11 @@ function Repair-MumuDevice {
     Write-ScreenNote -Text ("Then a new Android {0} device is created with MuMuManager create." -f $plan.CreateVer) -Tone DarkGray
     Write-ScreenNote -Text (T 'Restore on the MuMu error screen does not fix this (checked), so the device data is deleted.') -Tone Yellow
     Write-Host ''
+    if ($script:DryRun) {
+        Write-ScreenNote -Text (T 'DRY RUN - nothing was changed.') -Tone Yellow
+        Write-Host ''
+        return
+    }
 
     # Case-insensitive on purpose: the gate exists to force a deliberate
     # confirmation, not to punish someone who typed 'yes' (observed live: a
@@ -10621,6 +10634,15 @@ function Update-AllInstances {
         Write-Host ("  - instance {0}" -f $idx) -ForegroundColor Gray
     }
     Write-Host ''
+    if ($script:DryRun) {
+        Write-Host (T 'DRY RUN - nothing was changed.') -ForegroundColor Yellow
+        Write-Host (T 'Planned actions:') -ForegroundColor White
+        foreach ($idx in $before) {
+            Write-Host ("  - instance {0}: shut down, delete, recreate with Android 15" -f $idx) -ForegroundColor Gray
+        }
+        Write-Host ''
+        return
+    }
     $confirm = (Read-Host (T 'Type YES (any case) to update all instances to Android 15')).Trim()
     if ($confirm -ne 'YES') {
         Write-Host (T 'Cancelled - nothing was changed.') -ForegroundColor Yellow
@@ -10802,6 +10824,12 @@ function Remove-Emulator {
     $index = Get-InstanceIndex 'Select instance to DELETE'
     if (-not $index) { return }
     Write-Host ''
+    if ($script:DryRun) {
+        Write-Host (T 'DRY RUN - nothing was changed.') -ForegroundColor Yellow
+        Write-Host ("  instance {0}: shut down, then delete from MuMu" -f $index) -ForegroundColor Gray
+        Write-Host ''
+        return
+    }
     Write-Host ((T 'WARNING: This will permanently delete instance {0}!') -f $index) -ForegroundColor Red
     $confirm = Read-Host (T 'Type YES to confirm')
     if ($confirm -ne 'YES') {
@@ -14996,6 +15024,21 @@ function Stop-All {
         $names[[string]$idx] = $st.name
         if ($st.process) { $running += [string]$idx }
     }
+    if ($script:DryRun) {
+        Write-Host ''
+        Write-Host (T 'DRY RUN - nothing was changed.') -ForegroundColor Yellow
+        if ($running.Count -eq 0) {
+            Write-Host (T 'Nothing to close.') -ForegroundColor Yellow
+        } else {
+            foreach ($idx in $indices) {
+                $state = if ($running -contains [string]$idx) { T 'would shut down' } else { T 'already stopped' }
+                Write-Host ("  [{0}] {1} - {2}" -f $idx, $names[[string]$idx], $state) -ForegroundColor Gray
+            }
+        }
+        Write-Host ''
+        return
+    }
+
     if ($running.Count -eq 0) {
         foreach ($idx in $indices) {
             Write-Host "  [$idx] $($names[[string]$idx]) - already stopped" -ForegroundColor DarkGray
