@@ -2501,6 +2501,8 @@ mumu-menu.cmd
   [E] Export emulator data
   [BA] Backup instance data
   [RE] Restore from backup
+  [BV] Backup verification
+  [SCH] Scheduled backups
   [K] GitHub token manager
   [AT] Archil token manager (DPAPI)
   [GF] GitFlic token manager (DPAPI)
