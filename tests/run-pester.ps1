@@ -31,7 +31,14 @@ param(
     # Wildcard match against a test's full name (Describe > Context > It).
     # Empty = run everything. A filter that matches nothing is an error
     # instead of a silent no-op, so a typo cannot pass for a green run.
-    [string]$Filter = ''
+    [string]$Filter = '',
+    # Sharding: run only one slice of the suite. ShardIndex is 1-based and
+    # ShardCount is the number of slices. Both 0 = disabled (default, run
+    # everything). Set both together. A shard unit is one top-level Describe
+    # block, so the 514-test mumu-menu.Tests.ps1 is split too - not just the
+    # file list. See tests/run-pester-sharded.ps1 for a local all-shards run.
+    [int]$ShardIndex = 0,
+    [int]$ShardCount = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -143,7 +150,7 @@ Write-Host "Pester $loaded on PowerShell $($PSVersionTable.PSVersion) ($($PSVers
 $config = New-PesterConfiguration
 # Every Pester file in tests/ goes in this list. A new file is added here, not
 # matched by a wildcard, so a scratch file can never join the suite by accident.
-$config.Run.Path = @(
+$testFiles = @(
     (Join-Path $PSScriptRoot 'mumu-menu.Tests.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-async.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-broken-instances.ps1'),
@@ -166,6 +173,50 @@ $config.Run.Path = @(
     (Join-Path $PSScriptRoot 'test-layero-update-source.ps1'),
     (Join-Path $PSScriptRoot 'test-unpkg-update-source.ps1')
 )
+$config.Run.Path = $testFiles
+
+if (($ShardIndex -gt 0) -xor ($ShardCount -gt 0)) {
+    throw 'Sharding needs both -ShardIndex and -ShardCount (or neither).'
+}
+if ($ShardCount -gt 0 -and ($ShardIndex -lt 1 -or $ShardIndex -gt $ShardCount)) {
+    throw "-ShardIndex must be between 1 and -ShardCount ($ShardCount), got $ShardIndex."
+}
+if ($ShardCount -gt 0 -and $Filter) {
+    throw 'Use either -Filter or -ShardIndex/-ShardCount, not both.'
+}
+
+# A shard unit is one top-level Describe block. On files where a Describe is
+# indented it stays part of the outer unit. Round-robin assignment keeps the
+# shards close in size without parsing the block bodies.
+if ($ShardCount -gt 0) {
+    $units = @()
+    foreach ($file in $testFiles) {
+        $text = Get-Content -LiteralPath $file -Raw
+        $names = @([regex]::Matches($text, '(?m)^Describe\s+[''"]([^''"]+)[''"]') | ForEach-Object { $_.Groups[1].Value })
+        if ($names.Count -eq 0) {
+            $units += [pscustomobject]@{ File = $file; Name = $null }
+        } else {
+            foreach ($n in $names) { $units += [pscustomobject]@{ File = $file; Name = $n } }
+        }
+    }
+    $shardFullNames = @()
+    for ($i = 0; $i -lt $units.Count; $i++) {
+        if (($i % $ShardCount) -ne ($ShardIndex - 1)) { continue }
+        $u = $units[$i]
+        if ($null -ne $u.Name) {
+            # Escape PowerShell wildcard characters, then anchor at the start of
+            # the expanded path (Describe.It or Describe.Context.It) so a
+            # Describe whose name is a prefix of another cannot leak across.
+            $escaped = [System.Management.Automation.WildcardPattern]::Escape($u.Name)
+            $shardFullNames += ($escaped + '.*')
+        }
+    }
+    if ($shardFullNames.Count -eq 0) {
+        throw "Shard $ShardIndex/$ShardCount contains no Describe blocks."
+    }
+    $config.Filter.FullName = $shardFullNames
+    Write-Host "Shard ${ShardIndex}/${ShardCount}: $($shardFullNames.Count) Describe block(s)"
+}
 $config.Run.PassThru = $true
 # Exit only after the -Filter checks below: Run.Exit = $true would end the
 # process inside Invoke-Pester, so a filter matching nothing would never be
@@ -189,6 +240,9 @@ $executed = if ($result) { @($result.Tests | Where-Object { $_.Executed }).Count
 if ($Filter -and $executed -eq 0) {
     throw ("-Filter '$Filter' matched no tests. Full-name matching uses wildcards (-like), " +
         "so escape [ and ] : -Filter '*``[RepoFiles``]*' instead of -Filter '[RepoFiles]'")
+}
+if ($ShardCount -gt 0 -and $executed -eq 0) {
+    throw "Shard $ShardIndex/$ShardCount matched no tests - check the Describe parser."
 }
 
 # GitHub Actions shows only the failed test NAME on the run page, and the reason

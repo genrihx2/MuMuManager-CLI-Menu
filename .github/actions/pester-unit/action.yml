@@ -26,6 +26,15 @@ inputs:
       the single-engine run are ignored in this mode.
     required: false
     default: repo
+  shards:
+    description: >-
+      Number of sequential Pester shards for the `repo` layout (default 1 =
+      one process, the historical run). Values above 1 call
+      tests/run-pester-sharded.ps1 so each shard gets a fresh process. The job
+      matrix already covers engines and Pester versions; this splits the suite
+      inside each leg.
+    required: false
+    default: '1'
 
 runs:
   using: composite
@@ -118,11 +127,18 @@ runs:
       if: ${{ inputs.layout == 'repo' }}
       env:
         PESTER_VERSION: ${{ inputs.pester }}
+        PESTER_SHARDS: ${{ inputs.shards }}
       run: |
+        $shards = 1
+        if ($env:PESTER_SHARDS -match '^\d+$') { $shards = [int]$env:PESTER_SHARDS }
+        $runnerArgs = @()
         if ($env:PESTER_VERSION -ne 'preinstalled') {
-          & "$env:SHELL_EXE" -NoProfile -ExecutionPolicy Bypass -File tests/run-pester.ps1 -PesterVersion "$env:PESTER_VERSION" -ModuleDir "$env:PESTER_DIR"
+          $runnerArgs += @('-PesterVersion', $env:PESTER_VERSION, '-ModuleDir', $env:PESTER_DIR)
+        }
+        if ($shards -gt 1) {
+          & "$env:SHELL_EXE" -NoProfile -ExecutionPolicy Bypass -File tests/run-pester-sharded.ps1 -ShardCount $shards @runnerArgs
         } else {
-          & "$env:SHELL_EXE" -NoProfile -ExecutionPolicy Bypass -File tests/run-pester.ps1
+          & "$env:SHELL_EXE" -NoProfile -ExecutionPolicy Bypass -File tests/run-pester.ps1 @runnerArgs
         }
         exit $LASTEXITCODE
 

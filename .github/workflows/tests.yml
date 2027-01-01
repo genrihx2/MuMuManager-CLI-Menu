@@ -147,15 +147,18 @@ jobs:
           # installs).
           - shell: powershell
             pester: '5.7.1'
+            shards: '4'
           # PowerShell 7 on the same pinned Pester 5 - the engine modern
           # developers use, still the version the suite was written for.
           - shell: pwsh
             pester: '5.7.1'
+            shards: '4'
           # Unpinned canary: whatever Pester the windows-latest image
           # ships (6.x today). Keeps the suite honest about future Pester
           # behavior instead of discovering it from a user report.
           - shell: pwsh
             pester: 'preinstalled'
+            shards: '4'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -165,6 +168,7 @@ jobs:
         with:
           pester: ${{ matrix.pester }}
           shell: ${{ matrix.shell }}
+          shards: ${{ matrix.shards }}
 
   pester-unit-deployed:
     # Repo-vs-install drift guard: the suite, run INSIDE an installed-layout
