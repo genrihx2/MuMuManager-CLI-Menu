@@ -40,6 +40,7 @@ BeforeAll {
                         'Start-All', 'Stop-All', 'Restart-All', 'Get-AllIndices',
                         'Get-MumuProcessSamples', 'Get-MumuResourceSnapshot', 'Show-ResourceMonitor', 'Get-InstanceProcessMap',
                         'Get-InstanceWritableSettings', 'Compare-Settings', 'Format-CompareValue',
+                        'Get-InstanceProfilesPath', 'ConvertTo-InstanceProfile', 'Read-InstanceProfiles', 'Save-InstanceProfile', 'Remove-InstanceProfile', 'Get-ProfileApplyPlan',
                         'Update-ResourceStats', 'Get-ResourceStatsSummary', 'ConvertTo-ResourceExportLines', 'Export-ResourceSnapshot',
                         'Get-MuMuInstallCandidateDirs', 'Get-MuMuActiveManagerPath', 'Get-MuMuInstalls',
                         'Get-MuMuInstallLabel', 'Get-MuMuInstallChoicePath', 'Read-MuMuInstallChoice', 'Save-MuMuInstallChoice',
@@ -6404,6 +6405,76 @@ Describe 'Dry-run preview (-WhatIf)' {
         $shutAt = $body.IndexOf('control -v all shutdown')
         ($dryAt -ge 0 -and $dryAt -lt $shutAt) | Should -BeTrue
         $body.Contains('DRY RUN - nothing was changed.') | Should -BeTrue
+    }
+}
+
+Describe 'Instance profiles' {
+
+    It 'ConvertTo-InstanceProfile copies GPU and root from the settings map' {
+        $settings = @{ renderer_mode = 'dx'; root_permission = 'true'; other = 'x' }
+        $p = ConvertTo-InstanceProfile -Name '  daily  ' -AndroidVersion '15.0' -Settings $settings -VirtualEnv 'enabled'
+        $p.Name | Should -Be '  daily  '
+        $p.AndroidVersion | Should -Be '15.0'
+        $p.Gpu | Should -Be 'dx'
+        $p.Root | Should -Be 'true'
+        $p.VirtualEnv | Should -Be 'enabled'
+        $empty = ConvertTo-InstanceProfile -Name 'x' -Settings @{}
+        $empty.Gpu | Should -Be ''
+        $empty.Root | Should -Be ''
+    }
+
+    It 'Save, read and remove profiles round-trip through JSON' {
+        $path = Join-Path $TestDrive 'profiles.json'
+        $null = Save-InstanceProfile -Path $path -Name 'daily' -AndroidVersion '15.0' -Settings @{ renderer_mode = 'dx'; root_permission = 'true' } -VirtualEnv 'enabled'
+        $null = Save-InstanceProfile -Path $path -Name 'light' -AndroidVersion '12.0' -Settings @{ renderer_mode = 'vk'; root_permission = 'false' }
+        $map = Read-InstanceProfiles -Path $path
+        $map.Count | Should -Be 2
+        $map['daily'].Gpu | Should -Be 'dx'
+        $map['daily'].Root | Should -Be 'true'
+        $map['daily'].VirtualEnv | Should -Be 'enabled'
+        $map['light'].AndroidVersion | Should -Be '12.0'
+        # Saving the same name replaces it, it does not duplicate.
+        $null = Save-InstanceProfile -Path $path -Name 'daily' -AndroidVersion '15.0' -Settings @{ renderer_mode = 'vk'; root_permission = 'false' }
+        (Read-InstanceProfiles -Path $path).Count | Should -Be 2
+        (Read-InstanceProfiles -Path $path)['daily'].Gpu | Should -Be 'vk'
+        (Remove-InstanceProfile -Path $path -Name 'light') | Should -BeTrue
+        (Remove-InstanceProfile -Path $path -Name 'missing') | Should -BeFalse
+        (Read-InstanceProfiles -Path $path).Count | Should -Be 1
+    }
+
+    It 'Read-InstanceProfiles tolerates a missing or broken file' {
+        (Read-InstanceProfiles -Path (Join-Path $TestDrive 'nope.json')).Count | Should -Be 0
+        $bad = Join-Path $TestDrive 'bad-profiles.json'
+        Set-Content -LiteralPath $bad -Value '{not json' -Encoding UTF8
+        (Read-InstanceProfiles -Path $bad).Count | Should -Be 0
+    }
+
+    It 'Save-InstanceProfile rejects an empty name' {
+        { Save-InstanceProfile -Path (Join-Path $TestDrive 'e.json') -Name '   ' } | Should -Throw
+    }
+
+    It 'Get-ProfileApplyPlan lists only differing settings and never removes a virtual env' {
+        $profile = [pscustomobject]@{ AndroidVersion = '15.0'; Gpu = 'dx'; Root = 'true'; VirtualEnv = 'enabled' }
+        # Already matching -> no steps.
+        $same = @(Get-ProfileApplyPlan -Profile $profile -CurrentSettings @{ renderer_mode = 'dx'; root_permission = 'true' } -CurrentVirtualEnv 'enabled')
+        $same.Count | Should -Be 0
+        # Every field differs -> three steps.
+        $steps = @(Get-ProfileApplyPlan -Profile $profile -CurrentSettings @{ renderer_mode = 'vk'; root_permission = 'false' } -CurrentVirtualEnv 'none')
+        $steps.Count | Should -Be 3
+        @($steps | Where-Object { $_.Key -eq 'renderer_mode' })[0].Value | Should -Be 'dx'
+        @($steps | Where-Object { $_.Key -eq 'root_permission' })[0].Value | Should -Be 'true'
+        @($steps | Where-Object { $_.Key -eq 'virtual_env' })[0].Value | Should -Be 'enabled'
+        # A profile that says 'none' must never plan a user removal.
+        $none = [pscustomobject]@{ Gpu = ''; Root = ''; VirtualEnv = 'none' }
+        @(Get-ProfileApplyPlan -Profile $none -CurrentVirtualEnv 'enabled').Count | Should -Be 0
+    }
+
+    It 'is wired into the menu and the dispatcher' {
+        $raw = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
+        $raw.Contains("'[PS] Save instance profile'") | Should -BeTrue
+        $raw.Contains("'[AP] Apply instance profile'") | Should -BeTrue
+        ($raw -match "(?m)^\s*'ps' \{ Save-InstanceProfileInteractive \}") | Should -BeTrue
+        ($raw -match "(?m)^\s*'ap' \{ Apply-InstanceProfile \}") | Should -BeTrue
     }
 }
 

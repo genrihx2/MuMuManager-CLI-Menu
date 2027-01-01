@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.262 (01.01.2027)
+
+- Add instance profiles [PS]/[AP]: save named settings (Android, GPU, root, virtual env) and apply to an existing or new instance
+
+**EN summary (v10.4.262):** Add instance profiles [PS]/[AP]: save named settings (Android, GPU, root, virtual env) and apply to an existing or new instance
+
 ### v10.4.261 (01.01.2027)
 
 - Add -WhatIf dry-run preview for [UU], [D], [X] and [RF]: prints the plan and changes nothing
@@ -2143,6 +2149,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.262 | 01.01.2027 | Add instance profiles [PS]/[AP]: save named settings (Android, GPU, root, virtual env) and apply to an existing or new instance |
 | v10.4.261 | 01.01.2027 | Add -WhatIf dry-run preview for [UU], [D], [X] and [RF]: prints the plan and changes nothing |
 | v10.4.260 | 01.01.2027 | Shard the Pester suite: per-Describe shards in run-pester.ps1, sequential shard runner, CI uses 4 shards per leg |
 | v10.4.259 | 31.12.2026 | Simplify ADB readiness probe: resolve adb.exe first, drop LASTEXITCODE leakage |

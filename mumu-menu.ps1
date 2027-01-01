@@ -120,7 +120,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.261'
+$scriptVer = '10.4.262'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -261,6 +261,28 @@ $script:MenuRuPairs = @(
     @('Planned actions:', 'Плановые действия:')
     @('would shut down', 'будет остановлен')
     @('already stopped', 'уже остановлен')
+    @('Save instance profile', 'Сохранить профиль инстанса')
+    @('Apply instance profile', 'Применить профиль инстанса')
+    @('Profile name', 'Имя профиля')
+    @('Saved profile {0}.', 'Профиль {0} сохранён.')
+    @('Settings unavailable: {0}', 'Настройки недоступны: {0}')
+    @('Save failed: {0}', 'Сохранение не удалось: {0}')
+    @('No saved profiles. Save one with [PS].', 'Нет сохранённых профилей. Сохраните профиль через [PS].')
+    @('Saved profiles:', 'Сохранённые профили:')
+    @('Select profile number or name', 'Выберите номер или имя профиля')
+    @('Profile not found: {0}', 'Профиль не найден: {0}')
+    @('  [1] Apply to an existing instance', '  [1] Применить к существующему инстансу')
+    @('  [2] Create a new instance from the profile', '  [2] Создать новый инстанс из профиля')
+    @('Select (0/1/2)', 'Выберите (0/1/2)')
+    @('Android version for the new instance (12/15, Enter = 15)', 'Версия Android для нового инстанса (12/15, Enter = 15)')
+    @('Creating a new instance from profile Android {0}...', 'Создаю новый инстанс из профиля Android {0}...')
+    @('No new instance appeared - profile was not applied.', 'Новый инстанс не появился - профиль не применён.')
+    @('New instance created: {0}', 'Новый инстанс создан: {0}')
+    @('Profile Android {0}, instance Android {1} - settings applied; Android version is not changed in place.', 'Профиль Android {0}, инстанс Android {1} - настройки применены; версия Android на месте не меняется.')
+    @('Instance already matches the profile.', 'Инстанс уже соответствует профилю.')
+    @('Virtual environment updated.', 'Виртуальное окружение обновлено.')
+    @('Virtual environment update failed for instance {0}.', 'Не удалось обновить виртуальное окружение для инстанса {0}.')
+    @('Profile applied with {0} change(s).', 'Профиль применён: изменений {0}.')
     @('Creating a new Android 15 device...', 'Создаю новое устройство Android 15...')
     @('Type YES (any case) to update all instances to Android 15', 'Введите YES (в любом регистре) для обновления всех инстансов до Android 15')
     @('Instance info', 'Информация об инстансе')
@@ -9575,6 +9597,8 @@ function Show-Menu {
                 '[6] List installed apps'
                 '[7] Show settings'
                 '[CMP] Compare instance settings'
+                '[PS] Save instance profile'
+                '[AP] Apply instance profile'
                 '[RT] Enable / disable root (instance)'
                 '[VE] Virtual environment (enable/disable/remove)'
                 '[FPS] Set frame rate (30/60/90/120/144/240/uncapped)'
@@ -15398,6 +15422,283 @@ function Compare-InstanceSettings {
     Write-Host ('  MuMuManager.exe setting -v N --key <key> --value <value>  (N = {0} or {1})' -f $IndexA, $IndexB) -ForegroundColor DarkGray
 }
 
+function Get-InstanceProfilesPath {
+    # Named instance profiles live next to the script's other settings.
+    return (Join-Path $ScriptDir 'mumu-instance-profiles.json')
+}
+
+function ConvertTo-InstanceProfile {
+    # Pure builder: turn one instance's settings map into a stored profile.
+    param(
+        [string]$Name,
+        [string]$AndroidVersion = '',
+        [hashtable]$Settings = @{},
+        [string]$VirtualEnv = 'none'
+    )
+    $gpu = if ($Settings.ContainsKey('renderer_mode')) { [string]$Settings['renderer_mode'] } else { '' }
+    $root = if ($Settings.ContainsKey('root_permission')) { [string]$Settings['root_permission'] } else { '' }
+    return [pscustomobject]@{
+        Name = [string]$Name
+        AndroidVersion = [string]$AndroidVersion
+        Gpu = $gpu
+        Root = $root
+        VirtualEnv = [string]$VirtualEnv
+    }
+}
+
+function Read-InstanceProfiles {
+    # Reads the profile file into a name -> profile map. Missing or broken
+    # files give an empty map instead of an error so the menu stays usable.
+    param([string]$Path)
+    $map = @{}
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $map }
+    try {
+        $raw = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
+        if (-not $raw) { return $map }
+        $obj = $raw | ConvertFrom-Json
+        if ($obj -is [System.Collections.IDictionary]) {
+            foreach ($k in $obj.Keys) { $map[[string]$k] = $obj[$k] }
+        } elseif ($obj) {
+            foreach ($prop in $obj.PSObject.Properties) { $map[$prop.Name] = $prop.Value }
+        }
+    } catch { Write-Debug "profiles read failed: $($_.Exception.Message)" }
+    return $map
+}
+
+function Save-InstanceProfile {
+    # Saves (or replaces) one named profile in the JSON file.
+    param(
+        [string]$Path,
+        [string]$Name,
+        [string]$AndroidVersion = '',
+        [hashtable]$Settings = @{},
+        [string]$VirtualEnv = 'none'
+    )
+    if (-not $Path) { throw 'Profile path is required.' }
+    $clean = "$Name".Trim()
+    if (-not $clean) { throw 'Profile name is required.' }
+    $profiles = Read-InstanceProfiles -Path $Path
+    $profile = ConvertTo-InstanceProfile -Name $clean -AndroidVersion $AndroidVersion -Settings $Settings -VirtualEnv $VirtualEnv
+    $profiles[$clean] = $profile
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $json = if ($profiles.Count -eq 0) { '{}' } else { ($profiles | ConvertTo-Json -Depth 6) }
+    Set-Content -LiteralPath $Path -Value $json -Encoding UTF8
+    return $profile
+}
+
+function Remove-InstanceProfile {
+    # Deletes one named profile. Returns $true when a profile was removed.
+    param([string]$Path, [string]$Name)
+    $profiles = Read-InstanceProfiles -Path $Path
+    $key = @($profiles.Keys | Where-Object { $_ -eq $Name }) | Select-Object -First 1
+    if (-not $key) { return $false }
+    $profiles.Remove($key)
+    $json = if ($profiles.Count -eq 0) { '{}' } else { ($profiles | ConvertTo-Json -Depth 6) }
+    Set-Content -LiteralPath $Path -Value $json -Encoding UTF8
+    return $true
+}
+
+function Get-ProfileApplyPlan {
+    # Pure diff between a profile and an instance's current values. One step
+    # per setting that differs; an empty list means the instance already fits.
+    param(
+        [object]$Profile,
+        [hashtable]$CurrentSettings = @{},
+        [string]$CurrentVirtualEnv = ''
+    )
+    $steps = @()
+    if (-not $Profile) { return $steps }
+    $gpu = [string]$Profile.Gpu
+    if ($gpu) {
+        $cur = if ($CurrentSettings.ContainsKey('renderer_mode')) { [string]$CurrentSettings['renderer_mode'] } else { '' }
+        if ($cur -ne $gpu) { $steps += [pscustomobject]@{ Key = 'renderer_mode'; Value = $gpu } }
+    }
+    $root = [string]$Profile.Root
+    if ($root) {
+        $cur = if ($CurrentSettings.ContainsKey('root_permission')) { [string]$CurrentSettings['root_permission'] } else { '' }
+        if ($cur -ne $root) { $steps += [pscustomobject]@{ Key = 'root_permission'; Value = $root } }
+    }
+    $venv = [string]$Profile.VirtualEnv
+    # 'none' is never applied: that would mean deleting a user and its data.
+    if ($venv -in @('enabled', 'disabled') -and $venv -ne $CurrentVirtualEnv) {
+        $steps += [pscustomobject]@{ Key = 'virtual_env'; Value = $venv }
+    }
+    return $steps
+}
+
+function Get-InstanceVirtualEnvState {
+    # Secondary Android user state for a profile: enabled/disabled/none.
+    # 'unknown' when Android is not running or adb cannot answer.
+    param([string]$Index)
+    $running = $false
+    try {
+        $info = & $MumuPath info -v $Index 2>$null | ConvertFrom-Json
+        if ($info.$Index) { $info = $info.$Index }
+        if ($info.is_android_started -eq $true) { $running = $true }
+    } catch { Write-Debug "venv state info read failed: $($_.Exception.Message)" }
+    if (-not $running) { return 'unknown' }
+    try {
+        $raw = Invoke-AdbShell -Index $Index -Command 'pm list users'
+        foreach ($line in ($raw -split "`n")) {
+            if ($line -match 'UserInfo\{(\d+):([^:}]+)') {
+                if ($Matches[1] -ne '0') {
+                    if ($line.Trim().EndsWith('running')) { return 'enabled' }
+                    return 'disabled'
+                }
+            }
+        }
+        return 'none'
+    } catch { Write-Debug "venv state adb failed: $($_.Exception.Message)"; return 'unknown' }
+}
+
+function Save-InstanceProfileInteractive {
+    # [PS] menu entry: snapshot one instance's settings under a name.
+    $index = Get-InstanceIndex 'Select instance to save as profile'
+    if (-not $index) { return }
+    $fetched = Get-InstanceWritableSettings -Index $index
+    if (-not $fetched.ok) {
+        Write-Host ((T 'Settings unavailable: {0}') -f $fetched.error) -ForegroundColor Red
+        return
+    }
+    $androidVer = Get-MuMuInstanceAndroidVersion -Index $index
+    $venv = Get-InstanceVirtualEnvState -Index $index
+    Write-Host ''
+    $name = (Read-Host (T 'Profile name')).Trim()
+    if (-not $name) { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
+    try {
+        $profile = Save-InstanceProfile -Path (Get-InstanceProfilesPath) -Name $name -AndroidVersion $androidVer -Settings $fetched.settings -VirtualEnv $venv
+    } catch {
+        Write-Host ((T 'Save failed: {0}') -f $_.Exception.Message) -ForegroundColor Red
+        return
+    }
+    Write-Host ((T 'Saved profile {0}.') -f $profile.Name) -ForegroundColor Green
+    Write-Host ("  Android {0}  GPU {1}  Root {2}  Virtual env {3}" -f $profile.AndroidVersion, $profile.Gpu, $profile.Root, $profile.VirtualEnv) -ForegroundColor Gray
+}
+
+function Apply-InstanceProfile {
+    # [AP] menu entry: apply a saved profile to an existing instance or create
+    # a new instance from it. Android version is not changed in place.
+    $path = Get-InstanceProfilesPath
+    $profiles = Read-InstanceProfiles -Path $path
+    if ($profiles.Count -eq 0) {
+        Write-Host (T 'No saved profiles. Save one with [PS].') -ForegroundColor Yellow
+        return
+    }
+    $names = @($profiles.Keys | Sort-Object)
+    Write-Host ''
+    Write-Host (T 'Saved profiles:') -ForegroundColor Cyan
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        Write-Host ("  [{0}] {1}" -f ($i + 1), $names[$i]) -ForegroundColor White
+    }
+    $pick = (Read-Host (T 'Select profile number or name')).Trim()
+    $profileName = ''
+    if ($pick -match '^\d+$' -and [int]$pick -ge 1 -and [int]$pick -le $names.Count) {
+        $profileName = $names[[int]$pick - 1]
+    } elseif ($profiles.ContainsKey($pick)) {
+        $profileName = $pick
+    } else {
+        Write-Host (T 'Cancelled.') -ForegroundColor Yellow
+        return
+    }
+    if (-not $profiles.ContainsKey($profileName)) {
+        Write-Host ((T 'Profile not found: {0}') -f $profileName) -ForegroundColor Red
+        return
+    }
+    $profile = $profiles[$profileName]
+
+    Write-Host ''
+    Write-Host (T '  [1] Apply to an existing instance') -ForegroundColor White
+    Write-Host (T '  [2] Create a new instance from the profile') -ForegroundColor White
+    Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+    $mode = (Read-Host (T 'Select (0/1/2)')).Trim()
+    $createNew = ($mode -eq '2')
+    if ($mode -ne '1' -and $mode -ne '2') { Write-Host (T 'Cancelled.') -ForegroundColor Yellow; return }
+
+    $targetIndex = ''
+    if ($createNew) {
+        $verRaw = [string]$profile.AndroidVersion
+        $ver = if ($verRaw -match '^(\d+)') { $Matches[1] } else { '' }
+        if ($ver -notin @('12', '15')) {
+            $ver = (Read-Host (T 'Android version for the new instance (12/15, Enter = 15)')).Trim()
+            if ($ver -notin @('12', '15')) { $ver = '15' }
+        }
+        $before = @()
+        try {
+            $pre = & $MumuPath info -v all 2>$null | ConvertFrom-Json
+            $before = @($pre.PSObject.Properties.Name)
+        } catch { Write-Debug "profile pre-create scan failed: $($_.Exception.Message)" }
+        Write-Host ((T 'Creating a new instance from profile Android {0}...') -f $ver) -ForegroundColor Cyan
+        & $MumuPath create -ver $ver 2>&1 | ForEach-Object { Write-Host "    $_" }
+        $afterKeys = @()
+        try {
+            $post = & $MumuPath info -v all 2>$null | ConvertFrom-Json
+            $afterKeys = @($post.PSObject.Properties.Name)
+        } catch { Write-Debug "profile post-create scan failed: $($_.Exception.Message)" }
+        $newIndexes = @($afterKeys | Where-Object { $before -notcontains $_ })
+        if ($newIndexes.Count -eq 0) {
+            Write-Host (T 'No new instance appeared - profile was not applied.') -ForegroundColor Red
+            return
+        }
+        $targetIndex = [string]$newIndexes[0]
+        Write-Host ((T 'New instance created: {0}') -f $targetIndex) -ForegroundColor Green
+    } else {
+        $targetIndex = Get-InstanceIndex 'Select instance to apply the profile'
+        if (-not $targetIndex) { return }
+    }
+
+    $fetched = Get-InstanceWritableSettings -Index $targetIndex
+    $currentSettings = if ($fetched.ok) { $fetched.settings } else { @{} }
+    $currentVenv = Get-InstanceVirtualEnvState -Index $targetIndex
+    $androidNow = Get-MuMuInstanceAndroidVersion -Index $targetIndex
+    if ($profile.AndroidVersion -and $androidNow -and ([string]$profile.AndroidVersion -ne [string]$androidNow)) {
+        Write-Host ((T 'Profile Android {0}, instance Android {1} - settings applied; Android version is not changed in place.') -f $profile.AndroidVersion, $androidNow) -ForegroundColor Yellow
+    }
+    $plan = @(Get-ProfileApplyPlan -Profile $profile -CurrentSettings $currentSettings -CurrentVirtualEnv $currentVenv)
+    if ($plan.Count -eq 0) {
+        Write-Host (T 'Instance already matches the profile.') -ForegroundColor Green
+        return
+    }
+    $applied = 0
+    foreach ($step in $plan) {
+        if ($step.Key -eq 'renderer_mode') {
+            $null = & $MumuPath setting -v $targetIndex -k renderer_mode -val $step.Value 2>&1
+            $back = ''
+            try { $back = [string]((& $MumuPath setting -v $targetIndex -k renderer_mode 2>$null | ConvertFrom-Json).renderer_mode) } catch { Write-Debug "profile gpu verify failed: $($_.Exception.Message)" }
+            if ($back -eq $step.Value) { $applied++; Write-Host ("  renderer_mode = {0}" -f $step.Value) -ForegroundColor Green }
+            else { Write-Host ("  renderer_mode: wanted {0}, manager reports '{1}'" -f $step.Value, $back) -ForegroundColor Yellow }
+        } elseif ($step.Key -eq 'root_permission') {
+            $null = & $MumuPath setting -v $targetIndex --key root_permission --value $step.Value 2>&1
+            $back = ''
+            try { $back = [string]((& $MumuPath setting -v $targetIndex --key root_permission 2>$null | ConvertFrom-Json).root_permission) } catch { Write-Debug "profile root verify failed: $($_.Exception.Message)" }
+            if ($back -eq $step.Value) { $applied++; Write-Host ("  root_permission = {0}" -f $step.Value) -ForegroundColor Green }
+            else { Write-Host ("  root_permission: wanted {0}, manager reports '{1}'" -f $step.Value, $back) -ForegroundColor Yellow }
+        } elseif ($step.Key -eq 'virtual_env') {
+            $ok = $false
+            try {
+                $usersRaw = Invoke-AdbShell -Index $targetIndex -Command 'pm list users'
+                $uid = $null
+                foreach ($line in ($usersRaw -split "`n")) {
+                    if ($line -match 'UserInfo\{(\d+):([^:}]+)') { if ($Matches[1] -ne '0') { $uid = $Matches[1] } }
+                }
+                if ($step.Value -eq 'enabled') {
+                    if (-not $uid) {
+                        $r = Invoke-AdbShell -Index $targetIndex -Command 'pm create-user VirtualEnv'
+                        if ($r -match 'Success: created user id (\d+)') { $uid = $Matches[1] }
+                    }
+                    if ($uid) { $null = Invoke-AdbShell -Index $targetIndex -Command "am start-user $uid"; $ok = $true }
+                } elseif ($step.Value -eq 'disabled') {
+                    if ($uid) { $null = Invoke-AdbShell -Index $targetIndex -Command "am stop-user $uid" }
+                    $ok = $true
+                }
+            } catch { Write-Debug "profile virtual env apply failed: $($_.Exception.Message)" }
+            if ($ok) { $applied++; Write-Host (T 'Virtual environment updated.') -ForegroundColor Green }
+            else { Write-Host ((T 'Virtual environment update failed for instance {0}.') -f $targetIndex) -ForegroundColor Red }
+        }
+    }
+    Write-Host ((T 'Profile applied with {0} change(s).') -f $applied) -ForegroundColor Green
+}
+
 function Invoke-AdbShell {
     # Thin wrapper: run one shell command inside the instance VM through
     # the official MuMuManager adb transport (no direct adb.exe process
@@ -19767,6 +20068,8 @@ do {
         '6' { Show-Apps }
         '7' { Show-Settings }
         'cmp' { Compare-InstanceSettings }
+        'ps' { Save-InstanceProfileInteractive }
+        'ap' { Apply-InstanceProfile }
         'rt' { Set-RootPermission }
         've' { Show-VirtualEnv }
         'fps' { Set-FrameRate }
