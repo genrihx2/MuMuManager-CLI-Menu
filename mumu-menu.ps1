@@ -125,7 +125,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.265'
+$scriptVer = '10.4.266'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -295,6 +295,8 @@ $script:MenuRuPairs = @(
     @('{0} backup(s) failed verification.', 'Проверка не пройдена для резервных копий: {0}.')
     @('Backup failed integrity check: {0}', 'Резервная копия не прошла проверку целостности: {0}')
     @('Scheduled backups (Windows Task Scheduler):', 'Расписание резервных копий (планировщик Windows):')
+    @('  Task ''{0}'' is registered.', '  Задача ''{0}'' зарегистрирована.')
+    @('  Task ''{0}'' is not registered.', '  Задача ''{0}'' не зарегистрирована.')
     @('  [1] Create or update daily backup (03:00)', '  [1] Создать или обновить ежедневную копию (03:00)')
     @('  [2] Remove the scheduled task', '  [2] Удалить задачу расписания')
     @('Scheduled backup created (daily at 03:00).', 'Задача резервного копирования создана (ежедневно в 03:00).')
@@ -11138,9 +11140,9 @@ function Show-BackupSchedule {
     $query = @()
     try { $query = @(& schtasks.exe /Query /TN $taskName /FO LIST 2>$null) } catch { Write-Debug "schtasks query failed: $($_.Exception.Message)" }
     if ($query.Count -gt 0) {
-        Write-Host ("  Task '{0}' is registered." -f $taskName) -ForegroundColor Green
+        Write-Host ((T "  Task '{0}' is registered.") -f $taskName) -ForegroundColor Green
     } else {
-        Write-Host ("  Task '{0}' is not registered." -f $taskName) -ForegroundColor Yellow
+        Write-Host ((T "  Task '{0}' is not registered.") -f $taskName) -ForegroundColor Yellow
     }
     Write-Host (T '  [1] Create or update daily backup (03:00)') -ForegroundColor White
     Write-Host (T '  [2] Remove the scheduled task') -ForegroundColor White

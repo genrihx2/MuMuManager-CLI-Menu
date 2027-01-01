@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.266 (01.01.2027)
+
+- Fix: translate [SCH] task-state lines in Russian mode
+
+**EN summary (v10.4.266):** Fix: translate [SCH] task-state lines in Russian mode
+
 ### v10.4.265 (01.01.2027)
 
 - Shard parser is case-insensitive: lowercase describe blocks are no longer missed; fix -WhatIf test regex
@@ -2167,6 +2173,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.266 | 01.01.2027 | Fix: translate [SCH] task-state lines in Russian mode |
 | v10.4.265 | 01.01.2027 | Shard parser is case-insensitive: lowercase describe blocks are no longer missed; fix -WhatIf test regex |
 | v10.4.264 | 01.01.2027 | Rename the profile variables so PSScriptAnalyzer PSAvoidAssignmentToAutomaticVariable is clean |
 | v10.4.263 | 01.01.2027 | Backup integrity manifests and [BV] verification, restore dry-run, [SCH] scheduled backups with -BackupAll |
