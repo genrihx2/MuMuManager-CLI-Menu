@@ -2458,6 +2458,8 @@ mumu-menu.cmd
   [6] List installed apps
   [7] Show settings
   [CMP] Compare instance settings
+  [PS] Save instance profile
+  [AP] Apply instance profile
   [RT] Enable / disable root (instance)
   [VE] Virtual environment (enable/disable/remove)
   [FPS] Set frame rate (30/60/90/120/144/240/uncapped)
