@@ -6367,7 +6367,7 @@ Describe 'Dry-run preview (-WhatIf)' {
     }
 
     It 'declares -WhatIf and sets the script DryRun flag' {
-        ($script:dryRaw -match '(?m)^\s*\[switch\]\$WhatIf\s*$') | Should -BeTrue
+        ($script:dryRaw -match '(?m)^\s*\[switch\]\$WhatIf\s*,?\s*$') | Should -BeTrue
         $script:dryRaw.Contains('$script:DryRun = [bool]$WhatIf') | Should -BeTrue
     }
 

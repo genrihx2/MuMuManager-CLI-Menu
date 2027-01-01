@@ -192,7 +192,10 @@ if ($ShardCount -gt 0) {
     $units = @()
     foreach ($file in $testFiles) {
         $text = Get-Content -LiteralPath $file -Raw
-        $names = @([regex]::Matches($text, '(?m)^Describe\s+[''"]([^''"]+)[''"]') | ForEach-Object { $_.Groups[1].Value })
+        # (?im): case-insensitive - Pester accepts 'describe' as well as
+        # 'Describe', and a lowercase block missed by this parser was silently
+        # run in NO shard (4 tests fell through in the first version).
+        $names = @([regex]::Matches($text, '(?im)^Describe\s+[''"]([^''"]+)[''"]') | ForEach-Object { $_.Groups[1].Value })
         if ($names.Count -eq 0) {
             $units += [pscustomobject]@{ File = $file; Name = $null }
         } else {
