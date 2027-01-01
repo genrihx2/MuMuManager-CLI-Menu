@@ -36,7 +36,12 @@ param(
     [string]$Source = '',
     # Dry-run preview: destructive batch operations ([UU], [D], [X], [RF])
     # print the planned actions and return without touching any instance.
-    [switch]$WhatIf
+    [switch]$WhatIf,
+    # Non-interactive scheduled backup: copies every instance folder under
+    # vms to backups\auto_<stamp>, writes a manifest, prunes old auto backups
+    # and exits. Used by the [SCH] Windows Task Scheduler entry.
+    [switch]$BackupAll,
+    [int]$KeepAutoBackups = 3
 )
 $script:UpdateSourceParam = $Source
 $script:DryRun = [bool]$WhatIf
@@ -120,7 +125,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.262'
+$scriptVer = '10.4.263'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
@@ -283,6 +288,19 @@ $script:MenuRuPairs = @(
     @('Virtual environment updated.', 'Виртуальное окружение обновлено.')
     @('Virtual environment update failed for instance {0}.', 'Не удалось обновить виртуальное окружение для инстанса {0}.')
     @('Profile applied with {0} change(s).', 'Профиль применён: изменений {0}.')
+    @('Backup verification', 'Проверка резервных копий')
+    @('Scheduled backups', 'Расписание резервных копий')
+    @('Backup verification:', 'Проверка резервных копий:')
+    @('All backups passed verification.', 'Все резервные копии прошли проверку.')
+    @('{0} backup(s) failed verification.', 'Проверка не пройдена для резервных копий: {0}.')
+    @('Backup failed integrity check: {0}', 'Резервная копия не прошла проверку целостности: {0}')
+    @('Scheduled backups (Windows Task Scheduler):', 'Расписание резервных копий (планировщик Windows):')
+    @('  [1] Create or update daily backup (03:00)', '  [1] Создать или обновить ежедневную копию (03:00)')
+    @('  [2] Remove the scheduled task', '  [2] Удалить задачу расписания')
+    @('Scheduled backup created (daily at 03:00).', 'Задача резервного копирования создана (ежедневно в 03:00).')
+    @('Could not create the scheduled task: {0}', 'Не удалось создать задачу расписания: {0}')
+    @('Scheduled backup removed.', 'Задача резервного копирования удалена.')
+    @('Could not remove the scheduled task: {0}', 'Не удалось удалить задачу расписания: {0}')
     @('Creating a new Android 15 device...', 'Создаю новое устройство Android 15...')
     @('Type YES (any case) to update all instances to Android 15', 'Введите YES (в любом регистре) для обновления всех инстансов до Android 15')
     @('Instance info', 'Информация об инстансе')
@@ -9642,6 +9660,8 @@ function Show-Menu {
                 '[E] Export emulator data'
                 '[BA] Backup instance data'
                 '[RE] Restore from backup'
+                '[BV] Backup verification'
+                '[SCH] Scheduled backups'
                 '[K] GitHub token manager'
                 '[AT] Archil token manager (DPAPI)'
                 '[GF] GitFlic token manager (DPAPI)'
@@ -10956,6 +10976,190 @@ function Start-App {
     Write-Host (T 'Done!') -ForegroundColor Green
 }
 
+function Write-BackupManifest {
+    # Writes backup-manifest.json into a backup folder: data file count and
+    # total bytes, excluding the manifest itself. Returns the manifest.
+    param([string]$Path, [string]$Source = '')
+    $manifestPath = Join-Path $Path 'backup-manifest.json'
+    $files = @(Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -ne $manifestPath })
+    $manifest = [pscustomobject]@{
+        FormatVersion = 1
+        Created = (Get-Date).ToString('o')
+        Source = $Source
+        FileCount = $files.Count
+        TotalBytes = [int64](($files | Measure-Object Length -Sum).Sum)
+    }
+    Set-Content -LiteralPath $manifestPath -Value ($manifest | ConvertTo-Json) -Encoding UTF8
+    return $manifest
+}
+
+function Test-BackupIntegrity {
+    # Verifies a backup folder or zip: readable, non-empty, and (when a
+    # manifest exists) the same file count and byte total it recorded.
+    # Read-only - never changes the backup.
+    param([string]$Path)
+    $res = [pscustomobject]@{ Ok = $false; Kind = ''; Entries = 0; TotalBytes = [int64]0; Manifest = $false; Error = '' }
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { $res.Error = 'not found'; return $res }
+    $item = Get-Item -LiteralPath $Path
+    if ($item.PSIsContainer) {
+        $res.Kind = 'dir'
+        $manifestPath = Join-Path $Path 'backup-manifest.json'
+        $files = @(Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -ne $manifestPath })
+        $res.Entries = $files.Count
+        $res.TotalBytes = [int64](($files | Measure-Object Length -Sum).Sum)
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            $res.Manifest = $true
+            try {
+                $m = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ([int]$m.FileCount -ne $files.Count -or [int64]$m.TotalBytes -ne $res.TotalBytes) {
+                    $res.Error = "manifest mismatch: expected $($m.FileCount) file(s)/$($m.TotalBytes) bytes, found $($files.Count)/$($res.TotalBytes)"
+                    return $res
+                }
+            } catch { $res.Error = "manifest unreadable: $($_.Exception.Message)"; return $res }
+        }
+        if ($files.Count -eq 0) { $res.Error = 'empty backup'; return $res }
+        $res.Ok = $true
+        return $res
+    }
+    $res.Kind = 'zip'
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($item.FullName)
+        try {
+            $entries = @($zip.Entries | Where-Object { $_.Name })
+            $manifestEntry = $entries | Where-Object { $_.FullName -eq 'backup-manifest.json' -or $_.FullName -like '*/backup-manifest.json' } | Select-Object -First 1
+            $dataEntries = @($entries | Where-Object { (-not $manifestEntry) -or $_.FullName -ne $manifestEntry.FullName })
+            $res.Entries = $dataEntries.Count
+            $res.TotalBytes = [int64](($dataEntries | Measure-Object Length -Sum).Sum)
+            if ($manifestEntry) {
+                $res.Manifest = $true
+                $reader = New-Object System.IO.StreamReader($manifestEntry.Open())
+                try { $m = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+                if ([int]$m.FileCount -ne $dataEntries.Count -or [int64]$m.TotalBytes -ne $res.TotalBytes) {
+                    $res.Error = "manifest mismatch: expected $($m.FileCount) file(s)/$($m.TotalBytes) bytes, found $($dataEntries.Count)/$($res.TotalBytes)"
+                    return $res
+                }
+            }
+            if ($dataEntries.Count -eq 0) { $res.Error = 'empty backup'; return $res }
+        } finally { $zip.Dispose() }
+    } catch { $res.Error = "archive unreadable: $($_.Exception.Message)"; return $res }
+    $res.Ok = $true
+    return $res
+}
+
+function Get-EmulatorBackupEntries {
+    # Lists emulator backups (folders and .zip) from backups/ and backup/,
+    # newest first. Read-only.
+    param([string]$BaseDir = $ScriptDir)
+    $roots = @((Join-Path $BaseDir 'backups'), (Join-Path $BaseDir 'backup')) | Where-Object { Test-Path -LiteralPath $_ }
+    $entries = @()
+    foreach ($root in $roots) {
+        foreach ($d in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
+            $entries += [pscustomobject]@{ Name = $d.Name; Path = $d.FullName; IsZip = $false; LastWriteTime = $d.LastWriteTime }
+        }
+        foreach ($z in @(Get-ChildItem -LiteralPath $root -Filter '*.zip' -File -ErrorAction SilentlyContinue)) {
+            $entries += [pscustomobject]@{ Name = $z.Name; Path = $z.FullName; IsZip = $true; LastWriteTime = $z.LastWriteTime }
+        }
+    }
+    return @($entries | Sort-Object LastWriteTime -Descending)
+}
+
+function Show-BackupVerification {
+    # [BV] menu entry: verify every backup; changes nothing.
+    $entries = @(Get-EmulatorBackupEntries -BaseDir $ScriptDir)
+    if ($entries.Count -eq 0) { Write-Host (T 'No backups found.') -ForegroundColor Yellow; return }
+    Write-Host ''
+    Write-Host (T 'Backup verification:') -ForegroundColor Cyan
+    $bad = 0
+    foreach ($e in $entries) {
+        $r = Test-BackupIntegrity -Path $e.Path
+        if ($r.Ok) {
+            Write-Host ("  [OK]   {0}  ({1} file(s), {2:N2} MB{3})" -f $e.Name, $r.Entries, ($r.TotalBytes / 1MB), $(if ($r.Manifest) { ', manifest ok' } else { ', no manifest' })) -ForegroundColor Green
+        } else {
+            $bad++
+            Write-Host ("  [FAIL] {0}  ({1})" -f $e.Name, $r.Error) -ForegroundColor Red
+        }
+    }
+    Write-Host ''
+    if ($bad -eq 0) { Write-Host (T 'All backups passed verification.') -ForegroundColor Green }
+    else { Write-Host ((T '{0} backup(s) failed verification.') -f $bad) -ForegroundColor Red }
+}
+
+function Invoke-ScheduledBackup {
+    # Non-interactive backup used by -BackupAll and the [SCH] scheduled task:
+    # copies every instance folder under vms to backups\auto_<stamp>, writes
+    # one manifest for the batch, and keeps only the newest $Keep auto dirs.
+    param(
+        [string]$BaseDir = $ScriptDir,
+        [string]$VmsRoot = '',
+        [string[]]$InstanceDirs = @(),
+        [int]$Keep = 3
+    )
+    if (-not $InstanceDirs) {
+        if (-not $VmsRoot) { $VmsRoot = Get-MuMuVmsRoot }
+        if ($VmsRoot -and (Test-Path -LiteralPath $VmsRoot)) {
+            $InstanceDirs = @(Get-ChildItem -LiteralPath $VmsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '-\d+$' } | ForEach-Object { $_.FullName })
+        }
+    }
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $autoRoot = Join-Path $BaseDir 'backups'
+    $dest = Join-Path $autoRoot "auto_$stamp"
+    $result = [pscustomobject]@{ Ok = $false; Dest = $dest; Copied = 0; Failed = 0; Pruned = 0; Error = '' }
+    $dirs = @($InstanceDirs | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) })
+    if ($dirs.Count -eq 0) { $result.Error = 'no instance folders found'; return $result }
+    New-Item -ItemType Directory -Path $dest -Force | Out-Null
+    foreach ($src in $dirs) {
+        $target = Join-Path $dest (Split-Path -Leaf $src)
+        try {
+            Copy-Item -LiteralPath $src -Destination $target -Recurse -Force -ErrorAction Stop
+            $result.Copied++
+        } catch {
+            $result.Failed++
+            Write-Debug "scheduled backup failed for ${src}: $($_.Exception.Message)"
+        }
+    }
+    $null = Write-BackupManifest -Path $dest
+    $result.Ok = ($result.Failed -eq 0)
+    if ($Keep -gt 0 -and (Test-Path -LiteralPath $autoRoot)) {
+        $old = @(Get-ChildItem -LiteralPath $autoRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'auto_*' } | Sort-Object Name -Descending | Select-Object -Skip $Keep)
+        foreach ($d in $old) {
+            try { Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction Stop; $result.Pruned++ } catch { Write-Debug "prune failed: $($_.Exception.Message)" }
+        }
+    }
+    return $result
+}
+
+function Show-BackupSchedule {
+    # [SCH] menu entry: show/create/remove the daily backup Windows task.
+    $taskName = 'MuMuManagerCLIMenu-Backup'
+    $scriptPath = Join-Path $ScriptDir 'mumu-menu.ps1'
+    Write-Host ''
+    Write-Host (T 'Scheduled backups (Windows Task Scheduler):') -ForegroundColor Cyan
+    $query = @()
+    try { $query = @(& schtasks.exe /Query /TN $taskName /FO LIST 2>$null) } catch { Write-Debug "schtasks query failed: $($_.Exception.Message)" }
+    if ($query.Count -gt 0) {
+        Write-Host ("  Task '{0}' is registered." -f $taskName) -ForegroundColor Green
+    } else {
+        Write-Host ("  Task '{0}' is not registered." -f $taskName) -ForegroundColor Yellow
+    }
+    Write-Host (T '  [1] Create or update daily backup (03:00)') -ForegroundColor White
+    Write-Host (T '  [2] Remove the scheduled task') -ForegroundColor White
+    Write-Host (T '  [0] Cancel') -ForegroundColor Yellow
+    $pick = (Read-Host (T 'Select (0/1/2)')).Trim()
+    if ($pick -eq '1') {
+        $action = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`" -BackupAll"
+        $out = @(& schtasks.exe /Create /SC DAILY /ST 03:00 /TN $taskName /TR $action /F 2>&1)
+        if ($LASTEXITCODE -eq 0) { Write-Host (T 'Scheduled backup created (daily at 03:00).') -ForegroundColor Green }
+        else { Write-Host ((T 'Could not create the scheduled task: {0}') -f ($out -join ' ').Trim()) -ForegroundColor Red }
+    } elseif ($pick -eq '2') {
+        $out = @(& schtasks.exe /Delete /TN $taskName /F 2>&1)
+        if ($LASTEXITCODE -eq 0) { Write-Host (T 'Scheduled backup removed.') -ForegroundColor Green }
+        else { Write-Host ((T 'Could not remove the scheduled task: {0}') -f ($out -join ' ').Trim()) -ForegroundColor Red }
+    } else {
+        Write-Host (T 'Cancelled.') -ForegroundColor Yellow
+    }
+}
+
 function Backup-EmulatorData {
     $index = Get-InstanceIndex 'Select instance'
     if (-not $index) { return }
@@ -11032,6 +11236,7 @@ function Backup-EmulatorData {
     }
 
     $copied = (Get-ChildItem -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+    $null = Write-BackupManifest -Path $dest -Source $src
     Write-Host ''
     Write-Host ("Backup complete! {0:N2} GB copied in {1:mm\:ss}" -f ($copied / 1GB), $sw.Elapsed) -ForegroundColor Green
     Write-Host ((T 'Location: {0}') -f $dest) -ForegroundColor DarkGray
@@ -11155,6 +11360,13 @@ function Restore-EmulatorData {
     $chosen = $entries[[int]$sel - 1]
     $isZipRestore = $chosen.IsZip
 
+    # Verify the chosen backup before touching the target folder.
+    $integrity = Test-BackupIntegrity -Path $chosen.Path
+    if (-not $integrity.Ok) {
+        Write-Host ((T 'Backup failed integrity check: {0}') -f $integrity.Error) -ForegroundColor Red
+        return
+    }
+
     # Show contents
     Write-Host ''
     Write-Host "Contents of $($chosen.Name):" -ForegroundColor Cyan
@@ -11258,6 +11470,17 @@ function Restore-EmulatorData {
 
     if (-not ($dest -and (Test-Path -LiteralPath $dest))) {
         Write-Host "Target folder not found: $dest" -ForegroundColor Red
+        return
+    }
+
+    if ($script:DryRun) {
+        Write-Host ''
+        Write-Host (T 'DRY RUN - nothing was changed.') -ForegroundColor Yellow
+        Write-Host (T 'Planned actions:') -ForegroundColor White
+        Write-Host ("  restore {0} -> {1}" -f $chosen.Path, $dest) -ForegroundColor Gray
+        Write-Host ("  overwrite all data in {0}" -f $dest) -ForegroundColor Gray
+        Write-Host ("  backup integrity: {0} ({1} file(s), {2:N2} MB)" -f $(if ($integrity.Ok) { 'OK' } else { 'FAILED' }), $integrity.Entries, ($integrity.TotalBytes / 1MB)) -ForegroundColor Gray
+        Write-Host ''
         return
     }
 
@@ -20030,6 +20253,19 @@ function Invoke-BatchAction {
 # it writes nothing but the zone stream and keeps batch output parseable.
 $null = Remove-InstallZoneMark -Dir $ScriptDir
 
+if ($BackupAll) {
+    $script:BatchExitCode = 1
+    try {
+        $res = Invoke-ScheduledBackup -BaseDir $ScriptDir -Keep $KeepAutoBackups
+        if ($res.Ok) { $script:BatchExitCode = 0 }
+        Write-Host ("scheduled backup: {0} copied, {1} failed, {2} pruned -> {3}" -f $res.Copied, $res.Failed, $res.Pruned, $res.Dest)
+        if ($res.Error) { Write-Host ("scheduled backup: {0}" -f $res.Error) }
+    } catch {
+        Write-Host ("scheduled backup error: {0}" -f $_.Exception.Message)
+    }
+    exit $script:BatchExitCode
+}
+
 if ($Action) {
     # No banner, no status line, no update check: stdout stays parseable.
     $script:BatchExitCode = 1
@@ -20109,6 +20345,8 @@ do {
         'rs' { Restore-SpoofState }
         'ba' { Backup-EmulatorData }
         're' { Restore-EmulatorData }
+        'bv' { Show-BackupVerification }
+        'sch' { Show-BackupSchedule }
         'a' { Invoke-ADBCommand }
         'af' { ADB-FileTransfer }
         'as' { ADB-ScreenCapture }

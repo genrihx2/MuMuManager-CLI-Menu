@@ -41,6 +41,7 @@ BeforeAll {
                         'Get-MumuProcessSamples', 'Get-MumuResourceSnapshot', 'Show-ResourceMonitor', 'Get-InstanceProcessMap',
                         'Get-InstanceWritableSettings', 'Compare-Settings', 'Format-CompareValue',
                         'Get-InstanceProfilesPath', 'ConvertTo-InstanceProfile', 'Read-InstanceProfiles', 'Save-InstanceProfile', 'Remove-InstanceProfile', 'Get-ProfileApplyPlan',
+                        'Write-BackupManifest', 'Test-BackupIntegrity', 'Get-EmulatorBackupEntries', 'Invoke-ScheduledBackup',
                         'Update-ResourceStats', 'Get-ResourceStatsSummary', 'ConvertTo-ResourceExportLines', 'Export-ResourceSnapshot',
                         'Get-MuMuInstallCandidateDirs', 'Get-MuMuActiveManagerPath', 'Get-MuMuInstalls',
                         'Get-MuMuInstallLabel', 'Get-MuMuInstallChoicePath', 'Read-MuMuInstallChoice', 'Save-MuMuInstallChoice',
@@ -6475,6 +6476,89 @@ Describe 'Instance profiles' {
         $raw.Contains("'[AP] Apply instance profile'") | Should -BeTrue
         ($raw -match "(?m)^\s*'ps' \{ Save-InstanceProfileInteractive \}") | Should -BeTrue
         ($raw -match "(?m)^\s*'ap' \{ Apply-InstanceProfile \}") | Should -BeTrue
+    }
+}
+
+Describe 'Backup verification and scheduled backups' {
+
+    It 'Write-BackupManifest records file count and bytes, excluding the manifest' {
+        $dir = Join-Path $TestDrive 'bk1'
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'a.txt') -Value 'hello'
+        Set-Content -LiteralPath (Join-Path $dir 'b.txt') -Value 'world!'
+        $m = Write-BackupManifest -Path $dir -Source 'C:\src'
+        $m.FileCount | Should -Be 2
+        $m.TotalBytes | Should -BeGreaterThan 0
+        Test-Path -LiteralPath (Join-Path $dir 'backup-manifest.json') | Should -BeTrue
+        $r = Test-BackupIntegrity -Path $dir
+        $r.Ok | Should -BeTrue
+        $r.Manifest | Should -BeTrue
+        $r.Entries | Should -Be 2
+    }
+
+    It 'Test-BackupIntegrity detects missing, empty and manifest-mismatch backups' {
+        (Test-BackupIntegrity -Path (Join-Path $TestDrive 'nope')).Ok | Should -BeFalse
+        $empty = Join-Path $TestDrive 'emptybk'
+        New-Item -ItemType Directory -Path $empty -Force | Out-Null
+        (Test-BackupIntegrity -Path $empty).Ok | Should -BeFalse
+        $dir = Join-Path $TestDrive 'tamper'
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'a.bin') -Value '12345'
+        $null = Write-BackupManifest -Path $dir
+        Set-Content -LiteralPath (Join-Path $dir 'extra.bin') -Value 'x'
+        $r = Test-BackupIntegrity -Path $dir
+        $r.Ok | Should -BeFalse
+        $r.Error | Should -Match 'manifest mismatch'
+    }
+
+    It 'Test-BackupIntegrity verifies zip backups and rejects a corrupt archive' {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+        $dir = Join-Path $TestDrive 'zipbk'
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'a.txt') -Value 'abc'
+        $null = Write-BackupManifest -Path $dir
+        $zipPath = Join-Path $TestDrive 'zipbk.zip'
+        if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+        [System.IO.Compression.ZipFile]::CreateFromDirectory($dir, $zipPath)
+        $ok = Test-BackupIntegrity -Path $zipPath
+        $ok.Ok | Should -BeTrue
+        $ok.Kind | Should -Be 'zip'
+        $ok.Manifest | Should -BeTrue
+        $bad = Join-Path $TestDrive 'bad.zip'
+        Set-Content -LiteralPath $bad -Value 'not a zip'
+        (Test-BackupIntegrity -Path $bad).Ok | Should -BeFalse
+    }
+
+    It 'Invoke-ScheduledBackup copies instance folders, writes a manifest and prunes old auto backups' {
+        $base = Join-Path $TestDrive 'sched'
+        $vms = Join-Path $TestDrive 'vms'
+        $inst = Join-Path $vms 'MuMuPlayerGlobal-15.0-0'
+        New-Item -ItemType Directory -Path $inst -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $inst 'data.bin') -Value 'payload'
+        foreach ($old in @('auto_20200101_000000', 'auto_20200102_000000')) {
+            $d = Join-Path (Join-Path $base 'backups') $old
+            New-Item -ItemType Directory -Path $d -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $d 'x.txt') -Value 'x'
+        }
+        $res = Invoke-ScheduledBackup -BaseDir $base -VmsRoot $vms -Keep 2
+        $res.Ok | Should -BeTrue
+        $res.Copied | Should -Be 1
+        Test-Path -LiteralPath (Join-Path $res.Dest 'MuMuPlayerGlobal-15.0-0\data.bin') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $res.Dest 'backup-manifest.json') | Should -BeTrue
+        (Test-BackupIntegrity -Path $res.Dest).Ok | Should -BeTrue
+        $auto = @(Get-ChildItem -LiteralPath (Join-Path $base 'backups') -Directory | Where-Object { $_.Name -like 'auto_*' })
+        $auto.Count | Should -Be 2
+        $res.Pruned | Should -Be 1
+    }
+
+    It 'is wired into the menu, dispatcher and script parameters' {
+        $raw = Get-Content -LiteralPath (Join-Path (Join-Path $PSScriptRoot '..') 'mumu-menu.ps1') -Raw -Encoding UTF8
+        $raw.Contains("'[BV] Backup verification'") | Should -BeTrue
+        $raw.Contains("'[SCH] Scheduled backups'") | Should -BeTrue
+        ($raw -match "(?m)^\s*'bv' \{ Show-BackupVerification \}") | Should -BeTrue
+        ($raw -match "(?m)^\s*'sch' \{ Show-BackupSchedule \}") | Should -BeTrue
+        ($raw -match "(?m)^\s*\[switch\]\`$BackupAll") | Should -BeTrue
+        $raw.Contains('-BackupAll') | Should -BeTrue
     }
 }
 
