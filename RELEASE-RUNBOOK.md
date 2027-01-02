@@ -167,6 +167,30 @@ SSH keys page. Local pushes keep using the machine key
 - It is intentionally ignored by Git; do not treat it as the source of truth for release
   metadata. The source of truth is the generator + the committed experiment files.
 
+## Pushing to main (bot auto-commit race)
+
+`origin/main` can move between a `git pull` and a `git push`: the
+RELEASES.md sync bot commits between them. A plain `git push` then fails
+with "non-fast-forward", and a manual rebase can conflict on
+RELEASES.md.
+
+Use the retry helper instead of a bare push:
+
+```bash
+bash scripts/push-main.sh
+```
+
+It pulls with rebase, pushes, and retries on a rejected push (up to 5
+attempts, with a short backoff). A rebase conflict stops the script so
+you can resolve it by hand.
+
+When the change needs no version bump (docs, tests, workflow), set
+`MUMU_ALLOW_NO_BUMP=1` before calling the helper:
+
+```bash
+MUMU_ALLOW_NO_BUMP=1 bash scripts/push-main.sh
+```
+
 ## Debugging releases without a valid gh token
 
 The `gh` CLI token can be invalid (HTTP 401). When that happens, release
