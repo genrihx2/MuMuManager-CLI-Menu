@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.272 (02.01.2027)
+
+- Fix: device settings preset dropdown shows the current custom brand/model/code instead of an empty box
+
+**EN summary (v10.4.272):** Fix: device settings preset dropdown shows the current custom brand/model/code instead of an empty box
+
 ### v10.4.271 (02.01.2027)
 
 - Fix: Release workflow uploads assets to uploads.github.com (asset endpoint host), so v10.4.271 publishes
@@ -2203,6 +2209,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.272 | 02.01.2027 | Fix: device settings preset dropdown shows the current custom brand/model/code instead of an empty box |
 | v10.4.271 | 02.01.2027 | Fix: Release workflow uploads assets to uploads.github.com (asset endpoint host), so v10.4.271 publishes |
 | v10.4.270 | 02.01.2027 | Release workflow: address the release by id via REST (create draft, upload/delete assets, publish); the releases/tags endpoint returns 404 for drafts. |
 | v10.4.269 | 02.01.2027 | Release workflow: trust gh api output only on exit 0, so a 404 JSON body is not taken as an existing release id. |

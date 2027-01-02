@@ -4892,6 +4892,19 @@ function New-SettingPreset {
         foreach ($k in $o.extra.Keys) { if ([string]$Current[$k] -ne [string]$o.extra[$k]) { $match = $false } }
         if ($match -and -not $selected) { $selected = $o.v }
     }
+    # A device can hold a brand/model/code that matches no preset (a custom
+    # set, e.g. Galaxy A52s 5G). Show those values as the current row instead
+    # of leaving the box blank.
+    if (-not $selected) {
+        $selected = ''
+        $cur = @()
+        foreach ($k in @('phone_brand', 'phone_model', 'phone_miit')) {
+            $v = ([string]$Current[$k]).Trim()
+            if ($v -and ($cur -notcontains $v)) { $cur += $v }
+        }
+        $label = if ($cur.Count) { (L 'DevSetNow') -f ($cur -join ' ') } else { L 'DevSetUnknown' }
+        $items = @([pscustomobject]@{ Value = ''; Label = $label }) + $items
+    }
     $c.ItemsSource = $items
     $c.ItemTemplate = [Windows.Markup.XamlReader]::Parse((Expand-XamlNamespace -Text '<DataTemplate xmlns="__WPFNS__"><TextBlock Text="{Binding Label}" Foreground="#E3E6EE" TextTrimming="CharacterEllipsis"/></DataTemplate>'))
     $c.SelectedValuePath = 'Value'
