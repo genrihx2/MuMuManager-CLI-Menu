@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.267 (02.01.2027)
+
+- Fix: Release job retries asset upload, creates release as draft, and publishes only after all assets are in place
+
+**EN summary (v10.4.267):** Fix: Release job retries asset upload, creates release as draft, and publishes only after all assets are in place
+
 ### v10.4.266 (01.01.2027)
 
 - Fix: translate [SCH] task-state lines in Russian mode
@@ -2173,6 +2179,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.267 | 02.01.2027 | Fix: Release job retries asset upload, creates release as draft, and publishes only after all assets are in place |
 | v10.4.266 | 01.01.2027 | Fix: translate [SCH] task-state lines in Russian mode |
 | v10.4.265 | 01.01.2027 | Shard parser is case-insensitive: lowercase describe blocks are no longer missed; fix -WhatIf test regex |
 | v10.4.264 | 01.01.2027 | Rename the profile variables so PSScriptAnalyzer PSAvoidAssignmentToAutomaticVariable is clean |

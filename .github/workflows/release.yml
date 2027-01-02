@@ -128,10 +128,21 @@ jobs:
             exit 1
           fi
 
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG already exists - skipping asset upload"
+          # Skip only when a PUBLISHED release already carries all three
+          # assets. A draft or a partial release (v10.4.266: asset upload hit
+          # HTTP 500 after the release was created) is not skipped - the
+          # Create release step repairs it instead.
+          RELEASE_STATE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+            --jq 'if (.draft == true) then "draft" else (.assets[].name) end' 2>/dev/null || true)"
+          WANT_ASSETS="$(printf '%s\n' "checksums.sha256" "MuMuManager-CLI-Menu-${TAG}.zip" "MuMuManager-CLI-Menu-${TAG}.zip.sha256" | sort)"
+          HAVE_ASSETS="$(printf '%s\n' "$RELEASE_STATE" | sort)"
+          if [ -n "$RELEASE_STATE" ] && [ "$HAVE_ASSETS" = "$WANT_ASSETS" ]; then
+            echo "Release $TAG already published with all assets - skipping asset upload"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
+            if [ -n "$RELEASE_STATE" ]; then
+              echo "Release $TAG exists but is incomplete (draft or missing assets) - it will be repaired"
+            fi
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -647,15 +658,79 @@ jobs:
           else
             echo "RELEASE_PAT not configured - publishing with GITHUB_TOKEN (dispatching the VT scan explicitly)"
           fi
-          gh release create "$TAG" \
-            "$ZIPNAME" \
-            "$ZIPNAME.sha256" \
-            "checksums.sha256" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "MuMuManager CLI Menu $TAG" \
-            --notes-file relnotes.md
+          # Create the release as a DRAFT, upload the assets with retries,
+          # verify them, and publish last. GitHub can answer an asset upload
+          # with a transient HTTP 500 (v10.4.266: release 506790380 was created,
+          # the ZIP upload returned HTTP 500 and the release was lost). A draft
+          # keeps a failed upload invisible to users, and a re-run repairs the
+          # existing draft instead of failing with "already exists".
+          ASSETS=("$ZIPNAME" "$ZIPNAME.sha256" "checksums.sha256")
+
+          EXISTING_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id' 2>/dev/null || true)"
+          if [ -n "$EXISTING_ID" ]; then
+            echo "Release $TAG already exists (id $EXISTING_ID) - reusing it"
+          else
+            created=""
+            for i in 1 2 3 4; do
+              if gh release create "$TAG" \
+                   --repo "$GITHUB_REPOSITORY" \
+                   --draft \
+                   --title "MuMuManager CLI Menu $TAG" \
+                   --notes-file relnotes.md; then
+                created=1
+                break
+              fi
+              echo "::warning::gh release create (draft) attempt $i failed"
+              sleep $((i * 10))
+            done
+            if [ -z "$created" ]; then
+              echo "Failed to create draft release $TAG after retries" >&2
+              exit 1
+            fi
+          fi
+
+          uploaded=""
+          for i in 1 2 3 4; do
+            if gh release upload "$TAG" "${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --clobber; then
+              uploaded=1
+              break
+            fi
+            echo "::warning::asset upload attempt $i failed"
+            sleep $((i * 15))
+          done
+          if [ -z "$uploaded" ]; then
+            echo "Failed to upload release assets for $TAG after retries (draft left in place for a re-run)" >&2
+            exit 1
+          fi
+
+          HAVE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name' | sort)"
+          WANT="$(printf '%s\n' "${ASSETS[@]}" | sort)"
+          if [ "$HAVE" != "$WANT" ]; then
+            echo "Asset check failed for $TAG" >&2
+            echo "have: $HAVE" >&2
+            echo "want: $WANT" >&2
+            exit 1
+          fi
+
+          IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.draft')"
+          if [ "$IS_DRAFT" = "true" ]; then
+            published=""
+            for i in 1 2 3 4; do
+              if gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false; then
+                published=1
+                break
+              fi
+              echo "::warning::publish (draft=false) attempt $i failed"
+              sleep $((i * 10))
+            done
+            if [ -z "$published" ]; then
+              echo "Failed to publish release $TAG after retries (assets are in place)" >&2
+              exit 1
+            fi
+          fi
+
           echo "used_pat=$USED_PAT" >> "$GITHUB_OUTPUT"
-          echo "=== Release $TAG created ==="
+          echo "=== Release $TAG published with 3 assets ==="
 
       - name: Dispatch VirusTotal scan (GITHUB_TOKEN fallback)
         # GitHub suppresses `release: published` for releases created with
