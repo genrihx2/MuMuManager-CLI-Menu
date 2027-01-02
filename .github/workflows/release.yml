@@ -783,6 +783,14 @@ jobs:
           echo "used_pat=$USED_PAT" >> "$GITHUB_OUTPUT"
           echo "=== Release $TAG published with 3 assets ==="
 
+      - name: Exercise cleanup failure (temporary)
+        # TEMPORARY: intentionally fail to exercise the cleanup step below.
+        # Remove this step after the run.
+        if: steps.tag.outputs.skip != 'true' && steps.ver.outputs.skip != 'true'
+        run: |
+          echo "Intentionally failing to exercise the draft cleanup step"
+          exit 1
+
       - name: Delete draft release on failure
         # A failed run must not leave an orphan draft behind (v10.4.269 and
         # v10.4.270 left invisible drafts in the releases list). Only a

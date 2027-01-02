@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.278 (02.01.2027)
+
+- Test: exercise release cleanup step on a failing run
+
+**EN summary (v10.4.278):** Test: exercise release cleanup step on a failing run
+
 ### v10.4.277 (02.01.2027)
 
 - Refactor: clean up Read-AppsLoadLog helper
@@ -2239,6 +2245,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.278 | 02.01.2027 | Test: exercise release cleanup step on a failing run |
 | v10.4.277 | 02.01.2027 | Refactor: clean up Read-AppsLoadLog helper |
 | v10.4.276 | 02.01.2027 | Refactor: extract Read-AppsLoadLog helper for testability |
 | v10.4.275 | 02.01.2027 | Refactor: simplify the apps-load log read to a single retry loop using ReadAllText |
