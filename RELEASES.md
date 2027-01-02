@@ -12,12 +12,6 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 <!-- RELEASES:AUTO:START -->
 | Тег | Дата тега | Опубликован | SHA-256 ZIP |
 |---|---|---|---|
-| [v10.4.277](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.277) | 2027-01-02 | 2027-01-02 | `079dc78c1b3d90543ab7d5cf81404e3ced03803dd3a02378e66630567385132c` |
-| [v10.4.276](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.276) | 2027-01-02 | 2027-01-02 | `684a8886bf7a2d7cb691f737ab48399b8b8159badf835b9fc5feada3763c0bd9` |
-| [v10.4.275](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.275) | 2027-01-02 | 2027-01-02 | `6ca90f0a703cbdcbaf526d7f26d346d8e37159b14920a0e12b70f385a6b459cc` |
-| [v10.4.274](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.274) | 2027-01-02 | 2027-01-02 | `60d020a11515fd5804d45053db86aeec9b9c7664880f54dc75842754c005c25d` |
-| [v10.4.273](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.273) | 2027-01-02 | 2027-01-02 | `5641469ac1c447d7fe3f1d6d759d632ccaf9a76a75f4e3ed971d4d4ce36c924a` |
-| [v10.4.272](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.272) | 2027-01-02 | 2027-01-02 | `869e0d2c41352da6acad2fc178e2521126822b1e3c8065509a6520f3c4ecc430` |
 | [v10.4.271](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.4.271) | 2027-01-02 | 2027-01-02 | `74bd18671749adbf5b0a82454336f664dc32e7c1535f22179692f7f81aa79e59` |
 | v10.4.268 | 2027-01-02 | — | — |
 | v10.4.267 | 2027-01-02 | — | — |
@@ -292,7 +286,7 @@ SHA-256 самого ZIP-архива. Даты — UTC.
 | [v10.3.3](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.3.3) | 2026-10-21 | 2026-10-21 | `971ec0e4ea6a917767bf984b3294b04f2a125399303c9a66e2119f6df94809a8` |
 | [v10.0.0](https://github.com/genrihx2/MuMuManager-CLI-Menu/releases/tag/v10.0.0) | 2026-10-15 | 2026-10-15 | `3a1f0fb57c1ddf44abe0cacfcbe15dd26919621d869ebfb7f3e25ec2626d509d` |
 
-Итого: 279 тегов, 258 опубликованных релизов.
+Итого: 273 тегов, 252 опубликованных релизов.
 <!-- RELEASES:AUTO:END -->
 
 ## Особые случаи
