@@ -132,11 +132,14 @@ jobs:
           # assets. A draft or a partial release (v10.4.266: asset upload hit
           # HTTP 500 after the release was created) is not skipped - the
           # Create release step repairs it instead.
-          # gh api prints the JSON error body to stdout on an HTTP error
-          # (404 = no release yet), so trust the output only when gh exits 0.
+          # GitHub's releases/tags/<tag> endpoint hides drafts (HTTP 404 even
+          # with a push token - v10.4.269 created a draft and every by-tag
+          # call said "Not Found"), so look the release up in the list
+          # endpoint, which does return drafts to a push-access token.
+          # gh api prints error bodies on stdout, so trust only exit 0.
           RELEASE_STATE=""
-          if RAW_STATE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
-            --jq 'if (.draft == true) then "draft" else (.assets[].name) end' 2>/dev/null)"; then
+          if RAW_STATE="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | if .draft then \"draft\" else (.assets[].name) end" 2>/dev/null)"; then
             RELEASE_STATE="$RAW_STATE"
           fi
           WANT_ASSETS="$(printf '%s\n' "checksums.sha256" "MuMuManager-CLI-Menu-${TAG}.zip" "MuMuManager-CLI-Menu-${TAG}.zip.sha256" | sort)"
@@ -671,55 +674,79 @@ jobs:
           # existing draft instead of failing with "already exists".
           ASSETS=("$ZIPNAME" "$ZIPNAME.sha256" "checksums.sha256")
 
-          # gh api prints the JSON error body to stdout on an HTTP error
-          # (404 = no release yet) and exits 1, so a `|| true` would turn the
-          # error body into a fake release id (v10.4.268: the step "reused"
-          # a release that did not exist and every upload said "release not
-          # found"). Trust the id only when gh exits 0 and it is numeric.
-          EXISTING_ID=""
-          if RAW_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id' 2>/dev/null)"; then
-            case "$RAW_ID" in
-              ''|*[!0-9]*) EXISTING_ID="" ;;
-              *) EXISTING_ID="$RAW_ID" ;;
-            esac
-          fi
-          if [ -n "$EXISTING_ID" ]; then
-            echo "Release $TAG already exists (id $EXISTING_ID) - reusing it"
+          # Address the release by its numeric id and use the REST API
+          # directly: releases/tags/<tag> returns 404 for a draft (v10.4.269:
+          # the draft was created, then the upload and the checks by tag all
+          # said "Not Found"), and the list endpoint does return drafts when
+          # the token has push access. gh api prints error bodies on stdout, so
+          # trust only exit 0 and a numeric id.
+          find_release_id() {
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$TAG\") | .id" 2>/dev/null \
+              | head -n 1 || true
+          }
+          RELEASE_ID="$(find_release_id)"
+          case "$RELEASE_ID" in ''|*[!0-9]*) RELEASE_ID="" ;; esac
+          if [ -n "$RELEASE_ID" ]; then
+            echo "Release $TAG already exists (id $RELEASE_ID) - reusing it"
           else
             created=""
             for i in 1 2 3 4; do
-              if gh release create "$TAG" \
-                   --repo "$GITHUB_REPOSITORY" \
-                   --draft \
-                   --title "MuMuManager CLI Menu $TAG" \
-                   --notes-file relnotes.md; then
+              NEW_ID="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+                -f tag_name="$TAG" \
+                -f name="MuMuManager CLI Menu $TAG" \
+                -F body=@relnotes.md \
+                -F draft=true \
+                --jq '.id' 2>/dev/null || true)"
+              case "$NEW_ID" in ''|*[!0-9]*) NEW_ID="" ;; esac
+              if [ -n "$NEW_ID" ]; then
+                RELEASE_ID="$NEW_ID"
                 created=1
                 break
               fi
-              echo "::warning::gh release create (draft) attempt $i failed"
+              echo "::warning::create draft release attempt $i failed"
               sleep $((i * 10))
             done
             if [ -z "$created" ]; then
               echo "Failed to create draft release $TAG after retries" >&2
               exit 1
             fi
+            echo "Created draft release $TAG (id $RELEASE_ID)"
           fi
 
-          uploaded=""
-          for i in 1 2 3 4; do
-            if gh release upload "$TAG" "${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --clobber; then
-              uploaded=1
-              break
+          # Upload one asset at a time by release id. An asset left over from
+          # a failed attempt or a re-run is deleted first, because the assets
+          # API answers a duplicate name with HTTP 422.
+          asset_id() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
+              --jq '.[] | "\(.id) \(.name)"' 2>/dev/null \
+              | awk -v n="$1" '$2 == n { print $1 }' | head -n 1 || true
+          }
+          for a in "${ASSETS[@]}"; do
+            uploaded=""
+            for i in 1 2 3 4; do
+              OLD_ID="$(asset_id "$a")"
+              case "$OLD_ID" in ''|*[!0-9]*) OLD_ID="" ;; esac
+              if [ -n "$OLD_ID" ]; then
+                gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD_ID" >/dev/null 2>&1 || true
+              fi
+              if gh api --method POST \
+                   "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$a" \
+                   -H "Content-Type: application/octet-stream" \
+                   --input "$a" >/dev/null; then
+                uploaded=1
+                break
+              fi
+              echo "::warning::asset upload $a attempt $i failed"
+              sleep $((i * 15))
+            done
+            if [ -z "$uploaded" ]; then
+              echo "Failed to upload release asset $a for $TAG after retries (draft left in place for a re-run)" >&2
+              exit 1
             fi
-            echo "::warning::asset upload attempt $i failed"
-            sleep $((i * 15))
           done
-          if [ -z "$uploaded" ]; then
-            echo "Failed to upload release assets for $TAG after retries (draft left in place for a re-run)" >&2
-            exit 1
-          fi
 
-          HAVE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name' | sort)"
+          HAVE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.assets[].name' | sort)"
           WANT="$(printf '%s\n' "${ASSETS[@]}" | sort)"
           if [ "$HAVE" != "$WANT" ]; then
             echo "Asset check failed for $TAG" >&2
@@ -728,11 +755,12 @@ jobs:
             exit 1
           fi
 
-          IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.draft')"
+          IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')"
           if [ "$IS_DRAFT" = "true" ]; then
             published=""
             for i in 1 2 3 4; do
-              if gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false; then
+              if gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+                   -F draft=false >/dev/null; then
                 published=1
                 break
               fi

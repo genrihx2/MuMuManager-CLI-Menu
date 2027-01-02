@@ -11,6 +11,9 @@
 #   - the Verify step skips only a published release with all 3 assets
 #   - an upload that fails every time exits 1 and leaves a draft (not a
 #     broken published release)
+#   - the fake gh has NO releases/tags/<tag> endpoint: GitHub returns 404
+#     there for drafts (v10.4.269), so the steps must use the list endpoint
+#     and the release id
 # Usage: bash tests/test-release-workflow.sh
 set -u
 
@@ -33,7 +36,7 @@ wf, outdir = sys.argv[1], sys.argv[2]
 text = open(wf, encoding='utf-8').read().replace('\r\n', '\n')
 
 def extract(name):
-    m = re.search(r'(?m)^      - name: ' + re.escape(name) + r'\n(.*?)(?=^      - name: |^  [a-zA-Z_]+:|\Z)', text, re.S)
+    m = re.search(r'(?m)^      - name: ' + re.escape(name) + r'\n(.*?)(?=^      - name: |^  [a-zA-Z_]+:|^  # |\Z)', text, re.S)
     if not m:
         sys.exit('step not found in workflow: ' + name)
     body = m.group(1)
@@ -63,9 +66,12 @@ mkdir -p "$BIN"
 cat > "$BIN/gh" << 'MOCK'
 #!/usr/bin/env bash
 # Fake gh for the release workflow steps. State is in $GH_STATE:
-#   id, draft, assets, tag      -> the release that "exists" on GitHub
+#   id, draft                  -> the release that "exists" on GitHub
+#   assets                     -> one "<asset-id> <name>" line per asset
 #   create_failures, upload_failures, publish_failures -> pending failures
-#   calls.log                   -> every gh call, for assertions
+#   calls.log                  -> every gh call, for assertions
+# The by-tag endpoint (releases/tags/<tag>) is deliberately unsupported:
+# GitHub answers 404 there for drafts, and the steps must not use it.
 set -u
 S="$GH_STATE"
 log() { printf '%s\n' "$*" >> "$S/calls.log"; }
@@ -76,68 +82,114 @@ fail_once() {
   if [ "$n" -gt 0 ]; then echo $((n-1)) > "$f"; return 0; fi
   return 1
 }
+notfound() {
+  echo '{"message":"Not Found","documentation_url":"https://docs.github.com/rest/releases/releases","status":"404"}'
+  echo "gh: Not Found (HTTP 404)" >&2
+  exit 1
+}
+http500() {
+  echo '{"message":"Server Error","status":"500"}'
+  echo "gh: Server Error (HTTP 500)" >&2
+  exit 1
+}
 cmd="${1:-}"; shift || true
 case "$cmd" in
   api)
-    url="${1:-}"; shift || true
-    jqexpr=""
+    method="GET"; jqexpr=""; input=""; fields=""; url=""
     while [ $# -gt 0 ]; do
       case "$1" in
-        --jq) jqexpr="${2:-}"; shift 2 ;;
-        *) shift ;;
+        --method) method="$2"; shift 2 ;;
+        --jq) jqexpr="$2"; shift 2 ;;
+        -f|-F) fields="$fields $2"; shift 2 ;;
+        -H) shift 2 ;;
+        --input) input="$2"; shift 2 ;;
+        --paginate) shift ;;
+        *) url="$1"; shift ;;
       esac
     done
-    log "api $url --jq $jqexpr"
+    log "api $method $url --jq $jqexpr"
     case "$url" in
-      */releases/tags/*)
-        if [ ! -f "$S/id" ]; then
-          # Real gh prints the JSON error body to stdout even on 404 (and
-          # --jq falls back to the raw body when the expression fails).
-          echo '{"message":"Not Found","documentation_url":"https://docs.github.com/rest/releases/releases#get-a-release-by-tag-name","status":"404"}'
-          echo "gh: Not Found (HTTP 404)" >&2
-          exit 1
-        fi
-        case "$jqexpr" in
-          *"if (.draft == true)"*)
-            if [ "$(cat "$S/draft")" = "true" ]; then echo "draft"; else cat "$S/assets"; fi ;;
-          ".id") cat "$S/id" ;;
-          ".draft") cat "$S/draft" ;;
-          ".assets[].name") cat "$S/assets" ;;
-          *) echo "fake gh: unsupported jq: $jqexpr" >&2; exit 1 ;;
-        esac ;;
-      *) echo "fake gh: unsupported api url: $url" >&2; exit 1 ;;
-    esac ;;
-  release)
-    sub="${1:-}"; shift || true
-    tag="${1:-}"; shift || true
-    log "release $sub $tag $*"
-    case "$sub" in
-      create)
-        if fail_once create_failures; then echo "HTTP 500" >&2; exit 1; fi
+      "repos/o/r/releases/tags/"*)
+        echo "fake gh: releases/tags endpoint must not be used (404 for drafts)" >&2
+        exit 1 ;;
+      "repos/o/r/releases?per_page=100")
+        if [ -f "$S/id" ]; then
+          case "$jqexpr" in
+            *'select(.tag_name == "'*'| .id')
+              cat "$S/id" ;;
+            *'select(.tag_name == "'*)
+              if [ "$(cat "$S/draft")" = "true" ]; then
+                echo draft
+              else
+                awk '{print $2}' "$S/assets"
+              fi ;;
+            *) echo "fake gh: unsupported jq: $jqexpr" >&2; exit 1 ;;
+          esac
+        fi ;;
+      "repos/o/r/releases")
+        [ "$method" = "POST" ] || { echo "fake gh: unsupported: $method $url" >&2; exit 1; }
+        case "$fields" in
+          *tag_name=*draft=true*) ;;
+          *) echo "fake gh: create needs tag_name and draft=true (got:$fields)" >&2; exit 1 ;;
+        esac
+        case "$fields" in
+          *body=@*)
+            f="${fields#*body=@}"; f="${f%% *}"
+            [ -s "$f" ] || { echo "fake gh: body file missing: $f" >&2; exit 1; } ;;
+        esac
+        if fail_once create_failures; then http500; fi
         echo 506790380 > "$S/id"
         echo true > "$S/draft"
         : > "$S/assets"
-        echo "$tag" > "$S/tag"
-        echo "https://github.com/o/r/releases/tag/$tag" ;;
-      upload)
-        if fail_once upload_failures; then echo "HTTP 500 (asset upload)" >&2; exit 1; fi
-        while [ $# -gt 0 ]; do
-          case "$1" in
-            --repo) shift 2 ;;
-            --clobber) shift ;;
-            *) basename "$1" >> "$S/assets"; shift ;;
-          esac
-        done
-        # --clobber replaces an existing asset with the same name.
-        sort -u -o "$S/assets" "$S/assets"
-        echo "uploaded" ;;
-      edit)
-        if fail_once publish_failures; then echo "HTTP 500" >&2; exit 1; fi
-        if [ "$#" -gt 0 ]; then
-          echo false > "$S/draft"
+        echo 9001 > "$S/next_asset_id"
+        if [ "$jqexpr" = ".id" ]; then echo 506790380; else echo '{"id":506790380,"draft":true}'; fi ;;
+      "repos/o/r/releases/assets/"*)
+        [ "$method" = "DELETE" ] || { echo "fake gh: unsupported: $method $url" >&2; exit 1; }
+        [ -f "$S/id" ] || notfound
+        aid="${url##*/}"
+        if grep -q "^$aid " "$S/assets" 2>/dev/null; then
+          grep -v "^$aid " "$S/assets" > "$S/assets.tmp" || true
+          mv "$S/assets.tmp" "$S/assets"
+        else
+          notfound
+        fi ;;
+      "repos/o/r/releases/"*"/assets?name="*)
+        [ "$method" = "POST" ] || { echo "fake gh: unsupported: $method $url" >&2; exit 1; }
+        [ -f "$S/id" ] || notfound
+        name="${url##*?name=}"
+        [ -n "$input" ] && [ -f "$input" ] || { echo "fake gh: upload input missing: $input" >&2; exit 1; }
+        if fail_once upload_failures; then http500; fi
+        if awk '{print $2}' "$S/assets" | grep -qxF "$name"; then
+          echo '{"message":"Validation Failed"}'
+          echo "gh: Validation Failed (HTTP 422)" >&2
+          exit 1
         fi
-        echo "edited" ;;
-      *) echo "fake gh: unsupported release subcommand: $sub" >&2; exit 1 ;;
+        nid="$(cat "$S/next_asset_id" 2>/dev/null || echo 9001)"
+        echo "$((nid + 1))" > "$S/next_asset_id"
+        echo "$nid $name" >> "$S/assets"
+        echo "{\"name\":\"$name\"}" ;;
+      "repos/o/r/releases/"*"/assets?per_page=100")
+        [ -f "$S/id" ] || notfound
+        case "$jqexpr" in
+          *'\(.id) \(.name)'*) cat "$S/assets" ;;
+          *) echo "fake gh: unsupported jq: $jqexpr" >&2; exit 1 ;;
+        esac ;;
+      "repos/o/r/releases/"*)
+        [ -f "$S/id" ] || notfound
+        case "$method $jqexpr" in
+          "GET .draft") cat "$S/draft" ;;
+          "GET .assets[].name") awk '{print $2}' "$S/assets" ;;
+          "PATCH "*)
+            case "$fields" in
+              *draft=false*) ;;
+              *) echo "fake gh: patch needs -F draft=false (got:$fields)" >&2; exit 1 ;;
+            esac
+            if fail_once publish_failures; then http500; fi
+            echo false > "$S/draft"
+            echo '{"draft":false}' ;;
+          *) echo "fake gh: unsupported: $method $url --jq $jqexpr" >&2; exit 1 ;;
+        esac ;;
+      *) echo "fake gh: unsupported api url: $url" >&2; exit 1 ;;
     esac ;;
   *)
     echo "fake gh: unsupported command: $cmd" >&2
@@ -152,6 +204,15 @@ cat > "$BIN/sleep" << 'MOCK'
 exit 0
 MOCK
 chmod +x "$BIN/sleep"
+
+# Workspace for the Create release step: the ZIP, its sidecar, checksums and
+# relnotes.md, as the earlier workflow steps leave them.
+WORK="$TEST_TMP/work"
+mkdir -p "$WORK"
+printf 'zip\n' > "$WORK/$ZIP"
+printf 'hash  %s\n' "$ZIP" > "$WORK/$ZIP.sha256"
+printf 'hash  mumu-menu.ps1\n' > "$WORK/checksums.sha256"
+printf '## Release notes\n' > "$WORK/relnotes.md"
 
 reset_state() {
   rm -rf "$TEST_TMP/state"
@@ -168,9 +229,23 @@ reset_state() {
   : > "$GITHUB_OUTPUT"
 }
 
+# seed_release <draft:true|false> [asset ...] -> the release that exists
+seed_release() {
+  local draft="$1"; shift
+  echo 506790380 > "$GH_STATE/id"
+  echo "$draft" > "$GH_STATE/draft"
+  : > "$GH_STATE/assets"
+  local next=9001
+  for n in "$@"; do
+    echo "$next $n" >> "$GH_STATE/assets"
+    next=$((next + 1))
+  done
+  echo "$next" > "$GH_STATE/next_asset_id"
+}
+
 # run_create -> runs the workflow's "Create release" step; sets RC, OUT
 run_create() {
-  OUT="$(PATH="$BIN:$PATH" bash "$TEST_TMP/create.sh" 2>&1)"
+  OUT="$(cd "$WORK" && PATH="$BIN:$PATH" bash "$TEST_TMP/create.sh" 2>&1)"
   RC=$?
 }
 
@@ -246,7 +321,7 @@ check_assets() {
   local label="$1"
   local want have
   want="$(printf '%s\n' "$ASSET_NAMES" | sort)"
-  have="$(sort "$GH_STATE/assets")"
+  have="$(awk '{print $2}' "$GH_STATE/assets" | sort)"
   if [ "$have" = "$want" ]; then
     PASS=$((PASS+1)); echo "  PASS: $label"
   else
@@ -272,66 +347,65 @@ check_exit 0 "create release exits 0"
 check_contains "=== Release $TAG published with 3 assets ===" "reports published release"
 check_output_eq "used_pat=false" "writes used_pat=false"
 check_assets "all 3 assets attached"
+check_file_eq "$GH_STATE/id" "506790380" "release created as a draft first"
 check_file_eq "$GH_STATE/draft" "false" "release is no longer a draft"
-check_call_count "^release create " 1 "draft created once"
-check_call_count "^release upload " 1 "assets uploaded once"
-check_call_count "^release edit " 1 "release published once"
+check_call_count "^api POST repos/o/r/releases --jq \.id" 1 "draft created once"
+check_call_count "^api POST repos/o/r/releases/506790380/assets\?name=" 3 "3 assets uploaded by release id"
+check_call_count "^api PATCH repos/o/r/releases/506790380" 1 "release published once"
+check_call_count "releases/tags" 0 "never uses the by-tag endpoint"
 
 echo "=== Test 2: failed asset upload is retried and then published ==="
 reset_state
 echo 1 > "$GH_STATE/upload_failures"
 run_create
 check_exit 0 "upload retry succeeds"
-check_contains "asset upload attempt 1 failed" "logs the failed upload attempt"
+check_contains "asset upload $ZIP attempt 1 failed" "logs the failed upload attempt"
 check_contains "=== Release $TAG published with 3 assets ===" "reports published release"
 check_assets "all 3 assets attached after retry"
 check_file_eq "$GH_STATE/draft" "false" "release is published after retry"
-check_call_count "^release upload " 2 "asset upload tried twice"
-check_call_count "^release create " 1 "draft created once"
+check_call_count "^api POST repos/o/r/releases/506790380/assets\?name=" 4 "asset upload tried 4 times (3 + 1 retry)"
+check_call_count "^api POST repos/o/r/releases --jq \.id" 1 "draft created once"
 
 echo "=== Test 3: failed asset upload every time leaves a draft and exits 1 ==="
 reset_state
 echo 10 > "$GH_STATE/upload_failures"
 run_create
 check_exit 1 "permanent upload failure exits 1"
-check_contains "Failed to upload release assets" "reports upload failure"
-check_call_count "^release create " 1 "creates the draft even after a 404 body on stdout"
+check_contains "Failed to upload release asset" "reports upload failure"
+check_file_eq "$GH_STATE/id" "506790380" "creates the draft even when a no-release lookup happens first"
 check_file_eq "$GH_STATE/draft" "true" "release stays a draft"
-check_call_count "^release edit " 0 "draft is never published"
-check_call_count "^release upload " 4 "asset upload tried 4 times"
+check_call_count "^api PATCH " 0 "draft is never published"
+check_call_count "^api POST repos/o/r/releases/506790380/assets\?name=$ZIP " 4 "failed asset tried 4 times"
 
 echo "=== Test 4: failed draft create is retried ==="
 reset_state
 echo 1 > "$GH_STATE/create_failures"
 run_create
 check_exit 0 "create retry succeeds"
-check_contains "gh release create (draft) attempt 1 failed" "logs the failed create attempt"
-check_call_count "^release create " 2 "draft create tried twice"
+check_contains "create draft release attempt 1 failed" "logs the failed create attempt"
+check_call_count "^api POST repos/o/r/releases --jq \.id" 2 "draft create tried twice"
 check_file_eq "$GH_STATE/draft" "false" "release is published after create retry"
 
 echo "=== Test 5: re-run repairs an existing draft (partial asset) ==="
 reset_state
-echo 506790380 > "$GH_STATE/id"
-echo true > "$GH_STATE/draft"
-printf '%s\n' "checksums.sha256" > "$GH_STATE/assets"
+seed_release true checksums.sha256
 run_create
 check_exit 0 "draft repair exits 0"
 check_contains "already exists (id 506790380) - reusing it" "reuses the existing draft"
-check_call_count "^release create " 0 "does not create a second release"
-check_call_count "^release upload .*--clobber" 1 "uploads with --clobber"
-check_assets "missing assets are added"
+check_call_count "^api POST repos/o/r/releases --jq \.id" 0 "does not create a second release"
+check_call_count "^api DELETE repos/o/r/releases/assets/" 1 "deletes the leftover asset before upload"
+check_call_count "^api POST repos/o/r/releases/506790380/assets\?name=" 3 "uploads all 3 assets again"
+check_assets "all 3 assets present"
 check_file_eq "$GH_STATE/draft" "false" "draft is published"
 
 echo "=== Test 6: re-run repairs a published release with a missing asset ==="
 reset_state
-echo 506790380 > "$GH_STATE/id"
-echo false > "$GH_STATE/draft"
-printf '%s\n' "checksums.sha256" "$ZIP" > "$GH_STATE/assets"
+seed_release false checksums.sha256 "$ZIP"
 run_create
 check_exit 0 "published-release repair exits 0"
-check_call_count "^release create " 0 "does not create a second release"
+check_call_count "^api POST repos/o/r/releases --jq \.id" 0 "does not create a second release"
 check_assets "all 3 assets attached"
-check_call_count "^release edit " 0 "already published release is not edited"
+check_call_count "^api PATCH " 0 "already published release is not edited"
 
 echo "=== Test 7: publish failure can be retried ==="
 reset_state
@@ -339,26 +413,23 @@ echo 1 > "$GH_STATE/publish_failures"
 run_create
 check_exit 0 "publish retry succeeds"
 check_contains "publish (draft=false) attempt 1 failed" "logs the failed publish attempt"
-check_call_count "^release edit " 2 "publish tried twice"
+check_call_count "^api PATCH repos/o/r/releases/506790380" 2 "publish tried twice"
 check_file_eq "$GH_STATE/draft" "false" "release is published after retry"
 
 echo "=== Test 8: Verify skips a published release with all 3 assets ==="
 reset_state
 REPO_DIR="$(make_tag_repo)"
-echo 506790380 > "$GH_STATE/id"
-echo false > "$GH_STATE/draft"
-printf '%s\n' "$ASSET_NAMES" > "$GH_STATE/assets"
+seed_release false $ASSET_NAMES
 run_verify "$REPO_DIR"
 check_exit 0 "verify exits 0"
 check_contains "already published with all assets" "reports the release is complete"
 check_output_has_line "skip=true" "sets skip=true"
+check_call_count "releases/tags" 0 "never uses the by-tag endpoint"
 
 echo "=== Test 9: Verify does not skip a draft ==="
 reset_state
 REPO_DIR="$(make_tag_repo)"
-echo 506790380 > "$GH_STATE/id"
-echo true > "$GH_STATE/draft"
-printf '%s\n' "$ASSET_NAMES" > "$GH_STATE/assets"
+seed_release true $ASSET_NAMES
 run_verify "$REPO_DIR"
 check_exit 0 "verify exits 0 for a draft"
 check_contains "exists but is incomplete" "reports the draft as incomplete"
@@ -367,9 +438,7 @@ check_output_has_line "skip=false" "sets skip=false for a draft"
 echo "=== Test 10: Verify does not skip a published release with a missing asset ==="
 reset_state
 REPO_DIR="$(make_tag_repo)"
-echo 506790380 > "$GH_STATE/id"
-echo false > "$GH_STATE/draft"
-printf '%s\n' "checksums.sha256" > "$GH_STATE/assets"
+seed_release false checksums.sha256
 run_verify "$REPO_DIR"
 check_exit 0 "verify exits 0 for a partial release"
 check_contains "exists but is incomplete" "reports the partial release as incomplete"
