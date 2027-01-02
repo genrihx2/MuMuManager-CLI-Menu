@@ -14,6 +14,8 @@
 #   - the fake gh has NO releases/tags/<tag> endpoint: GitHub returns 404
 #     there for drafts (v10.4.269), so the steps must use the list endpoint
 #     and the release id
+#   - uploads must use https://uploads.github.com (v10.4.270 failed 4 times
+#     posting the asset path to api.github.com)
 # Usage: bash tests/test-release-workflow.sh
 set -u
 
@@ -154,6 +156,9 @@ case "$cmd" in
           notfound
         fi ;;
       "repos/o/r/releases/"*"/assets?name="*)
+        echo "fake gh: asset upload must go to uploads.github.com, not api.github.com" >&2
+        exit 1 ;;
+      "https://uploads.github.com/repos/o/r/releases/"*"/assets?name="*)
         [ "$method" = "POST" ] || { echo "fake gh: unsupported: $method $url" >&2; exit 1; }
         [ -f "$S/id" ] || notfound
         name="${url##*?name=}"
@@ -350,7 +355,8 @@ check_assets "all 3 assets attached"
 check_file_eq "$GH_STATE/id" "506790380" "release created as a draft first"
 check_file_eq "$GH_STATE/draft" "false" "release is no longer a draft"
 check_call_count "^api POST repos/o/r/releases --jq \.id" 1 "draft created once"
-check_call_count "^api POST repos/o/r/releases/506790380/assets\?name=" 3 "3 assets uploaded by release id"
+check_call_count "^api POST https://uploads\.github\.com/repos/o/r/releases/506790380/assets\?name=" 3 "3 assets uploaded by release id on uploads.github.com"
+check_call_count "^api POST repos/o/r/releases/506790380/assets" 0 "no asset posted to api.github.com"
 check_call_count "^api PATCH repos/o/r/releases/506790380" 1 "release published once"
 check_call_count "releases/tags" 0 "never uses the by-tag endpoint"
 
@@ -363,7 +369,7 @@ check_contains "asset upload $ZIP attempt 1 failed" "logs the failed upload atte
 check_contains "=== Release $TAG published with 3 assets ===" "reports published release"
 check_assets "all 3 assets attached after retry"
 check_file_eq "$GH_STATE/draft" "false" "release is published after retry"
-check_call_count "^api POST repos/o/r/releases/506790380/assets\?name=" 4 "asset upload tried 4 times (3 + 1 retry)"
+check_call_count "^api POST https://uploads\.github\.com/repos/o/r/releases/506790380/assets\?name=" 4 "asset upload tried 4 times (3 + 1 retry)"
 check_call_count "^api POST repos/o/r/releases --jq \.id" 1 "draft created once"
 
 echo "=== Test 3: failed asset upload every time leaves a draft and exits 1 ==="
@@ -375,7 +381,7 @@ check_contains "Failed to upload release asset" "reports upload failure"
 check_file_eq "$GH_STATE/id" "506790380" "creates the draft even when a no-release lookup happens first"
 check_file_eq "$GH_STATE/draft" "true" "release stays a draft"
 check_call_count "^api PATCH " 0 "draft is never published"
-check_call_count "^api POST repos/o/r/releases/506790380/assets\?name=$ZIP " 4 "failed asset tried 4 times"
+check_call_count "^api POST https://uploads\.github\.com/repos/o/r/releases/506790380/assets\?name=$ZIP " 4 "failed asset tried 4 times"
 
 echo "=== Test 4: failed draft create is retried ==="
 reset_state
@@ -394,7 +400,7 @@ check_exit 0 "draft repair exits 0"
 check_contains "already exists (id 506790380) - reusing it" "reuses the existing draft"
 check_call_count "^api POST repos/o/r/releases --jq \.id" 0 "does not create a second release"
 check_call_count "^api DELETE repos/o/r/releases/assets/" 1 "deletes the leftover asset before upload"
-check_call_count "^api POST repos/o/r/releases/506790380/assets\?name=" 3 "uploads all 3 assets again"
+check_call_count "^api POST https://uploads\.github\.com/repos/o/r/releases/506790380/assets\?name=" 3 "uploads all 3 assets again"
 check_assets "all 3 assets present"
 check_file_eq "$GH_STATE/draft" "false" "draft is published"
 

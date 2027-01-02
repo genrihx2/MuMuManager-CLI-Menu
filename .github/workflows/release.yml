@@ -717,6 +717,10 @@ jobs:
           # Upload one asset at a time by release id. An asset left over from
           # a failed attempt or a re-run is deleted first, because the assets
           # API answers a duplicate name with HTTP 422.
+          # Asset uploads MUST go to uploads.github.com (the host in the
+          # release's upload_url). Posting the same path to api.github.com
+          # fails every time - v10.4.270: the draft was created by id, then
+          # all 4 ZIP uploads to api.github.com failed.
           asset_id() {
             gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
               --jq '.[] | "\(.id) \(.name)"' 2>/dev/null \
@@ -731,13 +735,13 @@ jobs:
                 gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD_ID" >/dev/null 2>&1 || true
               fi
               if gh api --method POST \
-                   "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$a" \
+                   "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$a" \
                    -H "Content-Type: application/octet-stream" \
-                   --input "$a" >/dev/null; then
+                   --input "$a" >/dev/null 2>upload.err; then
                 uploaded=1
                 break
               fi
-              echo "::warning::asset upload $a attempt $i failed"
+              echo "::warning::asset upload $a attempt $i failed: $(tr '\n' ' ' < upload.err | cut -c1-300)"
               sleep $((i * 15))
             done
             if [ -z "$uploaded" ]; then
