@@ -3814,18 +3814,7 @@ function Update-AppsList {
         $loadIndex = $script:AppsLoadIndex
         $text = ''
         try {
-            for ($_ari = 0; $_ari -lt 10; $_ari++) {
-                try {
-                    if ($log -and (Test-Path -LiteralPath $log)) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
-                    if ($errLog -and (Test-Path -LiteralPath $errLog)) {
-                        $errText = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
-                        if ($errText) { $text = ($text + "`r`n" + $errText).Trim() }
-                    }
-                    break
-                } catch {
-                    if ($_ari -lt 9) { Start-Sleep -Milliseconds 50 } else { throw }
-                }
-            }
+            $text = Read-AppsLoadLog -Log $log -ErrLog $errLog
         } catch {
             try { Add-DeviceLog ("Apps load read failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-UiError ("tick log failed: " + $_.Exception.Message) }
         } finally {
@@ -3864,6 +3853,27 @@ function Update-AppsList {
     $script:AppsLoadTimer = $timer
     $timer.Start()
     } finally { $script:AppsListUpdating = $false }
+}
+
+function Read-AppsLoadLog {
+    param(
+        [string]$Log,
+        [string]$ErrLog
+    )
+    $text = ''
+    for ($_ari = 0; $_ari -lt 10; $_ari++) {
+        try {
+            if ($Log -and (Test-Path -LiteralPath $Log)) { $text = [System.IO.File]::ReadAllText($Log, [System.Text.Encoding]::UTF8) }
+            if ($ErrLog -and (Test-Path -LiteralPath $ErrLog)) {
+                $errText = [System.IO.File]::ReadAllText($ErrLog, [System.Text.Encoding]::UTF8)
+                if ($errText) { $text = ($text + "`r`n" + $errText).Trim() }
+            }
+            return $text
+        } catch {
+            if ($_ari -lt 9) { Start-Sleep -Milliseconds 50 } else { throw }
+        }
+    }
+    return $text
 }
 
 function Get-AppsTarget {
