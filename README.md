@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.269 (02.01.2027)
+
+- Release workflow: trust gh api output only on exit 0, so a 404 JSON body is not taken as an existing release id.
+
+**EN summary (v10.4.269):** Release workflow: trust gh api output only on exit 0, so a 404 JSON body is not taken as an existing release id.
+
 ### v10.4.268 (02.01.2027)
 
 - Test: release workflow harness with fake gh (draft, upload retry, repair, skip)
@@ -2185,6 +2191,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.269 | 02.01.2027 | Release workflow: trust gh api output only on exit 0, so a 404 JSON body is not taken as an existing release id. |
 | v10.4.268 | 02.01.2027 | Test: release workflow harness with fake gh (draft, upload retry, repair, skip) |
 | v10.4.267 | 02.01.2027 | Fix: Release job retries asset upload, creates release as draft, and publishes only after all assets are in place |
 | v10.4.266 | 01.01.2027 | Fix: translate [SCH] task-state lines in Russian mode |

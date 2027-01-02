@@ -91,6 +91,9 @@ case "$cmd" in
     case "$url" in
       */releases/tags/*)
         if [ ! -f "$S/id" ]; then
+          # Real gh prints the JSON error body to stdout even on 404 (and
+          # --jq falls back to the raw body when the expression fails).
+          echo '{"message":"Not Found","documentation_url":"https://docs.github.com/rest/releases/releases#get-a-release-by-tag-name","status":"404"}'
           echo "gh: Not Found (HTTP 404)" >&2
           exit 1
         fi
@@ -292,6 +295,7 @@ echo 10 > "$GH_STATE/upload_failures"
 run_create
 check_exit 1 "permanent upload failure exits 1"
 check_contains "Failed to upload release assets" "reports upload failure"
+check_call_count "^release create " 1 "creates the draft even after a 404 body on stdout"
 check_file_eq "$GH_STATE/draft" "true" "release stays a draft"
 check_call_count "^release edit " 0 "draft is never published"
 check_call_count "^release upload " 4 "asset upload tried 4 times"

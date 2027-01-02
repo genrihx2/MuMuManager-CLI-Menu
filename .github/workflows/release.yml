@@ -132,8 +132,13 @@ jobs:
           # assets. A draft or a partial release (v10.4.266: asset upload hit
           # HTTP 500 after the release was created) is not skipped - the
           # Create release step repairs it instead.
-          RELEASE_STATE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
-            --jq 'if (.draft == true) then "draft" else (.assets[].name) end' 2>/dev/null || true)"
+          # gh api prints the JSON error body to stdout on an HTTP error
+          # (404 = no release yet), so trust the output only when gh exits 0.
+          RELEASE_STATE=""
+          if RAW_STATE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+            --jq 'if (.draft == true) then "draft" else (.assets[].name) end' 2>/dev/null)"; then
+            RELEASE_STATE="$RAW_STATE"
+          fi
           WANT_ASSETS="$(printf '%s\n' "checksums.sha256" "MuMuManager-CLI-Menu-${TAG}.zip" "MuMuManager-CLI-Menu-${TAG}.zip.sha256" | sort)"
           HAVE_ASSETS="$(printf '%s\n' "$RELEASE_STATE" | sort)"
           if [ -n "$RELEASE_STATE" ] && [ "$HAVE_ASSETS" = "$WANT_ASSETS" ]; then
@@ -666,7 +671,18 @@ jobs:
           # existing draft instead of failing with "already exists".
           ASSETS=("$ZIPNAME" "$ZIPNAME.sha256" "checksums.sha256")
 
-          EXISTING_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id' 2>/dev/null || true)"
+          # gh api prints the JSON error body to stdout on an HTTP error
+          # (404 = no release yet) and exits 1, so a `|| true` would turn the
+          # error body into a fake release id (v10.4.268: the step "reused"
+          # a release that did not exist and every upload said "release not
+          # found"). Trust the id only when gh exits 0 and it is numeric.
+          EXISTING_ID=""
+          if RAW_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id' 2>/dev/null)"; then
+            case "$RAW_ID" in
+              ''|*[!0-9]*) EXISTING_ID="" ;;
+              *) EXISTING_ID="$RAW_ID" ;;
+            esac
+          fi
           if [ -n "$EXISTING_ID" ]; then
             echo "Release $TAG already exists (id $EXISTING_ID) - reusing it"
           else
