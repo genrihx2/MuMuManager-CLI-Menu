@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.277 (02.01.2027)
+
+- Refactor: clean up Read-AppsLoadLog helper
+
+**EN summary (v10.4.277):** Refactor: clean up Read-AppsLoadLog helper
+
 ### v10.4.276 (02.01.2027)
 
 - Refactor: extract Read-AppsLoadLog helper for testability
@@ -2233,6 +2239,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.277 | 02.01.2027 | Refactor: clean up Read-AppsLoadLog helper |
 | v10.4.276 | 02.01.2027 | Refactor: extract Read-AppsLoadLog helper for testability |
 | v10.4.275 | 02.01.2027 | Refactor: simplify the apps-load log read to a single retry loop using ReadAllText |
 | v10.4.274 | 02.01.2027 | Fix: reading the MuMuManager app-list log no longer fails when the file is locked by another process |

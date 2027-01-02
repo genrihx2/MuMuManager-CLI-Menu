@@ -3861,19 +3861,20 @@ function Read-AppsLoadLog {
         [string]$ErrLog
     )
     $text = ''
-    for ($_ari = 0; $_ari -lt 10; $_ari++) {
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
         try {
-            if ($Log -and (Test-Path -LiteralPath $Log)) { $text = [System.IO.File]::ReadAllText($Log, [System.Text.Encoding]::UTF8) }
+            if ($Log -and (Test-Path -LiteralPath $Log)) {
+                $text = [System.IO.File]::ReadAllText($Log, [System.Text.Encoding]::UTF8)
+            }
             if ($ErrLog -and (Test-Path -LiteralPath $ErrLog)) {
                 $errText = [System.IO.File]::ReadAllText($ErrLog, [System.Text.Encoding]::UTF8)
                 if ($errText) { $text = ($text + "`r`n" + $errText).Trim() }
             }
             return $text
         } catch {
-            if ($_ari -lt 9) { Start-Sleep -Milliseconds 50 } else { throw }
+            if ($attempt -lt 9) { Start-Sleep -Milliseconds 50 } else { throw }
         }
     }
-    return $text
 }
 
 function Get-AppsTarget {
