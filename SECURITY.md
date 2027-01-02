@@ -23,6 +23,30 @@
 - npm-дерево репозитория служит только тулингу: `disk` 1.21.1 тянет `@archildata/api-types`, `@archildata/core`, `@archildata/git`, `@bufbuild/protobuf` и `undici` — шесть пакетов всего. `fast-xml-parser` в дереве отсутствует, поэтому его override удалён; из `overrides` остался один пол — `undici` → 8.12.3. Гейт `tests/test-dependency-overrides.ps1` по-прежнему сверяет этот override с `package-lock.json` и прогоняет `npm audit` по резолвнутому дереву, так что возврат уязвимой версии покраснеет и без явного override.
 - Тесты: Pester — **654** теста (CI на 2026-12-25); второй набор — npm-скрипт `tests/archil-storage.test.mjs` (**6** тестов) в отдельном job `node-test (archil-storage)`. Он поднимает локальный HTTP-стаб и работает без сети и без ключей, поэтому гоняется на каждый push и PR.
 
+### v10.4.274 (2027-01-02)
+
+- Чтение журнала приложения при загрузке списка приложений теперь открывает файл через `FileStream` с `FileShare.ReadWrite` и повторяет попытку при блокировке, вместо `ReadAllText`. Это локальное чтение того же файла журнала; новых сетевых путей, привилегий и записей нет.
+
+### v10.4.273 (2027-01-02)
+
+- Конвейер релизов: при падении run удаляется черновик релиза, созданный этим run (шаг `Delete draft release on failure`, условие `if: failure()`). Публикованные релизы не трогаются. Новых сетевых эндпоинтов и прав у установленной копии нет — изменение только в CI.
+
+### v10.4.272 (2027-01-02)
+
+- Окно настроек устройства: выпадающий список пресетов теперь показывает текущие значения кастомного бренда/модели/кода вместо пустого поля. Только отображение сохранённых настроек; новых прав и сетевых путей нет.
+
+### v10.4.271 (2027-01-02)
+
+- Конвейер релизов: выгрузка ассетов идёт на хост `uploads.github.com` по id релиза. Изменение только в CI; границы доверия установленной копии не меняются.
+
+### v10.4.270 (2027-01-02)
+
+- Конвейер релизов: релиз адресуется по id через REST (создание черновика, выгрузка/удаление ассетов, публикация); эндпоинт `releases/tags` возвращает 404 для черновиков. Изменение только в CI.
+
+### v10.4.269 (2027-01-02)
+
+- Конвейер релизов: вывод `gh api` доверяется только при коде выхода 0, чтобы JSON-ответ 404 не принимался за id существующего релиза. Изменение только в CI.
+
 ### v10.4.183 (2026-12-25)
 
 - Окно настроек устройства при изменении производительности (пресет, ядра CPU, ОЗУ) запущенного инстанса показывает жёлтую подсказку о перезапуске и кнопку «Перезапустить устройство». Кнопка выполняет только `MuMuManager.exe control -v <индекс> restart` в фоне (скрытый процесс, без shell-строки), пишет результат в журнал приложения и теперь надёжно читает код возврата MuMuManager. Новых прав, привилегий и сетевых путей нет. Это же исправление кода возврата относится к фоновым командам перезапуска и удаления инстанса в главном окне.
@@ -468,6 +492,30 @@ Security fixes are released only for the latest release.
 
 - The npm tree exists for repo tooling only: `disk` 1.21.1 pulls `@archildata/api-types`, `@archildata/core`, `@archildata/git`, `@bufbuild/protobuf` and `undici` - six packages in total. `fast-xml-parser` is not in the tree, so its override was removed; the only remaining floor is `undici` -> 8.12.3. `tests/test-dependency-overrides.ps1` still checks that override against `package-lock.json` and runs `npm audit` over the resolved tree, so a vulnerable version coming back fails CI even without an explicit override.
 - Tests: Pester - **654** tests (CI on 2026-12-25); the second suite is the npm script `tests/archil-storage.test.mjs` (**6** tests) in its own `node-test (archil-storage)` job. It runs against a loopback HTTP stub, needing neither network nor credentials, so it runs on every push and PR.
+
+### v10.4.274 (2027-01-02)
+
+- The application journal is now read with a `FileStream` opened using `FileShare.ReadWrite`, with retries on lock contention, instead of `ReadAllText`, when loading the app list. This is a local read of the same journal file; no new network paths, privileges or writes.
+
+### v10.4.273 (2027-01-02)
+
+- Release pipeline: when a run fails, the draft release created by that run is deleted (step `Delete draft release on failure`, condition `if: failure()`). Published releases are left untouched. No new endpoints or rights for installed copies - CI-only change.
+
+### v10.4.272 (2027-01-02)
+
+- Device settings window: the preset dropdown now shows the current custom brand/model/code values instead of an empty box. Display of stored settings only; no new rights or network paths.
+
+### v10.4.271 (2027-01-02)
+
+- Release pipeline: assets are uploaded to the `uploads.github.com` host by release id. CI-only change; trust boundaries of installed copies are unchanged.
+
+### v10.4.270 (2027-01-02)
+
+- Release pipeline: the release is addressed by id via REST (create draft, upload/delete assets, publish); the `releases/tags` endpoint returns 404 for drafts. CI-only change.
+
+### v10.4.269 (2027-01-02)
+
+- Release pipeline: `gh api` output is trusted only on exit code 0, so a 404 JSON body is not mistaken for an existing release id. CI-only change.
 
 ### v10.4.183 (2026-12-25)
 
