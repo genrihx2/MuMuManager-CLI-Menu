@@ -156,6 +156,7 @@ $testFiles = @(
     (Join-Path $PSScriptRoot 'test-mumu-ui-broken-instances.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-repair.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-invoke-mgr.ps1'),
+    (Join-Path $PSScriptRoot 'test-mumu-ui-apps-load-read.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-update-source.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-settings.ps1'),
     (Join-Path $PSScriptRoot 'test-mumu-ui-control-vars.ps1'),
