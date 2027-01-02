@@ -3814,11 +3814,36 @@ function Update-AppsList {
         $loadIndex = $script:AppsLoadIndex
         $text = ''
         try {
-            if ($log -and (Test-Path -LiteralPath $log)) { $text = [System.IO.File]::ReadAllText($log, [System.Text.Encoding]::UTF8) }
-            if ($errLog -and (Test-Path -LiteralPath $errLog)) {
-                $e = [System.IO.File]::ReadAllText($errLog, [System.Text.Encoding]::UTF8)
-                if ($e) { $text = ($text + "`r`n" + $e).Trim() }
+            for ($_ari = 0; $_ari -lt 10; $_ari++) {
+                try {
+                    if ($log -and (Test-Path -LiteralPath $log)) {
+                        $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+                        $text = $sr.ReadToEnd()
+                        $sr.Dispose()
+                        $fs.Dispose()
+                    }
+                    break
+                } catch {
+                    if ($_ari -lt 9) { Start-Sleep -Milliseconds 50 } else { throw }
+                }
             }
+            $e = ''
+            if ($errLog -and (Test-Path -LiteralPath $errLog)) {
+                for ($_ari = 0; $_ari -lt 10; $_ari++) {
+                    try {
+                        $fs = [System.IO.File]::Open($errLog, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+                        $e = $sr.ReadToEnd()
+                        $sr.Dispose()
+                        $fs.Dispose()
+                        break
+                    } catch {
+                        if ($_ari -lt 9) { Start-Sleep -Milliseconds 50 } else { throw }
+                    }
+                }
+            }
+            if ($e) { $text = ($text + "`r`n" + $e).Trim() }
         } catch {
             try { Add-DeviceLog ("Apps load read failed: " + $_.Exception.Message + " | ScriptStack: " + $_.ScriptStackTrace + " | Stack: " + $_.Exception.StackTrace) } catch { Write-UiError ("tick log failed: " + $_.Exception.Message) }
         } finally {

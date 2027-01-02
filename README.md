@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.274 (02.01.2027)
+
+- Fix: reading the MuMuManager app-list log no longer fails when the file is locked by another process
+
+**EN summary (v10.4.274):** Fix: reading the MuMuManager app-list log no longer fails when the file is locked by another process
+
 ### v10.4.273 (02.01.2027)
 
 - Fix: release workflow deletes the draft release it created when a run fails
@@ -2215,6 +2221,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.274 | 02.01.2027 | Fix: reading the MuMuManager app-list log no longer fails when the file is locked by another process |
 | v10.4.273 | 02.01.2027 | Fix: release workflow deletes the draft release it created when a run fails |
 | v10.4.272 | 02.01.2027 | Fix: device settings preset dropdown shows the current custom brand/model/code instead of an empty box |
 | v10.4.271 | 02.01.2027 | Fix: Release workflow uploads assets to uploads.github.com (asset endpoint host), so v10.4.271 publishes |
