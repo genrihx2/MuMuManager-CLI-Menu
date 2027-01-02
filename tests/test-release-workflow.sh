@@ -10,7 +10,8 @@
 #     missing asset) instead of failing with "already exists"
 #   - the Verify step skips only a published release with all 3 assets
 #   - an upload that fails every time exits 1 and leaves a draft (not a
-#     broken published release)
+#     broken published release); the "Delete draft release on failure"
+#     step then deletes that draft, but never a published release
 #   - the fake gh has NO releases/tags/<tag> endpoint: GitHub returns 404
 #     there for drafts (v10.4.269), so the steps must use the list endpoint
 #     and the release id
@@ -55,12 +56,12 @@ def extract(name):
             break
     return '\n'.join(lines).rstrip() + '\n'
 
-for step, fname in (('Verify tag content', 'verify.sh'), ('Create release', 'create.sh')):
+for step, fname in (('Verify tag content', 'verify.sh'), ('Create release', 'create.sh'), ('Delete draft release on failure', 'cleanup.sh')):
     with open(outdir + '/' + fname, 'w', encoding='utf-8', newline='\n') as f:
         f.write(extract(step))
 PY
 
-[ -s "$TEST_TMP/verify.sh" ] && [ -s "$TEST_TMP/create.sh" ] || { echo "FAIL: could not extract workflow steps"; exit 1; }
+[ -s "$TEST_TMP/verify.sh" ] && [ -s "$TEST_TMP/create.sh" ] && [ -s "$TEST_TMP/cleanup.sh" ] || { echo "FAIL: could not extract workflow steps"; exit 1; }
 
 # --- fake gh ---------------------------------------------------------------
 BIN="$TEST_TMP/bin"
@@ -184,6 +185,10 @@ case "$cmd" in
         case "$method $jqexpr" in
           "GET .draft") cat "$S/draft" ;;
           "GET .assets[].name") awk '{print $2}' "$S/assets" ;;
+          "DELETE ")
+            rm -f "$S/id" "$S/draft"
+            : > "$S/assets"
+            echo '{}' ;;
           "PATCH "*)
             case "$fields" in
               *draft=false*) ;;
@@ -251,6 +256,14 @@ seed_release() {
 # run_create -> runs the workflow's "Create release" step; sets RC, OUT
 run_create() {
   OUT="$(cd "$WORK" && PATH="$BIN:$PATH" bash "$TEST_TMP/create.sh" 2>&1)"
+  RC=$?
+}
+
+# run_cleanup -> runs "Delete draft release on failure" with the release_id
+# the Create release step wrote to GITHUB_OUTPUT; sets RC, OUT
+run_cleanup() {
+  export RELEASE_ID; RELEASE_ID="$(sed -n 's/^release_id=//p' "$GITHUB_OUTPUT" | tail -n 1)"
+  OUT="$(cd "$WORK" && PATH="$BIN:$PATH" bash "$TEST_TMP/cleanup.sh" 2>&1)"
   RC=$?
 }
 
@@ -350,7 +363,8 @@ reset_state
 run_create
 check_exit 0 "create release exits 0"
 check_contains "=== Release $TAG published with 3 assets ===" "reports published release"
-check_output_eq "used_pat=false" "writes used_pat=false"
+check_output_has_line "used_pat=false" "writes used_pat=false"
+check_output_has_line "release_id=506790380" "writes release_id for the cleanup step"
 check_assets "all 3 assets attached"
 check_file_eq "$GH_STATE/id" "506790380" "release created as a draft first"
 check_file_eq "$GH_STATE/draft" "false" "release is no longer a draft"
@@ -372,16 +386,22 @@ check_file_eq "$GH_STATE/draft" "false" "release is published after retry"
 check_call_count "^api POST https://uploads\.github\.com/repos/o/r/releases/506790380/assets\?name=" 4 "asset upload tried 4 times (3 + 1 retry)"
 check_call_count "^api POST repos/o/r/releases --jq \.id" 1 "draft created once"
 
-echo "=== Test 3: failed asset upload every time leaves a draft and exits 1 ==="
+echo "=== Test 3: failed asset upload every time exits 1, cleanup deletes the draft ==="
 reset_state
 echo 10 > "$GH_STATE/upload_failures"
 run_create
 check_exit 1 "permanent upload failure exits 1"
 check_contains "Failed to upload release asset" "reports upload failure"
 check_file_eq "$GH_STATE/id" "506790380" "creates the draft even when a no-release lookup happens first"
-check_file_eq "$GH_STATE/draft" "true" "release stays a draft"
+check_file_eq "$GH_STATE/draft" "true" "release stays a draft when the step exits"
 check_call_count "^api PATCH " 0 "draft is never published"
 check_call_count "^api POST https://uploads\.github\.com/repos/o/r/releases/506790380/assets\?name=$ZIP " 4 "failed asset tried 4 times"
+check_output_has_line "release_id=506790380" "writes release_id for the cleanup step"
+run_cleanup
+check_exit 0 "cleanup exits 0"
+check_contains "Deleted draft release $TAG (id 506790380)" "cleanup deletes the orphan draft"
+check_file_eq "$GH_STATE/id" "" "draft release is gone after cleanup"
+check_call_count "^api DELETE repos/o/r/releases/506790380 " 1 "draft deleted once"
 
 echo "=== Test 4: failed draft create is retried ==="
 reset_state
@@ -456,6 +476,36 @@ REPO_DIR="$(make_tag_repo)"
 run_verify "$REPO_DIR"
 check_exit 0 "verify exits 0 with no release"
 check_output_has_line "skip=false" "sets skip=false when no release exists"
+
+echo "=== Test 12: cleanup keeps a published release ==="
+reset_state
+seed_release false $ASSET_NAMES
+printf 'release_id=506790380\n' > "$GITHUB_OUTPUT"
+run_cleanup
+check_exit 0 "cleanup exits 0 for a published release"
+check_contains "is published - leaving it in place" "cleanup reports the published release"
+check_file_eq "$GH_STATE/id" "506790380" "published release is not deleted"
+check_call_count "^api DELETE " 0 "no delete call for a published release"
+
+echo "=== Test 13: cleanup does nothing when the release cannot be read ==="
+reset_state
+printf 'release_id=999\n' > "$GITHUB_OUTPUT"
+run_cleanup
+check_exit 0 "cleanup exits 0 when the release is missing"
+check_contains "not deleting anything" "cleanup warns when the state is unknown"
+check_call_count "^api DELETE " 0 "no delete call when the state is unknown"
+
+echo "=== Test 14: permanent publish failure exits 1, cleanup deletes the draft ==="
+reset_state
+echo 10 > "$GH_STATE/publish_failures"
+run_create
+check_exit 1 "permanent publish failure exits 1"
+check_file_eq "$GH_STATE/draft" "true" "release is still a draft after publish failures"
+check_output_has_line "release_id=506790380" "writes release_id for the cleanup step"
+run_cleanup
+check_exit 0 "cleanup exits 0"
+check_file_eq "$GH_STATE/id" "" "unpublished draft is gone after cleanup"
+check_call_count "^api DELETE repos/o/r/releases/506790380 " 1 "draft deleted once"
 
 echo
 echo "=== Summary ==="

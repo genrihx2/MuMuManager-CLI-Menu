@@ -287,6 +287,12 @@ mumu-menu.cmd
 
 ## Что нового
 
+### v10.4.273 (02.01.2027)
+
+- Fix: release workflow deletes the draft release it created when a run fails
+
+**EN summary (v10.4.273):** Fix: release workflow deletes the draft release it created when a run fails
+
 ### v10.4.272 (02.01.2027)
 
 - Fix: device settings preset dropdown shows the current custom brand/model/code instead of an empty box
@@ -2209,6 +2215,7 @@ mumu-menu.cmd
 
 | Версия | Дата | Изменения |
 |--------|------|-----------|
+| v10.4.273 | 02.01.2027 | Fix: release workflow deletes the draft release it created when a run fails |
 | v10.4.272 | 02.01.2027 | Fix: device settings preset dropdown shows the current custom brand/model/code instead of an empty box |
 | v10.4.271 | 02.01.2027 | Fix: Release workflow uploads assets to uploads.github.com (asset endpoint host), so v10.4.271 publishes |
 | v10.4.270 | 02.01.2027 | Release workflow: address the release by id via REST (create draft, upload/delete assets, publish); the releases/tags endpoint returns 404 for drafts. |
