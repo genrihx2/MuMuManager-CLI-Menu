@@ -125,7 +125,7 @@ function Read-Host {
 # Version header. Kept up here on purpose: tests/test-changelog-sync.ps1
 # scans the first 320 lines of this file for $scriptVer, so moving it below
 # that window makes the release gate report "scriptVer = NOT FOUND".
-$scriptVer = '10.4.274'
+$scriptVer = '10.4.275'
 
 # ── Interface language ───────────────────────────────────────────────
 # The console menu shares the language chosen in the WPF window settings
