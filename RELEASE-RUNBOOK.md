@@ -167,6 +167,39 @@ SSH keys page. Local pushes keep using the machine key
 - It is intentionally ignored by Git; do not treat it as the source of truth for release
   metadata. The source of truth is the generator + the committed experiment files.
 
+## Debugging releases without a valid gh token
+
+The `gh` CLI token can be invalid (HTTP 401). When that happens, release
+debugging (listing runs, reading job steps, checking drafts) still works
+through the local git credential store and `curl`.
+
+Get the token from git's credential store (never print it in logs):
+
+```bash
+TOKEN=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill 2>/dev/null | sed -n 's/^password=//p')
+```
+
+Use it with `curl` and the GitHub REST API:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/genrihx2/MuMuManager-CLI-Menu/actions/runs?head_sha=$SHA&per_page=10"
+```
+
+Notes:
+
+- On Git Bash / Windows, do not write curl output to `/tmp/x.json` and then
+  `require()` it with node: the path is not readable by node. Pipe curl's
+  stdout straight into node via stdin instead.
+- Asset uploads must go to `https://uploads.github.com/...`, not
+  `api.github.com`. Posting the same path to `api.github.com` fails every
+  time.
+- `releases/tags/<tag>` returns 404 for a draft even with a push token. Use
+  the list endpoint `releases?per_page=100` and filter by `tag_name`.
+- `gh api` prints error bodies on stdout; trust only exit code 0 and a
+  numeric id.
+
 ## Local machine note: GitHub hosts entries (this machine only)
 
 This section is for the maintainer machine, not for installs. It is kept here because a
