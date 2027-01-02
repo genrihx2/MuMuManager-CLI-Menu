@@ -326,3 +326,23 @@ jobs:
       # repair, and the skip when a release is complete (no network).
       - name: Run release workflow harness
         run: bash tests/test-release-workflow.sh
+
+  windows-pester-harness:
+    # Windows job that runs the full Pester suite (tests/run-pester.ps1) and
+    # the release workflow harness (tests/test-release-workflow.sh) on one
+    # runner. Catches Windows-only regressions in the Pester runner and in
+    # the fake-gh release flow that the Linux harness job cannot see.
+    name: windows-pester-harness
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Run Pester suite (PowerShell 7)
+        shell: pwsh
+        run: ./tests/run-pester.ps1
+
+      - name: Run release workflow harness (Git Bash)
+        shell: bash
+        run: bash tests/test-release-workflow.sh
