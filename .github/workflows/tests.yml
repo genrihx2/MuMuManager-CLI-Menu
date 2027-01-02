@@ -23,6 +23,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/tests.yml'
+      - '.github/workflows/release.yml'
       - '.github/actions/**'
   pull_request:
     paths:
@@ -38,6 +39,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/tests.yml'
+      - '.github/workflows/release.yml'
       - '.github/actions/**'
   workflow_dispatch:
   # The canary leg tracks the runner image's preinstalled Pester, which
@@ -318,3 +320,9 @@ jobs:
 
       - name: Run audit-mirrors harness
         run: bash tests/test-audit-mirrors.sh
+
+      # Runs the real Verify tag content / Create release steps from
+      # release.yml against a fake gh: failed asset upload, retries, draft
+      # repair, and the skip when a release is complete (no network).
+      - name: Run release workflow harness
+        run: bash tests/test-release-workflow.sh
